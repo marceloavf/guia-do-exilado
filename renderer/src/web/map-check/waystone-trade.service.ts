@@ -112,6 +112,11 @@ export class WaystoneTradeService {
     return this.suggested() || saved || 'Standard';
   }
 
+  // Before the site answers with no league saved, league() is only a guess ("Standard").
+  leagueKnown(): boolean {
+    return !!(this.suggested() || this.cfg.config().price.league);
+  }
+
   setLeague(id: string): void {
     if (id) this.cfg.patch('price', { league: id });
   }
@@ -191,7 +196,7 @@ export class WaystoneTradeService {
   async open(o: MapSearchPrefs): Promise<WaystoneTradeResult | { error: string }> {
     const err = await this.load();
     // With no league known, "Standard" would open the wrong market with no warning.
-    if (err && (!this.match() || !(this.suggested() || this.cfg.config().price.league))) return { error: err };
+    if (err && (!this.match() || !this.leagueKnown())) return { error: err };
     const { opts } = this.options(o, this.filters());
     const league = this.league();
     const url = tradeSiteUrl(buildWaystoneTradeUrl(league, opts), this.data.namesMode());

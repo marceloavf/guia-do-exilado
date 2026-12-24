@@ -114,7 +114,8 @@ export class ModTradeService {
     const regex = selectionSearch({ kind, sel, data, tokens: modTokens(data, lang), lang, all });
     const copy = await copyTradeRegex(regex);
     const match = this.match(kind, data, sel.cls);
-    if (!match) return { ok: false, skipped: [], cut: regex.cut, copy, error: err ?? 'stats' };
+    // With no league known, "Standard" would open the wrong market with no warning.
+    if (!match || (err && !this.site.leagueKnown())) return { ok: false, skipped: [], cut: regex.cut, copy, error: err ?? 'stats' };
     this.logMissing(kind, fileId, match);
     const p = this.price();
     const league = this.site.league();

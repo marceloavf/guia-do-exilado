@@ -108,13 +108,17 @@ export class CraftDataService {
   loadPrices(): void {
     if (this.pricesLoading()) return;
     this.pricesLoading.set(true);
-    void this.fetchPrices().finally(() => this.pricesLoading.set(false));
+    // The league picked in Settings, like the price check and the runes overlay.
+    const wanted = this.cfg.config().price.league;
+    void this.fetchPrices(wanted).finally(() => {
+      this.pricesLoading.set(false);
+      // Changed while loading (a retry waits up to 15 s): these prices are of the other league.
+      if (this.cfg.config().price.league !== wanted) this.loadPrices();
+    });
   }
 
-  private async fetchPrices(): Promise<void> {
+  private async fetchPrices(wanted: string): Promise<void> {
     try {
-      // The league picked in Settings, like the price check and the runes overlay.
-      const wanted = this.cfg.config().price.league;
       // Before the network: offline, the prices of the other league must go too.
       if (wanted) this.useLeague(wanted);
       const l = await bridge.price.leagues();

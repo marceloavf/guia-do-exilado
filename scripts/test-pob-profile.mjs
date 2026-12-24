@@ -1,5 +1,6 @@
 // Usage: npm run test:pob-profile
-// My character's build in the Upgrader and the comparison card when the chosen PoB2 loadout is not in the build any more.
+// My character's build in the Upgrader and the comparison card when the chosen PoB2 loadout is not in the build any more;
+// pasting, replacing and deleting builds without losing the player's files.
 import { collector, installTsHarness, provide, signal } from './fixtures/test-harness.mjs';
 
 const { ok, same, done } = collector('perfil do PoB');
@@ -13,11 +14,18 @@ globalThis.document = { body: { classList: { add: () => undefined } }, documentE
 const engine = { loadouts: [], down: '' };
 const failed = (code) => ({ ok: false, code, error: `engine: ${code}` });
 const card = { show: () => undefined };
+// The dialogs, the pasted text and the PoB2 folders, as each part answers them.
+const main = { picked: '', imported: null, found: null, valid: null };
+const deleted = [];
 const bridge = {
   isElectron: true,
   pob: {
     onStatus: () => () => undefined,
     status: async () => ({ state: 'idle' }),
+    pickXml: async () => main.picked,
+    deleteXml: async (file) => void deleted.push(file),
+    discover: async () => ({ ok: true, data: { selected: main.found } }),
+    validate: async () => ({ ok: true, data: main.valid }),
     setPreset: (o) => bridge.pob.loadBuild(o),
     evaluate: async (o) => {
       const { ok, code, error } = await bridge.pob.loadBuild(o);
@@ -29,6 +37,7 @@ const bridge = {
       return { ok: true, data: { opened: { loadout: o.loadout, context: o.context, skill: o.skill }, presets: { loadouts: engine.loadouts } } };
     },
   },
+  character: { import: async () => main.imported() },
   compare: { onState: (cb) => ((card.show = cb), () => undefined) },
 };
 installTsHarness({
@@ -70,7 +79,7 @@ function open(choices, lang = 'pt-BR') {
   Object.assign(engine, { loadouts: ['Mapas', 'Chefes'], down: '' });
   const pob = new PobService();
   const saved = (id = 'character') => config().pob.profiles.find((p) => p.id === id);
-  return { pob, saved };
+  return { pob, saved, config };
 }
 
 {
@@ -159,6 +168,99 @@ function open(choices, lang = 'pt-BR') {
     [false, 'BUILD_NOT_FOUND', false],
     'se a build também não abre sem o loadout, o erro mostrado é o de agora',
   );
+}
+
+// --- Pasting another character
+{
+  const { pob, saved, config } = open({ loadoutId: 'Mapas', context: 'BOSS', skillId: 'arc' });
+  await pob.loadActiveProfile();
+  main.imported = async () => ({ ok: false, code: 'bad-code' });
+  same(
+    [(await pob.setCharacter('texto errado')).code, saved().xmlPath, pob.loadedBuild()?.opened.loadout, pob.busy()],
+    ['bad-code', 'character.xml', 'Mapas', false],
+    'colar um código errado: diz o motivo e o personagem de antes continua aberto',
+  );
+  main.imported = () => Promise.reject(new Error('disco cheio'));
+  await pob.setCharacter('código').catch(() => undefined);
+  same([saved().xmlPath, pob.busy()], ['character.xml', false], 'falha ao gravar: o personagem continua, e os botões não ficam presos');
+  main.imported = async () => ({ ok: true, xmlPath: 'novo.xml', meta: { level: 92, className: 'Witch', ascendancy: 'Lich' } });
+  let onLoad = 'nada';
+  const { loadBuild } = bridge.pob;
+  bridge.pob.loadBuild = async (o) => ((onLoad = [o.buildPath, pob.loadedBuild()]), loadBuild(o));
+  await pob.setCharacter(' código ');
+  bridge.pob.loadBuild = loadBuild;
+  same(onLoad, ['novo.xml', null], 'colar outro: os números do antigo somem antes de o novo abrir');
+  same(
+    [saved().name, saved().context, saved().skillId, saved().loadoutId, config().pob.profiles.map((p) => p.id)],
+    ['Lich · Nv. 92', 'BOSS', 'arc', undefined, ['other', 'character']],
+    'fica um personagem só, com Mapa ou Chefe como você deixou, e as builds salvas continuam',
+  );
+  config.update((c) => ({ ...c, pob: { ...c.pob, enabled: false } }));
+  await pob.setCharacter('código');
+  same(config().pob.enabled, false, 'colar de novo não religa a comparação que você desligou');
+  await pob.clearCharacter();
+  same([deleted.splice(0), config().pob.profiles.map((p) => p.id), pob.loadedBuild()], [['novo.xml'], ['other'], null], 'tirar o personagem apaga só a cópia dele');
+}
+
+// --- Saved builds
+{
+  const { pob, config } = open({});
+  main.picked = 'C:\\Builds\\Minha build.xml';
+  const mine = await pob.addProfileFromXml();
+  const again = await pob.addProfileFromXml();
+  main.picked = '';
+  same([mine.name, again.id === mine.id, await pob.addProfileFromXml(), pob.profiles().length], ['Minha build', true, null, 2], 'abrir o mesmo arquivo duas vezes não repete a build, e cancelar não faz nada');
+  pob.setFollowed(mine.id);
+  await pob.deleteProfile(mine.id);
+  same([deleted, config().pob.activeProfileId, pob.profiles().map((p) => p.id)], [[], '', ['other']], 'tirar da lista uma build aberta de um arquivo seu não apaga o arquivo');
+  await pob.deleteProfile('character');
+  await pob.deleteProfile('other');
+  same([deleted.splice(0), config().pob.profiles.map((p) => p.id)], [['other.xml'], ['character']], 'a cópia que o app fez é apagada junto, e o Meu personagem não sai por aqui');
+}
+
+// --- Two choices in a row: the first answer comes last
+{
+  const { pob } = open({});
+  const { loadBuild } = bridge.pob;
+  let release;
+  const slow = new Promise((resolve) => (release = resolve));
+  bridge.pob.loadBuild = async (o) => (o.context === 'MAP' ? slow.then(() => loadBuild(o)) : loadBuild(o));
+  const first = pob.loadActiveProfile();
+  await pob.updatePreset({ context: 'BOSS' });
+  release();
+  bridge.pob.loadBuild = loadBuild;
+  same([await first, pob.loadedBuild().opened.context, pob.busy()], [false, 'BOSS', false], 'trocar para Chefe enquanto Mapa abre: ficam os números de Chefe');
+}
+{
+  const { pob } = open({});
+  const { loadBuild } = bridge.pob;
+  const answers = { 'character.xml': Promise.withResolvers(), 'novo.xml': Promise.withResolvers() };
+  bridge.pob.loadBuild = async (o) => (await answers[o.buildPath].promise, { ok: true, data: { of: o.buildPath, presets: { loadouts: [] } } });
+  main.imported = async () => ({ ok: true, xmlPath: 'novo.xml', meta: { level: 92, className: 'Witch' } });
+  const old = pob.loadActiveProfile();
+  const paste = pob.setCharacter('código');
+  await new Promise((r) => setTimeout(r));
+  answers['character.xml'].resolve();
+  await old;
+  const midway = [pob.loadedBuild(), pob.busy()];
+  answers['novo.xml'].resolve();
+  await paste;
+  bridge.pob.loadBuild = loadBuild;
+  same([midway, pob.loadedBuild().of, pob.busy()], [[null, true], 'novo.xml', false], 'colar outro personagem enquanto o antigo abre: espera o novo, sem mostrar o antigo');
+}
+
+// --- The PoB2 folder
+{
+  const { pob, config } = open({});
+  main.found = { path: 'achado', version: '2' };
+  main.valid = { valid: false, code: 'POB_PATH_INVALID', message: 'engine: no Launch.lua' };
+  await pob.discover(true);
+  same(config().pob.pobPath, 'pob2', 'procurar o PoB2 não troca a pasta que você escolheu e funciona');
+  same([await pob.setPobPath('errada'), config().pob.pobPath], [false, 'pob2'], 'pasta sem o PoB2 não é salva');
+  ok(pob.error() && !/engine/.test(pob.error()), `e a mensagem explica: "${pob.error()}"`);
+  await pob.validatePath();
+  await pob.discover(true);
+  same([config().pob.pobPath, pob.validation()?.valid], ['achado', true], 'pasta que deixou de existir: usa a que o app achou');
 }
 
 // --- Ctrl+Shift+C card

@@ -480,34 +480,38 @@ export class UpgradeSearchService {
     const slot = this.activeSlot();
     if (!this.pob.activeProfile()?.xmlPath || !slot?.supported || this.searching()) return;
     const positive = (v: number | null) => (v && v > 0 ? v : null);
-    await this.run(() =>
-      bridge.pobTrader.searchUpgrades({
-        ...this.buildOpts(),
-        slotName: slot.slot_name,
-        nodeId: slot.node_id ?? undefined,
-        jewelType: this.jewelType(),
-        league: this.league(),
-        tradeType: this.tradeType(),
-        fetchPages: this.fetchPages(),
-        adjustWeight: true,
-        statWeights: this.statWeights(),
-        includeCorrupted: this.includeCorrupted(),
-        includeMirrored: this.includeMirrored(),
-        includeRunes: this.augmentBehaviour() === 'Keep',
-        augmentBehaviour: this.augmentBehaviour(),
-        anointBehaviour: this.anointBehaviour(),
-        maxPrice: positive(this.maxPrice()),
-        maxPriceType: this.maxPriceType() || null,
-        maxLevel: positive(this.maxLevel()),
-        // The field is hidden for jewels, but keeps what was typed for the last slot.
-        sockets: slot.is_jewel ? null : positive(this.minSockets()),
-        onlyUnique: this.onlyUnique() && !!this.slotUnique(),
-        minWeight: this.minWeight(),
-        requiredMods: this.requiredMods(),
-        blockedMods: this.blockedMods(),
-        baselineItemRaw: this.tempBaselineRaw() || undefined,
-      }),
-    );
+    // Read now: the league may still have to be asked, and the player can change slot meanwhile.
+    const opts = {
+      ...this.buildOpts(),
+      slotName: slot.slot_name,
+      nodeId: slot.node_id ?? undefined,
+      jewelType: this.jewelType(),
+      tradeType: this.tradeType(),
+      fetchPages: this.fetchPages(),
+      adjustWeight: true,
+      statWeights: this.statWeights(),
+      includeCorrupted: this.includeCorrupted(),
+      includeMirrored: this.includeMirrored(),
+      includeRunes: this.augmentBehaviour() === 'Keep',
+      augmentBehaviour: this.augmentBehaviour(),
+      anointBehaviour: this.anointBehaviour(),
+      maxPrice: positive(this.maxPrice()),
+      maxPriceType: this.maxPriceType() || null,
+      maxLevel: positive(this.maxLevel()),
+      // The field is hidden for jewels, but keeps what was typed for the last slot.
+      sockets: slot.is_jewel ? null : positive(this.minSockets()),
+      onlyUnique: this.onlyUnique() && !!this.slotUnique(),
+      minWeight: this.minWeight(),
+      requiredMods: this.requiredMods(),
+      blockedMods: this.blockedMods(),
+      baselineItemRaw: this.tempBaselineRaw() || undefined,
+    };
+    await this.run(async () => {
+      // With no league known, "Standard" would bring items of the wrong market with no warning.
+      const err = this.leagueChoice() || this.trade.leagueKnown() ? null : await this.trade.load();
+      if (err && !this.trade.leagueKnown()) return { ok: false, error: err };
+      return bridge.pobTrader.searchUpgrades({ ...opts, league: this.league() });
+    });
   }
 
   async runUrlSearch(): Promise<void> {

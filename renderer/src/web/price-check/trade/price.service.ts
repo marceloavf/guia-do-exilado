@@ -92,7 +92,7 @@ export class PriceService {
         return null;
       }
       this.leagueFromSetting = false;
-      this.values.clear();
+      this.forgetPrices();
       this.cfg.patch('price', { league: '' });
     }
     if (!r.ok) return r.error;
@@ -113,9 +113,7 @@ export class PriceService {
     this.league.set(id);
     this.autoLeague.set(false);
     this.leagueFromSetting = true;
-    this.values.clear();
-    this.rates = {};
-    this.oilValues.set({});
+    this.forgetPrices();
     void this.loadCurrency();
     this.cfg.patch('price', { league: id });
   }
@@ -125,14 +123,19 @@ export class PriceService {
     if (wanted && wanted !== this.league()) {
       this.league.set(wanted);
       this.autoLeague.set(false);
-      this.values.clear();
-      this.rates = {};
+      this.forgetPrices();
     } else if (!wanted && this.leagueFromSetting) {
       this.league.set('');
-      this.values.clear();
-      this.rates = {};
+      this.forgetPrices();
     }
     this.leagueFromSetting = !!wanted;
+  }
+
+  // The prices of one league say nothing about another.
+  private forgetPrices(): void {
+    this.values.clear();
+    this.rates = {};
+    this.oilValues.set({});
   }
 
   reset(): void {
