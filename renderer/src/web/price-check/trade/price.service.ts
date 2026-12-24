@@ -373,6 +373,7 @@ export class PriceService {
     let body = buildSearchQuery(plan, listing);
     this.lastRequest.set({ mode: 'search', body });
     let s = await bridge.price.search(league, body);
+    if (my !== this.token) return;
     // The site refuses searches with many filters (each "special OR normal" group counts as 2): tries again without those groups.
     if (!s.ok && /too complex/i.test(s.error) && plan.stats.some((x) => (x.enabled && x.kind === 'stat' && statIds(x).length > 1) || (!x.enabled && x.kind === 'stat'))) {
       body = buildSearchQuery(plan, listing, undefined, true);
@@ -381,7 +382,6 @@ export class PriceService {
       this.lastRequest.set({ mode: 'search', body });
       if (s.ok) this.simplified.set(true);
     }
-    if (my !== this.token) return;
     if (!s.ok) return this.fail(s);
     this.total.set(s.data.total);
     this.queryId.set(s.data.id);

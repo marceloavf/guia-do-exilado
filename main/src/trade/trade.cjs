@@ -15,8 +15,8 @@ const { siteDataFull, siteDataLang } = site;
 const NINJA = 'https://poe.ninja';
 const ALLOWED_HOSTS = new Set([site.SITE_HOST, site.LEGACY_HOST, 'poe.ninja']);
 const MAX_WAIT_MS = 1500;
-// Live search: a batch that cannot go out soon is dropped, never queued (the price check shares the same limit).
-const LIVE_WAIT_MS = 3000;
+// Live search: a batch that cannot go out soon is dropped, never queued. The price check shares the same limit: two slots stay free for its first pages.
+const LIVE_LIMITS = { maxWaitMs: 3000, reserve: 2 };
 const REQUEST_TIMEOUT_MS = 15000;
 const CACHE_TTL_MS = 5 * 60 * 1000;
 // Memory only: checked every 4 min, downloaded again after 31 min, only for what was used in the last 20 min.
@@ -492,7 +492,7 @@ class TradeClient {
   // Live search may send one signed token for a batch of new listings; it dies in seconds, so it is fetched once and never cached.
   async fetchLiveBatch(token, queryId) {
     if (typeof token !== 'string' || !/^[A-Za-z0-9._-]{16,4096}$/.test(token) || !/^[A-Za-z0-9_-]+$/.test(String(queryId))) throw new TradeError(tr('Consulta inválida', 'Invalid query'));
-    const j = await this.http(`${API}/fetch/${token}?query=${queryId}&realm=poe2`, { gate: 'fetch', maxWaitMs: LIVE_WAIT_MS, requireLogin: true, fresh: true });
+    const j = await this.http(`${API}/fetch/${token}?query=${queryId}&realm=poe2`, { gate: 'fetch', ...LIVE_LIMITS, requireLogin: true, fresh: true });
     return (j.result || []).filter(Boolean);
   }
 
@@ -657,4 +657,4 @@ class TradeClient {
 // Upgrader search (pages, weight and count adjustments) lives in its own file.
 require('./trade-upgrade.cjs').addUpgradeSearch(TradeClient, TradeError);
 
-module.exports = { TradeClient, TradeError, RateGate, LIVE_WAIT_MS };
+module.exports = { TradeClient, TradeError, RateGate, LIVE_LIMITS };
