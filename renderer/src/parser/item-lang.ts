@@ -444,6 +444,7 @@ const SAME_PT: [string, number[], string, number[]][] = [
   ['Tense Crossbow', [9, 9, 0], 'Taut Crossbow', [45, 45, 0]],
   ['Robust Crossbow', [48, 48, 0], 'Stout Crossbow', [74, 74, 0]],
   ['Crescent Quarterstaff', [0, 30, 14], 'Waxing Quarterstaff', [0, 75, 30]],
+  ['Cutlass', [37, 52, 0], 'Sabre', [67, 88, 0]],
   ['Chain Mail', [0, 0, 0], 'Ring Mail', [41, 41, 0]],
   ['Mail Vestments', [17, 0, 17], 'Chain Vestments', [45, 0, 45]],
   ['Druidic Circlet', [0, 0, 64], 'Druidic Crown', [50, 0, 50]],
@@ -454,8 +455,9 @@ function twinBase(name: string, raw: string): string {
   if (base === 'Twisted Amulet' || base === 'Distorted Amulet') return prefix + (/^-1 modificador de sufixo permitido/im.test(raw) ? 'Distorted Amulet' : 'Twisted Amulet');
   const pair = SAME_PT.find((p) => p[0] === base || p[2] === base);
   if (!pair) return name;
+  // "Requer: Nível 75, 94 For", or "Requisitos:" with "For: 94" on its own line.
   const line = /^Requer: .*$/m.exec(raw)?.[0] ?? '';
-  const asks = ['For', 'Des', 'Int'].map((a) => Number(new RegExp(`(\\d+)[^,]*? ${a}\\b`).exec(line)?.[1] ?? 0));
+  const asks = ['For', 'Des', 'Int'].map((a) => Number(new RegExp(`(\\d+)[^,]*? ${a}\\b`).exec(line)?.[1] ?? new RegExp(`^${a}: (\\d+)`, 'm').exec(raw)?.[1] ?? 0));
   const off = (req: number[]) => req.reduce((n, v, i) => n + Math.abs(v - asks[i]), 0);
   return prefix + (off(pair[1]) < off(pair[3]) ? pair[0] : pair[2]);
 }

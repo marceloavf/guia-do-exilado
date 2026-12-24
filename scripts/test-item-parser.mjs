@@ -518,6 +518,14 @@ if (!translate) {
       assert.equal(base('Raridade: Raro', 'Punho da Ruína', pt), b.name);
       assert.equal(base('Raridade: Mágico', `${pt} da Raposa`), b.name);
     }
+    // A pair of the shipped names with no way to tell them apart would pick one of the two in silence.
+    const asked = new Set(twins.map((b) => b.name));
+    const left = Object.entries(shipped.bases).filter(([en, pt]) => !asked.has(en) && Object.entries(shipped.bases).some(([other, same]) => other !== en && same === pt)).map(([en]) => en);
+    // Not two items that can be mixed up: a gem and two spellings of the same name.
+    assert.deepEqual(left, ['Kelaris Judgment', 'Jagged Edge', 'Saw Blade', 'Kelaris Judgement']);
+    const older = (...lines) => lang.translateItemText([classPt, 'Raridade: Normal', ...lines].join('\n'), dicts).split('\n')[2];
+    assert.equal(older('Luvas Vaal', '--------', 'Requisitos:', 'Nível: 75', 'For: 94'), 'Vaal Mitts');
+    assert.equal(older('Coroa Druídica Runiforjada', '--------', 'Requer: Nível 45, 64 Int'), 'Runeforged Druidic Crown', 'só existe uma');
   });
 
   test('PT: nome com acento no site (Mjölner) e base mágica com apóstrofo', () => {

@@ -113,7 +113,7 @@ function frequency(d, ilvl, n = 20000) {
 {
   const all = index.classes.filter((c) => c.group !== 'jewel').flatMap((c) => load(c.slug).bases);
   const same = all.filter((b) => b.pt === b.name).map((b) => b.name);
-  assert.deepEqual([...new Set(same)].sort(), ['Cinquedea', 'Cutlass', 'Khanda', 'Machete', 'Messer', 'Montante', 'Sabre'], 'bases sem nome em português');
+  assert.deepEqual([...new Set(same)].sort(), ['Cinquedea', 'Khanda', 'Machete', 'Messer', 'Montante', 'Sabre'], 'bases sem nome em português');
   assert.ok(all.every((b) => b.implicit.every((l, i) => !l.startsWith('Grants Skill: ') || b.ptImplicit[i]?.startsWith('Concede Habilidade: '))), 'implícito em português');
   assert.ok(all.every((b) => !b.ptReq?.includes('Requires')), 'requisito em português');
   const numbers = (s) => (s ?? '').match(/\d+/g)?.join() ?? '';
