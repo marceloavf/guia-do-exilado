@@ -74,6 +74,9 @@ same(
   same([...img.marks], [], 'imagem que chegou depois: volta');
   tell('error', { tagName: 'SCRIPT' });
   ok(fs.readFileSync(path.join(ROOT, 'renderer/src/assets/styles.scss'), 'utf8').includes("img.no-pic[alt='']"), 'imagem que não chegou: há estilo para ela');
+  // These say which currency it is, so they cannot just disappear: they come with the app.
+  const { CURRENCY_IMAGES } = await import('../renderer/src/web/services/services-view.ts');
+  same(Object.values(CURRENCY_IMAGES).filter((file) => !fs.existsSync(path.join(ROOT, 'renderer', 'public', file))), [], 'Serviços: a imagem das moedas vem com o app');
 }
 
 // ---------- Side menu with the keyboard (shell/shell.component.ts) ----------

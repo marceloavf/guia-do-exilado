@@ -17,13 +17,11 @@ export const WEEK = [0, 1, 2, 3, 4, 5, 6] as const;
 // Listings up at the same time per person; the Worker holds the same caps.
 export const MAX_ACTIVE: Readonly<Record<ServiceKind, number>> = { service: 2, sell: 4 };
 
-// Game pictures from the GGG image server (the same ones poe.ninja shows).
-const CDN = 'https://web.poecdn.com/gen/image/';
 export const CURRENCY_IMAGES: Readonly<Record<ServiceCurrency, string>> = {
-  exalted: CDN + 'WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQ3VycmVuY3lBZGRNb2RUb1JhcmUiLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/ad7c366789/CurrencyAddModToRare.png',
-  chaos: CDN + 'WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQ3VycmVuY3lSZXJvbGxSYXJlIiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/c0ca392a78/CurrencyRerollRare.png',
-  divine: CDN + 'WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQ3VycmVuY3lNb2RWYWx1ZXMiLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/2986e220b3/CurrencyModValues.png',
-  mirror: CDN + 'WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQ3VycmVuY3lEdXBsaWNhdGUiLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/26bc31680e/CurrencyDuplicate.png',
+  exalted: 'icons/ninja/currency-exalted.png',
+  chaos: 'icons/ninja/currency-chaos.png',
+  divine: 'icons/ninja/currency-divine.png',
+  mirror: 'icons/ninja/currency-mirror.png',
 };
 export const CURRENCY_NAMES: Readonly<Record<ServiceCurrency, string>> = { exalted: 'Exalted', chaos: 'Chaos', divine: 'Divine', mirror: 'Mirror' };
 
