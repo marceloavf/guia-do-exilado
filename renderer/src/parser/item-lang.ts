@@ -471,7 +471,7 @@ function twinBase(name: string, raw: string): string {
   // Undoes the modifier that lowers what the item asks: with it, a good base asks as little as its weaker twin.
   const change = [...raw.matchAll(/^Requisitos de atributo (reduzidos|aumentados) em (\d+)/gim)].reduce((sum, [, how, n]) => sum + (how === 'reduzidos' ? -n : +n), 0);
   const scale = 1 + Math.max(-90, change) / 100;
-  const asks = ['For', 'Des', 'Int'].map((a) => Number(new RegExp(`(\\d+)[^,]*? ${a}\\b`).exec(line)?.[1] ?? new RegExp(`^${a}: (\\d+)`, 'm').exec(raw)?.[1] ?? 0) / scale);
+  const asks = ['For', 'Des', 'Int'].map((a) => Number(new RegExp(`(\\d{1,4})[^,]{0,30}? ${a}\\b`).exec(line)?.[1] ?? new RegExp(`^${a}: (\\d+)`, 'm').exec(raw)?.[1] ?? 0) / scale);
   const sum = (v: number[]) => v.reduce((n, x) => n + x, 0);
   // A soul core moves part of it to another attribute and keeps the total, so the total counts first.
   const off = (req: number[]) => Math.abs(sum(req) - sum(asks)) * 100 + req.reduce((n, v, i) => n + Math.abs(v - asks[i]), 0);

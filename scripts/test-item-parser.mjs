@@ -537,6 +537,11 @@ if (!translate) {
     assert.equal(older('Vestimentas de Malha', '--------', 'Requer: Nível 51, 27 For, 36 Des, 27 Int'), 'Chain Vestments');
     assert.equal(older('Coroa Druídica', '--------', 'Requer: Nível 65, 30 For, 70 Int'), 'Druidic Crown');
     assert.equal(older('Coroa Druídica', '--------', 'Requer: Nível 45, 25 For, 38 Int'), 'Druidic Circlet');
+    assert.equal(older('Luvas Vaal', '--------', 'Requer: Nível 75 (não atendido), 94 (não atendido) For'), 'Vaal Mitts');
+    // Pasted text can be anything: a long run of digits must not freeze the app.
+    const began = performance.now();
+    older('Luvas Vaal', '--------', `Requer: ${'1'.repeat(3000)}`);
+    assert.ok(performance.now() - began < 1000, `${Math.round(performance.now() - began)} ms`);
   });
 
   test('PT: gemas com o mesmo nome em português de um reforço ou de uma arma são separadas pela classe', () => {

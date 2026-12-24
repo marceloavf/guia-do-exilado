@@ -148,7 +148,7 @@ function stagesOf(doc) {
   const listed =
     content.find((c) => Array.isArray(c?.data?.childrenVariants))?.data.childrenVariants || [];
   const order = listed.length ? listed : values.map((v) => ({ id: v.id, title: '' }));
-  const read = model.once(common.richText);
+  const [read, groups, tree, gear] = [common.richText, groupsOf, treeOf, itemsOf].map(model.once);
   // With a repeated id the first one wins.
   const byId = new Map(values.toReversed().map((v) => [v.id, v]));
   return order.slice(0, MAX_STAGES).map((variant, i) => {
@@ -156,9 +156,9 @@ function stagesOf(doc) {
     return model.makeStage({
       id: String(variant.id ?? i + 1),
       title: variant.title,
-      groups: groupsOf(v.skillGems),
-      tree: treeOf(v.passiveTree),
-      items: itemsOf(v.equipment),
+      groups: groups(v.skillGems),
+      tree: tree(v.passiveTree),
+      items: gear(v.equipment),
       notes: notesOf(variant, widgets, read),
     });
   });
