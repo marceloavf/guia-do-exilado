@@ -175,14 +175,15 @@ const TAGS = /^(?:\{[^}]*\}\s*)+/;
 function chosenLines(lines) {
   const picked = (label) => lines.flatMap((l) => new RegExp(`^${label}: (\\S+)`).exec(l)?.[1] ?? []);
   const alt = lines.some((l) => /^Has Alt Variant/.test(l)) ? picked('Selected Alt Variant(?: \\w+)?') : [];
-  const chosen = { version: picked('Selected Version'), base: picked('Selected Base Variant'), variant: [...picked('Selected Variant'), ...alt] };
-  const groups = picked('Selected Variant Group');
+  const chosen = { version: new Set(picked('Selected Version')), base: new Set(picked('Selected Base Variant')), variant: new Set([...picked('Selected Variant'), ...alt]) };
+  // Written as "group=variant", one per group.
+  const groups = new Map(picked('Selected Variant Group').map((g) => g.split('=')));
   return lines.filter((l) => {
     const tags = TAGS.exec(l)?.[0] || '';
     const ids = (tag) => new RegExp(`\\{${tag}:([\\d,]+)\\}`).exec(tags)?.[1].split(',');
-    const fits = (tag) => !ids(tag) || !chosen[tag].length || ids(tag).some((id) => chosen[tag].includes(id));
+    const fits = (tag) => !ids(tag) || !chosen[tag].size || ids(tag).some((id) => chosen[tag].has(id));
     if (!fits('version') || !fits('base')) return false;
-    return ids('group') ? groups.some((g) => ids('group').includes(g.split('=')[0]) && ids('variant')?.includes(g.split('=')[1])) : fits('variant');
+    return ids('group') ? ids('group').some((g) => ids('variant')?.includes(groups.get(g))) : fits('variant');
   });
 }
 

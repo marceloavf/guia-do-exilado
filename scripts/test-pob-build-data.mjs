@@ -97,7 +97,8 @@ const { cleanTitle } = require('../main/src/follow/follow-model.cjs');
 const { richText } = require('../main/src/follow/import-common.cjs');
 const { inflateAny } = require('../main/src/pob/pob-zip.cjs');
 const LONG = 300_000;
-const wrap = (body) => `<PathOfBuilding2>${body}</PathOfBuilding2>`;
+// With a character: without one the code is refused before it is read.
+const wrap = (body) => `<PathOfBuilding2><Build className="Witch" level="90"/>${body}</PathOfBuilding2>`;
 const hostile = {
   'nome de atributo gigante': wrap(`<Build ${'a'.repeat(LONG)}/>`),
   'muitos < dentro do item': wrap(`<Items><Item id="1">Rarity: RARE\n${'<'.repeat(LONG)}</Item></Items>`),
@@ -106,6 +107,11 @@ const hostile = {
   'espaços sem fechar': wrap(`<Items><ItemSet id="1">${'<Slot '.repeat(LONG / 6)}</ItemSet></Items>`),
   'etiquetas sem fechar': wrap('<Build '.repeat(LONG / 7)),
   'espaços nas notas': wrap(`<Notes>${' '.repeat(LONG)}x</Notes>`),
+  'milhares de conjuntos': wrap(
+    `<Tree>${Array.from({ length: 3000 }, (_, i) => `<Spec title="Lvl ${i}" nodes="${i}"/>`).join('')}</Tree><Skills>${Array.from({ length: 2999 }, (_, i) => `<SkillSet id="${i}" title="Lvl ${i + 0.5}"/>`).join('')}</Skills>`,
+  ),
+  'joias demais na árvore': wrap(`<Tree><Spec nodes="${Array.from({ length: LONG }, (_, i) => i + 1).join(',')}">${'<Socket nodeId="0" itemId="1"/>'.repeat(LONG)}</Spec></Tree>`),
+  'variantes demais no item': wrap(`<Items><Item id="1">Rarity: UNIQUE\nNome\nBase\n${'Selected Variant Group: 7=1\n'.repeat(8000)}Implicits: 0\n${'{group:9}{variant:9}+1 to Strength\n'.repeat(8000)}</Item></Items>`),
   'chaves no título': wrap(`<Skills><SkillSet id="1" title="${'{'.repeat(LONG)}"><Skill enabled="true"><Gem nameSpec="Fireball"/></Skill></SkillSet></Skills>`),
 };
 const LIMIT_MS = 1500;
@@ -113,8 +119,9 @@ const timed = (name, fn) => {
   const t0 = performance.now();
   try {
     fn();
-  } catch {
-    /* refusing the code is fine, freezing is not */
+  } catch (err) {
+    // Refused before it was read, the code proves nothing.
+    ok(false, `texto hostil (${name}) foi recusado: ${err.message}`);
   }
   const ms = performance.now() - t0;
   ok(ms < LIMIT_MS, `texto hostil (${name}) levou ${Math.round(ms)} ms`);
