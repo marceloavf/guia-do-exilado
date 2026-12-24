@@ -1,0 +1,191 @@
+// Usage: npm run test:in-game
+// While the player goes in and out of the game: a quick Ctrl+C on an item, a chat macro during a price check and the drawing board
+// under the Guide. Real modules together; Electron, Win32, the other windows and the clock are faked.
+import { createRequire } from 'node:module';
+import { mock } from 'node:test';
+import { collector, requireMain } from './fixtures/test-harness.mjs';
+
+const { ok, same, done } = collector('dentro do jogo');
+const require = createRequire(import.meta.url);
+const shared = require('../main/src/app/shared.cjs');
+// With it set the app reads every copy, for screenshots.
+delete process.env.GDE_SNAPSHOT_DIR;
+const item = (name) => `Item Class: Rings\r\nRarity: Rare\r\n${name}\r\nRuby Ring\r\n`;
+
+// ---------- The computer ----------
+const pc = { front: 'browser', ctrl: false, wakeUps: 0, clip: '', seq: 1, counts: true, chat: [], popups: [], prices: [], price: null };
+const copy = (text) => {
+  pc.clip = text;
+  pc.seq++;
+};
+class ClipboardItem {
+  constructor(data) {
+    this.data = data;
+  }
+}
+const clipboard = {
+  readText: async () => pc.clip,
+  writeText: async (text) => copy(text),
+  read: async () => {
+    const text = pc.clip;
+    return [{ types: ['text/plain'], getType: async () => ({ text: async () => text }) }];
+  },
+  write: async ([{ data }]) => copy(await data['text/plain'].text()),
+  clear: () => copy(''),
+};
+class BrowserWindow {
+  static getFocusedWindow() {
+    return pc.front === 'guide' ? {} : null;
+  }
+  constructor() {
+    this.visible = false;
+    this.webContents = { on() {}, setBackgroundThrottling() {} };
+    for (const k of ['setAlwaysOnTop', 'setIgnoreMouseEvents', 'loadURL', 'on', 'setBounds']) this[k] = () => undefined;
+  }
+  isDestroyed() {
+    return false;
+  }
+  isVisible() {
+    return this.visible;
+  }
+  showInactive() {
+    this.visible = true;
+  }
+  hide() {
+    this.visible = false;
+  }
+}
+const electron = {
+  app: { on() {} },
+  ipcMain: { on() {}, handle() {} },
+  powerMonitor: { getSystemIdleTime: () => 0 },
+  clipboard,
+  ClipboardItem,
+  BrowserWindow,
+};
+const stubs = {
+  'app/win32.cjs': {
+    COPY_WAIT_MS: 1000,
+    clipboardSequence: () => (pc.counts ? pc.seq : null),
+    foregroundInfo: () => ({ available: true, poeFocused: pc.front === 'game', className: '' }),
+    foregroundHandle: () => null,
+    gameWindowExists: () => true,
+    isKeyDown: () => pc.ctrl,
+    sendChatPaste: async () => !!pc.chat.push(pc.clip),
+  },
+  'windowing/price-window.cjs': {
+    priceRequestAge: () => (pc.price ? Date.now() - pc.price.since : -1),
+    hasPendingPrice: () => !!pc.price,
+    takePendingPrice: () => {
+      const p = pc.price;
+      pc.price = null;
+      return p;
+    },
+    showPrice: (text) => pc.prices.push(text),
+  },
+  'windowing/compare-window.cjs': { compareRequestAge: () => -1 },
+  'windowing/item-window.cjs': { showItem: (text) => pc.popups.push(text) },
+  'windowing/overlays.cjs': { whenOverlayReady: async () => true },
+  'windowing/game-place.cjs': { gameBounds: () => ({ x: 0, y: 0, width: 1920, height: 1080 }) },
+};
+const real = [
+  'app/shared.cjs',
+  'app/item-text.cjs',
+  'shortcuts/clipboard-watch.cjs',
+  'shortcuts/clip-content.cjs',
+  'windowing/whiteboard-window.cjs',
+  'windowing/overlay-show.cjs',
+];
+const load = (file) => requireMain(file, { electron, real, stubs });
+
+// Time only moves here, in small steps so the app's own timers run in their order.
+mock.timers.enable({ apis: ['setTimeout', 'setInterval', 'Date'], now: Date.UTC(2026, 11, 24) });
+const pass = async (ms) => {
+  for (let t = 0; t < ms; t += 25) {
+    mock.timers.tick(25);
+    await new Promise((r) => setImmediate(r));
+  }
+};
+
+const { pollEnv } = load('shortcuts/game-focus.cjs');
+const { startClipboardWatch } = load('shortcuts/clipboard-watch.cjs');
+const { sendChatCommand } = load('shortcuts/chat.cjs');
+const { toggleWhiteboard } = load('windowing/whiteboard-window.cjs');
+// Counts how often the app's timers wake it up.
+const every = setInterval;
+globalThis.setInterval = (fn, ms) => every(() => (pc.wakeUps++, fn()), ms);
+// As main.cjs starts them, with the game still closed.
+startClipboardWatch();
+setInterval(pollEnv, 1000);
+// Leaving the game only counts after a moment, so two checks go by.
+const goTo = async (where) => {
+  pc.front = where;
+  await pass(2000);
+};
+// Down and up again between two clipboard checks: only the fast reading of the key sees it.
+const tapCtrlC = async (text) => {
+  pc.ctrl = true;
+  await pass(50);
+  pc.ctrl = false;
+  copy(text);
+  await pass(200);
+};
+
+// ---------- Quick Ctrl+C ----------
+{
+  await goTo('browser');
+  await tapCtrlC(item('Do Navegador'));
+  same(pc.popups, [], 'fora do jogo: um item copiado em outro programa não abre o card');
+  await goTo('game');
+  copy(item('De Outro Programa'));
+  await pass(200);
+  same(pc.popups, [], 'dentro do jogo: um item copiado sem o jogador apertar Ctrl não abre o card');
+  await tapCtrlC(item('Gale Loop'));
+  same(pc.popups, [item('Gale Loop')], 'dentro do jogo: um toque rápido de Ctrl+C abre o card do item');
+  await goTo('browser');
+  await tapCtrlC(item('Do Navegador'));
+  same(pc.popups.length, 1, 'de volta ao navegador: Ctrl+C não abre mais nada');
+  // Following the Ctrl key takes 40 checks a second: too many for an app waiting in the tray.
+  pc.wakeUps = 0;
+  await pass(1000);
+  ok(pc.wakeUps < 20, 'de volta ao navegador: o app deixa de acompanhar a tecla Ctrl e quase não trabalha');
+}
+
+// ---------- Chat macro during a price check ----------
+// With and without the clipboard counter of Windows.
+for (const counts of [true, false]) {
+  const how = counts ? '' : ' (sem o contador do Windows)';
+  Object.assign(pc, { counts, chat: [], prices: [] });
+  await goTo('game');
+  // The last item copied is what the macro puts back.
+  copy(item('Anel Antigo'));
+  await pass(200);
+  await sendChatCommand('/hideout');
+  pc.price = { since: Date.now(), until: Date.now() + 5000, locked: true };
+  await pass(3000);
+  same([pc.chat, pc.clip, pc.prices], [['/hideout'], item('Anel Antigo'), []], `macro: devolve o que estava copiado sem abrir o preço do item antigo${how}`);
+  copy(item('Anel Novo'));
+  await pass(200);
+  same(pc.prices, [item('Anel Novo')], `macro: o preço pedido abre com o item que o jogo copiou${how}`);
+  await sendChatCommand('/kills');
+  copy('texto do jogador');
+  await pass(3000);
+  same(pc.clip, 'texto do jogador', `macro: o que o jogador copia logo depois não é trocado pelo antigo${how}`);
+}
+
+// ---------- Drawing board and the Guide over the game ----------
+{
+  shared.config = {};
+  toggleWhiteboard();
+  await pass(25);
+  same(shared.whiteboardWin.isVisible(), true, 'lousa: abre por cima do jogo');
+  shared.overGame = true;
+  pc.front = 'guide';
+  pollEnv();
+  same(shared.whiteboardWin.isVisible(), false, 'lousa: some assim que o Guia abre por cima do jogo');
+  shared.overGame = false;
+  await goTo('game');
+  same(shared.whiteboardWin.isVisible(), true, 'lousa: volta com o jogo');
+}
+
+done();

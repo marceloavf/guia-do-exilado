@@ -52,6 +52,8 @@ const dict = lg.buildDictionary(recipes);
 ok(dict.has('Minion') && !dict.has('Minions'), '"Minions" vai para "Minion"');
 same(lg.keywordOf('Minions', dict), 'Minion', 'chave de uma palavra dobrada');
 same(dict.get('Damage'), 2, 'contagem no dicionário');
+const hyphen = lg.buildDictionary([{ ...recipes[0], stats: ['10% increased Damage with One-Handed Weapons', 'One Curse more'] }]);
+same([lg.keywordOf('One-Handed', hyphen), lg.keywordOf('One', hyphen)], ['One-Handed', 'One'], 'palavra com hífen continua sendo uma escolha própria');
 const f = (must = [], any = [], exclude = []) => ({ must, any, exclude });
 ok(lg.matchesKeywords(recipes[2].stats, f(['Minion'])), 'obrigatória encontrada (Minion em Minions)');
 ok(!lg.matchesKeywords(recipes[0].stats, f(['Cold'])), 'obrigatória ausente');

@@ -335,6 +335,7 @@ same(shown(titles(['1-20 points', 'Level 30-50', 'Endgame'])), [0, 1, 2], 'na te
 same(shown(titles(['98 points', 'Act 1', 'Act 2'])), [1, 2, 0], 'na tela: a build pronta com o número de pontos vai para o fim');
 same(shown(titles(['4-link start', 'Level 30-50', 'Endgame'])), [0, 1, 2], 'na tela: etapa de começo com poucos links continua no começo');
 for (const t of ['5 Link Endgame', '6 link mirror tier', '6 links', '4 link late game']) same(shown(titles([t, 'Act 1', 'Act 2'])), [1, 2, 0], `na tela: "${t}" é a build pronta, vai para o fim`);
+same(shown(titles(['1 a 20 pontos', 'Level 30-50', 'Endgame'])), [0, 1, 2], 'na tela: "1 a 20 pontos" também é começo de campanha');
 // The stage is chosen in the creator's order and shown in the order it is played.
 for (const l of [oil, giga, tactician, mob, vault, ...['Endgame', 'Endgame (50+ div)', 'Endgame T15+'].map((t) => titles([t, 'Act 1', 'Act 2', 'Act 3', 'Act 4', 'Interludes', 'Early maps (Level 65+)', 'Level 80+']))]) {
   const played = stage.progressionOrder(l);

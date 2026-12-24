@@ -32,7 +32,7 @@ function get(urlPath, { host = `127.0.0.1:${PORT}`, waitMs = 0 } = {}) {
       let body = '';
       res.setEncoding('utf8');
       res.on('data', (c) => (body += c));
-      res.on('end', () => resolve({ status: res.statusCode, body }));
+      res.on('end', () => resolve({ status: res.statusCode, headers: res.headers, body }));
       if (waitMs) setTimeout(() => (req.destroy(), resolve({ status: res.statusCode, body })), waitMs);
     });
     req.on('error', (err) => (err.code === 'ECONNRESET' ? null : reject(err)));
@@ -47,7 +47,7 @@ const events = (body) =>
 
 const appDir = fs.mkdtempSync(path.join(os.tmpdir(), 'gde-obs-'));
 fs.writeFileSync(path.join(appDir, 'index.html'), '<html><head><base href="/"></head><body></body></html>');
-fs.writeFileSync(path.join(appDir, 'font.woff2'), 'x');
+for (const name of ['font.woff2', 'foto.jpg', 'leia.txt']) fs.writeFileSync(path.join(appDir, name), 'x');
 
 const server = new ObsServer(() => config, () => {});
 server.rendererDir = appDir;
@@ -132,10 +132,15 @@ await test('arquivos do app saem como estão, só de dentro da pasta do app', as
   const page = await get('/app/index.html');
   assert.equal(page.status, 200);
   assert.doesNotMatch(page.body, /<script/, 'o app ainda recebe o shim');
-  assert.equal((await get('/app/font.woff2')).status, 200);
-  const head = await new Promise((resolve) => http.get({ host: '127.0.0.1', port: PORT, path: '/app/font.woff2', headers: { host: `127.0.0.1:${PORT}` } }, (res) => (res.resume(), resolve(res.headers))));
-  assert.match(String(head['cache-control']), /max-age=\d+/, 'ícones e fontes sem cache no OBS');
+  const font = await get('/app/font.woff2');
+  assert.equal(font.status, 200);
+  assert.match(String(font.headers['cache-control']), /max-age=\d+/, 'ícones e fontes sem cache no OBS');
   assert.equal((await get('/app/%2e%2e%2fsegredo.txt')).status, 404);
+});
+
+await test('fotos, fontes e textos do app saem com o tipo certo', async () => {
+  const types = { 'index.html': 'text/html; charset=utf-8', 'font.woff2': 'font/woff2', 'foto.jpg': 'image/jpeg', 'leia.txt': 'text/plain; charset=utf-8' };
+  for (const [name, type] of Object.entries(types)) assert.equal((await get('/app/' + name)).headers['content-type'], type, name);
 });
 
 server.stop();

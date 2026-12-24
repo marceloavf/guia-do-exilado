@@ -348,6 +348,27 @@ assert.deepEqual(sc.normalizeSession({ id: '1', start: 1, end: 2, time: {}, maps
   enter('hideoutfelled', '9');
   assert.deepEqual(app.maps.runs().map((r) => [r.mapId, r.secs, r.deaths]), [['steppe', 180, 1], ['expeditionlogbook', 30, 0]]);
 
+  // Boss arenas with an id of their own are runs too. The Abyss boss is part of the map that opened it, and the campaign is not a run.
+  await boot();
+  env();
+  for (const [areaId, seed, stay] of [
+    ['RitualLeagueBoss', '1', 40],
+    ['hideoutfelled', '9', 5],
+    ['BreachDomain_01', '2', 50],
+    ['hideoutfelled', '9', 5],
+    ['mapsteppe', '3', 60],
+    ['Abyss_Boss', '4', 30],
+    ['mapsteppe', '3', 10],
+    ['g1_2', '5', 20],
+    ['hideoutfelled', '9', 0],
+  ]) {
+    enter(areaId, seed);
+    secs(stay);
+  }
+  const arenas = [['ritualleagueboss', 40], ['breachdomain_01', 50], ['steppe', 100]];
+  assert.deepEqual(runs(), arenas, 'chefes do Ritual e da Fenda entram no histórico; o do Abismo soma no mapa; a campanha fica fora');
+  assert.deepEqual(open(), arenas, 'a sessão conta os mesmos mapas');
+
   // App opened with the player already inside a map.
   await boot();
   area('mapsteppe', '1', true);

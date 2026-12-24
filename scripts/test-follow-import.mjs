@@ -1126,8 +1126,31 @@ try {
     fs.utimesSync(xmlPath, again, again);
     activeBuild();
     same(sent, ['follow:changed'], 'Alt+T logo depois de salvar no PoB2: a janela principal também recebe as etapas novas');
+
+    // The stages skipped and the start levels typed stay with their stage when another one comes before them.
+    const { buildFromPobXml } = require('../main/src/follow/pob-follow.cjs');
+    const specs = (titles) => titles.map((t, i) => `<Spec title="${t}" nodes="${i + 1}"/>`).join('');
+    const pobWith = (titles) => `<PathOfBuilding2><Build className="Ranger"/><Tree>${specs(titles)}</Tree></PathOfBuilding2>`;
+    const marked = (build) => store.withStageLevel(store.withStageSkip(build, '2', true), '3', 65);
+    const marks = (build) => build.stages.map((s) => [s.title, s.userLevel, s.skipped]);
+    const oldStages = ['Campanha', 'Ramo de gelo', 'Mapas'];
+    const newStages = ['Comece aqui', ...oldStages];
+    const kept = [['Comece aqui', null, false], ['Campanha', null, false], ['Ramo de gelo', null, true], ['Mapas', 65, false]];
+    const saveInPob = (titles, seconds) => {
+      fs.writeFileSync(xmlPath, pobWith(titles));
+      fs.utimesSync(xmlPath, new Date(Date.now() + seconds * 1000), new Date(Date.now() + seconds * 1000));
+    };
+    saveInPob(oldStages, 20);
+    store.saveBuild(marked(activeBuild()));
+    saveInPob(newStages, 40);
+    same(marks(activeBuild()), kept, 'etapa nova no começo pelo PoB2: a pulada e o nível digitado seguem as etapas deles');
     stop();
     store.removeBuild(first.id);
+    const fromLink = (titles) => buildFromPobXml(pobWith(titles), { id: store.newId(), sourceKind: 'pobbin', sourceUrl: 'https://pobb.in/etapasNovas1' });
+    const linked = marked(fromLink(oldStages));
+    store.saveBuild(linked);
+    same(marks(sameAsSaved(fromLink(newStages))), kept, 'etapa nova no começo no mesmo link: a pulada e o nível digitado seguem as etapas deles');
+    store.removeBuild(linked.id);
     [shared.config, shared.configStore] = before;
   }
   same(store.loadBuild('nao-existe'), null, 'arquivo que não existe');

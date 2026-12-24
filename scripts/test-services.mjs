@@ -1,7 +1,10 @@
 // Usage: npm run test:services
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
+import fs from 'node:fs';
 import { createRequire, registerHooks } from 'node:module';
+import os from 'node:os';
+import path from 'node:path';
 import { installTsHarness, provide, requireMain } from './fixtures/test-harness.mjs';
 
 // The app imports TypeScript files without extension.
@@ -393,6 +396,105 @@ await test('sair: só um segundo clique logo em seguida sai sem o servidor', asy
   }
   assert.deepEqual(asked, [false, true, false, false]);
 });
+
+// Another copy of a module, with its own fakes (requireMain gives back the one already loaded).
+function loadFresh(file, opts) {
+  for (const f of [file, ...opts.real]) delete require.cache[require.resolve('../main/src/' + f)];
+  return requireMain(file, opts);
+}
+
+await test('entrar: nada da página do Discord fica no computador', async () => {
+  // Electron writes a "persist:" session to the disk and forgets the others when the app closes.
+  const page = { onDisk: null, left: [] };
+  const ses = {
+    setPermissionRequestHandler() {},
+    clearStorageData: async () => (page.left = []),
+    cookies: { set: async (c) => void page.left.push(c.name) },
+  };
+  class BrowserWindow {
+    constructor() {
+      this.on = (ev, fn) => (this[ev] = fn);
+      this.webContents = { setWindowOpenHandler() {}, on: (ev, fn) => (this[ev] = fn) };
+    }
+    removeMenu() {}
+    isDestroyed() {
+      return false;
+    }
+    close() {
+      this.closed();
+    }
+    async loadURL() {
+      page.left.push('sessão do Discord');
+      this['did-navigate']({}, `${BASE}/oauth/done?state=abcdefgh12345678`);
+    }
+  }
+  const user = { id: '42', name: 'eu' };
+  let token = '';
+  const { login } = loadFresh('services/services-login.cjs', {
+    electron: { app: {}, BrowserWindow, session: { fromPartition: (name) => ((page.onDisk = name.startsWith('persist:')), ses) } },
+    real: ['services/services-model.cjs'],
+    stubs: {
+      'app/shared.cjs': { mainWin: null },
+      'services/services-client.cjs': { BASE_URL: BASE, setToken: async (t) => (token = t), call: async () => ({ token: 'A'.repeat(43), user }) },
+    },
+  });
+  assert.deepEqual([(await login()).user, token], [user, 'A'.repeat(43)]);
+  assert.deepEqual(page, { onDisk: false, left: [] });
+});
+
+// The Services handlers as the app opens them, with a folder of its own and a server that never answers.
+function openServices(userData, account) {
+  const handlers = {};
+  const electron = {
+    app: { getPath: () => userData },
+    BrowserWindow: class {},
+    session: { fromPartition: () => ({ setPermissionRequestHandler() {}, clearStorageData: async () => {} }) },
+    ipcMain: { handle: (channel, fn) => (handlers[channel] = fn) },
+  };
+  const offline = async () => {
+    throw new m.ServiceError('offline');
+  };
+  loadFresh('services/services-ipc.cjs', {
+    electron,
+    real: ['services/services-login.cjs', 'services/services-model.cjs', 'services/vouch-reminders.cjs', 'host-files/store.cjs', 'app/lang.cjs'],
+    stubs: {
+      'app/shared.cjs': { mainWin: null },
+      'services/services-client.cjs': {
+        BASE_URL: BASE,
+        clockSkew: () => 0,
+        getToken: async () => account.token,
+        clearToken: async () => (account.token = ''),
+        call: offline,
+      },
+    },
+  }).registerServicesIpc();
+  return handlers;
+}
+
+const userData = fs.mkdtempSync(path.join(os.tmpdir(), 'gde-services-'));
+
+await test('abrir o app apaga o que a tela de login antiga guardava, e só isso', async () => {
+  const cookies = ['guia-servicos-login', 'guia-trade'].map((name) => path.join(userData, 'Partitions', name, 'Network', 'Cookies'));
+  for (const file of cookies) {
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, 'x');
+  }
+  openServices(userData, { token: '' });
+  // The app does not wait for the deletion.
+  for (let i = 0; i < 200 && fs.existsSync(cookies[0]); i++) await new Promise((r) => setTimeout(r, 5));
+  assert.deepEqual(cookies.map((file) => fs.existsSync(file)), [false, true]);
+});
+
+await test('botão Sair sem servidor: o primeiro clique avisa, o segundo sai neste computador', async () => {
+  const account = { token: 'T' };
+  const handlers = openServices(userData, account);
+  const first = await handlers['services:logout']({});
+  assert.deepEqual([first.ok, first.error, account.token], [false, m.errorText('logout'), 'T']);
+  const second = await handlers['services:logout']({}, true);
+  assert.deepEqual([second.ok, second.data?.loggedIn, account.token], [true, false, '']);
+});
+
+fs.rmSync(userData, { recursive: true, force: true, maxRetries: 5 });
 
 console.log(errors ? `\n${errors} de ${checked} teste(s) falharam.` : `serviços: ${checked} testes OK`);
 process.exit(errors ? 1 : 0);

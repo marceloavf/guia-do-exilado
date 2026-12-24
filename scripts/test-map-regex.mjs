@@ -170,6 +170,18 @@ for (const lang of ['en', 'pt']) {
     check(!hit, `${lang}: "${tok}" (mod ${id}) acha o nome "${hit}"`);
   }
 
+  // The price of a waystone for sale never decides, not even for the mods of older leagues ("vaal" and "transmute" are currencies too).
+  // The mod is tried without the price: a search that hit the price would hide the waystone for the wrong reason.
+  const notes = ['~b/o', '~price'].flatMap((kind) => NOTE_CURRENCIES.map((c) => `${lang === 'pt' ? 'Nota' : 'Note'}: ${kind} 1 ${c}`));
+  for (const d of defs) {
+    if (!tokens.get(d.id)) continue;
+    const avoid = search({ avoid: [d.id], useFind: false });
+    const hidden = notes.find((note) => !gameShows(avoid, [note]));
+    check(!hidden, `${lang}: evitar ${d.id} (${avoid}) apaga uma pedra só pelo preço "${hidden}"`);
+    const kept = pat(d).find((v) => gameShows(avoid, v.map((p) => fill(p, 0))));
+    check(!kept, `${lang}: evitar ${d.id} (${avoid}) deixa acesa a pedra que tem "${kept}"`);
+  }
+
   // 4. Property minimums, rounded or not, alone and together ("any" merges the ones with the same number).
   for (const [key, label] of Object.entries(props))
     for (const min of [1, 9, 10, 16, 23, 25, 80, 100, 140])

@@ -1,4 +1,5 @@
-// Needs the trade lists the app saved (open one price check before running). Usage: npm run test:stat-match
+// Item modifiers against the stats of the trade site. Usage: npm run test:stat-match
+// The last part needs the trade lists the app saved (open one price check before running) and is skipped without them.
 import fs from 'node:fs';
 import path from 'node:path';
 import { registerHooks } from 'node:module';
@@ -71,6 +72,112 @@ same(keys('+34 to Strength')[0], '# to strength', 'forma normal primeiro');
   same([find(`${surge}2 Cold Surges or 3 Fire Surges`), find(`${surge}1 Cold Surge or 1 Fire Surge`)], [['explicit.stat_331648983', [2, 3]], ['explicit.stat_331648983', [1, 1]]], 'Double Vision: as duas linhas, no plural e no singular');
 }
 
+// --- A few stats of the site (real ids and texts) through the app's own lookups: the whole way from the item line to the search ---
+const { makePriceData } = await import('./item-fixtures.mjs');
+const { buildPlan } = await import('../renderer/src/web/price-check/filters/create-plan.ts');
+const { buildSearchQuery } = await import('../renderer/src/web/price-check/trade/pathofexile-trade.ts');
+const { buildDicts, buildStatMap, translateItemText } = await import('../renderer/src/parser/item-lang.ts');
+
+const siteWith = (stats) => {
+  const groups = new Map();
+  for (const [id, text] of stats) {
+    const type = id.split('.')[0];
+    groups.set(type, [...(groups.get(type) ?? []), { id, text }]);
+  }
+  return makePriceData({ stats: [...groups].map(([id, entries]) => ({ id, entries })), items: [], static: [] });
+};
+// What the price check asks the site for when the player ticks that line: [id, value]. A rune's line has no header, only a mark at the end.
+const asks = (site, line, itemClass = 'Belts', type = 'explicit') => {
+  const head = [`Item Class: ${itemClass}`, 'Rarity: Rare', 'Test Knot', 'Test Base', '--------', 'Item Level: 80', '--------'];
+  const mod = type === 'rune' ? [`${line} (rune)`] : [`{ ${type === 'implicit' ? 'Implicit' : 'Suffix'} Modifier }`, line];
+  const plan = buildPlan(parseItem([...head, ...mod].join('\n')), site, 0);
+  plan.stats = plan.stats.map((s) => ({ ...s, enabled: s.text === line }));
+  const [filter] = buildSearchQuery(plan, 'online', undefined, true).query.stats[0].filters;
+  return filter ? [filter.id, filter.value] : `sem filtro para "${line}"`;
+};
+
+// Stats the site writes as "reduced" or "less": the number says how much is taken away, so the search asks for that much or more, and "increased" turns negative.
+{
+  const taken = [
+    ['explicit.stat_2712223935', '#% reduced Armour Break taken'],
+    ['explicit.stat_1570770415', '#% reduced Charm Charges used'],
+    ['explicit.stat_1478653032', '#% reduced Effect of Chill on you'],
+    ['explicit.stat_3407849389', '#% reduced effect of Curses on you'],
+    ['explicit.stat_3801067695', '#% reduced effect of Shock on you'],
+    ['explicit.stat_644456512', '#% reduced Flask Charges used'],
+    ['explicit.stat_1269971728', '#% reduced Magnitude of Ignite on you'],
+    ['explicit.stat_3839676903', "#% reduced Slowing Potency of Debuffs on You if you've used a Charm Recently"],
+    ['explicit.stat_2549889921', 'Players gain #% reduced Flask Charges'],
+    ['explicit.stat_1176947534', 'Undead Minions have #% reduced Reservation'],
+    ['explicit.stat_1803659985', '#% less Armour, Evasion and Energy Shield'],
+    ['explicit.stat_1274947822', '#% less Damage'],
+    ['explicit.stat_67637087', '#% less Damage taken if you have not been Hit Recently'],
+    ['explicit.stat_130984807', '#% less Damage taken of each Elemental Damage Type per matching Adaptation'],
+    ['explicit.stat_3796523155', '#% less effect of Curses on Monsters'],
+    ['explicit.stat_1633735772', '#% less maximum Life'],
+    ['explicit.stat_3045154261', '#% less maximum Mana'],
+    ['explicit.stat_2423248184', '#% less minimum Physical Attack Damage'],
+    ['explicit.stat_2146799605', '#% less Movement Speed'],
+    ['explicit.stat_785351631', '#% less Poison Duration'],
+    ['explicit.stat_537850431', '#% less Spirit'],
+    ['explicit.stat_4181072906', 'Players have #% less Recovery Rate of Life and Energy Shield'],
+    ['rune.stat_1020945697', '#% less maximum Life'],
+    ['rune.stat_762761075', '#% less Mana Regeneration Rate'],
+  ];
+  const site = await siteWith(taken);
+  for (const [id, text] of taken) {
+    const line = text.replace('#', '20');
+    const turned = line.replace('reduced', 'increased').replace('less', 'more');
+    const ask = (t) => asks(site, t, 'Belts', id.split('.')[0]);
+    same(ask(line), [id, { min: 20 }], `"${line}" busca itens com 20 ou mais, não com 20 ou menos`);
+    same(ask(turned), [id, { min: -20 }], `"${turned}" é o contrário de "${text}" no site`);
+  }
+
+  // The ones that hurt the player and that the site writes as "increased" still ask for a maximum.
+  const added = await siteWith([
+    ['explicit.stat_3639275092', '#% increased Attribute Requirements'],
+    ['explicit.stat_2920970371', '#% increased Duration of Curses on you'],
+  ]);
+  same(asks(added, '20% increased Attribute Requirements'), ['explicit.stat_3639275092', { max: 20 }], 'requisitos maiores: busca 20 ou menos');
+  same(asks(added, '20% reduced Duration of Curses on you'), ['explicit.stat_2920970371', { max: -20 }], 'maldições mais curtas: busca -20 ou menos');
+}
+
+// With 1 the game drops the plural, and here the site has another sentence altogether: both forms are the same stat.
+{
+  const forms = [
+    ['explicit.stat_3929993388', 'Allocates # Sinister Jewel sockets', 'Allocates 1 Sinister Jewel socket', 'Jewels'],
+    ['explicit.stat_3550168289', 'Map is inhabited by # additional Rogue Exile', 'Area is inhabited by 1 additional Rogue Exile', 'Tablets'],
+    ['explicit.stat_3550168289', 'Map is inhabited by # additional Rogue Exile', 'Your Maps are inhabited by 1 additional Rogue Exile', 'Tablets'],
+    ['explicit.stat_2224050171', 'Breaches in Map contain # additional Clasped Hand', 'Breaches in Area contain 1 additional Clasped Hand', 'Tablets'],
+    ['explicit.stat_2224050171', 'Breaches in Map contain # additional Clasped Hand', 'Breaches in your Maps contain 1 additional Clasped Hand', 'Tablets'],
+    ['implicit.stat_4160330571', 'Area contains # additional Chest Marker', 'Expedition encounters in your Maps contain 1 additional Chest Marker', 'Tablets'],
+    ['explicit.stat_3753446846', 'Expeditions in Map have # Remnant', 'Expeditions in your Maps have 1 Remnant', 'Tablets'],
+    ['explicit.stat_2550456553', 'Rare Monsters have # additional Modifier', 'Rare Monsters in your Maps have 1 additional Modifier', 'Tablets'],
+    ['explicit.stat_3371085671', 'Unique Monsters have # additional Rare Modifier', 'Unique Monsters in your Maps have 1 additional Rare Modifier', 'Tablets'],
+  ];
+  const jewels = ['1 Ruby and 1 Emerald', '1 Ruby and 1 Sapphire', '1 Ruby, 1 Emerald, and 1 Sapphire'];
+  const site = await siteWith([...forms, ['explicit.stat_853326030', 'You can only Socket # Ruby Jewel in this item']]);
+  for (const [id, , one, itemClass] of forms) {
+    const two = one.replace('1', '2') + 's';
+    const ask = (t) => asks(site, t, itemClass, id.split('.')[0]);
+    same([ask(one), ask(two)], [[id, { min: 1 }], [id, { min: 2 }]], `"${one}" e "${two}" entram na busca`);
+  }
+  for (const list of jewels) {
+    const line = `You can only Socket ${list} Jewel in this item`;
+    same(asks(site, line, 'Body Armours'), ['explicit.stat_853326030', { min: 1 }], `"${line}" entra na busca`);
+  }
+}
+
+// The same through the Portuguese client, with the wordings that ship with the app.
+{
+  const site = await siteWith([['explicit.stat_53386210', '#% increased Spirit Reservation Efficiency of Skills']]);
+  const dicts = buildDicts({}, buildStatMap([], []));
+  const head = ['Classe do Item: Amuletos', 'Raridade: Raro', 'Teste', 'Amuleto', '--------', '{ Modificador de Sufixo "X" (Nível: 1) }'];
+  const english = (line) => translateItemText([...head, line].join('\n'), dicts).split('\n').pop();
+  for (const line of ['Eficiência de reserva de espírito das habilidades reduzida em 8%', '-8% de eficiência na reserva de espírito das habilidades'])
+    same(asks(site, english(line), 'Amulets'), ['explicit.stat_53386210', { min: -8 }], `"${line}" é lido e conta como menos eficiência`);
+}
+
 // --- With the site lists: every line of the real items is found ---
 const dataFile = path.join(process.env.APPDATA ?? '', 'guia-do-exilado', 'price-data', 'trade-data-en.json');
 if (!fs.existsSync(dataFile)) {
@@ -124,7 +231,6 @@ if (!fs.existsSync(dataFile)) {
   same(match('When you kill a Rare monster, you gain its Modifiers for 60 seconds', ['explicit'])?.id, 'explicit.stat_2913235441', 'Headhunter');
 
   // Like EE2: one text on several ids of the site, picked by the item (or all searched together).
-  const { makePriceData } = await import('./item-fixtures.mjs');
   const data = await makePriceData(JSON.parse(fs.readFileSync(dataFile, 'utf8')));
   const pick = (text, itemClass, rarity = 'Rare', name = '') => {
     const m = data.matchStat(text, ['explicit'], { itemClass, rarity, name });
@@ -138,8 +244,6 @@ if (!fs.existsSync(dataFile)) {
   const slow = data.matchStat('10% reduced Movement Speed', ['explicit'], { itemClass: 'Boots', rarity: 'Rare', name: '' });
   same([slow?.key, slow?.values], ['#% increased movement speed', [-10]], '"reduced Movement Speed": texto do site e valor negativo (pseudo de velocidade)');
   const es = data.matchStat('+50 to maximum Energy Shield', ['explicit'], { itemClass: 'Helmets', rarity: 'Rare', name: '' });
-  const { buildSearchQuery } = await import('../renderer/src/web/price-check/trade/pathofexile-trade.ts');
-  const { buildPlan } = await import('../renderer/src/web/price-check/filters/create-plan.ts');
   const focus = buildPlan(parseItem(fs.readFileSync(path.join(root, 'scripts', 'fixtures', 'items', 'oracular-focus-more-spell-damage.txt'), 'utf8')), data, 10);
   focus.stats = focus.stats.map((s) => ({ ...s, enabled: /more Spell Damage/.test(s.text) }));
   const ids = buildSearchQuery(focus, 'online', undefined, true).query.stats.flatMap((g) => g.filters.map((f) => f.id));

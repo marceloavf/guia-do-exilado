@@ -1,0 +1,136 @@
+// Usage: npm run test:app-start
+// The whole start of the app (main.cjs) with the real main window, HUD and alarm on a fake desktop: a new resolution or
+// monitor, a crashed page, the overlay size setting and what is saved when the app closes.
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { createRequire } from 'node:module';
+import { fakeDesktop, isInside, rect } from './fixtures/fake-desktop.mjs';
+import { collector, requireMain } from './fixtures/test-harness.mjs';
+
+const { ok, same, done } = collector('início do app');
+const require = createRequire(import.meta.url);
+for (const name of ['ELECTRON_DEV_URL', 'GDE_SNAPSHOT_DIR', 'GDE_USER_DATA']) delete process.env[name];
+
+const BIG = rect(0, 0, 2560, 1440);
+const SMALL = rect(0, 0, 1920, 1080);
+const SIDE = rect(2560, 0, 1920, 1080);
+const userData = fs.mkdtempSync(path.join(os.tmpdir(), 'gde-inicio-'));
+// Retried: Windows can hold a file for a moment after it was closed.
+process.on('exit', () => fs.rmSync(userData, { recursive: true, force: true, maxRetries: 5 }));
+const desk = fakeDesktop({ monitors: [BIG], userData });
+const windowing = (name) => `windowing/${name}.cjs`;
+const app = ['shared', 'constants', 'ipc', 'security'].map((name) => `app/${name}.cjs`);
+const windows = ['main-window', 'hud-window', 'widgets', 'tree-window'].map(windowing);
+const helpers = ['refit', 'crash-reload', 'overlays', 'overlay-show', 'zoom', 'widget-place', 'game-place', 'ultrawide'].map(windowing);
+// The HUD was left on a second monitor that is no longer there.
+const config = { hud: { enabled: true, pos: { x: 3000, y: 700 }, posV: 3 }, tree: { enabled: true } };
+requireMain('main.cjs', {
+  electron: desk.electron,
+  real: [...app, 'host-files/store.cjs', ...windows, ...helpers],
+  stubs: {
+    'app/win32.cjs': desk.win32,
+    'host-files/config-items.cjs': { openConfig: () => config },
+  },
+});
+// main.cjs logs every loose error instead of ending; here one must fail the test.
+for (const ev of ['uncaughtException', 'unhandledRejection']) process.removeAllListeners(ev);
+const shared = require('../main/src/app/shared.cjs');
+await desk.wait(300);
+const page = (win) => win?.webContents;
+
+ok(page(shared.mainWin).state === 'ready' && shared.mainWin.isVisible(), 'início: a janela principal abre');
+ok(page(shared.hudWin)?.state === 'ready' && isInside(shared.hudWin.getBounds(), BIG), 'início: o HUD deixado num monitor que não existe mais abre dentro da tela');
+
+// ---------- New resolution or monitor: the HUD and the alarm come back inside, and return with the old screen ----------
+{
+  const hud = () => shared.hudWin.getBounds();
+  const alarm = () => shared.widgetWins.alarm.getBounds();
+  const drag = ['hud:drag-start', 'hud:drag-end'];
+  desk.say(shared.mainWin, 'widgets:state', { alarmOverlay: true, alarms: [{ id: 'a', state: 'running' }], notes: [] });
+  await desk.wait(300);
+  const alarmHome = alarm();
+  ok(shared.widgetWins.alarm.isVisible() && isInside(alarmHome, BIG) && alarmHome.x > SMALL.width, 'alarme: abre no canto direito da tela grande');
+
+  desk.say(shared.hudWin, 'hud:rects', [{ x: 10, y: 300, w: 30, h: 20 }]);
+  const start = hud();
+  await desk.drag(shared.hudWin, { x: -100, y: 500 }, drag);
+  const home = hud();
+  same([home.x - start.x, home.y - start.y], [-100, 500], 'HUD: fica onde o jogador soltou');
+  desk.changeResolution([SMALL]);
+  await desk.wait(1000);
+  ok(isInside(hud(), SMALL), 'resolução menor: o HUD volta para dentro da tela');
+  ok(isInside(alarm(), SMALL), 'resolução menor: o alarme volta para dentro da tela');
+  ok(hud().height < home.height && page(shared.hudWin).getZoomFactor() < 1, 'resolução menor: o HUD diminui junto com a tela');
+  desk.changeResolution([BIG]);
+  await desk.wait(1000);
+  same(hud(), home, 'resolução de volta: o HUD volta para onde o jogador deixou');
+  same(alarm(), alarmHome, 'resolução de volta: o alarme volta para onde estava');
+
+  desk.plugMonitor([BIG, SIDE]);
+  await desk.wait(1000);
+  same(hud(), home, 'monitor ligado: o HUD não sai do lugar');
+  await desk.drag(shared.hudWin, { x: 1200, y: -500 }, drag);
+  const away = hud();
+  ok(isInside(away, SIDE), 'segundo monitor: o HUD pode ficar nele');
+  desk.unplugMonitor([BIG]);
+  await desk.wait(1000);
+  ok(isInside(hud(), BIG), 'segundo monitor desligado: o HUD volta para o monitor que ficou');
+  desk.plugMonitor([BIG, SIDE]);
+  await desk.wait(1000);
+  same(hud(), away, 'segundo monitor ligado de novo: o HUD volta para ele');
+
+  // The window fits the longest step: with a short one its empty top may be off the screen, and a long one moves it down.
+  await desk.drag(shared.hudWin, { x: 0, y: -200 - away.y }, drag);
+  desk.say(shared.hudWin, 'hud:rects', [{ x: 10, y: 40, w: 30, h: 20 }]);
+  desk.changeResolution([SMALL]);
+  await desk.wait(1000);
+  ok(hud().y + 40 * page(shared.hudWin).getZoomFactor() >= 0, 'resolução menor com o HUD no alto e uma etapa longa: os botões continuam na tela');
+}
+
+// ---------- Overlay size in the settings ----------
+{
+  const alarm = shared.widgetWins.alarm;
+  const size = () => [alarm.getBounds().width, page(alarm).getZoomFactor()];
+  const [width, zoom] = size();
+  await desk.ask(shared.mainWin, 'config:set', { ...shared.config, hud: { ...shared.config.hud, sizes: { alarm: 1.5 } } });
+  const [newWidth, newZoom] = size();
+  ok(Math.abs(newWidth - width * 1.5) <= 2, 'tamanho do alarme nas configurações: a janela aberta cresce na hora');
+  ok(Math.abs(newZoom - zoom * 1.5) < 0.01, 'tamanho do alarme nas configurações: o texto cresce junto');
+}
+
+// ---------- Crashed page ----------
+for (const [name, win] of [['janela principal', shared.mainWin], ['HUD', shared.hudWin]]) {
+  const url = page(win).getURL();
+  const zoom = page(win).getZoomFactor();
+  page(win).crash();
+  await desk.wait(300);
+  same([page(win).state, page(win).getURL(), page(win).getZoomFactor()], ['ready', url, zoom], `${name} travada: volta sozinha, na mesma tela`);
+}
+
+// ---------- Saves while playing and when the app closes ----------
+{
+  const onDisk = (name) => {
+    const file = path.join(userData, name + '.json');
+    return fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : null;
+  };
+  const save = (data) => desk.ask(shared.mainWin, 'state:set', data);
+  const first = save({ step: 1 });
+  same(onDisk('state'), null, 'progresso durante o jogo: a gravação não segura o app');
+  same([await desk.until(first), onDisk('state')], [true, { step: 1 }], 'progresso durante o jogo: fica gravado');
+  same([await save(null), onDisk('state')], [false, { step: 1 }], 'progresso vazio: recusado, fica o que estava');
+
+  desk.say(shared.treeWin, 'tree:view', { opacity: 0.5, scale: 1.5 });
+  await desk.wait(100);
+  const pending = save({ step: 2 });
+  desk.electron.app.emit('before-quit');
+  // From here on nothing is awaited: Electron does not wait for promises when it closes.
+  same(onDisk('state'), { step: 2 }, 'fechar o app: o progresso que ainda ia para o disco é gravado antes');
+  same([onDisk('config')?.tree?.opacity, onDisk('config')?.tree?.scale], [0.5, 1.5], 'fechar o app logo depois de mexer na árvore: o ajuste fica gravado');
+  void save({ step: 3 });
+  same(onDisk('state'), { step: 3 }, 'fechar o app: a última gravação da tela, já com o app fechando, entra na hora');
+  await desk.until(pending);
+  same(onDisk('state'), { step: 3 }, 'fechar o app: uma gravação antiga no meio do caminho não volta por cima');
+}
+
+done();

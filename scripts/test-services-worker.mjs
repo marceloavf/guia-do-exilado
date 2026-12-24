@@ -1637,6 +1637,41 @@ await test('cartão que chega ao Discord depois de o anúncio ser apagado també
   assert.equal(discordCalls(/\/channels\/\d+\/messages\/\d+$/, 'DELETE').length, before + 1);
 });
 
+await test('lista: tirar o personagem e /desligar somem com o anúncio para todos na hora', async () => {
+  clearTable('DELETE FROM limits');
+  const u = { id: '100000000000000091', username: 'kika', global_name: 'Kika' };
+  const t = await login(u);
+  const addAd = async (character) => {
+    const link = (await call('POST', '/v1/links', { token: t, body: { character, account: 'Kika#0001', league: 'Standard' } })).data.link;
+    assert.equal((await call('POST', '/v1/services', { token: t, body: ad(link.id) })).status, 200);
+    return link.id;
+  };
+  // What any other player sees; asked before too, so the 60 s memory holds the ad.
+  const listed = async () => {
+    const { services } = (await call('GET', '/v1/services?league=Standard&kind=service')).data;
+    return services.filter((s) => s.owner.id === u.id).map((s) => s.character);
+  };
+  const id = await addAd('Kika_Um');
+  assert.deepEqual(await listed(), ['Kika_Um']);
+  await call('DELETE', `/v1/links/${id}`, { token: t });
+  assert.deepEqual(await listed(), [], 'personagem removido');
+  await addAd('Kika_Dois');
+  assert.deepEqual(await listed(), ['Kika_Dois']);
+  await interact(slash(u, 'desligar'));
+  assert.deepEqual(await listed(), [], '/desligar');
+});
+
+await test('oauth: quem está bloqueado entra de novo e não ganha cargo nenhum', async () => {
+  const u = { id: '100000000000000092', username: 'lobo', global_name: 'Lobo' };
+  await login(u);
+  DB.raw.prepare("UPDATE users SET status = 'banned' WHERE discord_id = ?").run(u.id);
+  const given = () => discordCalls(/members\/100000000000000092\/roles\//, 'PUT').length;
+  const before = given();
+  const { verifier, challenge } = await pkce();
+  await startAndCallback(u, challenge, verifier);
+  assert.deepEqual([before, given()], [1, 1], 'só o cargo de antes do bloqueio');
+});
+
 await test('cargo de conferido sai com o último personagem conferido; cargo do nível volta em quem saiu e voltou', async () => {
   clearTable('DELETE FROM limits');
   const u = { id: '100000000000000072', username: 'hugo', global_name: 'Hugo' };

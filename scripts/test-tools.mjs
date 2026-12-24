@@ -1,4 +1,4 @@
-// Usage: npm run test:tools (Macros, Alarms and Notes screens, with the real components)
+// Usage: npm run test:tools (Macros, Alarms and Notes screens and the alarm card over the game, with the real components)
 import { collector, installTsHarness, provide } from './fixtures/test-harness.mjs';
 
 const t = collector('ferramentas');
@@ -16,7 +16,15 @@ globalThis.confirm = (text) => {
 class ConfigService {}
 class I18n {}
 const ui = { '../ui/icon.component': { IconComponent: class {} }, '../ui/click-outside.directive': { ClickOutsideDirective: class {} }, '../ui/hotkey-field.component': { HotkeyFieldComponent: class {} } };
-installTsHarness({ virtual: { '../background/config.service': { ConfigService }, '../i18n/i18n': { I18n, TPipe: class {} }, ...ui } });
+// The card over the game: what the main window sends to it and the buttons it sends back.
+const overlay = { shown: null, ask: () => undefined, press: () => undefined };
+const bridge = {
+  widgets: { sendState: (s) => (overlay.shown = s), onRequestState: (cb) => (overlay.ask = cb), onCommand: (cb) => (overlay.press = cb) },
+};
+installTsHarness({
+  virtual: { '../background/config.service': { ConfigService }, '../i18n/i18n': { I18n, TPipe: class {} }, '../background/bridge': { bridge }, ...ui },
+  only: { '../background/bridge': ['tools/widget-sync.service.ts'] },
+});
 const { DestroyRef } = await import('@angular/core').catch(() => ({}));
 const items = [
   { id: 'a', label: 'Hideout', command: '/hideout' },
@@ -33,6 +41,7 @@ const { MacrosComponent } = await import(web + 'macros/macros.component.ts');
 const { staysOnMacros, tabOf } = await import(web + 'tools/tool-tabs.ts');
 const { NotesComponent } = await import(web + 'notes/notes.component.ts');
 const { AlarmsComponent } = await import(web + 'alarms/alarms.component.ts');
+const { WidgetSyncService } = await import(web + 'tools/widget-sync.service.ts');
 const { amountText } = await import(web + 'live-search/live-view.ts');
 
 // --- Macros: an edit is never lost without asking
@@ -119,14 +128,42 @@ const { amountText } = await import(web + 'live-search/live-view.ts');
   const [last] = tools.alarms().slice(-1);
   const now = () => tools.alarms().find((x) => x.id === last.id);
   tools.snoozeAlarm(last.id);
-  t.same([now().left, now().total, Math.round(tools.pctOf(now()))], [300_000, 240_000, 0], '"Mais 5 min" conta 5 minutos e guarda a duração do alarme');
+  t.same([now().left, now().total, Math.round(a.pct(now()))], [300_000, 240_000, 0], '"Mais 5 min" conta 5 minutos e guarda a duração do alarme');
   tools.restartAlarm(last.id);
-  t.same([now().left, Math.round(tools.pctOf(now()))], [240_000, 0], 'recomeçar volta para a duração original');
+  t.same([now().left, Math.round(a.pct(now()))], [240_000, 0], 'recomeçar volta para a duração original');
   tools.addAlarmAt(0, 'pela hora');
   const [clock] = tools.alarms().slice(-1);
   tools.snoozeAlarm(clock.id);
   tools.restartAlarm(clock.id);
   t.same(tools.alarms().slice(-1)[0].left, 300_000, 'alarme pela hora recomeça com os 5 minutos');
+}
+
+// --- Alarms: how much of the time has passed, on the screen and on the card over the game
+{
+  const tools = new ToolsService();
+  provide(ToolsService, tools);
+  tools.alarms.set([]);
+  const screen = new AlarmsComponent();
+  new WidgetSyncService();
+  tools.addAlarm(240_000, 'chá');
+  const alarm = () => tools.alarms()[0];
+  const passed = () => {
+    overlay.ask();
+    return [Math.round(screen.pct(alarm())), overlay.shown.alarms[0].pct];
+  };
+  const leaves = (ms) => tools.now.set(alarm().endsAt - ms);
+  leaves(60_000);
+  t.same(passed(), [75, 75], 'alarme de 4 min com 1 min pela frente: três quartos do círculo');
+  tools.alarms.update((l) => l.map((x) => ({ ...x, state: 'ringing', endsAt: null, left: 0 })));
+  t.same(passed(), [100, 100], 'tocando: círculo completo');
+  // Regression: the 5 minutes were measured against the 4 of the alarm, so the circle started below zero.
+  overlay.press({ type: 'alarm-snooze', id: alarm().id });
+  t.same(passed(), [0, 0], '"Mais 5 min" num alarme de 4 min começa o círculo do zero');
+  leaves(150_000);
+  t.same(passed(), [50, 50], 'metade dos 5 minutos a mais: metade do círculo');
+  overlay.press({ type: 'alarm-restart', id: alarm().id });
+  leaves(120_000);
+  t.same(passed(), [50, 50], 'recomeçar volta a contar pelos 4 minutos do alarme');
 }
 
 // --- Live search prices
