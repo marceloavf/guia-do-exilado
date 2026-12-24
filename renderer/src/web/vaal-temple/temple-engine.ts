@@ -74,7 +74,7 @@ export function raiseRoom(b: Board, i: number, cap: number): Board {
 
 export function setTier(b: Board, i: number, t: number, cap: number): Board {
   const c = b[i];
-  if (!c || t < minTier(c.id) || t > Math.min(cap, maxTier(c.id))) return b;
+  if (!c || t === c.t || t < minTier(c.id) || t > Math.min(cap, maxTier(c.id))) return b;
   const { upgraded, ...plain } = c;
   return adjustTiers(b, withCell(b, i, { ...plain, t }), cap);
 }
