@@ -17,6 +17,12 @@ const newStore = (name = 'config') => {
   const dir = fs.mkdtempSync(path.join(tmpRoot, 's-'));
   return { store: new JsonStore(dir, name, (p) => problems.push(p)), problems, dir };
 };
+const onDisk = (file) => JSON.parse(fs.readFileSync(file, 'utf8'));
+// Fails the first `times` calls, like a file an antivirus is holding.
+const heldFor = (times, fn) => (...args) => {
+  if (times-- > 0) throw Object.assign(new Error('locked'), { code: 'EPERM' });
+  return fn(...args);
+};
 
 {
   const nested = path.join(tmpRoot, 'a', 'b', 'c');
@@ -137,20 +143,19 @@ for (const text of ['42', '"texto"', 'true', '[]', 'null']) {
   ok(store.write({ x: 1 }) === false, 'store: não grava por cima de uma pasta');
 }
 
-{
-  // An antivirus holding the file for a moment: the save waits instead of warning that the progress may be lost.
+// An antivirus holding the file for a moment: the app waits instead of warning or going back to the older copy.
+const { wait } = Atomics;
+Atomics.wait = () => 'timed-out';
+for (const step of ['readFileSync', 'writeFileSync', 'renameSync']) {
   const { store, problems } = newStore();
   store.write({ v: 1 });
-  const rename = fs.renameSync;
-  let left = 2;
-  fs.renameSync = (...args) => {
-    if (left-- > 0) throw Object.assign(new Error('locked'), { code: 'EPERM' });
-    return rename(...args);
-  };
+  const real = fs[step];
+  fs[step] = heldFor(2, real);
   ok(store.write({ v: 2 }) === true, 'store: arquivo preso por um instante grava mesmo assim');
-  fs.renameSync = rename;
-  same([store.read(), problems], [{ v: 2 }, []], 'store: sem aviso de erro');
+  same([store.read(), problems], [{ v: 2 }, []], 'store: arquivo preso por um instante é lido, sem aviso de erro');
+  fs[step] = real;
 }
+Atomics.wait = wait;
 
 // ---------- JsonStore.save: the campaign progress, written without holding the main thread ----------
 {
@@ -173,6 +178,47 @@ for (const text of ['42', '"texto"', 'true', '[]', 'null']) {
   same(problems, [], 'save: sem problema');
 }
 {
+  // The app opens again and saves what it has just read: the older copy must not become a second copy of the same progress.
+  const { store: before, dir } = newStore('state');
+  before.write({ v: 1 });
+  before.write({ v: 2 });
+  const store = new JsonStore(dir, 'state');
+  await store.save(store.read());
+  same(onDisk(store.backup), { v: 1 }, 'progresso: abrir o app e salvar sem mudar nada mantém a cópia mais antiga');
+  await store.save({ v: 3 });
+  same([onDisk(store.file), onDisk(store.backup)], [{ v: 3 }, { v: 2 }], 'progresso: um dado novo depois de abrir o app troca a cópia');
+}
+{
+  // The same antivirus during a save in the background; one that never lets go ends in a warning, with the last progress whole.
+  const { store, problems } = newStore('state');
+  await store.save({ v: 1 });
+  for (const step of ['writeFile', 'rename']) {
+    const real = fs.promises[step];
+    fs.promises[step] = heldFor(2, real);
+    same([await store.save({ v: step }), onDisk(store.file), problems], [true, { v: step }, []], 'progresso: arquivo preso por um instante grava mesmo assim, sem aviso');
+    fs.promises[step] = real;
+  }
+  const { rename } = fs.promises;
+  fs.promises.rename = heldFor(Infinity, rename);
+  same([await store.save({ v: 2 }), onDisk(store.file)], [false, { v: 'rename' }], 'progresso: arquivo que nunca é solto deixa o progresso anterior inteiro');
+  fs.promises.rename = rename;
+  same(problems.map((p) => p.error), ['EPERM'], 'progresso: arquivo que nunca é solto avisa');
+}
+{
+  // write() finds its text already on the disk, put there by a save about to end: going back to the data before must be saved too.
+  const { store } = newStore('state');
+  await store.save({ v: 1 });
+  const { rename } = fs.promises;
+  fs.promises.rename = async (...args) => {
+    await rename(...args);
+    store.write({ v: 2 });
+  };
+  await store.save({ v: 2 });
+  fs.promises.rename = rename;
+  await store.save({ v: 1 });
+  same(onDisk(store.file), { v: 1 }, 'progresso: voltar a um dado antigo depois de duas gravações iguais grava de novo');
+}
+{
   // Closing the app in the middle of a save: the newest data reaches the disk and the older one never comes back.
   const { store } = newStore('state');
   await store.save({ v: 1 });
@@ -186,13 +232,20 @@ for (const text of ['42', '"texto"', 'true', '[]', 'null']) {
   store.write({ v: 4 });
   store.flush();
   same(store.read(), { v: 4 }, 'flush: sem nada pendente não muda nada');
+  // The page sends its last progress while the app closes, with a save running and another one waiting.
+  const running = store.save({ v: 'antigo' });
+  void store.save({ v: 'na fila' });
+  store.write({ v: 5 });
+  same(store.read(), { v: 5 }, 'progresso: durante outra gravação, quem lê recebe o dado mais novo');
+  await running;
+  same(onDisk(store.file), { v: 5 }, 'progresso: durante outra gravação, a antiga e a que esperava não ficam por cima');
   // The rename of the older save was already with the system, and only happens after the newer write.
   const rename = fs.promises.rename;
   let queued;
   const waiting = new Promise((r) => (queued = r));
   let go;
   fs.promises.rename = (...args) => new Promise((r) => ((go = () => r(rename(...args))), queued()));
-  const late = store.save({ v: 5 });
+  const late = store.save({ v: 'antigo' });
   await waiting;
   store.write({ v: 6 });
   // Straight over the file, a power cut in the middle would leave half of it.
@@ -203,6 +256,7 @@ for (const text of ['42', '"texto"', 'true', '[]', 'null']) {
   await late;
   fs.writeFileSync = writeSync;
   same(direct.includes(true), false, 'save: o dado mais novo volta por um arquivo temporário');
+  same(onDisk(store.file), { v: 6 }, 'progresso: uma gravação antiga que termina depois não fica por cima');
   // Closing the app right when the rename is done: what it wrote is the newest and stays.
   fs.promises.rename = async (...args) => {
     await rename(...args);
@@ -210,9 +264,7 @@ for (const text of ['42', '"texto"', 'true', '[]', 'null']) {
   };
   await store.save({ v: 7 });
   same(JSON.parse(fs.readFileSync(store.file, 'utf8')), { v: 7 }, 'flush: logo depois da gravação não traz a versão anterior de volta');
-  store.write({ v: 6 });
   fs.promises.rename = rename;
-  same(JSON.parse(fs.readFileSync(store.file, 'utf8')), { v: 6 }, 'write: uma gravação antiga que termina depois não fica por cima');
 }
 {
   const { store, problems } = newStore('state');

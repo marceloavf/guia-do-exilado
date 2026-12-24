@@ -128,7 +128,10 @@ class JsonStore {
     try {
       const text = JSON.stringify(data, null, 2);
       this.wanted = text;
-      if (this.isSaved(text)) return true;
+      if (this.isSaved(text)) {
+        this.saved = text;
+        return true;
+      }
       retryLocked(() => fs.writeFileSync(tmp, text, 'utf8'), WRITE_WAIT_MS);
       // The previous version becomes the backup; it is only replaced by a file that was written completely.
       try {
