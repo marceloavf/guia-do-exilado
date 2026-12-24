@@ -457,7 +457,10 @@ function twinBase(name: string, raw: string): string {
   if (!pair) return name;
   // "Requer: Nível 75, 94 For", or "Requisitos:" with "For: 94" on its own line.
   const line = /^Requer: .*$/m.exec(raw)?.[0] ?? '';
-  const asks = ['For', 'Des', 'Int'].map((a) => Number(new RegExp(`(\\d+)[^,]*? ${a}\\b`).exec(line)?.[1] ?? new RegExp(`^${a}: (\\d+)`, 'm').exec(raw)?.[1] ?? 0));
+  // Undoes the modifier that lowers what the item asks: with it, a good base asks as little as its weaker twin.
+  const change = [...raw.matchAll(/^Requisitos de atributo (reduzidos|aumentados) em (\d+)/gim)].reduce((sum, [, how, n]) => sum + (how === 'reduzidos' ? -n : +n), 0);
+  const scale = 1 + Math.max(-90, change) / 100;
+  const asks = ['For', 'Des', 'Int'].map((a) => Number(new RegExp(`(\\d+)[^,]*? ${a}\\b`).exec(line)?.[1] ?? new RegExp(`^${a}: (\\d+)`, 'm').exec(raw)?.[1] ?? 0) / scale);
   const off = (req: number[]) => req.reduce((n, v, i) => n + Math.abs(v - asks[i]), 0);
   return prefix + (off(pair[1]) < off(pair[3]) ? pair[0] : pair[2]);
 }

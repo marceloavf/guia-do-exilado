@@ -517,6 +517,12 @@ if (!translate) {
       assert.equal(base('Raridade: Normal', `${pt} Superior`), `Superior ${b.name}`);
       assert.equal(base('Raridade: Raro', 'Punho da Ruína', pt), b.name);
       assert.equal(base('Raridade: Mágico', `${pt} da Raposa`), b.name);
+      // With the modifier that lowers it, a good base asks as little as its twin.
+      for (const less of b.ptReq ? [15, 20, 25, 30, 35, 50] : []) {
+        const asks = b.ptReq.replace(/(\d+) (?=For|Des|Int)/g, (_, n) => `${Math.floor(n * (1 - less / 100))} `);
+        const text = [classPt, 'Raridade: Raro', 'Punho da Ruína', pt, '--------', asks, '--------', 'Nível do Item: 80', '--------', `Requisitos de atributo reduzidos em ${less}%`].join('\n');
+        assert.equal(lang.translateItemText(text, dicts).split('\n')[3], b.name, `${less}% menos`);
+      }
     }
     // A pair of the shipped names with no way to tell them apart would pick one of the two in silence.
     const asked = new Set(twins.map((b) => b.name));
