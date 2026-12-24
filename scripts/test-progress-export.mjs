@@ -50,6 +50,8 @@ assert.deepEqual(json.acts[0], { act: 1, done: 10, total: 10, seconds: 600, reco
 assert.equal(json.acts[1].recordSeconds, null, 'sem recorde vira null');
 assert.equal(json.bonuses.length, 2);
 
+process.env.TZ = 'America/Sao_Paulo';
+assert.equal(campaignJsonName('Zed', '2026-12-25T01:30:00.000Z'), 'campanha-Zed-2026-12-24.json', 'de noite no Brasil, o dia é o do jogador');
 assert.equal(campaignJsonName('Zed', base.exportedAt), 'campanha-Zed-2026-12-10.json');
 assert.equal(campaignJsonName('Ação_01', base.exportedAt), 'campanha-Ação_01-2026-12-10.json');
 assert.equal(campaignJsonName('../x:y', base.exportedAt), 'campanha-xy-2026-12-10.json', 'sem caracteres de caminho');

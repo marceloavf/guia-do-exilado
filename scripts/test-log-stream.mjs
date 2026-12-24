@@ -524,5 +524,33 @@ await test('history ends mid-line: the rest of that line, written later, is stil
   });
 });
 
+await test('old log cut down with the app open: what is left is history, new lines are live', async () => {
+  const many = (n, from = 0) => Array.from({ length: n }, (_, i) => `${NOISE(from + i)}\n${AREA('mapsteppe', 79, i)}\n${DEATH('Zed')}`).join('\n') + '\n';
+  const all = many(9000) + LVL('Zed', 80) + '\n' + AREA('hideoutfelled', 1) + '\n';
+  const rest = all.slice(all.indexOf('\n', all.length - 1024 * 1024) + 1);
+  assert.ok(all.length > 1.5 * 1024 * 1024, `${all.length}`);
+  for (const emptied of [false, true]) {
+    await withFile(all, async (file) => {
+      const { w, events } = await watch(file);
+      events.length = 0;
+      if (emptied) {
+        fs.writeFileSync(file, '');
+        await w.poll();
+        events.length = 0;
+      }
+      fs.writeFileSync(file, rest);
+      await w.poll();
+      const got = events.filter((e) => e.type !== 'status');
+      assert.deepEqual(kinds(got).sort(), ['area:hideoutfelled', 'level:Zed:80'], `emptied: ${emptied}`);
+      assert.ok(got.every((e) => e.initial === true));
+      events.length = 0;
+      fs.appendFileSync(file, AREA('mapaugury', 79, 5) + '\n');
+      await w.poll();
+      assert.deepEqual(events.map((e) => [e.areaId, e.initial]), [['mapaugury', false]]);
+      w.stop();
+    });
+  }
+});
+
 console.log(errors ? `\n${errors} de ${checked} testes falharam.` : `leitura do Client.txt: ${checked} testes OK`);
 process.exit(errors ? 1 : 0);

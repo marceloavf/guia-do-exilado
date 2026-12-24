@@ -851,5 +851,26 @@ test('nome escrito em Configurações nunca é visitante', () => {
   assert.equal(s.who(), 'Bia');
 });
 
+test('em grupo, antes do seu primeiro nível: só conta a morte de personagem seu', () => {
+  anaInMaps();
+  const saved = structuredClone(lastSaved());
+  const { Ana } = saved.characters;
+  // A friend who levelled in an earlier session is kept as a guest.
+  Object.assign(saved.characters, { Bia: { ...Ana, seen: Ana.seen - 1 }, Amigo: { ...Ana, guest: true, seen: Ana.seen + 1 } });
+  const again = open({ saved, seed: 'Ana', history: [null, null, 'hideoutfelled'] });
+  let deaths = 0;
+  again.app.log.death$.subscribe(() => deaths++);
+  const dies = (name) => {
+    const before = deaths;
+    again.app.log.handle({ type: 'death', character: name, initial: false });
+    return deaths - before;
+  };
+  again.app.area('mapsteppe', false, 79);
+  assert.equal(again.app.log.seeded, true, 'personagem ainda é o salvo');
+  assert.deepEqual([dies('Desconhecido'), dies('Amigo'), dies('Ana'), dies('Bia')], [0, 0, 1, 1]);
+  again.app.area('g1_2', false, 2);
+  assert.equal(dies('Desconhecido'), 1, 'na campanha pode ser um personagem novo');
+});
+
 console.log(errors ? `${errors} de ${checked} falharam` : `campanha por personagem: ${checked} testes OK`);
 process.exit(errors ? 1 : 0);

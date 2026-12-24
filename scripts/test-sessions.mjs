@@ -407,6 +407,73 @@ assert.deepEqual(sc.normalizeSession({ id: '1', start: 1, end: 2, time: {}, maps
   secs(60);
   assert.deepEqual(runs(), [], 'na tela de login');
 
+  // App closed, updated or killed inside a map: the time so far was saved apart and goes back into the run.
+  const TRIP = 'gde.maptracker.trip.v1';
+  const near = (list, want, name) => {
+    assert.equal(list.length, 1, name);
+    assert.ok(Math.abs(list[0][1] - want) <= 16, `${name}: ${list[0][1]} s, esperado perto de ${want} s`);
+  };
+  await boot();
+  enter('mapsteppe', '1');
+  env();
+  secs(480);
+  now += MIN;
+  await boot(true);
+  area('mapsteppe', '1', true);
+  env();
+  secs(61);
+  enter('hideoutfelled', '9');
+  near(runs(), 540, 'reabriu dentro do mapa');
+  await boot(true);
+  await boot(true);
+  near(runs(), 540, 'reabrir de novo não soma outra vez');
+
+  await boot();
+  enter('mapsteppe', '1');
+  env();
+  secs(200);
+  onLog({ type: 'death', character: 'Kaelith', initial: false });
+  secs(280);
+  await boot(true);
+  area('hideoutfelled', '9', true);
+  env();
+  secs(5);
+  near(runs(), 480, 'já tinha saído do mapa quando reabriu');
+  assert.equal(app.maps.runs()[0].deaths, 1, 'com a morte');
+
+  // Away until the session ended: that time is not map time, nor after a restart.
+  await boot();
+  enter('mapsteppe', '1');
+  env();
+  secs(300);
+  for (let i = 0; i < 1800; i += 5) {
+    env({ idleSec: i + 5 });
+    secs(5);
+  }
+  const before = runs();
+  await boot(true);
+  assert.deepEqual(runs(), before, 'parado até a sessão terminar');
+
+  // A damaged value, a run that is gone or a stay over the limit leave the saved runs as they were.
+  await boot();
+  enter('mapsteppe', '1');
+  env();
+  secs(100);
+  enter('hideoutfelled', '9');
+  const saved = runs();
+  const at = app.maps.runs()[0].at;
+  for (const bad of ['{bad', '7', '[]', '{}', `{"mapId":"steppe","at":${at},"secs":-5}`, `{"mapId":"steppe","at":${at},"secs":"x"}`, `{"mapId":"augury","at":${at},"secs":90}`, `{"mapId":"steppe","at":${at + 1},"secs":90}`]) {
+    store.set(TRIP, bad);
+    await boot(true);
+    assert.deepEqual(runs(), saved, `valor salvo: ${bad}`);
+  }
+  enter('mapsteppe', '2');
+  secs(30);
+  assert.ok(JSON.parse(store.get(TRIP)), 'a visita em andamento está salva');
+  now += 61 * MIN;
+  enter('hideoutfelled', '9');
+  assert.equal(store.get(TRIP), 'null', 'visita longa demais é descartada');
+
   Date.now = realNow;
   globalThis.setInterval = realInterval;
 }

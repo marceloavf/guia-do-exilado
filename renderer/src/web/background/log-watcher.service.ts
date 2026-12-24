@@ -1,5 +1,6 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { Subject } from 'rxjs';
+import { MAP_LEVEL } from '../leveling/campaign-fit';
 import { bridge } from './bridge';
 import { acceptLevel, outOfPlace } from './character-pick';
 import { ConfigService } from './config.service';
@@ -61,6 +62,8 @@ export class LogWatcherService {
   private picked = false;
   private inARow = { name: '', times: 0 };
   rankOf: (name: string) => number = () => 0;
+  // Has a campaign of its own here (a party member carried once does not).
+  isMine: (name: string) => boolean = () => false;
   private cfg = inject(ConfigService);
 
   start(): void {
@@ -102,7 +105,7 @@ export class LogWatcherService {
         break;
       case 'death':
         // Ignores deaths of other characters (party) once we know which one is ours.
-        if (!ev.initial && (this.seeded || !this.character() || ev.character === this.character())) this.death$.next();
+        if (!ev.initial && this.isOwnDeath(ev.character)) this.death$.next();
         break;
       case 'login':
         this.newSession(false);
@@ -128,6 +131,12 @@ export class LogWatcherService {
     this.level.set(c.level);
     if (now) this.shownAt = Date.now();
     if (c.level != null) this.saveLevel({ character: c.character, className: c.className, level: c.level });
+  }
+
+  // Before the first level-up the character shown is a guess: in a map, a name the app does not know is from the party.
+  private isOwnDeath(name: string): boolean {
+    if (!this.character() || name === this.character()) return true;
+    return this.seeded && (this.isMine(name) || (this.areaLevel() ?? 0) < MAP_LEVEL);
   }
 
   private newSession(picked: boolean): void {

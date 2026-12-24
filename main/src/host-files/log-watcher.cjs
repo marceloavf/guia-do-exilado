@@ -5,6 +5,8 @@ const { StringDecoder } = require('node:string_decoder');
 const { parseWhisperLine } = require('../trade/whisper-parse.cjs');
 
 const BACKSCAN_BYTES = 3 * 1024 * 1024;
+// More than the game writes between two polls: an old log cut down or put back, so it is history.
+const MAX_LIVE_BYTES = 512 * 1024;
 const POLL_MS = 500;
 // A one-off EBUSY (antivirus scan, log rotation) is not reported; only a read that keeps failing.
 const FAILS_TO_REPORT = 6;
@@ -189,6 +191,7 @@ class LogWatcher {
       this.decoder = null;
     }
     if (size === this.offset) return;
+    if (size - this.offset > MAX_LIVE_BYTES) return this.recover(size, run);
     const buf = await this.readRange(this.offset, size - this.offset);
     if (run !== this.run) return;
     this.offset += buf.length;
