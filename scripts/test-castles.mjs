@@ -516,5 +516,27 @@ await test('mapa pintado: cada castelo tem lugar e território da própria facç
   assert.deepEqual(paint.paintGeo([]).dots, [[], [], []]);
 });
 
+await test('mapa pintado: voltar à tela não pinta de novo, e uma leitura nova só pinta a facção que mudou', async () => {
+  const painted = [];
+  globalThis.Image = class {
+    decode = async () => undefined;
+  };
+  globalThis.document = {
+    createElement: () => ({ getContext: () => ({ drawImage: (img) => painted.push(decodeURIComponent(img.src)) }), toDataURL: (type) => `data:${type},${painted.length}` }),
+  };
+  const always = () => true;
+  const before = [C(0, 'Ezomyte', { x: 0, y: 0 }), C(1, 'Karui', { x: 60, y: 0 }), C(2, 'Maraketh', { x: 0, y: 60 }), C(3, 'Maraketh', { x: 60, y: 60 })];
+  const first = await paint.paintMap(paint.paintGeo(before), always);
+  assert.deepEqual([painted.length, first.layers.length], [4, 3]);
+  assert.match(first.paper, /^data:image\/jpeg/);
+  assert.ok(first.layers.every((l) => l.startsWith('data:image/png')), 'as facções deixam ver o papel por baixo');
+  assert.deepEqual(await paint.paintMap(paint.paintGeo(before), always), first);
+  assert.equal(painted.length, 4, 'a mesma leitura');
+  await paint.paintMap(paint.paintGeo(before.map((c) => (c.index === 3 ? { ...c, faction: 'Karui' } : c))), always);
+  assert.equal(painted.length, 6, 'uma facção perdeu um castelo para outra');
+  assert.equal(await paint.paintMap(paint.paintGeo([C(0, 'Ezomyte', { x: 9, y: 9 })]), () => false), null, 'o jogador saiu da tela');
+  assert.equal(painted.length, 6);
+});
+
 console.log(errors ? `\n${errors} de ${checked} teste(s) falharam.` : `castelos: ${checked} testes OK`);
 process.exit(errors ? 1 : 0);
