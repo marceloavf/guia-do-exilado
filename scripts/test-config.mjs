@@ -157,8 +157,9 @@ for (const step of ['readFileSync', 'writeFileSync', 'renameSync']) {
 }
 Atomics.wait = wait;
 
-// A power cut soon after a save: the content must be on the disk before the file takes its name.
+// A power cut soon after a save (settings, progress, loot filter, followed build): the content must be on the disk before the file takes its name.
 {
+  const { FOLLOW_FORMAT } = require('../main/src/follow/follow-model.cjs');
   const { store, dir } = newStore();
   const probe = await fs.promises.open(path.join(dir, 'probe'), 'w');
   const Handle = Object.getPrototypeOf(probe);
@@ -174,8 +175,12 @@ Atomics.wait = wait;
   fs.promises.rename = (...a) => (steps.push('name'), saved[3](...a));
   store.write({ macro: 'refúgio' });
   await store.save({ macro: 'esconderijo' });
+  require('../main/src/lootfilter/filter-store.cjs').writeAtomic(path.join(dir, 'a.filter'), 'Show');
+  const follow = require('../main/src/follow/follow-store.cjs');
+  follow.initFollowStore(path.join(dir, 'follow'));
+  ok(follow.saveBuild({ format: FOLLOW_FORMAT, id: 'b1', stages: [{ id: 's1' }] }), 'queda de energia: a build seguida foi salva');
   [fs.fsyncSync, fs.renameSync, Handle.sync, fs.promises.rename] = saved;
-  same(steps, ['disk', 'name', 'disk', 'name'], 'queda de energia: o conteúdo vai para o disco antes de o arquivo trocar de nome');
+  same(steps, Array(4).fill(['disk', 'name']).flat(), 'queda de energia: o conteúdo vai para o disco antes de o arquivo trocar de nome');
   same(store.read(), { macro: 'esconderijo' }, 'queda de energia: os acentos continuam certos');
 }
 
