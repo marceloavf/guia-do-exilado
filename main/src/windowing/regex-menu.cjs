@@ -57,7 +57,11 @@ function createRegexWindow() {
   shared.regexWin.setAlwaysOnTop(true, 'screen-saver');
   shared.regexWin.loadURL(overlays.overlayUrl('regex-quick', 'regex'));
   shared.regexWin.webContents.on('did-finish-load', () => applyZoom(shared.regexWin));
-  shared.regexWin.on('closed', () => (shared.regexWin = null));
+  shared.regexWin.on('closed', () => {
+    shared.regexWin = null;
+    // A crashed page: the number keys go back to the game.
+    closeRegexMenu();
+  });
 }
 
 function placeRegexWindow() {

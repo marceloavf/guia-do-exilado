@@ -20,17 +20,25 @@ const userData = fs.mkdtempSync(path.join(os.tmpdir(), 'gde-inicio-'));
 process.on('exit', () => fs.rmSync(userData, { recursive: true, force: true, maxRetries: 5 }));
 const desk = fakeDesktop({ monitors: [BIG], userData });
 const windowing = (name) => `windowing/${name}.cjs`;
-const app = ['shared', 'constants', 'ipc', 'security'].map((name) => `app/${name}.cjs`);
-const windows = ['main-window', 'hud-window', 'widgets', 'tree-window'].map(windowing);
+const app = ['shared', 'constants', 'ipc', 'security', 'permissions', 'debug-log'].map((name) => `app/${name}.cjs`);
+const windows = ['main-window', 'hud-window', 'widgets', 'tree-window', 'macro-menu'].map(windowing);
 const helpers = ['refit', 'crash-reload', 'overlays', 'overlay-show', 'zoom', 'widget-place', 'game-place', 'ultrawide'].map(windowing);
 // The HUD was left on a second monitor that is no longer there.
 const config = { hud: { enabled: true, pos: { x: 3000, y: 700 }, posV: 3 }, tree: { enabled: true } };
+// The keys the app holds, and what a page asks Windows for.
+const keys = new Map();
+const globalShortcut = { register: (key, run) => !!keys.set(key, run), unregister: (key) => void keys.delete(key), unregisterAll: () => keys.clear() };
+const asked = {};
+const defaultSession = { setPermissionRequestHandler: (fn) => (asked.request = fn), setPermissionCheckHandler: (fn) => (asked.check = fn) };
+const logged = () => fs.readFileSync(path.join(userData, 'debug.log'), 'utf8').trimEnd().split('\n').map((line) => line.replace(/^\S+ /, ''));
+let sitePage = null;
 requireMain('main.cjs', {
-  electron: desk.electron,
+  electron: { ...desk.electron, globalShortcut, session: { defaultSession } },
   real: [...app, 'host-files/store.cjs', ...windows, ...helpers],
   stubs: {
     'app/win32.cjs': desk.win32,
     'host-files/config-items.cjs': { openConfig: () => config },
+    'trade/trade-check-window.cjs': { isCheckContents: (wc) => wc === sitePage },
   },
 });
 // main.cjs logs every loose error instead of ending; here one must fail the test.
@@ -41,6 +49,23 @@ const page = (win) => win?.webContents;
 
 ok(page(shared.mainWin).state === 'ready' && shared.mainWin.isVisible(), 'início: a janela principal abre');
 ok(page(shared.hudWin)?.state === 'ready' && isInside(shared.hudWin.getBounds(), BIG), 'início: o HUD deixado num monitor que não existe mais abre dentro da tela');
+
+// ---------- What the app's pages may ask for ----------
+{
+  const granted = (win, permission) => {
+    let answer = null;
+    asked.request(page(win), permission, (yes) => (answer = yes));
+    return [answer, asked.check(page(win), permission)];
+  };
+  const all = (win) => ['clipboard-sanitized-write', 'clipboard-read', 'media', 'geolocation', 'notifications'].map((p) => granted(win, p));
+  const [yes, no] = [[true, true], [false, false]];
+  same(all(shared.mainWin), [yes, yes, no, no, no], 'permissões da janela principal: copiar e colar, sem câmera, microfone nem localização');
+  same(all(shared.hudWin), [yes, no, no, no, no], 'permissões do HUD: só copiar');
+  sitePage = page(shared.hudWin);
+  same(all(shared.hudWin), [no, no, no, no, no], 'permissões do site do trade: nenhuma');
+  sitePage = null;
+  same(asked.check(null, 'clipboard-read'), false, 'permissões: um pedido sem página é recusado');
+}
 
 // ---------- New resolution or monitor: the HUD and the alarm come back inside, and return with the old screen ----------
 {
@@ -100,12 +125,48 @@ ok(page(shared.hudWin)?.state === 'ready' && isInside(shared.hudWin.getBounds(),
 }
 
 // ---------- Crashed page ----------
-for (const [name, win] of [['janela principal', shared.mainWin], ['HUD', shared.hudWin]]) {
+for (const [name, win] of [['janela principal', shared.mainWin], ['HUD', shared.hudWin], ['cápsula do alarme', shared.widgetWins.alarm]]) {
   const url = page(win).getURL();
   const zoom = page(win).getZoomFactor();
   page(win).crash();
   await desk.wait(300);
   same([page(win).state, page(win).getURL(), page(win).getZoomFactor()], ['ready', url, zoom], `${name} travada: volta sozinha, na mesma tela`);
+}
+
+// Made again at the next use: with its ready mark kept, it opened empty until the app closed.
+{
+  const { toggleTree } = require('../main/src/windowing/tree-window.cjs');
+  const { openMacroMenu, isMacroOpen } = require('../main/src/windowing/macro-menu.cjs');
+  const works = (win) => [!win.isDestroyed() && win.isVisible(), page(win)?.state];
+  toggleTree();
+  await desk.wait(300);
+  const tree = shared.treeWin;
+  same(works(tree), [true, 'ready'], 'árvore: abre');
+  page(tree).crash();
+  await desk.wait(300);
+  ok(tree.isDestroyed() && shared.treeWin === null, 'árvore travada: a janela vazia sai da tela');
+  toggleTree();
+  await desk.wait(300);
+  same(works(shared.treeWin), [true, 'ready'], 'árvore travada: a tecla abre uma nova, que funciona');
+
+  shared.config.macros = { items: [{ name: 'Refúgio', command: '/hideout' }] };
+  void openMacroMenu();
+  await desk.wait(300);
+  same([works(shared.macroWin), keys.has('1')], [[true, 'ready'], true], 'macros: o menu aberto usa as teclas de número');
+  page(shared.macroWin).crash();
+  await desk.wait(300);
+  same([isMacroOpen(), [...keys.keys()].filter((k) => /^\d$/.test(k))], [false, []], 'menu de macros travado: as teclas de número voltam para o jogo');
+}
+
+// ---------- A helper process that dies ----------
+{
+  const gone = (details) => {
+    const before = logged().length;
+    desk.electron.app.emit('child-process-gone', {}, details);
+    return logged().slice(before);
+  };
+  same(gone({ type: 'GPU', reason: 'crashed', exitCode: 133 }), ['processo do app caiu {"tipo":"GPU","nome":"","motivo":"crashed","codigo":133}'], 'log: a queda do processo de vídeo fica registrada');
+  same(gone({ type: 'Utility', name: 'pob', reason: 'killed', exitCode: 15 }), [], 'log: um processo que o próprio app fechou não vira erro');
 }
 
 // ---------- Saves while playing and when the app closes ----------
@@ -131,6 +192,8 @@ for (const [name, win] of [['janela principal', shared.mainWin], ['HUD', shared.
   same(onDisk('state'), { step: 3 }, 'fechar o app: a última gravação da tela, já com o app fechando, entra na hora');
   await desk.until(pending);
   same(onDisk('state'), { step: 3 }, 'fechar o app: uma gravação antiga no meio do caminho não volta por cima');
+  desk.electron.app.emit('will-quit');
+  same(logged().at(-1), 'fim', 'fechar o app: o log registra o fim');
 }
 
 done();
