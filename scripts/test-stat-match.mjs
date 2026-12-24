@@ -96,6 +96,37 @@ const asks = (site, line, itemClass = 'Belts', type = 'explicit') => {
   return filter ? [filter.id, filter.value] : `sem filtro para "${line}"`;
 };
 
+// The site gives the same text to two things: the item says which one it has.
+{
+  const site = await siteWith([
+    ['explicit.stat_2257118425', 'Vaal Pact'],
+    ['explicit.stat_3831171903|20', 'Vaal Pact'],
+    ['explicit.stat_3831171903|9', 'Whispers of Doom'],
+    ['explicit.stat_99', 'Whispers of Doom'],
+    ['explicit.stat_1633735772', '#% less maximum Life'],
+    ['explicit.stat_1523029617', 'Grants Skill: Purity of Fire'],
+    ['skill.purity_of_fire', 'Grants Skill: Level # Purity of Fire'],
+  ]);
+  const planOf = (head, ...mods) => buildPlan(parseItem([...head, '--------', 'Item Level: 80', '--------', ...mods].join('\n')), site, 10);
+  const jewel = (line) => planOf(['Item Class: Jewels', 'Rarity: Unique', 'Flesh Crucible', 'Diamond'], '{ Unique Modifier }', '15(10-20)% less maximum Life', '{ Unique Modifier }', line);
+  const shown = (plan) => plan.stats.map((s) => [s.tradeId, s.enabled, s.min, s.max]);
+  // In either order of the site's list, with or without the range the game writes after the name.
+  for (const [line, id] of [['Vaal Pact', 20], ["Vaal Pact(Ancestral Bond-Zealot's Oath)", 20], ['Whispers of Doom', 9]]) {
+    const plan = jewel(line);
+    same([plan.unmatched, shown(plan)[1]], [[], [`explicit.stat_3831171903|${id}`, true, null, null]], `Flesh Crucible: "${line}" é a keystone da joia, e já entra marcada`);
+    same(shown(plan)[0].slice(2), [null, 16], 'e a desvantagem é buscada até aquele valor, não a partir dele');
+  }
+  for (const [line, id] of [['Vaal Pact', 'stat_2257118425'], ['Whispers of Doom', 'stat_99']]) {
+    const other = planOf(['Item Class: Jewels', 'Rarity: Unique', 'Megalomaniac', 'Diamond'], '{ Unique Modifier }', line);
+    same(other.stats[0]?.tradeId, `explicit.${id}`, `"${line}" em outro único é a keystone comum`);
+  }
+
+  const belt = (line) => planOf(['Item Class: Belts', 'Rarity: Rare', 'Doom Cord', 'Linen Belt'], '{ Suffix Modifier "of Blood" (Tier: 1) }', line);
+  const ids = (line) => [belt(line).stats.filter((s) => s.kind === 'stat' && !s.tradeId.startsWith('pseudo.')).map((s) => s.tradeId), belt(line).unmatched];
+  same(ids('Grants Skill: Purity of Fire'), [['explicit.stat_1523029617'], []], 'habilidade sem nível, de um sufixo "of Blood"');
+  same(ids('Grants Skill: Level 12 Purity of Fire'), [['skill.purity_of_fire'], []], 'habilidade com nível continua a do item');
+}
+
 // Stats the site writes as "reduced" or "less": the number says how much is taken away, so the search asks for that much or more, and "increased" turns negative.
 {
   const taken = [
@@ -109,17 +140,11 @@ const asks = (site, line, itemClass = 'Belts', type = 'explicit') => {
     ['explicit.stat_3839676903', "#% reduced Slowing Potency of Debuffs on You if you've used a Charm Recently"],
     ['explicit.stat_2549889921', 'Players gain #% reduced Flask Charges'],
     ['explicit.stat_1176947534', 'Undead Minions have #% reduced Reservation'],
-    ['explicit.stat_1803659985', '#% less Armour, Evasion and Energy Shield'],
-    ['explicit.stat_1274947822', '#% less Damage'],
     ['explicit.stat_67637087', '#% less Damage taken if you have not been Hit Recently'],
     ['explicit.stat_130984807', '#% less Damage taken of each Elemental Damage Type per matching Adaptation'],
     ['explicit.stat_3796523155', '#% less effect of Curses on Monsters'],
-    ['explicit.stat_1633735772', '#% less maximum Life'],
-    ['explicit.stat_3045154261', '#% less maximum Mana'],
     ['explicit.stat_2423248184', '#% less minimum Physical Attack Damage'],
-    ['explicit.stat_2146799605', '#% less Movement Speed'],
     ['explicit.stat_785351631', '#% less Poison Duration'],
-    ['explicit.stat_537850431', '#% less Spirit'],
     ['explicit.stat_4181072906', 'Players have #% less Recovery Rate of Life and Energy Shield'],
     ['rune.stat_1020945697', '#% less maximum Life'],
     ['rune.stat_762761075', '#% less Mana Regeneration Rate'],
@@ -133,7 +158,17 @@ const asks = (site, line, itemClass = 'Belts', type = 'explicit') => {
     same(ask(turned), [id, { min: -20 }], `"${turned}" é o contrário de "${text}" no site`);
   }
 
-  // The ones that hurt the player and that the site writes as "increased" still ask for a maximum.
+  // The ones that hurt the player still ask for a maximum: written as "increased", or the "less" a Flesh Crucible costs.
+  const costs = [
+    ['explicit.stat_1803659985', '#% less Armour, Evasion and Energy Shield'],
+    ['explicit.stat_1274947822', '#% less Damage'],
+    ['explicit.stat_1633735772', '#% less maximum Life'],
+    ['explicit.stat_3045154261', '#% less maximum Mana'],
+    ['explicit.stat_2146799605', '#% less Movement Speed'],
+    ['explicit.stat_537850431', '#% less Spirit'],
+  ];
+  const jewels = await siteWith(costs);
+  for (const [id, text] of costs) same(asks(jewels, text.replace('#', '20'), 'Jewels'), [id, { max: 20 }], `"${text}": busca 20 ou menos`);
   const added = await siteWith([
     ['explicit.stat_3639275092', '#% increased Attribute Requirements'],
     ['explicit.stat_2920970371', '#% increased Duration of Curses on you'],

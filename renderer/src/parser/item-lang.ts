@@ -342,7 +342,7 @@ function translateModLine(line: string, d: PtDicts, weapon = false): string {
     suffix = ` (${SUFFIX_KIND[sm[1].toLowerCase()]})`;
   }
   // The colour range (or "(...)") is not part of the modifier text.
-  body = body.replace(/\s*\((?:\.\.\.|[^\d()\s]+-[^\d()\s]+)?\)/, '');
+  body = body.replace(/\s*\((?:\.\.\.|[^\d()\s]+-[^\d()\s]+)?\)|(?<=\S)\([^\d()]+-[^\d()]+\)/, '');
   let unscal = '';
   const um = /\s+—\s+Valor não escalável$/.exec(body);
   if (um) {

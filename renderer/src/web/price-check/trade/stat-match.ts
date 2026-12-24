@@ -116,11 +116,15 @@ export interface TradeStatRef {
   text: string;
 }
 
+// Flesh Crucible: its random keystone has its own ids, with the text of the ordinary keystones.
+export const CRUCIBLE = 'explicit.stat_3831171903|';
+
 // The site lists some local stats with the same text as the global one ("#% increased Critical Hit Chance"), in either order:
 // keeps the global one under the text and records its local twin.
 export function addStatEntry(byType: Map<string, TradeStatRef>, type: string, entry: TradeStatRef, localById: Map<string, string>): void {
+  if (entry.id.startsWith(CRUCIBLE)) byType.set(CRUCIBLE, entry);
   const prev = byType.get(type);
-  if (!prev) return void byType.set(type, entry);
+  if (!prev || prev.id.startsWith(CRUCIBLE)) return void byType.set(type, entry);
   if (prev.id === entry.id) return;
   const hash = (id: string) => id.slice(id.indexOf('.') + 1);
   if (LOCAL_TWINS.get(hash(prev.id)) === hash(entry.id)) localById.set(prev.id, entry.id);
@@ -209,6 +213,8 @@ function findWording(key: string, types: string[], ctx: StatContext | undefined,
 }
 
 export function lookupStat(index: StatIndex, siteText: (id: string) => string | undefined, key: string, types: string[], ctx?: StatContext): StatHit | null {
+  const own = ctx?.name === 'Flesh Crucible' ? index.get(key)?.get(CRUCIBLE) : undefined;
+  if (own && types.includes('explicit')) return { ...own, type: 'explicit' };
   return findWording(key, types, ctx, siteText) ?? findStat(index, key, types);
 }
 
