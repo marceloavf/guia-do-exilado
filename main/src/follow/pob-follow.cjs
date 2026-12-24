@@ -89,6 +89,13 @@ function pairStages(allSkills, allSpecs, allItems) {
   return out;
 }
 
+// Each profile of a planner has its own stages: the profiles past the last stage kept are not read.
+function stagesOfProfiles(profiles, read) {
+  const out = [];
+  for (let i = 0; i < profiles.length && out.length < MAX_STAGES; i++) out.push(...read(profiles[i], i));
+  return out.slice(0, MAX_STAGES);
+}
+
 function buildFromPobXml(xml, opts = {}) {
   if (!pobData.isPobXml(xml)) throw new Error('Not a Path of Building build');
   const data = pobData.parseBuildData(xml);
@@ -154,4 +161,4 @@ function jewelsOf(set, spec, byId) {
     .map(({ slotName, nodeId, itemId }) => ({ slotName, nodeId, item: { slot: 'jewel', ...byId.get(itemId) } }));
 }
 
-Object.assign(exports, { buildFromPobXml, activeStageFromPobXml, pairStages, withPobXml, pobXmlOf });
+Object.assign(exports, { buildFromPobXml, activeStageFromPobXml, pairStages, stagesOfProfiles, withPobXml, pobXmlOf });

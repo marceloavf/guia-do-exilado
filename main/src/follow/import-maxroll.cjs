@@ -2,7 +2,7 @@
 // Maxroll planner → followed build. Each profile ("Leveling", "Endgame") splits into its sub-steps (Act1, Act2...) when it has them.
 const model = require('./follow-model.cjs');
 const common = require('./import-common.cjs');
-const { pairStages } = require('./pob-follow.cjs');
+const { pairStages, stagesOfProfiles } = require('./pob-follow.cjs');
 const { HOSTS } = require('./import-input.cjs');
 const { fail } = require('./follow-errors.cjs');
 const { fillRanges } = require('../pob/roll-ranges.cjs');
@@ -211,7 +211,7 @@ function buildFromMaxrollPlanner(planner, opts = {}) {
   const profiles = arr(data?.profiles);
   if (!profiles.length) fail('invalid');
   const read = model.once(itemOf);
-  const stages = profiles.flatMap((p, i) => stagesOfProfile(p, i, data.items || {}, read));
+  const stages = stagesOfProfiles(profiles, (p, i) => stagesOfProfile(p, i, data.items || {}, read));
   return model.makeBuild({
     id: opts.id,
     name: model.cleanTitle(planner?.name) || String(profiles[0]?.name || ''),

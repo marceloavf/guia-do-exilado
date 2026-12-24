@@ -1273,8 +1273,14 @@ function pobFollowSets() {
   );
   same([worn.stages[0].items.length, worn.stages[199].items.length], [3, 3], 'Maxroll: o item repetido continua em cada etapa');
   read('PoE Vault com milhares de etapas', 1500, () => vault.buildFromPlan({ cls: 'ranger', vs: [{ n: 'v', s: rows(4000, (i) => ({ name: `s${i}`, slots: [['x']] })), t: { ts: rows(3999, (i) => ({ n: `t${i}` })) } }] }, new Map()));
+  // Few stages in each profile, but thousands of profiles (a short PoE Vault link can hold them).
+  read('Maxroll com milhares de perfis', 1500, () =>
+    maxroll.buildFromMaxrollPlanner({ name: 'a', data: JSON.stringify({ profiles: rows(4000, () => ({ name: 'p', skills: { steps: rows(200, () => ({})) }, passives: { variants: [{ history: [1] }] } })) }) }),
+  );
+  read('PoE Vault com milhares de variantes', 1500, () => vault.buildFromPlan({ cls: 'ranger', vs: rows(4000, () => ({ n: 'v', s: rows(200, () => ({})), t: { ts: [{ an: [[1, 0]] }] } })) }, new Map()));
   const note = { value: { children: rows(20_000, () => ({ text: 'w' })) } };
-  const variants = rows(4000, (i) => ({ id: `v${i}`, title: `t${i}`, childrenIds: Array(20).fill('w') }));
+  const childrenIds = Array(3000).fill('w');
+  const variants = rows(4000, (i) => ({ id: `v${i}`, title: `t${i}`, childrenIds }));
   read('Mobalytics com a mesma nota em todas as etapas', 1500, () =>
     mobalytics.buildFromMobalyticsDoc({ data: { name: 'n', buildVariants: { values: variants } }, content: [{ id: 'c', data: { childrenVariants: variants } }, { id: 'w', data: { description: note } }] }),
   );

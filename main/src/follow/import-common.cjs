@@ -146,7 +146,12 @@ function tidy(text) {
 }
 
 function joinNotes(parts) {
-  const text = parts.filter(Boolean).join('\n\n');
+  let text = '';
+  for (const part of parts.filter(Boolean)) {
+    text += (text && '\n\n') + part;
+    // The rest is cut anyway: a build can repeat one long note hundreds of times.
+    if (text.length > MAX_NOTES_CHARS) break;
+  }
   return text.length > MAX_NOTES_CHARS ? text.slice(0, MAX_NOTES_CHARS - 1).trimEnd() + '…' : text;
 }
 
