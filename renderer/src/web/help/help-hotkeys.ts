@@ -20,11 +20,11 @@ const one = (...ids: HotkeyId[]): HotkeyRow[] => ids.map((id) => ({ label: 'help
 const buyer = (id: HotkeyId, name: string): HotkeyRow => ({ label: 'help.buyer.' + name, keys: [id] });
 const pair = (name: string, a: HotkeyId, b: HotkeyId): HotkeyRow => ({ label: 'help.pair.' + name, keys: [a, b] });
 
-// One list per column; with the cards above, every key of the config appears once (scripts/test-help.mjs).
+// One list per column; with the cards above, every key of the config but rewardsScan (Settings only) appears once (scripts/test-help.mjs).
 export const HOTKEY_COLUMNS: readonly (readonly HotkeyGroup[])[] = [
   [
     { id: 'items', rows: one('priceCheck', 'pobCompare', 'macroMenu', 'hideout') },
-    { id: 'build', rows: one('followBuild', 'runeshape', 'rewardsScan') },
+    { id: 'build', rows: one('followBuild', 'runeshape') },
     { id: 'stream', rows: one('whiteboard') },
   ],
   [
@@ -50,4 +50,13 @@ export const GAME_HOTKEYS: readonly HotkeyId[] = [...TOP_HOTKEYS, ...keysOf(HOTK
 export function hasConflict(key: string, conflicts: readonly string[]): boolean {
   const k = key.toLowerCase();
   return !!k && conflicts.some((c) => c.toLowerCase() === k);
+}
+
+export const SETTINGS_KEY_ROUTE = '/configuracoes?s=interface';
+
+// Where to change a refused key: its row in Help, or Settings for the one that is only there.
+export function refusedKey(hotkeys: Readonly<Record<HotkeyId, string>>, conflicts: readonly string[]): { id?: HotkeyId; route?: string } {
+  const id = LISTED_HOTKEYS.find((x) => hasConflict(hotkeys[x] ?? '', conflicts));
+  if (id) return { id };
+  return hasConflict(hotkeys.rewardsScan ?? '', conflicts) ? { route: SETTINGS_KEY_ROUTE } : {};
 }

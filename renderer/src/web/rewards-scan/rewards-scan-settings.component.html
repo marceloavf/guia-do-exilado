@@ -16,6 +16,15 @@
       <div class="sub" [class.off]="!c().enabled">
         <div class="set-row">
           <div class="set-label">
+            <span class="t">{{ 'rscan.set.key' | t }}</span>
+            @if (refused()) {
+              <span class="d warn" role="note">{{ 'help.hk.refused' | t }}</span>
+            }
+          </div>
+          <div class="set-ctrl"><app-hotkey-field name="rewardsScan" [label]="'rscan.set.key' | t" /></div>
+        </div>
+        <div class="set-row">
+          <div class="set-label">
             <span class="t">{{ 'rscan.set.min' | t }}</span>
             <span class="d">{{ 'rscan.set.min.d' | t }}</span>
           </div>

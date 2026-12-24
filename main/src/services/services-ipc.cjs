@@ -142,7 +142,8 @@ async function vouch(requestId, stars, text) {
     throw err;
   }
   updateReminders((s, now) => reminders.finish(s, body.requestId, '', now));
-  listCache.clear();
+  // Out of date, not gone: the screen still shows these ads and asks for them by id.
+  for (const list of listCache.values()) list.at = 0;
 }
 
 // Each answer: { ok, data } or { ok: false, code, error } with the text already in the interface language.

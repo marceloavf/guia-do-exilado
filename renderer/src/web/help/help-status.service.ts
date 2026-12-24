@@ -2,6 +2,7 @@ import { Injectable, computed, inject, signal } from '@angular/core';
 import { bridge } from '../background/bridge';
 import { ConfigService } from '../background/config.service';
 import { LogWatcherService } from '../background/log-watcher.service';
+import { refusedKey } from './help-hotkeys';
 import { HelpNavService } from './help-nav.service';
 
 export type Tone = 'ok' | 'bad' | 'wait';
@@ -67,7 +68,8 @@ export class HelpStatusService {
 
   private hotkeys(): StatusItem {
     const refused = this.log.env().hotkeyConflicts ?? [];
-    if (refused.length) return { id: 'keys', tone: 'bad', text: 'help.st.conflict', params: { k: refused.join(', ') }, fix: { conflict: true } };
+    const { route } = refusedKey(this.cfg.config().hotkeys, refused);
+    if (refused.length) return { id: 'keys', tone: 'bad', text: 'help.st.conflict', params: { k: refused.join(', ') }, fix: route ? { route } : { conflict: true } };
     return { id: 'keys', tone: 'ok', text: 'help.st.keys' };
   }
 

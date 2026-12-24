@@ -403,6 +403,41 @@ await test('sair: só um segundo clique logo em seguida sai sem o servidor', asy
   assert.deepEqual(asked, [false, true, false, false]);
 });
 
+await test('avaliar não tira da mão os anúncios que estão na tela', async () => {
+  const Module = require('node:module');
+  const handlers = {};
+  const copied = [];
+  let asked = 0;
+  const service = { id: 1, kind: 'service', type: 'boss' };
+  const stubs = {
+    electron: { app: { getPath: () => '' }, ipcMain: { handle: (c, f) => (handlers[c] = f), on() {} }, clipboard: { writeText: (t) => copied.push(t) } },
+    '../host-files/store.cjs': { JsonStore: class { read() { return null; } write() {} } },
+    '../app/debug-log.cjs': { dlog() {} },
+    '../app/shared.cjs': {},
+    '../windowing/overlays.cjs': { send() {} },
+    '../app/win32.cjs': {},
+    '../trade/trade-ipc.cjs': {},
+    '../anoints/anoints-ipc.cjs': {},
+    './services-client.cjs': { call: async (_m, p) => (p.startsWith('/v1/services?') && asked++, {}), getToken: async () => null, clockSkew: () => 0 },
+    './services-login.cjs': { forgetOldLoginData() {} },
+    './services-model.cjs': { ...m, cleanServices: () => ({ services: [service] }), cleanRequests: () => [], needDealQty: () => 0, whisperFor: () => '@Ana oi' },
+  };
+  const load = Module._load;
+  Module._load = function (request, ...rest) {
+    return stubs[request] ?? load.call(this, request, ...rest);
+  };
+  try {
+    require('../main/src/services/services-ipc.cjs').registerServicesIpc();
+  } finally {
+    Module._load = load;
+  }
+  await handlers['services:list'](null, 'Standard', 'service', false);
+  assert.equal((await handlers['services:vouch'](null, 5, 5, '')).ok, true);
+  assert.deepEqual([(await handlers['services:request'](null, 1, 'copy')).ok, copied], [true, ['@Ana oi']]);
+  await handlers['services:list'](null, 'Standard', 'service', false);
+  assert.equal(asked, 2, 'a próxima lista vem do servidor, com a nota nova');
+});
+
 // Another copy of a module, with its own fakes (requireMain gives back the one already loaded).
 function loadFresh(file, opts) {
   for (const f of [file, ...opts.real]) delete require.cache[require.resolve('../main/src/' + f)];

@@ -6,7 +6,7 @@ import { MOVED_NOTE_MS, movedTexts } from '../ui/hotkey-moved';
 import { assignHotkeys, movedActions } from '../ui/hotkey-swap';
 import { I18n } from '../i18n/i18n';
 import { hotkeyState, type HotkeyId, type HotkeyState } from '../ui/hotkey-state';
-import { HOTKEY_COLUMNS, hasConflict } from './help-hotkeys';
+import { HOTKEY_COLUMNS, hasConflict, refusedKey } from './help-hotkeys';
 
 @Injectable()
 export class HelpKeysService {
@@ -52,11 +52,13 @@ export class HelpKeysService {
   }
 
   restoreAll(): void {
-    this.cfg.patch('hotkeys', defaultHotkeys());
+    // Not on this screen: its key would vanish unseen.
+    const { rewardsScan } = this.cfg.config().hotkeys;
+    this.cfg.patch('hotkeys', { ...defaultHotkeys(), rewardsScan });
   }
 
   firstRefused(): HotkeyId | undefined {
-    return (Object.keys(this.cfg.config().hotkeys) as HotkeyId[]).find((id) => this.refused(id));
+    return refusedKey(this.cfg.config().hotkeys, this.conflicts()).id;
   }
 
   private refused(id: HotkeyId): boolean {
