@@ -11,6 +11,7 @@
     "check:i18n": "node scripts/check-i18n.mjs",
     "check:ipc": "node scripts/check-ipc.mjs",
     "test:craft": "node --no-warnings scripts/test-craft-engine.mjs",
+    "test:craft-icons": "node --no-warnings scripts/test-craft-icons.mjs",
     "test:craft-classes": "node --no-warnings scripts/test-craft-classes.mjs",
     "test:craft-import": "node --no-warnings scripts/test-craft-import.mjs",
     "test:craft-matrix": "node --no-warnings scripts/test-craft-matrix.mjs",
