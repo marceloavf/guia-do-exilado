@@ -49,7 +49,8 @@ const built = fs.existsSync(path.join(dist, 'browser', 'index.html'));
 
 // Keys of the Cloudflare tool never go to GitHub, and a key lost inside main/src still stops the release (it would go in the installer).
 {
-  const ignored = (file) => spawnSync('git', ['check-ignore', '-q', '--no-index', file], { cwd: ROOT }).status;
+  // Without the ignore list of the computer itself, which can hold .env too.
+  const ignored = (file) => spawnSync('git', ['-c', 'core.excludesFile=', 'check-ignore', '-q', '--no-index', file], { cwd: ROOT }).status;
   if (ignored('dist/x') === 0) {
     same(['.env', 'cloudflare/servicos/.dev.vars', 'cloudflare/servicos/.dev.vars.production', 'cloudflare/servicos/.wrangler/x', 'cloudflare/twitch-status/.dev.vars'].map(ignored), [0, 0, 0, 0, 0], 'segredos da Cloudflare ficam fora do git');
     same(['main/src/app/.env', 'main/src/x.pem'].map(ignored), [1, 1], 'o aviso da release continua vendo um segredo em main/src');
