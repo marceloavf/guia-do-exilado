@@ -31,6 +31,10 @@ async function retryLockedLater(run, waitMs) {
   }
 }
 
+// flush: without it a power cut soon after a save leaves the file and its backup empty (the new name reaches the disk
+// before the content). As a Buffer: with the 'utf8' option Node ignores `flush`.
+const onDisk = (text) => [Buffer.from(text), { flush: true }];
+
 class JsonStore {
   // objectOnly: a file holding null or a list counts as damaged too.
   constructor(dir, name, onProblem, { objectOnly = false } = {}) {
@@ -132,7 +136,7 @@ class JsonStore {
         this.saved = text;
         return true;
       }
-      retryLocked(() => fs.writeFileSync(tmp, text, 'utf8'), WRITE_WAIT_MS);
+      retryLocked(() => fs.writeFileSync(tmp, ...onDisk(text)), WRITE_WAIT_MS);
       // The previous version becomes the backup; it is only replaced by a file that was written completely.
       try {
         if (fs.existsSync(this.file)) fs.copyFileSync(this.file, this.backup);
@@ -179,7 +183,7 @@ class JsonStore {
     const tmp = this.file + '.save.tmp';
     const flushed = () => this.current !== text;
     try {
-      await retryLockedLater(() => fs.promises.writeFile(tmp, text, 'utf8'), WRITE_WAIT_MS);
+      await retryLockedLater(() => fs.promises.writeFile(tmp, ...onDisk(text)), WRITE_WAIT_MS);
       if (flushed()) return true;
       await fs.promises.copyFile(this.file, this.backup).catch(() => undefined);
       if (flushed()) return true;
@@ -187,7 +191,7 @@ class JsonStore {
       // A rename the system had already queued can land after write(): the newer data goes back on top.
       if (!flushed()) this.saved = text;
       else if (this.wanted !== text) {
-        retryLocked(() => fs.writeFileSync(tmp, this.wanted, 'utf8'), WRITE_WAIT_MS);
+        retryLocked(() => fs.writeFileSync(tmp, ...onDisk(this.wanted)), WRITE_WAIT_MS);
         retryLocked(() => fs.renameSync(tmp, this.file), WRITE_WAIT_MS);
         this.saved = this.wanted;
       }

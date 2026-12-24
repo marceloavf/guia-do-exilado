@@ -157,6 +157,28 @@ for (const step of ['readFileSync', 'writeFileSync', 'renameSync']) {
 }
 Atomics.wait = wait;
 
+// A power cut soon after a save: the content must be on the disk before the file takes its name.
+{
+  const { store, dir } = newStore();
+  const probe = await fs.promises.open(path.join(dir, 'probe'), 'w');
+  const Handle = Object.getPrototypeOf(probe);
+  await probe.close();
+  const saved = [fs.fsyncSync, fs.renameSync, Handle.sync, fs.promises.rename];
+  const steps = [];
+  fs.fsyncSync = (...a) => (steps.push('disk'), saved[0](...a));
+  Handle.sync = function (...a) {
+    steps.push('disk');
+    return saved[2].apply(this, a);
+  };
+  fs.renameSync = (...a) => (steps.push('name'), saved[1](...a));
+  fs.promises.rename = (...a) => (steps.push('name'), saved[3](...a));
+  store.write({ macro: 'refúgio' });
+  await store.save({ macro: 'esconderijo' });
+  [fs.fsyncSync, fs.renameSync, Handle.sync, fs.promises.rename] = saved;
+  same(steps, ['disk', 'name', 'disk', 'name'], 'queda de energia: o conteúdo vai para o disco antes de o arquivo trocar de nome');
+  same(store.read(), { macro: 'esconderijo' }, 'queda de energia: os acentos continuam certos');
+}
+
 // ---------- JsonStore.save: the campaign progress, written without holding the main thread ----------
 {
   const { store, problems, dir } = newStore('state');
