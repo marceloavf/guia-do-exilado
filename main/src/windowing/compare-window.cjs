@@ -64,6 +64,7 @@ function createCompareWindow() {
   shared.compareWin.webContents.on('render-process-gone', (_e, details) => {
     dlog('comparar: janela travou, será recriada', { motivo: String(details?.reason || '') });
     compareState.visible = false;
+    compareState.pinned = false;
     stopCompareWatch();
     if (shared.compareWin && !shared.compareWin.isDestroyed()) shared.compareWin.destroy();
   });

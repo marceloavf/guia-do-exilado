@@ -176,6 +176,18 @@ desk.plugMonitor([MONITOR, SECOND]);
   same([shown().status, shown().data], ['ready', { item: 'amulet' }], 'a do item na tela aparece');
   compare.hideCompare();
   same(asked[1].opts.wanted(), false, 'cartão fechado: nada mais é necessário');
+
+  desk.say(null, 'compare:open-from-item', RING);
+  await desk.wait(400);
+  desk.say(shared.compareWin, 'compare:pin', true);
+  same([shown().pinned, compare.isComparePinned()], [true, true], 'comparar: o jogador prende o cartão');
+  shared.compareWin.webContents.crash();
+  desk.say(null, 'compare:open-from-item', AMULET);
+  await desk.wait(400);
+  same([seen(shared.compareWin), shown().raw, shown().pinned], [true, AMULET, false], 'cartão preso que travou: o próximo abre solto');
+  desk.cursor = { x: desk.cursor.x + 800, y: desk.cursor.y };
+  await desk.wait(1000);
+  ok(!shared.compareWin.isVisible(), 'cartão preso que travou: o próximo fecha sozinho quando o mouse sai de perto, como sempre');
   delete shared.pobWorker;
   shared.config = {};
 }
