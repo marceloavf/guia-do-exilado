@@ -17,7 +17,7 @@ const cards = ['compare-window', 'item-window', 'price-window', 'price-tip', 'pr
 const helpers = ['game-place', 'ultrawide', 'zoom', 'overlays', 'overlay-show'].map(windowing);
 const { trackGameForOverlays } = requireMain(windowing('overlay-lifecycle'), {
   electron: desk.electron,
-  real: ['app/shared.cjs', 'app/constants.cjs', ...cards, ...helpers],
+  real: ['app/shared.cjs', 'app/constants.cjs', 'character/character-profile.cjs', ...cards, ...helpers],
   stubs: { 'app/win32.cjs': desk.win32 },
 });
 const shared = require('../main/src/app/shared.cjs');
@@ -152,6 +152,31 @@ desk.plugMonitor([MONITOR, SECOND]);
   ok(near(bounds().x + bounds().width, 1900 - 555), 'comparar ao lado do painel: com o jogo em janela fica encostado no inventário dela');
   ok(bounds().y >= 200 && bounds().y < 220, 'comparar ao lado do painel: começa no alto da janela do jogo');
   compare.hideCompare();
+  shared.config = {};
+}
+
+// ---------- Comparing several items in a row: only the one on screen matters ----------
+{
+  const asked = [];
+  shared.pobWorker = { evaluateItem: (opts) => new Promise((resolve) => asked.push({ opts, answer: (item) => resolve({ ok: true, data: { item } }) })) };
+  shared.config = { character: { profileId: 'character' }, pob: { profiles: [{ id: 'character', xmlPath: 'character.xml' }] } };
+  desk.gameWindow = MONITOR;
+  const shown = () => shared.compareWin.webContents.heardOn('compare:state').at(-1);
+  for (const text of [RING, AMULET]) {
+    desk.say(null, 'compare:open-from-item', text);
+    await desk.wait(400);
+  }
+  same(asked.map((a) => a.opts.itemRaw), [RING, AMULET], 'comparar: os dois itens foram pedidos');
+  same(asked.map((a) => a.opts.wanted()), [false, true], 'comparar outro item: o primeiro não é mais necessário');
+  asked[0].answer('ring');
+  await desk.wait(10);
+  same(shown().status, 'loading', 'a resposta do item antigo não aparece');
+  asked[1].answer('amulet');
+  await desk.wait(10);
+  same([shown().status, shown().data], ['ready', { item: 'amulet' }], 'a do item na tela aparece');
+  compare.hideCompare();
+  same(asked[1].opts.wanted(), false, 'cartão fechado: nada mais é necessário');
+  delete shared.pobWorker;
   shared.config = {};
 }
 
