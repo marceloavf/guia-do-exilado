@@ -50,24 +50,27 @@ function rowLevel(row) {
 
 // One list drives the stages (the longest); the others join by title, then by position when the counts match,
 // then by start level; otherwise a stage keeps the previous stage's row. A list with a single entry is shared by every stage.
-function pairStages(skillSets, specs, itemSets) {
+// Cut before pairing: every row is compared with every row of the other lists.
+function pairStages(allSkills, allSpecs, allItems) {
+  const [skillSets, specs, itemSets] = [allSkills, allSpecs, allItems].map((rows) => rows.slice(0, MAX_STAGES));
   const lists = [
     { kind: 'skills', rows: skillSets },
     { kind: 'tree', rows: specs },
     { kind: 'items', rows: itemSets },
   ];
   const lead = lists.reduce((a, b) => (b.rows.length > a.rows.length ? b : a));
-  const sameTitle = (a, b) => Boolean(key(a.title)) && key(a.title) === key(b.title);
+  const [keyOf, levelOf] = [model.once((row) => key(row.title)), model.once(rowLevel)];
+  const sameTitle = (a, b) => Boolean(keyOf(a)) && keyOf(a) === keyOf(b);
   const pick = (rows, row, index, prev) => {
     if (!rows.length) return null;
     if (rows.length === 1) return rows[0];
     const byTitle = rows.find((r) => sameTitle(r, row));
     if (byTitle) return byTitle;
     if (rows.length === lead.rows.length) return rows[index];
-    const level = rowLevel(row);
+    const level = levelOf(row);
     if (level != null) {
-      const below = rows.filter((r) => rowLevel(r) != null && rowLevel(r) <= level);
-      if (below.length) return below.reduce((a, b) => (rowLevel(b) >= rowLevel(a) ? b : a));
+      const below = rows.filter((r) => levelOf(r) != null && levelOf(r) <= level);
+      if (below.length) return below.reduce((a, b) => (levelOf(b) >= levelOf(a) ? b : a));
     }
     if (prev) return prev;
     // First stage with no match: the first row no other stage claims by title (not the endgame one).
@@ -90,15 +93,15 @@ function buildFromPobXml(xml, opts = {}) {
   if (!pobData.isPobXml(xml)) throw new Error('Not a Path of Building build');
   const data = pobData.parseBuildData(xml);
   const items = pobData.parseItems(xml);
-  // Cut before pairing: every row is compared with every row of the other lists.
-  const pairs = pairStages(...[data.skillSets, data.treeSpecs, items.sets].map((rows) => rows.slice(0, MAX_STAGES)));
+  const pairs = pairStages(data.skillSets, data.treeSpecs, items.sets);
+  const [groups, tree, gear] = [model.once(groupsOf), model.once(treeOf), model.once((set) => itemsOf(set, items.byId))];
   const stages = pairs.map((p, i) =>
     model.makeStage({
       id: String(i + 1),
       title: p.title,
-      groups: groupsOf(p.skills),
-      tree: treeOf(p.spec),
-      items: itemsOf(p.itemSet, items.byId),
+      groups: groups(p.skills),
+      tree: tree(p.spec),
+      items: gear(p.itemSet),
     }),
   );
   const build = model.makeBuild({

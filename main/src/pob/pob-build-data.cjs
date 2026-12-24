@@ -183,7 +183,10 @@ function chosenLines(lines) {
     const ids = (tag) => new RegExp(`\\{${tag}:([\\d,]+)\\}`).exec(tags)?.[1].split(',');
     const fits = (tag) => !ids(tag) || !chosen[tag].size || ids(tag).some((id) => chosen[tag].has(id));
     if (!fits('version') || !fits('base')) return false;
-    return ids('group') ? ids('group').some((g) => ids('variant')?.includes(groups.get(g))) : fits('variant');
+    const group = ids('group');
+    if (!group) return fits('variant');
+    const variants = new Set(ids('variant'));
+    return group.some((g) => variants.has(groups.get(g)));
   });
 }
 

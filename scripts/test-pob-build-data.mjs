@@ -112,6 +112,14 @@ const hostile = {
   ),
   'joias demais na árvore': wrap(`<Tree><Spec nodes="${Array.from({ length: LONG / 3 }, (_, i) => i + 1).join(',')}">${'<Socket nodeId="0" itemId="1"/>'.repeat(LONG / 3)}</Spec></Tree>`),
   'variantes demais no item': wrap(`<Items><Item id="1">Rarity: UNIQUE\nNome\nBase\n${'Selected Variant Group: 7=1\n'.repeat(8000)}Implicits: 0\n${'{group:9}{variant:9}+1 to Strength\n'.repeat(8000)}</Item></Items>`),
+  'uma linha de item sem fim': wrap(`<Items><Item id="1">Rarity: UNIQUE\nNome\nBase\n{group:${'7,'.repeat(20_000)}7}{variant:${'9,'.repeat(20_000)}9}+1 to Strength</Item></Items>`),
+  'títulos sem fim': wrap(
+    `<Skills>${Array.from({ length: 200 }, (_, i) => `<SkillSet id="${i + 1}" title="s${i} ${'level 10 '.repeat(400)}"/>`).join('')}</Skills><Tree>${Array.from({ length: 199 }, (_, i) => `<Spec title="t${i} ${'level 12 '.repeat(400)}" nodes="1"/>`).join('')}</Tree>`,
+  ),
+  'um título só, com pontos': wrap(`<Skills><SkillSet id="1" title="${'10 points '.repeat(20_000)}"><Skill enabled="true"><Gem nameSpec="Fireball"/></Skill></SkillSet></Skills>`),
+  'uma árvore para 200 etapas': wrap(
+    `<Skills>${Array.from({ length: 200 }, (_, i) => `<SkillSet id="${i + 1}" title="s${i}"/>`).join('')}</Skills><Tree><Spec title="t" nodes="1"><WeaponSet1 nodes="${'1,'.repeat(LONG)}1"/></Spec></Tree>`,
+  ),
   'chaves no título': wrap(`<Skills><SkillSet id="1" title="${'{'.repeat(LONG)}"><Skill enabled="true"><Gem nameSpec="Fireball"/></Skill></SkillSet></Skills>`),
 };
 const LIMIT_MS = 1500;

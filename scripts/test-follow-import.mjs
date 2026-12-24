@@ -1238,6 +1238,7 @@ function pobFollowSets() {
   // A build code from a stranger is read in the main process: thousands of rows must not hold the hotkeys (it took 40 s).
   const { buildFromPobXml } = require('../main/src/follow/pob-follow.cjs');
   const { parseBuildData } = require('../main/src/pob/pob-build-data.cjs');
+  const vault = require('../main/src/follow/import-poevault.cjs');
   const list = (n, row) => Array.from({ length: n }, (_, i) => row(i + 1)).join('');
   const n = 6000;
   const many = `<PathOfBuilding2><Build level="90" className="Witch"/><Skills activeSkillSet="1">${list(n, (i) => `<SkillSet id="${i}" title="s${i}"></SkillSet>`)}</Skills><Tree activeSpec="1">${list(n, (i) => `<Spec title="t${i}" nodes="1"></Spec>`)}</Tree><Items>${list(n, (i) => `<ItemSet id="${i}" title="i${i}"></ItemSet>`)}</Items></PathOfBuilding2>`;
@@ -1254,6 +1255,29 @@ function pobFollowSets() {
   const tree = timed(() => parseBuildData(sockets).treeSpecs[0]);
   same(tree.out.jewels.length, jewels, 'joias: só as dos encaixes pegos na árvore');
   ok(tree.ms < 1500, `código com milhares de encaixes: ${Math.round(tree.ms)} ms`);
+
+  // The other sites join their lists the same way.
+  const rows = (len, row) => Array.from({ length: len }, (_, i) => row(i));
+  const read = (name, limit, fn) => {
+    const { out, ms } = timed(fn);
+    same([out.stages.length, ms < limit], [200, true], `${name}: 200 etapas em ${Math.round(ms)} ms`);
+    return out;
+  };
+  const plan = (profile, items) => ({ name: 'a', data: JSON.stringify({ items, profiles: [{ name: 'p', ...profile }] }) });
+  read('Maxroll com milhares de etapas', 1500, () =>
+    maxroll.buildFromMaxrollPlanner(plan({ skills: { steps: rows(4000, (i) => ({ name: `s${i}`, skills: [{ gems: [{ id: 'x' }] }] })) }, passives: { variants: rows(3999, (i) => ({ name: `t${i}` })) } })),
+  );
+  const mods = Object.fromEntries(Object.keys(require('../renderer/public/data/item-catalog.json').mods).slice(0, 3000).map((id) => [id, { a: 1 }]));
+  const worn = read('Maxroll com o mesmo item em todas as etapas', 1500, () =>
+    maxroll.buildFromMaxrollPlanner(plan({ equipment: { variants: rows(200, (i) => ({ name: `e${i}`, items: { Helm: 7, Belt: 7, Gloves: 7 } })) } }, { 7: { name: 'Elmo', mods: { explicit: mods } } })),
+  );
+  same([worn.stages[0].items.length, worn.stages[199].items.length], [3, 3], 'Maxroll: o item repetido continua em cada etapa');
+  read('PoE Vault com milhares de etapas', 1500, () => vault.buildFromPlan({ cls: 'ranger', vs: [{ n: 'v', s: rows(4000, (i) => ({ name: `s${i}`, slots: [['x']] })), t: { ts: rows(3999, (i) => ({ n: `t${i}` })) } }] }, new Map()));
+  const note = { value: { children: rows(20_000, () => ({ text: 'w' })) } };
+  const variants = rows(4000, (i) => ({ id: `v${i}`, title: `t${i}`, childrenIds: Array(20).fill('w') }));
+  read('Mobalytics com a mesma nota em todas as etapas', 1500, () =>
+    mobalytics.buildFromMobalyticsDoc({ data: { name: 'n', buildVariants: { values: variants } }, content: [{ id: 'c', data: { childrenVariants: variants } }, { id: 'w', data: { description: note } }] }),
+  );
 }
 
 console.log(

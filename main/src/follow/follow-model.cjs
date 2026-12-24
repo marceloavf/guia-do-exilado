@@ -3,6 +3,18 @@
 
 const FOLLOW_FORMAT = 1;
 const MAX_LEVEL = 100;
+const MAX_TITLE = 300;
+// A real tree has a few hundred points; the saved file has the same cap.
+const MAX_NODES = 3000;
+
+// Stages share trees and gear: each one is read once, or a hostile build is read 200 times over.
+function once(fn) {
+  const seen = new Map();
+  return (row) => {
+    if (!seen.has(row)) seen.set(row, fn(row));
+    return seen.get(row);
+  };
+}
 
 function fold(text) {
   return String(text || '')
@@ -18,6 +30,7 @@ function validLevel(n) {
 // Mobalytics adds "{3}" ordering marks to titles ("Act 1 {1}").
 function cleanTitle(title) {
   return String(title || '')
+    .slice(0, MAX_TITLE)
     .replace(/\{[^{}]*\}/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
@@ -95,7 +108,7 @@ function slotOf(name) {
 function treeSets(t) {
   const out = {};
   for (const k of ['set1', 'set2', 'str', 'dex', 'int']) {
-    const ids = Array.isArray(t?.[k]) ? t[k].filter((n) => Number.isInteger(n) && n > 0) : [];
+    const ids = Array.isArray(t?.[k]) ? t[k].slice(0, MAX_NODES).filter((n) => Number.isInteger(n) && n > 0) : [];
     if (ids.length) out[k] = ids;
   }
   return out;
@@ -108,7 +121,7 @@ const gameIcon = (v) => (typeof v === 'string' && RE_GAME_ICON.test(v) ? v : '')
 function makeStage(fields) {
   const hints = levelHints(fields.title);
   const sourceLevel = validLevel(fields.level);
-  const tree = fields.tree && Array.isArray(fields.tree.nodes) && fields.tree.nodes.length ? fields.tree : null;
+  const tree = fields.tree && Array.isArray(fields.tree.nodes) && fields.tree.nodes.length ? { ...fields.tree, nodes: fields.tree.nodes.slice(0, MAX_NODES) } : null;
   return {
     id: String(fields.id ?? ''),
     title: cleanTitle(fields.title),
@@ -143,4 +156,4 @@ function makeBuild(fields) {
   };
 }
 
-Object.assign(exports, { FOLLOW_FORMAT, fold, cleanTitle, levelHints, slotOf, SLOT_ORDER, treeSets, gameIcon, makeStage, makeBuild });
+Object.assign(exports, { MAX_NODES, once, FOLLOW_FORMAT, fold, cleanTitle, levelHints, slotOf, SLOT_ORDER, treeSets, gameIcon, makeStage, makeBuild });

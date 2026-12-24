@@ -125,13 +125,14 @@ function stagesOfVariant(v, index, gemIndex) {
   const pairs = skills.length || trees.length ? pairStages(skills, trees, []) : [{ title: '' }];
   const name = String(v?.n || '');
   const items = itemsOf(v?.g);
+  const [groups, tree] = [model.once((s) => groupsOf(s, gemIndex)), model.once(treeOf)];
   return pairs.map((p, i) => {
     const sub = pairs.length > 1 && p.title !== name ? p.title : '';
     return model.makeStage({
       id: `${index + 1}.${i + 1}`,
       title: sub && name ? `${name}: ${sub}` : name || sub,
-      groups: groupsOf(p.skills, gemIndex),
-      tree: treeOf(p.spec),
+      groups: groups(p.skills),
+      tree: tree(p.spec),
       items,
     });
   });

@@ -190,7 +190,7 @@ async function checkOnStart() {
     const fresh = sameAsSaved(await importBuild(before.source.url, silentDeps()));
     // A build the player is importing right now wins: following this one would cancel it.
     if (importing || started !== generation || activeId() !== before.id || fresh.id !== before.id) return;
-    if (contentOf(fresh) === contentOf(before)) return dlog('seguir build: conferida ao abrir, sem mudança', { fonte: before.source.kind });
+    if (contentOf(store.cleanBuild(fresh)) === contentOf(before)) return dlog('seguir build: conferida ao abrir, sem mudança', { fonte: before.source.kind });
     // The PoB XML is tied to the object it came with: the copy must carry it, or the build loses its PoB file.
     const build = withPobFile(withPobXml({ ...fresh, importedAt: before.importedAt }, pobXmlOf(fresh)));
     follow(build);
