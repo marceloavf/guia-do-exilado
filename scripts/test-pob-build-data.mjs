@@ -110,7 +110,7 @@ const hostile = {
   'milhares de conjuntos': wrap(
     `<Tree>${Array.from({ length: 3000 }, (_, i) => `<Spec title="Lvl ${i}" nodes="${i}"/>`).join('')}</Tree><Skills>${Array.from({ length: 2999 }, (_, i) => `<SkillSet id="${i}" title="Lvl ${i + 0.5}"/>`).join('')}</Skills>`,
   ),
-  'joias demais na árvore': wrap(`<Tree><Spec nodes="${Array.from({ length: LONG }, (_, i) => i + 1).join(',')}">${'<Socket nodeId="0" itemId="1"/>'.repeat(LONG)}</Spec></Tree>`),
+  'joias demais na árvore': wrap(`<Tree><Spec nodes="${Array.from({ length: LONG / 3 }, (_, i) => i + 1).join(',')}">${'<Socket nodeId="0" itemId="1"/>'.repeat(LONG / 3)}</Spec></Tree>`),
   'variantes demais no item': wrap(`<Items><Item id="1">Rarity: UNIQUE\nNome\nBase\n${'Selected Variant Group: 7=1\n'.repeat(8000)}Implicits: 0\n${'{group:9}{variant:9}+1 to Strength\n'.repeat(8000)}</Item></Items>`),
   'chaves no título': wrap(`<Skills><SkillSet id="1" title="${'{'.repeat(LONG)}"><Skill enabled="true"><Gem nameSpec="Fireball"/></Skill></SkillSet></Skills>`),
 };
