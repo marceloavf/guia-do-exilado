@@ -1205,6 +1205,28 @@ function pobFollowSets() {
   return tree?.set1?.length === alt?.set1?.length && tree?.set2?.length === alt?.set2?.length ? [tree?.set1?.length, tree?.set2?.length] : ['diferente', alt?.set1?.length];
 }
 
+{
+  // A build code from a stranger is read in the main process: thousands of rows must not hold the hotkeys (it took 40 s).
+  const { buildFromPobXml } = require('../main/src/follow/pob-follow.cjs');
+  const { parseBuildData } = require('../main/src/pob/pob-build-data.cjs');
+  const list = (n, row) => Array.from({ length: n }, (_, i) => row(i + 1)).join('');
+  const n = 6000;
+  const many = `<PathOfBuilding2><Build level="90" className="Witch"/><Skills activeSkillSet="1">${list(n, (i) => `<SkillSet id="${i}" title="s${i}"></SkillSet>`)}</Skills><Tree activeSpec="1">${list(n, (i) => `<Spec title="t${i}" nodes="1"></Spec>`)}</Tree><Items>${list(n, (i) => `<ItemSet id="${i}" title="i${i}"></ItemSet>`)}</Items></PathOfBuilding2>`;
+  const timed = (fn) => {
+    const t0 = performance.now();
+    const out = fn();
+    return { out, ms: performance.now() - t0 };
+  };
+  const big = timed(() => buildFromPobXml(many, { id: 'x' }));
+  same(big.out.stages.length, 200, 'código com milhares de conjuntos: fica com as primeiras etapas');
+  ok(big.ms < 5000, `código com milhares de conjuntos: ${Math.round(big.ms)} ms`);
+  const jewels = 100_000;
+  const sockets = `<PathOfBuilding2><Build level="90" className="Witch"/><Tree activeSpec="1"><Spec title="t" nodes="${Array.from({ length: jewels }, (_, i) => i + 1).join()}"><Sockets>${list(jewels, (i) => `<Socket nodeId="${jewels + 1 - i}" itemId="1"/>`)}<Socket nodeId="${jewels + 5}" itemId="1"/></Sockets></Spec></Tree></PathOfBuilding2>`;
+  const tree = timed(() => parseBuildData(sockets).treeSpecs[0]);
+  same(tree.out.jewels.length, jewels, 'joias: só as dos encaixes pegos na árvore');
+  ok(tree.ms < 4000, `código com milhares de encaixes: ${Math.round(tree.ms)} ms`);
+}
+
 console.log(
   errorsFound
     ? `${errorsFound} erro(s) em ${checked} conferências`

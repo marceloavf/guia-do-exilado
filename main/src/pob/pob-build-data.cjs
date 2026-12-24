@@ -129,10 +129,11 @@ function attributesOf(body) {
 
 // Jewel sockets of the tree: <Socket nodeId itemId/>. Sockets the character did not take are left out.
 function jewelsOf(body, nodes) {
+  const taken = new Set(nodes);
   return [...String(body || '').matchAll(/<Socket\b([^<>]*?)\/?>/g)]
     .map((m) => attrsOf(m[1]))
     .map((a) => ({ nodeId: numberOr(a.nodeId, 0), itemId: numberOr(a.itemId, 0) }))
-    .filter((j) => j.itemId && nodes.includes(j.nodeId));
+    .filter((j) => j.itemId && taken.has(j.nodeId));
 }
 
 function parseTreeSpecs(xml) {

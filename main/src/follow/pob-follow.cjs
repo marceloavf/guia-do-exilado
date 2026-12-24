@@ -90,7 +90,8 @@ function buildFromPobXml(xml, opts = {}) {
   if (!pobData.isPobXml(xml)) throw new Error('Not a Path of Building build');
   const data = pobData.parseBuildData(xml);
   const items = pobData.parseItems(xml);
-  const pairs = pairStages(data.skillSets, data.treeSpecs, items.sets).slice(0, MAX_STAGES);
+  // Cut before pairing: every row is compared with every row of the other lists.
+  const pairs = pairStages(...[data.skillSets, data.treeSpecs, items.sets].map((rows) => rows.slice(0, MAX_STAGES)));
   const stages = pairs.map((p, i) =>
     model.makeStage({
       id: String(i + 1),
