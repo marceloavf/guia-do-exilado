@@ -35,6 +35,19 @@ async function retryLockedLater(run, waitMs) {
 // before the content). As a Buffer: with the 'utf8' option Node ignores `flush`.
 const onDisk = (text) => [Buffer.from(text), { flush: true }];
 
+// Some drives take the content but refuse the flush (network folders, unusual drivers): the save goes on without it.
+function flushRefused(err) {
+  if (err?.syscall !== 'fsync' || ['EIO', 'ENOSPC'].includes(err.code)) throw err;
+}
+
+function writeOnDisk(file, text) {
+  try {
+    fs.writeFileSync(file, ...onDisk(text));
+  } catch (err) {
+    flushRefused(err);
+  }
+}
+
 class JsonStore {
   // objectOnly: a file holding null or a list counts as damaged too.
   constructor(dir, name, onProblem, { objectOnly = false } = {}) {
@@ -136,7 +149,7 @@ class JsonStore {
         this.saved = text;
         return true;
       }
-      retryLocked(() => fs.writeFileSync(tmp, ...onDisk(text)), WRITE_WAIT_MS);
+      retryLocked(() => writeOnDisk(tmp, text), WRITE_WAIT_MS);
       // The previous version becomes the backup; it is only replaced by a file that was written completely.
       try {
         if (fs.existsSync(this.file)) fs.copyFileSync(this.file, this.backup);
@@ -183,7 +196,7 @@ class JsonStore {
     const tmp = this.file + '.save.tmp';
     const flushed = () => this.current !== text;
     try {
-      await retryLockedLater(() => fs.promises.writeFile(tmp, ...onDisk(text)), WRITE_WAIT_MS);
+      await retryLockedLater(() => fs.promises.writeFile(tmp, ...onDisk(text)).catch(flushRefused), WRITE_WAIT_MS);
       if (flushed()) return true;
       await fs.promises.copyFile(this.file, this.backup).catch(() => undefined);
       if (flushed()) return true;
@@ -191,7 +204,7 @@ class JsonStore {
       // A rename the system had already queued can land after write(): the newer data goes back on top.
       if (!flushed()) this.saved = text;
       else if (this.wanted !== text) {
-        retryLocked(() => fs.writeFileSync(tmp, ...onDisk(this.wanted)), WRITE_WAIT_MS);
+        retryLocked(() => writeOnDisk(tmp, this.wanted), WRITE_WAIT_MS);
         retryLocked(() => fs.renameSync(tmp, this.file), WRITE_WAIT_MS);
         this.saved = this.wanted;
       }

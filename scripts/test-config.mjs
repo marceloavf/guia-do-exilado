@@ -179,6 +179,25 @@ Atomics.wait = wait;
   same(store.read(), { macro: 'esconderijo' }, 'queda de energia: os acentos continuam certos');
 }
 
+// A drive that takes the content but refuses the flush still saves; a flush that lost the content does not.
+for (const [code, saves] of [['EINVAL', true], ['EPERM', true], ['EIO', false]]) {
+  const { store, problems, dir } = newStore();
+  store.write({ v: 1 });
+  const probe = await fs.promises.open(path.join(dir, 'probe'), 'w');
+  const Handle = Object.getPrototypeOf(probe);
+  await probe.close();
+  const real = [fs.fsyncSync, Handle.sync];
+  const refuse = () => {
+    throw Object.assign(new Error(code), { code, syscall: 'fsync' });
+  };
+  fs.fsyncSync = refuse;
+  Handle.sync = async () => refuse();
+  same([store.write({ v: 2 }), onDisk(store.file).v], [saves, saves ? 2 : 1], `store: disco que recusa o flush (${code}), write`);
+  same([await store.save({ v: 3 }), onDisk(store.file).v], [saves, saves ? 3 : 1], `store: disco que recusa o flush (${code}), save`);
+  [fs.fsyncSync, Handle.sync] = real;
+  same(problems.length, saves ? 0 : 2, `store: disco que recusa o flush (${code}), avisos`);
+}
+
 // ---------- JsonStore.save: the campaign progress, written without holding the main thread ----------
 {
   const { store, problems, dir } = newStore('state');
