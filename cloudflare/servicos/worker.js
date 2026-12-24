@@ -36,8 +36,11 @@ const EDGE_MAX_AGE_S = 60;
 const DISCORD_TIMEOUT_MS = 5000;
 // Discord may create the card and answer late: giving up early would lose its id, and nobody could delete it.
 const POST_TIMEOUT_MS = 20e3;
-// Longest pause asked by Discord that is worth waiting for.
+// Longest pause asked by Discord that is worth waiting for. A card not deleted is tried again every day; a role or a message is not.
 const MAX_RETRY_WAIT_S = 5;
+const MAX_LAST_CHANCE_WAIT_S = 12;
+// Discord asks bots to say who they are.
+const BOT_AGENT = 'DiscordBot (https://github.com/zahduk/guia-do-exilado, 1.0)';
 const VERIFIER_COOKIE = 'gde_v';
 const DAILY = { service: 10, renew: 10, request: 20, vouch: 20, link: 5, login: 30 };
 const KINDS = ['service', 'sell'];
@@ -93,7 +96,7 @@ const RE = {
 // Same list as main/src/services/services-model.cjs.
 // "T15.Me passa" is two sentences: an everyday word with a capital after the dot is not an address.
 const LINK_RE =
-  /https?:|www\.|discord\s*\.\s*(?:gg|com|io)|bit\s*\.\s*ly|(?<![\p{L}\p{N}'’])t\s*\.\s*me(?![\p{L}\p{N}])|@(?:everyone|here)\b|\p{L}[\p{L}\p{N}_-]*\.(?!(?-i:Me|To|Us|De|Top|Live|Online|Link|Shop|Store|Click|Fun|Pro|Ai)(?![\p{L}\p{N}/?#]|:\d))(?:com|net|org|gg|io|ly|me|br|xyz|co|app|shop|store|site|link|tv|info|ru|cn|top|live|online|club|dev|us|uk|to|cc|biz|gl|ws|sh|pw|click|icu|vip|fun|pro|ai|de)(?![\p{L}\p{N}])/iu;
+  /https?:|[a-z][a-z0-9+-]*:\/\/|www\.|discord\s*\.\s*(?:gg|com|io)|bit\s*\.\s*ly|(?<![\p{L}\p{N}'’])t\s*\.\s*me(?![\p{L}\p{N}])|@(?:everyone|here)\b|\p{L}[\p{L}\p{N}_-]*\.(?!(?-i:Me|To|Us|De|Top|Live|Online|Link|Shop|Store|Click|Fun|Pro|Ai)(?![\p{L}\p{N}/?#]|:\d))(?:com|net|org|gg|io|ly|me|br|xyz|co|app|shop|store|site|link|tv|info|ru|cn|top|live|online|club|dev|us|uk|to|cc|biz|gl|ws|sh|pw|click|icu|vip|fun|pro|ai|de)(?![\p{L}\p{N}])/iu;
 // Zero-width and bidi marks too: they can hide a link inside a title.
 const CONTROL_RE = /[\p{Cc}\u200b-\u200f\u202a-\u202e\u2066-\u2069]/gu;
 const enc = new TextEncoder();
@@ -245,12 +248,15 @@ function field(value, re) {
   return s;
 }
 
+// What the reader or the browser ends up with: no invisible characters, look-alike dots as dots.
+const folded = (s) => s.normalize('NFKC').replace(/\p{Default_Ignorable_Code_Point}/gu, '').replaceAll('。', '.');
+
 function cleanText(value, min, max) {
   if (value == null) value = '';
   if (typeof value !== 'string' || value.length > 2000) fail('bad_input');
   const s = value.normalize('NFC').replace(CONTROL_RE, ' ').replace(/\s+/g, ' ').trim();
   const len = [...s].length;
-  if (len < min || len > max || LINK_RE.test(s) || /^[/@]/.test(s)) fail('bad_input');
+  if (len < min || len > max || LINK_RE.test(folded(s)) || /^[/@]/.test(s)) fail('bad_input');
   return s;
 }
 
@@ -432,7 +438,7 @@ async function discordApi(env, method, path, body) {
   try {
     const res = await fetch(API + path, {
       method,
-      headers: { authorization: `Bot ${env.DISCORD_BOT_TOKEN}`, 'content-type': 'application/json' },
+      headers: { authorization: `Bot ${env.DISCORD_BOT_TOKEN}`, 'user-agent': BOT_AGENT, 'content-type': 'application/json' },
       body: body === undefined ? undefined : JSON.stringify(body),
       signal: AbortSignal.timeout(method === 'POST' ? POST_TIMEOUT_MS : DISCORD_TIMEOUT_MS),
     });
@@ -445,17 +451,37 @@ async function discordApi(env, method, path, body) {
   }
 }
 
+const pause = (s) => new Promise((done) => setTimeout(done, s * 1000));
+
+// Seconds Discord asked to wait, or 0 when it did not ask or asked for more than `max`.
+function shortWait(res, max) {
+  const s = res && res.status === 429 ? Number(res.headers.get('retry-after')) : 0;
+  return s > 0 && s <= max ? s : 0;
+}
+
+// For what nothing tries again later: a role left on a banned player, a rating never posted. Always runs after the player got the answer.
+async function discordSure(env, method, path, body) {
+  let res = await discordApi(env, method, path, body);
+  for (let tries = 2; tries > 0; tries--) {
+    const wait = shortWait(res, MAX_LAST_CHANCE_WAIT_S);
+    if (!wait) break;
+    await pause(wait);
+    res = await discordApi(env, method, path, body);
+  }
+  return res;
+}
+
 async function setRole(env, userId, roleVar, on) {
   const roleId = env[roleVar];
   if (!roleId || !env.GUILD_ID) return;
-  await discordApi(env, on ? 'PUT' : 'DELETE', `/guilds/${env.GUILD_ID}/members/${userId}/roles/${roleId}`);
+  await discordSure(env, on ? 'PUT' : 'DELETE', `/guilds/${env.GUILD_ID}/members/${userId}/roles/${roleId}`);
 }
 
 // Returns the posted message id, or null.
 async function postMessage(env, channelId, message) {
   if (!channelId) return null;
   const payload = typeof message === 'string' ? { content: message } : message;
-  const res = await discordApi(env, 'POST', `/channels/${channelId}/messages`, { ...payload, allowed_mentions: { parse: [] } });
+  const res = await discordSure(env, 'POST', `/channels/${channelId}/messages`, { ...payload, allowed_mentions: { parse: [] } });
   if (!res || res.status !== 200) return null;
   try {
     const id = String((await res.json()).id || '');
@@ -478,9 +504,9 @@ async function deleteCard(env, key, budget = { calls: 2 }) {
     return discordApi(env, 'DELETE', `/channels/${key.slice(CARD.length)}`);
   };
   const res = await send();
-  const wait = res && res.status === 429 ? Number(res.headers.get('retry-after')) : 0;
-  if (!(wait > 0 && wait <= MAX_RETRY_WAIT_S) || budget.calls < 1) return res;
-  await new Promise((done) => setTimeout(done, wait * 1000));
+  const wait = shortWait(res, MAX_RETRY_WAIT_S);
+  if (!wait || budget.calls < 1) return res;
+  await pause(wait);
   return send();
 }
 
@@ -512,7 +538,7 @@ async function postAd(c, channel, service) {
 }
 
 // `<` too, so a title cannot render as a mention, channel or emoji in the post.
-const md = (s) => String(s).replace(/[\\*_~`|>#<]/g, '\\$&');
+const md = (s) => String(s).replace(/[\\*_~`|>#<[\]]/g, '\\$&');
 
 const priceText = (s) => `${s.amount} ${CURRENCIES[s.currency]}`;
 const DAY_NAMES = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
@@ -671,7 +697,7 @@ async function listServices(c, request, url) {
   }
   if (!(await knownLeague(c, league))) return listResponse(JSON.stringify({ services: [], at: c.now }));
   const list = await c.env.DB.prepare(
-    `${SERVICE_SELECT} WHERE s.league = ? AND s.kind = ? AND s.expires_at > ? AND u.status = 'ok' AND l.verified_at IS NOT NULL ORDER BY s.created_at DESC LIMIT ${LIST_MAX}`,
+    `${SERVICE_SELECT} WHERE s.league = ? AND s.kind = ? AND s.expires_at > ? AND u.status = 'ok' AND l.verified_at IS NOT NULL ORDER BY s.expires_at DESC LIMIT ${LIST_MAX}`,
   )
     .bind(league, kind, c.now)
     .all();
@@ -1411,17 +1437,22 @@ const COMMAND_HANDLERS = {
     const { sub, o } = readOptions(data);
     let id;
     let name;
+    let verified = true;
     if (sub === 'personagem') {
       const link = await linkByName(c, o.nome, null);
       id = link.discord_id;
       name = link.character;
+      verified = !!link.verified_at;
     } else {
       id = String(o.usuario || '');
       if (!RE.snowflake.test(id)) fail('bad_input');
       const row = await c.env.DB.prepare('SELECT name FROM users WHERE discord_id = ?').bind(id).first();
       name = row ? row.name : resolvedName(data, id);
     }
-    return publicReply('', repCard(who, name, await repOf(c, id)));
+    const card = repCard(who, name, await repOf(c, id));
+    // Anyone can type a famous seller's character, or a friend's, before the team checks it.
+    if (!verified) card.embeds[0].footer = { text: tr(who, ['Personagem ainda não conferido: a equipe não confirmou que é dessa pessoa.', 'Character not verified yet: the team has not confirmed it belongs to this person.']) };
+    return publicReply('', card);
   },
 
   async desligar(c, who) {
@@ -1876,6 +1907,8 @@ export default {
         return json({ error: err.code }, err.status, headers);
       }
       console.error(`request failed: ${err && err.message}`);
+      // Pages a person sees in the sign-in window.
+      if (url.pathname.startsWith('/oauth/') && request.method === 'GET') return page('server', 500);
       return json({ error: 'server' }, 500);
     }
   },

@@ -597,7 +597,7 @@ await test('lista: liga obrigatória, memória de 60 s, cópia na borda só no W
   advance(61e3);
   const after = await call('GET', `/v1/services?league=${L}`);
   assert.equal(after.data.services.length, 1, 'expired hidden');
-  assert.ok(after.data.services[0].createdAt >= after.data.services.at(-1).createdAt, 'newest first');
+  assert.ok(after.data.services[0].createdAt >= after.data.services.at(-1).createdAt, 'last posted or renewed first');
 });
 
 await test('links: trocar a liga do personagem leva os anúncios junto', async () => {
@@ -615,6 +615,26 @@ await test('links: trocar a liga do personagem leva os anúncios junto', async (
 // ---------- market (bulk), renew, request qty ----------
 
 let dudaSell;
+
+await test('lista: com mais anúncios do que cabem, renovar traz o anúncio de volta', async () => {
+  const seller = { id: '100000000000000093', username: 'nico', global_name: 'Nico' };
+  const t = await login(seller);
+  const link = (await call('POST', '/v1/links', { token: t, body: { character: 'Nico_Um', account: 'Nico#0001', league: 'Standard' } })).data.link;
+  const { id } = (await call('POST', '/v1/services', { token: t, body: bulk(link.id, { title: 'O primeiro' }) })).data.service;
+  DB.raw.exec(`CREATE TEMP TABLE newer AS SELECT * FROM services WHERE id = ${id}; UPDATE newer SET id = NULL, title = 'Mais novo'`);
+  for (let i = 0; i < 100; i++) DB.raw.exec('UPDATE newer SET created_at = created_at + 1000, expires_at = expires_at + 1000; INSERT INTO services SELECT * FROM newer');
+  advance(200e3);
+  const listed = async () => {
+    const { services } = (await call('GET', '/v1/services?league=Standard&kind=sell')).data;
+    return [services.length, services.some((s) => s.id === id)];
+  };
+  assert.deepEqual(await listed(), [100, false]);
+  assert.equal((await call('POST', `/v1/services/${id}/renew`, { token: t })).status, 200);
+  advance(61e3);
+  assert.deepEqual(await listed(), [100, true]);
+  await call('DELETE', `/v1/links/${link.id}`, { token: t });
+  DB.raw.exec('DROP TABLE newer');
+});
 
 await test('mercado: lista por kind, memória separada por kind, bulk vai para CHANNEL_MARKET', async () => {
   tokens.duda = await login(users.duda);
@@ -1560,6 +1580,32 @@ await test('Discord mudo não trava: todo pedido tem tempo limite e a limpeza te
   clearTable('DELETE FROM limits');
 });
 
+await test('Discord pede uma pausa: o cargo sai e a mensagem é postada mesmo assim; pausa longa desiste', async () => {
+  const u = { id: '100000000000000094', username: 'olga', global_name: 'Olga' };
+  await login(u);
+  const real = globalThis.fetch;
+  // The first `times` answers to each address ask for a pause.
+  const banWith = async (seconds, times) => {
+    const asked = new Map();
+    globalThis.fetch = async (input, init = {}) => {
+      const n = (asked.get(String(input)) ?? 0) + 1;
+      asked.set(String(input), n);
+      return n <= times ? new Response(null, { status: 429, headers: { 'retry-after': seconds } }) : real(input, init);
+    };
+    try {
+      await interact(slash(users.staff, 'banir', [o('usuario', u.id, 6), o('motivo', 'golpe')], { roles: [STAFF_ROLE] }));
+    } finally {
+      globalThis.fetch = real;
+    }
+    return Math.max(...asked.values());
+  };
+  const removed = () => discordCalls(/members\/100000000000000094\/roles\/700000000000000001$/, 'DELETE');
+  assert.deepEqual([await banWith('60', 1), removed().length], [1, 0], 'pausa longa');
+  assert.deepEqual([await banWith('0.01', 9), removed().length], [3, 0], 'nunca mais que três tentativas');
+  assert.deepEqual([await banWith('0.01', 2), removed().length], [3, 1], 'pausa curta');
+  assert.match(removed()[0].headers['user-agent'], /^DiscordBot \(https:\/\/\S+, [\d.]+\)$/);
+});
+
 await test('criar o cartão espera mais que apagar: o Discord pode criar e demorar a responder', async () => {
   const u = { id: '100000000000000075', username: 'lia' };
   const t = await login(u);
@@ -1754,6 +1800,46 @@ await test('discord: /conferir recusa personagem já conferido de outra pessoa',
   const held = DB.raw.prepare("SELECT character FROM links WHERE character_key = 'nome_bom'").get().character;
   const r = await interact(slash(users.staff, 'conferir', [o('usuario', '100000000000000081', 6), o('personagem', held), o('conta', 'Eva#0001')], STAFF));
   assert.match(r.data.data.content, /já está ligado a outra pessoa/);
+});
+
+await test('discord: /rep avisa quando o personagem ainda não foi conferido', async () => {
+  const u = { id: '100000000000000095', username: 'pia', global_name: 'Pia' };
+  const t = await login(u);
+  const { link } = (await call('POST', '/v1/links', { token: t, body: { character: 'Pia_Famosa', account: 'Pia#0001', league: 'Standard' } })).data;
+  const footer = async (locale, sub = 'personagem') => {
+    const options = sub === 'personagem' ? [o('nome', 'Pia_Famosa')] : [o('usuario', u.id, 6)];
+    const r = await interact(slash(users.duda, 'rep', [{ name: sub, type: 1, options }], { locale }));
+    return r.data.data.embeds[0].footer?.text ?? '';
+  };
+  assert.match(await footer('pt-BR'), /não conferido/);
+  assert.match(await footer('en-US'), /not verified/);
+  assert.equal(await footer('pt-BR', 'usuario'), '');
+  verifyLink('id = ?', link.id);
+  assert.equal(await footer('pt-BR'), '');
+});
+
+await test('oauth: erro no meio do login mostra a página, não um código', async () => {
+  const real = globalThis.fetch;
+  const { verifier, challenge } = await pkce();
+  globalThis.fetch = async () => {
+    throw new Error('network');
+  };
+  try {
+    const { cb } = await startAndCallback({ id: '100000000000000096', username: 'x' }, challenge, verifier);
+    assert.equal(cb.status, 500);
+    assert.match(cb.headers.get('content-type'), /text\/html/);
+    assert.match(cb.text, /Algo deu errado/);
+  } finally {
+    globalThis.fetch = real;
+  }
+});
+
+await test('wrangler.toml: um deploy mantém as variáveis que só existem no painel, e o arquivo diz quais são', () => {
+  const toml = fs.readFileSync(path.join(DIR, 'wrangler.toml'), 'utf8');
+  assert.match(toml.slice(0, toml.indexOf('\n[')), /^keep_vars = true$/m);
+  const code = fs.readFileSync(path.join(DIR, 'worker.js'), 'utf8');
+  const used = [...code.matchAll(/env\.([A-Z][A-Z_]+)|'(ROLE_[A-Z]+)'|\[`(CHANNEL_)/g)].map((x) => x[1] ?? x[2] ?? x[3]);
+  assert.deepEqual([...new Set(used)].filter((name) => !toml.includes(name)), []);
 });
 
 await test('erros não vazam detalhes', async () => {

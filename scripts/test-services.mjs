@@ -98,6 +98,7 @@ await test('horário: dias, minutos e fuso obrigatórios pelo app', () => {
   for (const z of [-721, 841, 1.5, undefined]) badInput(() => m.validateService(svc({ tz: z })));
 });
 
+const HIDDEN_LINKS = ['discord\u2060.gg/abc', 'dis\u00adcord.gg/abc', 'discord。gg/abc', 'discord．gg/abc', 'loja․com', '[Pagar](discord://-/channels/1/2)', 'steam://run/1'];
 await test('serviço: sem links, comandos ou menções', () => {
   for (const t of ['veja https://x.y', 'www.site.net', 'entra discord.gg/abc', 'loja.com/item', '/kick Nome', '@Nome oi']) badInput(() => m.validateService(svc({ type: 'other', title: t })));
   badInput(() => m.validateService(svc({ details: 'http://golpe' })));
@@ -106,7 +107,9 @@ await test('serviço: sem links, comandos ou menções', () => {
   for (const d of ['loja.net', 'meusite.gg agora', 'bit.ly/x', 'bit . ly barato', 'entra no discord .gg/abc', 'discord . gg abc', 'chama @everyone', 'oi @here', 'vendo.shop', 'meusite.pro', 'carry.ai barato', 'loja.de', 't . me/abc', 'T.me/abc', 'MEUSITE.ME', 'site.Me/abc', 'golpe.Shop?x=1', 'golpe.Shop:8080', 'golpe.Top#a']) {
     badInput(() => m.validateService(svc({ details: d })));
   }
-  for (const d of ['Feito. Me chama, 1.5 div', 'T15+ e ato 3.', 'Craft.Rápido', 'boss.', 'Mapa T15.Me passa', 'Ato 3 pronto.To online', 'chefe.Prontinho', 'boss.debaixo', 'Craft pronto.Pro mapa eu levo', 'Fechado.Ai te chamo', "I can't. Me and you"]) {
+  // Invisible characters, look-alike dots and addresses of apps.
+  for (const d of HIDDEN_LINKS) badInput(() => m.validateService(svc({ details: d })));
+  for (const d of ['½ div 🙂', '[PT] Carry', 'Ação às 19h – 23h', 'Feito. Me chama, 1.5 div', 'T15+ e ato 3.', 'Craft.Rápido', 'boss.', 'Mapa T15.Me passa', 'Ato 3 pronto.To online', 'chefe.Prontinho', 'boss.debaixo', 'Craft pronto.Pro mapa eu levo', 'Fechado.Ai te chamo', "I can't. Me and you"]) {
     assert.equal(m.validateService(svc({ details: d })).details, d);
   }
 });
@@ -116,6 +119,8 @@ await test('filtro de links: igual ao do Worker', async () => {
   const src = fs.readFileSync(new URL('../cloudflare/servicos/worker.js', import.meta.url), 'utf8');
   const worker = /const LINK_RE =\s*(\/.+\/[a-z]*);/.exec(src)[1];
   assert.equal(worker, String(m.LINK_RE));
+  const foldedIn = (text) => /const folded = .+;/.exec(text)[0];
+  assert.equal(foldedIn(src), foldedIn(fs.readFileSync(new URL('../main/src/services/services-model.cjs', import.meta.url), 'utf8')));
 });
 
 await test('avaliação: 1 a 5 estrelas inteiras', () => {
@@ -274,7 +279,8 @@ await test('erros: código do servidor ou pelo status, texto nos dois idiomas', 
   assert.equal(m.codeOf(409, { error: 'full_sell' }), 'full_sell');
   assert.match(m.errorText('full_service'), /2 serviços/);
   assert.match(m.errorText('full_sell'), /4 vendas/);
-  assert.equal(m.codeOf(401, null), 'login');
+  // An answer without the Worker's own code came from Cloudflare: it says nothing about the player, and must not sign them out.
+  for (const status of [401, 403, 404, 409, 429]) assert.equal(m.codeOf(status, null), 'server', String(status));
   assert.equal(m.codeOf(429, { error: 'qualquer' }), 'limit');
   assert.equal(m.codeOf(500, '<html>'), 'server');
   assert.equal(new m.ServiceError('inventado').code, 'server');
@@ -440,6 +446,36 @@ await test('entrar: nada da página do Discord fica no computador', async () => 
   });
   assert.deepEqual([(await login()).user, token], [user, 'A'.repeat(43)]);
   assert.deepEqual(page, { onDisk: false, left: [] });
+});
+
+await test('entrar sem internet: a janela fecha e avisa, em vez de ficar vazia', async () => {
+  // Plays what the window hears; undefined = still open.
+  const openAndHear = async (...events) => {
+    class BrowserWindow {
+      constructor() {
+        this.on = (ev, fn) => (this[ev] = fn);
+        this.webContents = { setWindowOpenHandler() {}, on: (ev, fn) => (this[ev] = fn) };
+      }
+      removeMenu() {}
+      isDestroyed() {
+        return false;
+      }
+      close() {
+        this.closed();
+      }
+      async loadURL() {
+        for (const [code, mainFrame] of events) this['did-fail-load']({}, code, '', 'x', mainFrame);
+      }
+    }
+    const { login } = loadFresh('services/services-login.cjs', {
+      electron: { app: {}, BrowserWindow, session: { fromPartition: () => ({ setPermissionRequestHandler() {}, clearStorageData: async () => {}, cookies: { set: async () => {} } }) } },
+      real: ['services/services-model.cjs'],
+      stubs: { 'app/shared.cjs': { mainWin: null }, 'services/services-client.cjs': { BASE_URL: BASE } },
+    });
+    return Promise.race([login().then(() => 'ok', (err) => err.code), new Promise((r) => setTimeout(r, 20))]);
+  };
+  assert.equal(await openAndHear([-106, true]), 'offline');
+  assert.equal(await openAndHear([-3, true], [-106, false]), undefined, 'página trocada por outra, ou só uma imagem que faltou');
 });
 
 // The Services handlers as the app opens them, with a folder of its own and a server that never answers.
