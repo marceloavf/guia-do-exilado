@@ -409,6 +409,7 @@ export function apply(src: CraftItem, data: CraftClassData, mat: Material, omens
     case 'desecrate': {
       if (src.rarity !== 'rare') return fail('craft.err.needRare');
       if (mat.maxIlvl && src.ilvl > mat.maxIlvl) return fail('craft.err.maxIlvl', { n: mat.maxIlvl });
+      if (mat.minLvl > src.ilvl) return fail('craft.err.ilvlLow', { n: mat.minLvl });
       if (lordOmen && !['weapon', 'jewellery'].includes(data.group)) return fail('craft.err.omenLord');
       if (src.mods.some((m) => m.src === 'desecrated')) return fail('craft.err.hasDesecrated');
       if (has('putrefaction')) {
