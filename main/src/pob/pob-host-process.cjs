@@ -153,7 +153,14 @@ class HostState {
 
   // Sets already in use are left alone: applying them again makes PoB2 create the groups of the items again.
   _loadSets(host, { file, sets }) {
-    const loaded = host.dispatchBridge('load_build', file);
+    let loaded;
+    try {
+      loaded = host.dispatchBridge('load_build', file);
+    } catch (err) {
+      // An engine left halfway by a build it refused would refuse the good ones after it too.
+      if (err?.code === 'BUILD_PARSE_FAILED') this.closeHost();
+      throw err;
+    }
     if (!sets.loadout && !sets.item_set && !sets.tree_set) return loaded;
     if (loaded?.reloaded) selectSets(host, sets);
     return { ...host.dispatchBridge('get_build_info', {}), reloaded: !!loaded?.reloaded };

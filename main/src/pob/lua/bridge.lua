@@ -4192,6 +4192,8 @@ function M.dispatch(req)
 			runCallback("OnFrame")
 			local message = take_pob_error()
 			if message then error(message) end
+			-- PoB goes back to its build list when it refuses a build (a tree version it does not know).
+			if __mainObject__.main.mode ~= "BUILD" then error("PoB2 refused this build") end
 		end)
 		if not ok then
 			-- The previous build may be half-replaced: never reuse it.

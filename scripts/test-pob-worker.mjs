@@ -197,6 +197,21 @@ await test('another failure while choosing the skill is not hidden', async () =>
   assert.throws(() => state.loadBuild(muteBuild), { code: 'LUA_RUNTIME_ERROR' });
 });
 
+await test('a build PoB refuses closes the engine: left halfway, it would refuse the good ones after it too', async () => {
+  for (const [code, stays] of [['BUILD_PARSE_FAILED', false], ['LUA_RUNTIME_ERROR', true]]) {
+    const { state } = fakeEngine(({ id }) => ({ id }));
+    let closed = 0;
+    const { host } = state;
+    host.close = () => closed++;
+    host.dispatchBridge = (method) => {
+      if (method === 'load_build') throw Object.assign(new Error('no'), { code });
+      return {};
+    };
+    assert.throws(() => state.loadBuild({ build_path: buildFile }), { code });
+    assert.deepEqual([state.host === host, closed], stays ? [true, 0] : [false, 1], code);
+  }
+});
+
 await test('closing the engine drops the measured skills', async () => {
   const { state } = fakeEngine(({ id }) => ({ id }));
   assert.equal(state.loadBuild(muteBuild).build.chosen_skill, muteBuild.skill);

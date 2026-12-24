@@ -86,6 +86,12 @@ try {
   assert.equal(await resist(20, -30), 30, 'a penalidade escolhida no PoB2 vale mais');
   assert.ok((await atLevel(20)).CombinedDPS > 0);
 
+  // PoB goes back to its build list when it refuses a build: the next good one must still open.
+  const refused = path.join(dir, 'refused.xml');
+  fs.writeFileSync(refused, xml.replace(/treeVersion="[^"]*"/g, 'treeVersion="9_9"'));
+  assert.equal((await worker.loadBuild({ ...build, buildPath: refused })).code, 'BUILD_PARSE_FAILED', 'versão de árvore que o PoB não conhece');
+  assert.deepEqual(must(await worker.loadBuild(build)).build.metrics, before, 'a build boa abre depois da recusada');
+
   const belt = must(await worker.traderGenerateQuery({ ...build, slotName: 'Belt', statWeights: [{ stat: 'FullDPS', weight: 1 }, { stat: 'TotalEHP', weight: 1 }] }));
   assert.ok(belt.mod_weights.length > 3 && !belt.mod_weights.some((m) => /^Legacy of/.test(m.text)), 'cinto não procura mods do Mageblood');
 
