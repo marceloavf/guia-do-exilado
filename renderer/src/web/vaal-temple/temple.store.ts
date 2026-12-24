@@ -4,7 +4,7 @@ import { ConfigService } from '../background/config.service';
 import type { SavedTemple } from '../background/models';
 import { I18n } from '../i18n/i18n';
 import { cleanName, fromCode, packBoard, readBoard, readGoal, toCode, type Layout } from './temple-codec';
-import { ALL_EXITS, blockReason, boardAt, capOf, dropTierFour, putRoom, raiseRoom, removeRoom, setExits, start, tile } from './temple-engine';
+import { ALL_EXITS, blockReason, boardAt, capOf, putRoom, raiseRoom, removeRoom, setExits, start, tierFourSwitch, tile } from './temple-engine';
 import { READY_LAYOUTS } from './temple-layouts';
 import { TempleNames } from './temple-names.service';
 import type { Board, Goal, RoomId, Step } from './temple-types';
@@ -55,6 +55,7 @@ export class TempleStore {
   readonly full = computed(() => this.saved().length >= SAVED_MAX);
   readonly openSaved = computed(() => this.saved().find((s) => s.id === this.openId()) ?? null);
 
+  private readonly switchTiers = tierFourSwitch();
   private ready = false;
   // Changes whenever another temple comes on screen, so history knows which one each step belongs to.
   private doc = 0;
@@ -174,7 +175,7 @@ export class TempleStore {
 
   toggleTier4(): void {
     this.remember();
-    if (this.tier4()) this.board.set(dropTierFour(this.board()));
+    this.board.update((b) => this.switchTiers(b, !this.tier4()));
     this.tier4.update((on) => !on);
   }
 

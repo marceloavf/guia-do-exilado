@@ -108,6 +108,16 @@ export function dropTierFour(b: Board): Board {
   });
 }
 
+// The rooms lowered when Tier IV goes off come back when it goes on again with the temple untouched.
+export function tierFourSwitch(): (b: Board, on: boolean) => Board {
+  let last: { full: Board; dropped: Board } | null = null;
+  return (b, on) => {
+    if (on) return last?.dropped === b ? last.full : b;
+    last = { full: b, dropped: dropTierFour(b) };
+    return last.dropped;
+  };
+}
+
 export function boardAt(steps: readonly Step[], n: number, cap = 4): Board {
   return steps.slice(0, n).reduce((b, s) => putRoom(b, s.i, s.card, cap), start());
 }
