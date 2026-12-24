@@ -85,7 +85,6 @@ export interface PobCandidate {
 export interface PobDiscoveryData {
   selected: PobCandidate | null;
   candidates: PobCandidate[];
-  ambiguous: PobCandidate[];
 }
 
 export interface PobValidationData {

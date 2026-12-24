@@ -103,6 +103,8 @@ class PobWorker {
       return this.proc;
     }
     this.shuttingDown = false;
+    // The lines of the engine before this one would explain the wrong crash.
+    this.stderrTail = [];
     this._emitStatus('starting', '');
 
     const child = this._spawnHostProcess();
@@ -466,10 +468,16 @@ class PobWorker {
     });
   }
 
+  // With the sets the evaluation asks for next, or PoB2 would load the build twice.
   traderParseUrl(opts = {}) {
     return this.request('trader_parse_url', {
       build_path: opts.buildPath || undefined,
       pob_path: opts.pobPath || undefined,
+      context: opts.context || undefined,
+      item_set: opts.itemSet ?? undefined,
+      tree_set: opts.treeSet ?? undefined,
+      loadout: opts.loadout ?? undefined,
+      skill: opts.skill ?? undefined,
       url: String(opts.url || ''),
     });
   }

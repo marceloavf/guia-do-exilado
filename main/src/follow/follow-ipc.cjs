@@ -97,6 +97,7 @@ function keepEdited(id, xmlPath) {
 }
 
 // The imported PoB goes to the app's builds folder; the page then lists it in the saved builds (profile id = build id).
+// null = the file could not be written now.
 function withPobFile(build) {
   const xml = pobXmlOf(build);
   // Same cap as reading it back, so a written file is never refused later.
@@ -109,7 +110,7 @@ function withPobFile(build) {
     return { ...build, pob: { profileId: build.id, xmlPath, mtimeMs: fs.statSync(xmlPath).mtimeMs } };
   } catch (err) {
     dlog('seguir build: PoB não gravado', { code: err?.code || 'erro' });
-    return build;
+    return null;
   }
 }
 
@@ -160,7 +161,8 @@ async function importAndFollow(input, deps) {
     const imported = sameAsSaved(await importBuild(input, deps));
     // Checked before writing the PoB file, so a cancelled import leaves nothing behind.
     if (started !== generation) fail('cancelled');
-    const build = withPobFile(imported);
+    // The file was only busy: the Upgrader stays with the one it had.
+    const build = withPobFile(imported) ?? { ...imported, pob: store.loadBuild(imported.id)?.pob ?? null };
     follow(build);
     dlog('seguir build: importada', { fonte: build.source.kind, etapas: build.stages.length, pob: Boolean(build.pob) });
     return build;
@@ -193,6 +195,8 @@ async function checkOnStart() {
     if (contentOf(store.cleanBuild(fresh)) === contentOf(before)) return dlog('seguir build: conferida ao abrir, sem mudança', { fonte: before.source.kind });
     // The PoB XML is tied to the object it came with: the copy must carry it, or the build loses its PoB file.
     const build = withPobFile(withPobXml({ ...fresh, importedAt: before.importedAt }, pobXmlOf(fresh)));
+    // The saved build stays as it is and the next start tries again.
+    if (!build) return;
     follow(build);
     dlog('seguir build: atualizada ao abrir', { fonte: build.source.kind, etapas: build.stages.length });
   } catch (err) {

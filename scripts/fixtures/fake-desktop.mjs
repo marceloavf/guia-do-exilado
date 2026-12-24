@@ -1,5 +1,5 @@
 // Test-only stand-in for Electron's windows: monitors, windows whose page loads, hears messages and crashes, the game's
-// window and a clock moved by the test. Only what those tests use; a destroyed window throws, as in Electron.
+// window, the keyboard and a clock moved by the test. Only what those tests use; a destroyed window throws, as in Electron.
 import { EventEmitter } from 'node:events';
 import { mock } from 'node:test';
 
@@ -70,7 +70,8 @@ class FakePage extends EventEmitter {
 
 /** `monitors`: rectangles, the first one is the main monitor. `userData`: the app's data folder. */
 export function fakeDesktop({ monitors, userData = '' }) {
-  const desk = { cursor: { x: 0, y: 0 }, gameWindow: null };
+  // front: who has the keyboard ('game', the name of another program or a window of the app). keysDown: Windows key codes.
+  const desk = { cursor: { x: 0, y: 0 }, gameWindow: null, front: 'game', focusRefused: false, keysDown: new Set() };
   const windows = new Set();
   const handlers = new Map();
   const listeners = new EventEmitter();
@@ -100,6 +101,7 @@ export function fakeDesktop({ monitors, userData = '' }) {
       super();
       this.at = rect(opts.x ?? 0, opts.y ?? 0, opts.width ?? 800, opts.height ?? 600);
       this.shown = opts.show !== false;
+      this.focusable = opts.focusable !== false;
       this.webContents = new FakePage();
       this.webContents.on('did-finish-load', () => this.emit('ready-to-show'));
       windows.add(this);
@@ -107,11 +109,20 @@ export function fakeDesktop({ monitors, userData = '' }) {
     }
 
     static getAllWindows = () => [...windows];
+    static getFocusedWindow = () => (windows.has(desk.front) ? desk.front : null);
 
     isDestroyed() {
       return !windows.has(this);
     }
   }
+  const bringToFront = (next) => {
+    const before = desk.front;
+    desk.front = next;
+    if (before !== next && windows.has(before)) before.emit('blur');
+  };
+  // As on Windows: the keyboard does not go back to the game by itself.
+  const letGo = (w) => desk.front === w && bringToFront('taskbar');
+  const askFront = (next) => !desk.focusRefused && (bringToFront(next), true);
   const methods = {
     loadURL: (w, url) => w.webContents.load(url),
     getBounds: (w) => ({ ...w.at }),
@@ -119,17 +130,28 @@ export function fakeDesktop({ monitors, userData = '' }) {
     setBounds: (w, b) => void Object.assign(w.at, b),
     isVisible: (w) => w.shown,
     showInactive: (w) => void (w.shown = true),
-    hide: (w) => void (w.shown = false),
-    // The game keeps the keyboard.
-    isFocused: () => false,
-    isFocusable: () => false,
+    hide(w) {
+      w.shown = false;
+      letGo(w);
+    },
+    isFocused: (w) => desk.front === w,
+    isFocusable: (w) => w.focusable,
+    // Electron deactivates a window on screen, and the next one below (often the taskbar) takes the keyboard, even from the game.
+    setFocusable(w, on) {
+      w.focusable = on;
+      if (!on && w.shown) bringToFront('taskbar');
+    },
+    focus: (w) => void (w.focusable && askFront(w)),
+    blur: letGo,
+    setIgnoreMouseEvents: (w, on) => void (w.clickThrough = on),
     destroy(w) {
+      letGo(w);
       windows.delete(w);
       w.webContents.state = 'gone';
       w.emit('closed');
     },
   };
-  for (const name of ['setAlwaysOnTop', 'setVisibleOnAllWorkspaces', 'setIgnoreMouseEvents', 'getNativeWindowHandle', 'moveTop']) methods[name] = nothing;
+  for (const name of ['setAlwaysOnTop', 'setVisibleOnAllWorkspaces', 'getNativeWindowHandle', 'moveTop']) methods[name] = nothing;
   for (const [name, run] of Object.entries(methods)) {
     BrowserWindow.prototype[name] = function (...args) {
       if (this.isDestroyed()) throw new TypeError('Object has been destroyed');
@@ -149,8 +171,13 @@ export function fakeDesktop({ monitors, userData = '' }) {
     },
     // For the stub of app/win32.cjs.
     win32: {
-      foregroundInfo: () => ({ available: true, poeFocused: true }),
+      foregroundInfo: () => ({ available: true, poeFocused: desk.front === 'game' }),
       gameClientRect: () => desk.gameWindow,
+      foregroundHandle: () => desk.front,
+      sameWindow: (a, b) => a === b,
+      restoreForeground: askFront,
+      focusGameWindow: () => askFront('game'),
+      isKeyDown: (vk) => desk.keysDown.has(vk),
     },
     // A message from the page of `win`, as its preload sends it.
     say: (win, channel, ...args) => void listeners.emit(channel, { sender: win?.webContents }, ...args),
