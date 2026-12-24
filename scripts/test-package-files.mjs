@@ -1,0 +1,49 @@
+// Usage: node scripts/test-package-files.mjs
+// What goes into the installer: every package the main process needs, no font twice, and the licences that must travel with the copies.
+import fs from 'node:fs';
+import path from 'node:path';
+import { builtinModules } from 'node:module';
+import { collector, ROOT } from './fixtures/test-harness.mjs';
+
+const { ok, same, done } = collector('conteúdo do instalador');
+const read = (...p) => fs.readFileSync(path.join(ROOT, ...p), 'utf8');
+const pkg = JSON.parse(read('package.json'));
+const files = pkg.build.files;
+const dist = path.join(ROOT, 'dist', 'guia-do-exilado');
+const built = fs.existsSync(path.join(dist, 'browser', 'index.html'));
+
+// Every package the main process loads is in dependencies: the development ones stay out of the installer.
+{
+  const used = new Set();
+  const main = path.join(ROOT, 'main', 'src');
+  for (const file of fs.readdirSync(main, { recursive: true }).filter((f) => /\.[cm]?js$/.test(f) && !/vendor/.test(f))) {
+    for (const [, spec] of fs.readFileSync(path.join(main, file), 'utf8').matchAll(/(?:require|import)\(\s*['"]([^'"]+)['"]\s*\)/g)) {
+      const name = spec.split('/').slice(0, spec.startsWith('@') ? 2 : 1).join('/');
+      if (!spec.startsWith('.') && !spec.startsWith('node:') && !builtinModules.includes(name) && name !== 'electron') used.add(name);
+    }
+  }
+  ok(used.has('koffi'), 'a leitura dos require() funciona');
+  same([...used].sort(), Object.keys(pkg.dependencies).sort(), 'dependencies');
+}
+
+// The licences go in the package, and NOTICE.md names every library and font.
+{
+  for (const f of ['LICENSE', 'NOTICE.md', 'dist/guia-do-exilado/3rdpartylicenses.txt']) ok(files.includes(f), `${f} vai no pacote`);
+  const notice = read('NOTICE.md');
+  ok(notice.includes('Copyright (c) 2018 Contributors (https://github.com/rrweb-io/rrweb/graphs/contributors)'), 'o pacote da rrweb não traz o texto da licença');
+  const names = !built ? [] : [...fs.readFileSync(path.join(dist, '3rdpartylicenses.txt'), 'utf8').matchAll(/^Package: (.+)$/gm)].map((m) => m[1]);
+  ok(!built || names.length >= 5, `bibliotecas lidas: ${names.join()}`);
+  const plain = (s) => s.toLowerCase().replace(/[^a-z0-9]/g, '');
+  for (const name of names) ok(plain(notice).includes(plain(name.replace(/^@fontsource\//, '').replace(/^@angular\/.*/, 'angular'))), `NOTICE.md cita ${name}`);
+}
+
+// Fonts: only .woff2 in the package, and every @font-face of the page has one.
+{
+  ok(files.indexOf('!dist/**/*.woff') > files.indexOf('dist/guia-do-exilado/browser/**'), 'a exclusão vem depois da inclusão');
+  const css = !built ? '' : fs.readdirSync(path.join(dist, 'browser')).filter((f) => f.endsWith('.css')).map((f) => fs.readFileSync(path.join(dist, 'browser', f), 'utf8')).join('\n');
+  const faces = css.match(/@font-face\s*\{[^}]*\}/g) ?? [];
+  ok(!built || faces.length > 0, 'as fontes da tela foram lidas');
+  for (const face of faces) ok(/\.woff2/.test(face), `sem .woff2: ${face.slice(0, 120)}`);
+}
+
+done();
