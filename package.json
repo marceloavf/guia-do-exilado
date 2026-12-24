@@ -128,6 +128,7 @@
     "test:page-transition": "node --no-warnings scripts/test-page-transition.mjs",
     "test:package-files": "node --no-warnings scripts/test-package-files.mjs",
     "test:partner-badge": "node --no-warnings scripts/test-partner-badge.mjs",
+    "test:screens": "node --no-warnings scripts/test-screens.mjs",
     "test:pob-profile": "node --no-warnings scripts/test-pob-profile.mjs",
     "test:price-check": "node --no-warnings scripts/test-price-check.mjs",
     "test:price-screens": "node --no-warnings scripts/test-price-screens.mjs",

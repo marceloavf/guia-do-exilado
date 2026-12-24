@@ -523,6 +523,9 @@
   overflow: auto;
   // Sticky headers inside a screen must stay under the menu when it opens over the content.
   isolation: isolate;
+  &:focus {
+    outline: none;
+  }
 }
 
 .statusbar {

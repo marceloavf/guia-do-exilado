@@ -30,14 +30,14 @@
   </div>
 </header>
 
-<aside class="side" [class.mini]="mini()" [class.auto]="autoMini()" (click)="releaseFocus($event)" [attr.aria-label]="'nav.groups' | t">
+<aside class="side" [class.mini]="mini()" [class.auto]="autoMini()" (click)="releaseFocus($event, screen)" [attr.aria-label]="'nav.groups' | t">
   <nav class="side-nav" [attr.aria-label]="'nav.groups' | t" appSlideInd=".side-item.active" slideAxis="y">
     @for (g of groups; track g.id) {
       <div class="cap" role="presentation"><span class="cap-t">{{ g.label | t }}</span></div>
       @for (l of g.links; track linkKey(l)) {
         @if (l.tone) {
           @if (l.path !== CASTLES || castles.available() || isActive(l)) {
-            <a class="fi" [class]="l.tone" [routerLink]="l.path" [queryParams]="l.tab ? { tab: l.tab } : null" [class.active]="isActive(l)" [attr.aria-current]="isActive(l) ? 'page' : null" [title]="mini() ? (l.label | t) : null">
+            <a class="fi" [class]="l.tone" [routerLink]="l.path" [queryParams]="l.tab ? { tab: l.tab } : null" [class.active]="isActive(l)" [attr.aria-current]="isActive(l) ? 'page' : null" [attr.title]="mini() ? (l.label | t) : null">
               <span class="tile"><app-icon [name]="l.icon" [size]="17" [stroke]="1.8" /></span>
               <span class="lab">{{ l.label | t }}</span>
               @if (l.path === SERVICES && vouches.due().length) {
@@ -50,7 +50,7 @@
             </a>
           }
         } @else {
-          <a class="side-item" [routerLink]="l.path" [queryParams]="l.tab ? { tab: l.tab } : null" [class.active]="isActive(l)" [attr.aria-current]="isActive(l) ? 'page' : null" [title]="mini() ? (l.label | t) : null">
+          <a class="side-item" [routerLink]="l.path" [queryParams]="l.tab ? { tab: l.tab } : null" [class.active]="isActive(l)" [attr.aria-current]="isActive(l) ? 'page' : null" [attr.title]="mini() ? (l.label | t) : null">
             <app-icon [name]="l.icon" [size]="17" />
             <span class="lab">{{ l.label | t }}</span>
             @if (l.path === '/filtro' && lootfilterNotice.updateAvailable()) {
@@ -63,14 +63,14 @@
   </nav>
 
   <div class="side-foot">
-    <button type="button" class="side-item collapse" (click)="toggleSide()" [title]="mini() ? (footLabel() | t) : null" [attr.aria-label]="footLabel() | t" [attr.aria-expanded]="!mini() && !autoMini()">
+    <button type="button" class="side-item collapse" (click)="toggleSide()" [attr.title]="mini() ? (footLabel() | t) : null" [attr.aria-label]="footLabel() | t" [attr.aria-expanded]="!mini() && !autoMini()">
       <app-icon [name]="autoMini() ? 'chevronRight' : 'chevronLeft'" [size]="17" />
       <span class="lab">{{ footLabel() | t }}</span>
     </button>
   </div>
 </aside>
 
-<main class="content">
+<main class="content" tabindex="-1" #screen>
   <router-outlet />
 </main>
 

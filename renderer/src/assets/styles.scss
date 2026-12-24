@@ -77,6 +77,11 @@
   box-sizing: border-box;
 }
 
+// Keeps its place. With an alt text the picture says something (the currency beside a price): the text stays on screen.
+img.no-pic[alt=''] {
+  visibility: hidden;
+}
+
 html:not(:has(body.hud-mode)) {
   // Fixed: a bigger window shows more content instead of scaling it up ("App size" in Settings zooms).
   font-size: 15.5px;

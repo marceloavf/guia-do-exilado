@@ -1,0 +1,95 @@
+// Usage: npm run test:screens
+// What every screen shares: texts with "1 item", the names inside long texts, tooltips, broken pictures and the side menu
+// with the keyboard.
+import fs from 'node:fs';
+import path from 'node:path';
+import { collector, installTsHarness, provide, ROOT, signal } from './fixtures/test-harness.mjs';
+
+const { ok, same, done } = collector('telas');
+const web = path.join(ROOT, 'renderer', 'src', 'web');
+const templates = fs
+  .readdirSync(web, { recursive: true })
+  .filter((f) => /\.(html|ts)$/.test(f))
+  .map((f) => [f, fs.readFileSync(path.join(web, f), 'utf8')]);
+
+// ---------- Texts (i18n/i18n.ts) ----------
+{
+  class ConfigService {}
+  class DataService {}
+  installTsHarness({ virtual: { '../background/config.service': { ConfigService }, '../background/data.service': { DataService } } });
+  Object.assign(globalThis.__harnessModules['@angular/core'], { Pipe: null, PipeTransform: null });
+  globalThis.document = { documentElement: {} };
+  const ui = signal({ lang: 'pt-BR' });
+  provide(ConfigService, { config: () => ({ ui: ui() }) });
+  provide(DataService, { namesMode: () => 'pt', gameName: (en) => en });
+  const { I18n } = await import('../renderer/src/web/i18n/i18n.ts');
+  const { PT_BR } = await import('../renderer/src/web/i18n/pt-BR.ts');
+  const i18n = new I18n();
+  same([1, '1', 0, 2, '1.200'].map((n) => i18n.t('live.listingsN', { n })), ['1 anúncio', '1 anúncio', '0 anúncios', '2 anúncios', '1.200 anúncios'], 'contagem com 1: usa o texto no singular');
+  same(i18n.t('live.agoM', { n: 1 }), 'há 1 min', 'contagem com 1: um texto sem versão no singular fica como é');
+  ui.set({ lang: 'en' });
+  same([1, 2].map((n) => i18n.t('live.listingsN', { n })), ['1 listing', '2 listings'], 'contagem com 1 em inglês');
+  same(Object.keys(PT_BR).filter((k) => k.endsWith('.one') && /\{(?!n\b|total\b|league\b|t\b|g:)/.test(PT_BR[k])), [], 'textos no singular: só usam o que a tela já passa');
+}
+
+// ---------- Names inside a text (background/game-text.ts) ----------
+{
+  const { namePairs, textToPt } = await import('../renderer/src/web/background/game-text.ts');
+  const names = Object.fromEntries(Array.from({ length: 500 }, (_, i) => [`Place ${i} Name`, `Lugar ${i}`]));
+  let built = 0;
+  const pairs = namePairs([{ ...names, 'Clearfell Camp': 'Acampamento de Clearfell' }]).map((p) => ({
+    en: p.en,
+    pt: p.pt,
+    get re() {
+      built++;
+      return p.re;
+    },
+  }));
+  same([textToPt('Talk to Una in Clearfell Camp', pairs, 'pt-BR').includes('Acampamento de Clearfell'), built], [true, 1], 'nomes em português: só monta a busca do nome que está no texto');
+}
+
+// ---------- Tooltips ----------
+// [title]="null" shows a tooltip with the word "null"; [attr.title] takes the tooltip away.
+same(
+  templates.flatMap(([file, text]) => [...text.matchAll(/\s\[title\]="([^"]*)"/g)].filter((m) => /\b(null|undefined)\b/.test(m[1])).map((m) => `${file}: ${m[1]}`)),
+  [],
+  'dicas ao passar o mouse: nenhuma mostra a palavra null',
+);
+
+// ---------- Pictures that did not arrive (ui/broken-images.ts) ----------
+{
+  class HTMLImageElement {
+    marks = new Set();
+    classList = { toggle: (name, on) => void (on ? this.marks.add(name) : this.marks.delete(name)) };
+  }
+  globalThis.HTMLImageElement = HTMLImageElement;
+  const heard = {};
+  const { markBrokenImages } = await import('../renderer/src/web/ui/broken-images.ts');
+  markBrokenImages({ addEventListener: (type, fn, capture) => (heard[type] = capture && fn) });
+  const img = new HTMLImageElement();
+  const tell = (type, target) => heard[type]({ type, target });
+  tell('error', img);
+  same([...img.marks], ['no-pic'], 'imagem que não chegou: some da tela');
+  tell('load', img);
+  same([...img.marks], [], 'imagem que chegou depois: volta');
+  tell('error', { tagName: 'SCRIPT' });
+  ok(fs.readFileSync(path.join(ROOT, 'renderer/src/assets/styles.scss'), 'utf8').includes("img.no-pic[alt='']"), 'imagem que não chegou: há estilo para ela');
+}
+
+// ---------- Side menu with the keyboard (shell/shell.component.ts) ----------
+{
+  // Only this method is used: every other piece of the shell is an empty class.
+  const source = fs.readFileSync(path.join(web, 'shell', 'shell.component.ts'), 'utf8');
+  for (const [, names, from] of source.matchAll(/^import \{([^}]+)\} from '([^']+)'/gm))
+    globalThis.__harnessModules[from] ??= Object.fromEntries(names.split(',').map((n) => [n.trim(), class {}]));
+  const { ShellComponent } = await import('../renderer/src/web/shell/shell.component.ts');
+  const click = (detail, inLink) => {
+    const did = [];
+    globalThis.document.activeElement = { blur: () => did.push('solta') };
+    ShellComponent.prototype.releaseFocus({ detail, target: { closest: () => inLink || null } }, { focus: () => did.push('tela') });
+    return did;
+  };
+  same([click(1, true), click(0, true), click(0, false)], [['solta'], ['tela'], []], 'menu lateral: o clique solta o foco, Enter leva para a tela, e o botão de fixar fica com ele');
+}
+
+done();
