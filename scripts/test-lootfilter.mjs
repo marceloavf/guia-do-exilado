@@ -158,6 +158,32 @@ test('removing the last base switches the block off instead of leaving it empty'
   assert.equal(on.unresolved[0].reason, 'unsafe-block');
 });
 
+test('a list of changes gives the same filter as the changes one by one, and leaves the original as it was', () => {
+  const base = sample();
+  const at = (tier) => ({ type: 'currency', tier });
+  const list = [
+    { type: 'move-base', target: at('t1'), from: 't2', base: 'Chaos Orb' },
+    { type: 'move-base', target: at('t3'), from: 't1', base: 'Exalted Orb' },
+    { type: 'move-base', target: at('t2'), from: 't1', base: 'Chaos Orb' },
+    { type: 'set-visibility', target: at('t1'), visibility: 'Hide' },
+    { type: 'add-base', target: at('missing'), base: 'Chaos Orb' },
+    { type: 'remove-base', target: at('t3'), base: 'Regal Orb' },
+    { type: 'set-enabled', target: at('t1'), enabled: false },
+  ].map(intent);
+  let slow = base;
+  const lost = [];
+  list.forEach((change, i) => {
+    const r = applyIntents(slow, [change]);
+    slow = r.filter;
+    if (r.unresolved.length) lost.push(i);
+  });
+  const all = applyIntents(base, list);
+  assert.equal(serializeFilter(all.filter), serializeFilter(slow));
+  assert.deepEqual([all.unresolved.map((u) => u.index), lost], [[4], [4]]);
+  assert.equal(serializeFilter(base), SAMPLE);
+  assert.notEqual(serializeFilter(all.filter), SAMPLE);
+});
+
 test('a switched-off block with any condition the game has can be switched on', () => {
   const lines = ['FracturedItem True', 'Fractured True', 'Synthesised False', 'SynthesisedItem False', 'Exceptional True', 'Vestigial True', 'Replica False', 'EnchantmentPassiveNode "Area Damage"', 'LinkedSockets >= 5', 'BaseDefencePercentile >= 80'];
   const text = `#Show # $type->rare $tier->extra\n${lines.map((l) => `#\t${l}\n`).join('')}`;

@@ -280,6 +280,7 @@ Object.assign(exports, {
   parseBodyLine,
   findTier,
   makeBlock,
+  makeFilter,
   replaceChunk,
   stripOnlineHeader,
   formatLine,
