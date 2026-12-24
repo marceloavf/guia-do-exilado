@@ -38,6 +38,16 @@ function fileRevisionToken(filePath) {
   return `${sha}:${Math.trunc(st.mtimeMs)}:${st.size}`;
 }
 
+// PoB2 rewrites manifest.xml when it updates itself.
+function installStamp(folder) {
+  try {
+    const st = fs.statSync(path.join(folder, 'manifest.xml'));
+    return `${st.size}:${Math.trunc(st.mtimeMs)}`;
+  } catch {
+    return '';
+  }
+}
+
 function selectSets(host, { loadout, item_set, tree_set }) {
   if (loadout) host.dispatchBridge('set_active_loadout', { name: String(loadout) });
   if (item_set) host.dispatchBridge('set_active_item_set', { item_set_id: String(item_set) });
@@ -53,6 +63,7 @@ class HostState {
   constructor() {
     this.host = null;
     this.pobPath = '';
+    this.installed = '';
     this.buildPath = '';
     this.buildRevision = '';
     this.context = 'MAP';
@@ -104,7 +115,9 @@ class HostState {
       }
     }
     const resolved = path.resolve(candidate);
-    if (this.host && this.pobPath === resolved) {
+    // An engine opened before PoB2 updated itself would refuse the new items: open it again.
+    const installed = installStamp(resolved);
+    if (this.host && this.pobPath === resolved && this.installed === installed) {
       return this.host;
     }
     this.closeHost();
@@ -118,6 +131,7 @@ class HostState {
     }
     this.host = host;
     this.pobPath = resolved;
+    this.installed = installed;
     return host;
   }
 

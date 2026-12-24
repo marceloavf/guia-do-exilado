@@ -106,6 +106,42 @@ await test('Deflate(str, true) makes gzip like the site; without the flag build 
   assert.deepEqual(inflateAny(deflateFor(raw)), raw);
 });
 
+await test('a request nobody waits for any more never reaches the engine, and the next one goes right away', async () => {
+  const sent = [];
+  let release;
+  const first = new Promise((resolve) => (release = resolve));
+  class QueueWorker extends PobWorker {
+    _spawnHostProcess() {
+      const child = Object.assign(new EventEmitter(), {
+        kill() {},
+        send: (msg) => {
+          sent.push(msg.params.item_raw);
+          const answer = () => child.emit('message', { id: msg.id, ok: true, result: { item: msg.params.item_raw } });
+          if (sent.length === 1) first.then(answer);
+          else setTimeout(answer, 1);
+        },
+      });
+      return child;
+    }
+  }
+  const w = new QueueWorker(os.tmpdir());
+  let onScreen = 'a';
+  const press = (itemRaw) => {
+    onScreen = itemRaw;
+    return w.evaluateItem({ itemRaw, wanted: () => onScreen === itemRaw });
+  };
+  const replies = [press('a')];
+  while (!sent.length) await new Promise((r) => setTimeout(r, 1));
+  replies.push(press('b'), press('c'), press('d'));
+  // From a page over IPC there is no function, whatever comes in its place.
+  replies.push(w.evaluateItem({ itemRaw: 'e', wanted: 'x' }));
+  release();
+  const got = await Promise.all(replies);
+  assert.deepEqual(got.map((r) => (r.ok ? r.data.item : r.code)), ['a', 'SUPERSEDED', 'SUPERSEDED', 'd', 'e']);
+  assert.deepEqual(sent, ['a', 'd', 'e']);
+  stopIdle(w);
+});
+
 const { HostState } = require('../main/src/pob/pob-host-process.cjs');
 
 function fakeEngine(setMainSkill) {
@@ -165,6 +201,26 @@ await test('closing the engine drops the measured skills', async () => {
   assert.ok(state.damageSkills);
   state.closeHost();
   assert.equal(state.damageSkills, null);
+});
+
+await test('PoB2 updated itself with the app open: the old engine is closed', async () => {
+  const pob = path.join(dir, 'pob');
+  fs.mkdirSync(pob);
+  const manifest = path.join(pob, 'manifest.xml');
+  fs.writeFileSync(manifest, '<PoBVersion><Version number="0.28.1"/></PoBVersion>');
+  const { state } = fakeEngine(({ id }) => ({ id }));
+  let closed = 0;
+  state.host.close = () => closed++;
+  state.pobPath = pob;
+  state.installed = `${fs.statSync(manifest).size}:${Math.trunc(fs.statSync(manifest).mtimeMs)}`;
+  const { host } = state;
+  assert.equal(state.ensureHost(pob), host);
+  assert.equal(state.ensureHost(), host);
+  assert.equal(closed, 0);
+  fs.writeFileSync(manifest, '<PoBVersion><Version number="0.28.2"/> </PoBVersion>');
+  // The folder of this test has no engine to open, only the manifest.
+  assert.throws(() => state.ensureHost(pob), { code: /^POB_/ });
+  assert.deepEqual([closed, state.host], [1, null]);
 });
 
 console.log(errors ? `\n${errors} de ${checked} testes falharam.` : `motor do PoB2: ${checked} testes OK`);
