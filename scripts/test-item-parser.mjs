@@ -532,6 +532,25 @@ if (!translate) {
     const older = (...lines) => lang.translateItemText([classPt, 'Raridade: Normal', ...lines].join('\n'), dicts).split('\n')[2];
     assert.equal(older('Luvas Vaal', '--------', 'Requisitos:', 'Nível: 75', 'For: 94'), 'Vaal Mitts');
     assert.equal(older('Coroa Druídica Runiforjada', '--------', 'Requer: Nível 45, 64 Int'), 'Runeforged Druidic Crown', 'só existe uma');
+    // A soul core that moves 40% of what the item asks to one attribute.
+    assert.equal(older('Sabre', '--------', 'Requer: Nível 71, 102 For, 52 Des'), 'Sabre');
+    assert.equal(older('Vestimentas de Malha', '--------', 'Requer: Nível 51, 27 For, 36 Des, 27 Int'), 'Chain Vestments');
+    assert.equal(older('Coroa Druídica', '--------', 'Requer: Nível 65, 30 For, 70 Int'), 'Druidic Crown');
+    assert.equal(older('Coroa Druídica', '--------', 'Requer: Nível 45, 25 For, 38 Int'), 'Druidic Circlet');
+  });
+
+  test('PT: gemas com o mesmo nome em português de um reforço ou de uma arma são separadas pela classe', () => {
+    const shipped = JSON.parse(fs.readFileSync(path.join(root, 'renderer', 'public', 'data', 'names-pt.json'), 'utf8'));
+    const pairs = [['Tempestade de Fogo', 'Firestorm', 'Stormfire'], ['Desespero', 'Despair', 'Desperation'], ['Confluência Elemental', 'Elemental Conflux', 'Elemental Confluence'], ['Quebrar Armadura', 'Armour Breaker', 'Armour Break']];
+    for (const last of [1, 2]) {
+      const dicts = lang.buildDicts(shipped, lang.buildStatMap([], []), new Map(pairs.map((p) => [p[0], p[last]])));
+      const name = (cls, pt) => lang.translateItemText([`Classe do Item: ${cls}`, 'Raridade: Gema', pt].join('\r\n'), dicts).split('\n')[2];
+      for (const [pt, skill, support] of pairs) assert.deepEqual([name('Gemas de Habilidade', pt), name('Gemas de Reforço', pt)], [skill, support]);
+      assert.equal(name('Gemas de Habilidade', 'Martelo de Forja'), 'Forge Hammer');
+      assert.equal(name('Gemas de Habilidade', 'Lâmina Serrilhada'), 'Jagged Edge');
+      assert.equal(name('Maças de Uma Mão', 'Martelo de Forja'), 'Smithing Hammer');
+      assert.equal(name('Espadas de Uma Mão', 'Lâmina Serrilhada'), 'Saw Blade');
+    }
   });
 
   test('PT: nome com acento no site (Mjölner) e base mágica com apóstrofo', () => {

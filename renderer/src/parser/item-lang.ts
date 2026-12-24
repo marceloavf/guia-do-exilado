@@ -449,7 +449,18 @@ const SAME_PT: [string, number[], string, number[]][] = [
   ['Mail Vestments', [17, 0, 17], 'Chain Vestments', [45, 0, 45]],
   ['Druidic Circlet', [0, 0, 64], 'Druidic Crown', [50, 0, 50]],
 ];
+// [skill gem, support gem or weapon] that share their Portuguese name: the class line tells them apart.
+const SAME_PT_GEM = [
+  ['Firestorm', 'Stormfire'],
+  ['Despair', 'Desperation'],
+  ['Elemental Conflux', 'Elemental Confluence'],
+  ['Armour Breaker', 'Armour Break'],
+  ['Forge Hammer', 'Smithing Hammer'],
+  ['Jagged Edge', 'Saw Blade'],
+];
 function twinBase(name: string, raw: string): string {
+  const gem = /^Classe do Item: Gemas de (Habilidade|Reforço)\s*$/m.exec(raw)?.[1];
+  if (gem) return SAME_PT_GEM.find((p) => p.includes(name))?.[gem === 'Habilidade' ? 0 : 1] ?? name;
   const [, prefix = '', base] = /^(Superior |Exceptional )?(.*)$/.exec(name)!;
   // These two ask for nothing: the implicit tells.
   if (base === 'Twisted Amulet' || base === 'Distorted Amulet') return prefix + (/^-1 modificador de sufixo permitido/im.test(raw) ? 'Distorted Amulet' : 'Twisted Amulet');
@@ -461,7 +472,9 @@ function twinBase(name: string, raw: string): string {
   const change = [...raw.matchAll(/^Requisitos de atributo (reduzidos|aumentados) em (\d+)/gim)].reduce((sum, [, how, n]) => sum + (how === 'reduzidos' ? -n : +n), 0);
   const scale = 1 + Math.max(-90, change) / 100;
   const asks = ['For', 'Des', 'Int'].map((a) => Number(new RegExp(`(\\d+)[^,]*? ${a}\\b`).exec(line)?.[1] ?? new RegExp(`^${a}: (\\d+)`, 'm').exec(raw)?.[1] ?? 0) / scale);
-  const off = (req: number[]) => req.reduce((n, v, i) => n + Math.abs(v - asks[i]), 0);
+  const sum = (v: number[]) => v.reduce((n, x) => n + x, 0);
+  // A soul core moves part of it to another attribute and keeps the total, so the total counts first.
+  const off = (req: number[]) => Math.abs(sum(req) - sum(asks)) * 100 + req.reduce((n, v, i) => n + Math.abs(v - asks[i]), 0);
   return prefix + (off(pair[1]) < off(pair[3]) ? pair[0] : pair[2]);
 }
 
