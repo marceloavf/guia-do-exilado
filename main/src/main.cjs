@@ -203,6 +203,17 @@ app.on('web-contents-created', (_e, wc) => {
   wc.setWindowOpenHandler(() => ({ action: 'deny' }));
 });
 
+// Outside pages get nothing by themselves: no permission (the app's own pages get theirs in limitPermissions) and no download.
+app.on('session-created', (ses) => {
+  ses.setPermissionCheckHandler(() => false);
+  ses.on('will-download', (e) => e.preventDefault());
+});
+// Without this, Electron answers a site that asks for a certificate with the first one in Windows (an e-CPF has the player's name and CPF).
+app.on('select-client-certificate', (e, _wc, _url, _list, done) => {
+  e.preventDefault();
+  done();
+});
+
 installQuitGuard(app, () => shared.quitting);
 dropCrashedWindows(app);
 

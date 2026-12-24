@@ -67,6 +67,21 @@ ok(page(shared.hudWin)?.state === 'ready' && isInside(shared.hudWin.getBounds(),
   same(asked.check(null, 'clipboard-read'), false, 'permissões: um pedido sem página é recusado');
 }
 
+// ---------- What a site opened by the app gets by itself ----------
+{
+  const site = { on: (ev, fn) => (site[ev] = fn), setPermissionCheckHandler: (fn) => (site.check = fn) };
+  const event = () => ({ stopped: false, preventDefault() { this.stopped = true; } });
+  desk.electron.app.emit('session-created', site);
+  same(['local-fonts', 'window-management', 'media', 'clipboard-read'].map((p) => site.check?.(null, p)), [false, false, false, false], 'site aberto pelo app: nenhuma permissão, nem para ler as fontes do computador');
+  const download = event();
+  site['will-download']?.(download);
+  same(download.stopped, true, 'site aberto pelo app: não começa um download');
+  const cert = event();
+  const sent = [];
+  desk.electron.app.emit('select-client-certificate', cert, null, 'site.example:443', [{ subjectName: 'FULANO:00000000000' }], (...args) => sent.push(args));
+  same([cert.stopped, sent], [true, [[]]], 'certificado digital do jogador: nunca vai sozinho para um site');
+}
+
 // ---------- New resolution or monitor: the HUD and the alarm come back inside, and return with the old screen ----------
 {
   const hud = () => shared.hudWin.getBounds();

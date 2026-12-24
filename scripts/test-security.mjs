@@ -123,7 +123,7 @@ test('IPC: sub-frames, other origins and missing frames are refused', () => {
   assert.equal(isTrustedSender({ channel: 'config:get', frameUrl: '', isTopFrame: true, isMainWindow: true }, rel), false);
 });
 test('IPC: trade sign-in and folder pickers only from the main window', () => {
-  for (const channel of ['trade:auth-login', 'trade:auth-logout', 'pob:pick-folder', 'pob:pick-xml', 'shell:openExports']) {
+  for (const channel of ['trade:auth-login', 'trade:auth-logout', 'pob:pick-folder', 'pob:pick-xml', 'log:pick', 'lootfilter:pick-folder', 'shell:openExports', 'services:create', 'services:remove', 'services:renew', 'services:vouch', 'services:add-link', 'services:remove-link']) {
     assert.equal(isTrustedSender({ channel, frameUrl: page, isTopFrame: true, isMainWindow: false }, rel), false, channel);
     assert.equal(isTrustedSender({ channel, frameUrl: page, isTopFrame: true, isMainWindow: true }, rel), true, channel);
   }
