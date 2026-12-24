@@ -1,5 +1,6 @@
 // Image download guard of the dataParser scripts (no network: fetch is faked).
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import { checkHost, isImage, downloadImage } from '../dataParser/lib/safe-download.mjs';
 import { checkRegexData } from '../dataParser/import-poe2db-regex.mjs';
 import { addSkillTags, bases, checkCraftData, implicitPt, withPobLevel } from '../dataParser/import-poe2db-craft.mjs';
@@ -109,5 +110,10 @@ await test('craft importer reads from PoB2 which modifiers a wand cannot get', (
   assert.deepEqual(data.mods.map((m) => m.no), [['no_fire_spell_mods'], undefined], 'só as etiquetas antes da classe valem');
   assert.deepEqual(data.mods.map((m) => m.adds), [['no_cold_spell_mods'], undefined]);
   assert.throws(() => addSkillTags(wand(), reqs, mods.slice(1)), /of Coals \(nível 5\) aparece 0 vezes/);
+});
+await test('import scripts check every picture before saving it', () => {
+  const dir = new URL('../dataParser/', import.meta.url);
+  const raw = fs.readdirSync(dir).filter((f) => /\.mjs$/.test(f) && /writeFileSync\([^\n]*arrayBuffer\(\)/.test(fs.readFileSync(new URL(f, dir), 'utf8')));
+  assert.deepEqual(raw, [], 'use downloadImage() from lib/safe-download.mjs');
 });
 console.log(`${n} testes ok`);
