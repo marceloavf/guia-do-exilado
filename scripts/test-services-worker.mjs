@@ -1874,6 +1874,93 @@ await test('oauth: erro no meio do login mostra a página, não um código', asy
   }
 });
 
+await test('app: um texto de letras que viram várias não segura o servidor na busca de links', () => {
+  const code = fs.readFileSync(path.join(DIR, 'worker.js'), 'utf8');
+  const LINK_RE = new RegExp(.../const LINK_RE =\s*\/(.+)\/([a-z]*);/.exec(code).slice(1));
+  const text = '\u3316'.repeat(4000).normalize('NFKC');
+  const start = performance.now();
+  assert.equal(LINK_RE.test(text), false);
+  const ms = performance.now() - start;
+  // It took 9 seconds when the search started again at each letter.
+  assert.ok(ms < 500, `${ms.toFixed(0)} ms`);
+});
+
+// Runs `act` right before the batch that matches: what staff does while a request is half way.
+const during = async (re, act, run) => {
+  const { batch } = env.DB;
+  let hit = false;
+  env.DB.batch = async function (list) {
+    if (!hit && list.some((q) => re.test(q.sql))) {
+      hit = true;
+      await act();
+    }
+    return batch.call(this, list);
+  };
+  try {
+    return await run();
+  } finally {
+    env.DB.batch = batch;
+    assert.equal(hit, true);
+  }
+};
+const approve = (code) => interact({ type: 3, id: '3', token: 't', locale: 'pt-BR', member: { user: { id: users.staff.id }, roles: [STAFF_ROLE] }, data: { custom_id: `approve:${code}` } });
+
+await test('app: personagem entregue ao dono no meio do pedido do antigo não volta', async () => {
+  const old = { id: '100000000000000201', username: 'velha' };
+  const owner = { id: '100000000000000202', username: 'dono' };
+  const t = await login(old);
+  await login(owner);
+  const body = { character: 'Disputado', account: 'Velha#1111', league: 'Standard' };
+  await call('POST', '/v1/links', { token: t, body });
+  const ask = await interact(slash(users.staff, 'conferir', [o('usuario', owner.id, 6), o('personagem', 'Disputado'), o('conta', 'Dono#2222')], { roles: [STAFF_ROLE] }));
+  const code = /approve:([A-Z]{8})/.exec(ask.text)[1];
+  const r = await during(/^UPDATE links SET character/, () => approve(code), () => call('POST', '/v1/links', { token: t, body: { ...body, account: 'Velha#9999', league: 'Hardcore' } }));
+  assert.deepEqual([r.status, r.data], [409, { error: 'taken' }]);
+  const row = DB.raw.prepare("SELECT discord_id, account, league, verified_at IS NOT NULL AS ok FROM links WHERE character_key = 'disputado'").get();
+  assert.deepEqual({ ...row }, { discord_id: owner.id, account: 'Dono#2222', league: 'Standard', ok: 1 });
+});
+
+await test('discord: bloqueio no meio do /desligar continua valendo', async () => {
+  const u = { id: '100000000000000203', username: 'fujao' };
+  await login(u);
+  await during(/^DELETE FROM users/, () => interact(slash(users.staff, 'banir', [o('usuario', u.id, 6), o('motivo', 'golpe')], { roles: [STAFF_ROLE] })), () => interact(slash(u, 'desligar')));
+  assert.equal(DB.raw.prepare('SELECT status FROM users WHERE discord_id = ?').get(u.id)?.status, 'banned');
+});
+
+await test('discord: Aprovar não dá o cargo a quem foi bloqueado', async () => {
+  const u = { id: '100000000000000204', username: 'golpista' };
+  const t = await login(u);
+  await call('POST', '/v1/links', { token: t, body: { character: 'Golpista', account: 'Golpe#1111', league: 'Standard' } });
+  const STAFF = { roles: [STAFF_ROLE] };
+  const ask = await interact(slash(users.staff, 'conferir', [o('usuario', u.id, 6), o('personagem', 'Golpista')], STAFF));
+  await interact(slash(users.staff, 'banir', [o('usuario', u.id, 6), o('motivo', 'golpe')], STAFF));
+  const r = await approve(/approve:([A-Z]{8})/.exec(ask.text)[1]);
+  assert.match(r.data.data.content, /bloqueada/);
+  assert.equal(discordCalls(new RegExp(`members/${u.id}/roles/${env.ROLE_VERIFIED}$`), 'PUT').length, 0);
+  assert.equal(DB.raw.prepare("SELECT verified_at FROM links WHERE character_key = 'golpista'").get().verified_at, null);
+});
+
+await test('limite: pedido recusado pelo limite do dia não escreve no banco', async () => {
+  const u = { id: '100000000000000205', username: 'insistente' };
+  const t = await login(u);
+  const add = () => call('POST', '/v1/links', { token: t, body: { character: 'Insistente', account: 'Insis#1111', league: 'Standard' } });
+  for (let i = 0; i < 5; i++) assert.equal((await add()).status, 200);
+  const writes = () => DB.raw.prepare('SELECT total_changes() AS n').get().n;
+  const before = writes();
+  for (let i = 0; i < 3; i++) assert.equal((await add()).status, 429);
+  assert.equal(writes(), before);
+});
+
+await test('app: nome de personagem não aceita letra invisível', async () => {
+  const u = { id: '100000000000000206', username: 'sombra' };
+  const t = await login(u);
+  for (const c of ['\u3164', '\u115f', '\u1160', '\uffa0']) {
+    const r = await call('POST', '/v1/links', { token: t, body: { character: `Sombra${c}`, account: 'Sombra#1111', league: 'Standard' } });
+    assert.deepEqual([r.status, r.data], [400, { error: 'bad_input' }], c.codePointAt(0).toString(16));
+  }
+  assert.equal((await call('POST', '/v1/links', { token: t, body: { character: 'Ação_Ñandú', account: 'Sombra#1111', league: 'Standard' } })).status, 200);
+});
+
 await test('wrangler.toml: um deploy mantém as variáveis que só existem no painel, e o arquivo diz quais são', () => {
   const toml = fs.readFileSync(path.join(DIR, 'wrangler.toml'), 'utf8');
   assert.match(toml.slice(0, toml.indexOf('\n[')), /^keep_vars = true$/m);

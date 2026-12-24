@@ -86,7 +86,8 @@ const TIERS = [
 ];
 const STATUS = { bad_input: 400, login: 401, banned: 403, not_found: 404, taken: 409, limit: 409, full_service: 409, full_sell: 409, too_soon: 409, young: 409, not_verified: 409, self: 409, already: 409, verified: 409, busy: 429, server: 500 };
 const RE = {
-  character: /^[\p{L}\p{N}_]{3,23}$/u,
+  // Some invisible characters count as letters: "Name" and "Name" + one of them would be two people.
+  character: /^(?!.*\p{Default_Ignorable_Code_Point})[\p{L}\p{N}_]{3,23}$/u,
   account: /^[^#\s]{1,32}#\d{4}$/u,
   // Words separated by single spaces, starting with a letter or digit.
   league: /^(?=.{2,40}$)[\p{L}\p{N}][\p{L}\p{N}'\-]*(?: [\p{L}\p{N}'\-]+)*$/u,
@@ -96,7 +97,7 @@ const RE = {
 // Same list as main/src/services/services-model.cjs.
 // "T15.Me passa" is two sentences: an everyday word with a capital after the dot is not an address.
 const LINK_RE =
-  /https?:|[a-z][a-z0-9+-]*:\/\/|www\.|discord\s*\.\s*(?:gg|com|io)|bit\s*\.\s*ly|(?<![\p{L}\p{N}'’])t\s*\.\s*me(?![\p{L}\p{N}])|@(?:everyone|here)\b|\p{L}[\p{L}\p{N}_-]*\.(?!(?-i:Me|To|Us|De|Top|Live|Online|Link|Shop|Store|Click|Fun|Pro|Ai)(?![\p{L}\p{N}/?#]|:\d))(?:com|net|org|gg|io|ly|me|br|xyz|co|app|shop|store|site|link|tv|info|ru|cn|top|live|online|club|dev|us|uk|to|cc|biz|gl|ws|sh|pw|click|icu|vip|fun|pro|ai|de)(?![\p{L}\p{N}])/iu;
+  /https?:|[a-z][a-z0-9+-]*:\/\/|www\.|discord\s*\.\s*(?:gg|com|io)|bit\s*\.\s*ly|(?<![\p{L}\p{N}'’])t\s*\.\s*me(?![\p{L}\p{N}])|@(?:everyone|here)\b|(?<=\p{L}[\p{L}\p{N}_-]*)\.(?!(?-i:Me|To|Us|De|Top|Live|Online|Link|Shop|Store|Click|Fun|Pro|Ai)(?![\p{L}\p{N}/?#]|:\d))(?:com|net|org|gg|io|ly|me|br|xyz|co|app|shop|store|site|link|tv|info|ru|cn|top|live|online|club|dev|us|uk|to|cc|biz|gl|ws|sh|pw|click|icu|vip|fun|pro|ai|de)(?![\p{L}\p{N}])/iu;
 // Zero-width and bidi marks too: they can hide a link inside a title.
 const CONTROL_RE = /[\p{Cc}\u200b-\u200f\u202a-\u202e\u2066-\u2069]/gu;
 const enc = new TextEncoder();
@@ -406,11 +407,12 @@ function requestOut(r, now) {
 async function useLimit(c, userId, kind) {
   const row = await c.env.DB.prepare(
     'INSERT INTO limits (discord_id, day, kind, count) VALUES (?, ?, ?, 1) ' +
-      'ON CONFLICT (discord_id, day, kind) DO UPDATE SET count = count + 1 RETURNING count',
+      'ON CONFLICT (discord_id, day, kind) DO UPDATE SET count = count + 1 WHERE count < ? RETURNING count',
   )
-    .bind(userId, utcDay(c.now), kind)
+    .bind(userId, utcDay(c.now), kind, DAILY[kind])
     .first();
-  if (!row || row.count > DAILY[kind]) fail('limit', 429);
+  // No row: the day's limit was already reached, and nothing was written.
+  if (!row) fail('limit', 429);
 }
 
 async function sessionUser(c, request) {
@@ -728,10 +730,12 @@ async function addLink(c, user, input) {
     const [links] = await DB.batch([
       DB.prepare(
         'UPDATE links SET character = ?, account = ?, league = ?, verified_at = CASE WHEN account = ? THEN verified_at END, ' +
-          'verified_by = CASE WHEN account = ? THEN verified_by END WHERE id = ? RETURNING id, character, account, league, verified_at',
-      ).bind(character, account, league, account, account, existing.id),
-      DB.prepare('UPDATE services SET league = ? WHERE link_id = ? AND league <> ?').bind(league, existing.id, league),
+          'verified_by = CASE WHEN account = ? THEN verified_by END WHERE id = ? AND discord_id = ? RETURNING id, character, account, league, verified_at',
+      ).bind(character, account, league, account, account, existing.id, user.id),
+      DB.prepare('UPDATE services SET league = ? WHERE link_id = ? AND discord_id = ? AND league <> ?').bind(league, existing.id, user.id, league),
     ]);
+    // Staff gave it to its real owner meanwhile.
+    if (!links.results.length) fail('taken');
     // A league move or a lost check changes what the public lists show.
     if (existing.league !== league || existing.account !== account) {
       noteLeague(league);
@@ -964,7 +968,8 @@ async function deleteUserData(c, id) {
     DB.prepare('DELETE FROM links WHERE discord_id = ?').bind(id),
     DB.prepare('DELETE FROM sessions WHERE discord_id = ?').bind(id),
     DB.prepare('DELETE FROM oauth_states WHERE discord_id = ?').bind(id),
-    DB.prepare('DELETE FROM users WHERE discord_id = ?').bind(id),
+    // A ban that landed meanwhile stays.
+    DB.prepare("DELETE FROM users WHERE discord_id = ? AND status = 'ok'").bind(id),
     DB.prepare(REP_RECOMPUTE).bind(votedIds),
   ];
   const [ads] = await withNewCols((cols) => DB.batch(wipe(cols)), POST_COLS);
@@ -1686,10 +1691,12 @@ async function approveButton(c, who, customId) {
         ]),
       );
   } else {
-    await DB.batch([
-      DB.prepare('UPDATE links SET verified_at = ?, verified_by = ? WHERE id = ?').bind(c.now, who.id, row.link_id),
+    const [done] = await DB.batch([
+      DB.prepare("UPDATE links SET verified_at = ?, verified_by = ? WHERE id = ? AND discord_id IN (SELECT discord_id FROM users WHERE status = 'ok') RETURNING id").bind(c.now, who.id, row.link_id),
       DB.prepare('DELETE FROM verify_codes WHERE code = ?').bind(m[1]),
     ]);
+    if (!done.results.length)
+      return ephemeral(tr(who, ['Essa conta está bloqueada. Use /desbanir antes e depois /conferir de novo.', 'That account is blocked. Use /desbanir first, then /conferir again.']));
   }
   c.ctx.waitUntil(setRole(c.env, owner, 'ROLE_VERIFIED', true));
   const ch = md(row.character);
