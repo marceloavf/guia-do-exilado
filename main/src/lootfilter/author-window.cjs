@@ -8,7 +8,7 @@ const tradeAuth = require('../trade/trade-auth.cjs');
 const { PROFILE_URL, MAX_HTML } = require('./author-filters.cjs');
 
 const FETCH_TIMEOUT_MS = 15000;
-const CHECK_TIMEOUT_MS = 3 * 60 * 1000;
+const CHECK_TIMEOUT_MS = 15 * 60 * 1000;
 const POLL_MS = 1000;
 const SITE_HOSTS = [/(^|\.)pathofexile\.com$/i, /^challenges\.cloudflare\.com$/i];
 
