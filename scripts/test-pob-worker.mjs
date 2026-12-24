@@ -125,6 +125,9 @@ await test('a request nobody waits for any more never reaches the engine, and th
     }
   }
   const w = new QueueWorker(os.tmpdir());
+  // As in the app, where every request goes through the question about the folder first.
+  w.trust = { allow: async () => true };
+  w.pobPath = path.resolve('pob');
   let onScreen = 'a';
   const press = (itemRaw) => {
     onScreen = itemRaw;
@@ -208,19 +211,26 @@ await test('PoB2 updated itself with the app open: the old engine is closed', as
   fs.mkdirSync(pob);
   const manifest = path.join(pob, 'manifest.xml');
   fs.writeFileSync(manifest, '<PoBVersion><Version number="0.28.1"/></PoBVersion>');
-  const { state } = fakeEngine(({ id }) => ({ id }));
-  let closed = 0;
-  state.host.close = () => closed++;
-  state.pobPath = pob;
-  state.installed = `${fs.statSync(manifest).size}:${Math.trunc(fs.statSync(manifest).mtimeMs)}`;
-  const { host } = state;
+  // The folder of this test has only the manifest: an engine that just says when it opens and closes.
+  const log = [];
+  class LuaHost {
+    boot = () => log.push('abre');
+    close = () => log.push('fecha');
+  }
+  const lua = require.resolve('../main/src/pob/lua-host.cjs');
+  const hostFile = require.resolve('../main/src/pob/pob-host-process.cjs');
+  const kept = [lua, hostFile].map((id) => [id, require.cache[id]]);
+  require.cache[lua] = { ...require.cache[lua], exports: { ...require(lua), LuaHost } };
+  delete require.cache[hostFile];
+  const state = new (require(hostFile).HostState)();
+  for (const [id, mod] of kept) require.cache[id] = mod;
+  const host = state.ensureHost(pob);
   assert.equal(state.ensureHost(pob), host);
   assert.equal(state.ensureHost(), host);
-  assert.equal(closed, 0);
+  assert.deepEqual(log, ['abre']);
   fs.writeFileSync(manifest, '<PoBVersion><Version number="0.28.2"/> </PoBVersion>');
-  // The folder of this test has no engine to open, only the manifest.
-  assert.throws(() => state.ensureHost(pob), { code: /^POB_/ });
-  assert.deepEqual([closed, state.host], [1, null]);
+  assert.notEqual(state.ensureHost(pob), host);
+  assert.deepEqual(log, ['abre', 'fecha', 'abre']);
 });
 
 console.log(errors ? `\n${errors} de ${checked} testes falharam.` : `motor do PoB2: ${checked} testes OK`);

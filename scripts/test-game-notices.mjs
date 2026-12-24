@@ -6,7 +6,7 @@ import v8 from 'node:v8';
 import vm from 'node:vm';
 import { collector, requireMain } from './fixtures/test-harness.mjs';
 
-const { same, done } = collector('avisos do Windows');
+const { ok, same, done } = collector('avisos do Windows');
 const require = createRequire(import.meta.url);
 const shared = require('../main/src/app/shared.cjs');
 const { SITE } = require('../main/src/trade/trade-site.cjs');
@@ -134,10 +134,12 @@ let castles = [];
   const card = { rows: 0, warnings: 0, shown: 0 };
   const hex = (n) => String(n).padStart(32, '0');
   const listing = { item: { name: 'Grim Reach', typeLine: 'Warmonger Bow' }, listing: { price: { amount: 5, currency: 'divine' } } };
-  shared.trade = { liveBlockedUntil: () => 0, data: async () => ({ static: [] }), fetchListings: async (ids) => ids.map((id) => ({ id, ...listing })) };
+  const reserves = [];
+  const fetchListings = async (ids, _query, limits) => (reserves.push(limits?.reserve), ids.map((id) => ({ id, ...listing })));
+  shared.trade = { liveBlockedUntil: () => 0, data: async () => ({ static: [] }), fetchListings };
   shared.config = { live: { card: true } };
   shared.gameMissing = false;
-  const live = load('trade/trade-live-ipc.cjs', ['trade/trade-live.cjs', 'trade/trade-site.cjs', 'trade/request-item.cjs', 'app/security.cjs'], {
+  const live = load('trade/trade-live-ipc.cjs', ['trade/trade.cjs', 'trade/trade-live.cjs', 'trade/trade-site.cjs', 'trade/request-item.cjs', 'app/security.cjs'], {
     'trade/trade-auth.cjs': { canSign: async () => true, authSession: () => ({ cookies: { get: async () => [] }, getUserAgent: () => 'x' }) },
     'windowing/live-window.cjs': {
       updateLive: ({ rows, warnings }, opts) => Object.assign(card, { rows: rows.length, warnings: warnings.length, shown: card.shown + (opts?.show ? 1 : 0) }),
@@ -156,6 +158,7 @@ let castles = [];
   same(texts(one), [['Anúncio novo · Arco novo', 'Grim Reach Warmonger Bow · 5 divine']], 'busca ao vivo: fora do jogo o anúncio novo vira aviso');
   same(texts(await push(2, 3)).map(([title]) => title), ['2 anúncios novos · Arco novo'], 'busca ao vivo: vários de uma vez dão um aviso só');
   same(await opens(one[0]), ['app', '#/ferramentas?tab=live'], 'busca ao vivo: clicar no aviso abre a aba Busca ao vivo');
+  ok(reserves.length > 0 && reserves.every((r) => r >= 2), `busca ao vivo: deixa vagas do site para o Ctrl+D (${reserves})`);
   desk.front = 'game';
   same([texts(await push(4)), card.rows, card.shown], [[], 4, 1], 'busca ao vivo: dentro do jogo aparece o card, sem aviso do Windows');
 

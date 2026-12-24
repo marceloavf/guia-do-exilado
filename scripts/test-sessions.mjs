@@ -431,6 +431,14 @@ assert.deepEqual(sc.normalizeSession({ id: '1', start: 1, end: 2, time: {}, maps
   await boot();
   enter('mapsteppe', '1');
   env();
+  secs(480);
+  await boot(true);
+  await boot(true);
+  near(runs(), 480, 'abrir e fechar duas vezes sem voltar ao jogo também não');
+
+  await boot();
+  enter('mapsteppe', '1');
+  env();
   secs(200);
   onLog({ type: 'death', character: 'Kaelith', initial: false });
   secs(280);

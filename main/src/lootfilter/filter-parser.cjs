@@ -281,7 +281,6 @@ Object.assign(exports, {
   findTier,
   makeBlock,
   makeFilter,
-  replaceChunk,
   stripOnlineHeader,
   formatLine,
 });

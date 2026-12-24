@@ -64,6 +64,10 @@ async function open() {
   pass(1);
   state.flash('mine', 'Anúncio renovado.', false);
   same(read(3, 2), [true, false], 'aviso curto depois de um longo não herda o tempo dele');
+  state.flash('mine', 'Anúncio renovado.', false);
+  pass(1);
+  state.flash('logout', long, true);
+  same(read(5), [true], 'aviso longo depois de um curto: o tempo do curto não apaga o longo');
 }
 
 // --- Signing out

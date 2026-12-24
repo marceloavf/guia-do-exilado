@@ -173,7 +173,7 @@ export class MapTrackerService {
     const next = { ...run, secs: run.secs + add };
     this.replace(run, next);
     this.open = { run: next, since: since + add * 1000 };
-    // Already in the run: the time after the session ended is not play time.
+    // Already in the run. If the app closes now the time away is left out; if the player comes back it still counts.
     this.storeTrip(null);
   }
 
