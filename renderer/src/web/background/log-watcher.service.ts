@@ -62,8 +62,8 @@ export class LogWatcherService {
   private picked = false;
   private inARow = { name: '', times: 0 };
   rankOf: (name: string) => number = () => 0;
-  // Has a campaign of its own here (a party member carried once does not).
-  isMine: (name: string) => boolean = () => false;
+  // Seen leveling here before: the player's other character, or a friend from an older session (they cannot be told apart).
+  isKnown: (name: string) => boolean = () => false;
   private cfg = inject(ConfigService);
 
   start(): void {
@@ -136,7 +136,7 @@ export class LogWatcherService {
   // Before the first level-up the character shown is a guess: in a map, a name the app does not know is from the party.
   private isOwnDeath(name: string): boolean {
     if (!this.character() || name === this.character()) return true;
-    return this.seeded && (this.isMine(name) || (this.areaLevel() ?? 0) < MAP_LEVEL);
+    return this.seeded && (this.isKnown(name) || (this.areaLevel() ?? 0) < MAP_LEVEL);
   }
 
   private newSession(picked: boolean): void {

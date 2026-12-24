@@ -84,7 +84,7 @@ export class CampaignCharactersService {
     else if (own) this.restore(own);
     if (owner && this.log.character() !== owner) this.log.show({ character: owner, className: own?.className ?? '', level: own?.level ?? null }, false);
     this.log.rankOf = (name) => (this.saved()[name] ? this.saved()[name].seen + 1 : 0);
-    this.log.isMine = (name) => !!this.saved()[name] && !this.saved()[name].guest;
+    this.log.isKnown = (name) => !!this.saved()[name];
     this.log.ownLevel$.subscribe((ev) => this.onLevel(ev));
     this.log.login$.subscribe(() => this.onLogin());
     this.log.area$.subscribe((ev) => this.onArea(ev));
