@@ -423,6 +423,9 @@ await test('serviços: criar, validar textos, postar no canal do tipo', async ()
     { details: 'site.Me/abc' },
     { details: 'entra no discord .gg/abc' },
     { details: 'discord . gg abc' },
+    { details: 'dis\u00adcord.gg/abc' },
+    { details: 'discord。gg/abc' },
+    { details: 'loja․com' },
     { details: 'chama @everyone' },
     { details: 'oi @here' },
     { title: '/kick todos' },
@@ -1580,7 +1583,7 @@ await test('Discord mudo não trava: todo pedido tem tempo limite e a limpeza te
   clearTable('DELETE FROM limits');
 });
 
-await test('Discord pede uma pausa: o cargo sai e a mensagem é postada mesmo assim; pausa longa desiste', async () => {
+await test('Discord pede uma pausa: o cargo sai mesmo assim; pausa longa desiste', async () => {
   const u = { id: '100000000000000094', username: 'olga', global_name: 'Olga' };
   await login(u);
   const real = globalThis.fetch;
@@ -1604,6 +1607,43 @@ await test('Discord pede uma pausa: o cargo sai e a mensagem é postada mesmo as
   assert.deepEqual([await banWith('0.01', 9), removed().length], [3, 0], 'nunca mais que três tentativas');
   assert.deepEqual([await banWith('0.01', 2), removed().length], [3, 1], 'pausa curta');
   assert.match(removed()[0].headers['user-agent'], /^DiscordBot \(https:\/\/\S+, [\d.]+\)$/);
+});
+
+await test('Discord pede uma pausa: o cartão e a avaliação são postados mesmo assim, e a medalha não espera por eles', async () => {
+  const real = globalThis.fetch;
+  // Every address asks for a pause once.
+  const slow = async (run) => {
+    const asked = [];
+    globalThis.fetch = async (input, init = {}) => {
+      const at = `${init.method} ${String(input).split('/api/v10')[1]}`;
+      asked.push(at);
+      return asked.filter((a) => a === at).length > 1 ? real(input, init) : new Response(null, { status: 429, headers: { 'retry-after': '0.05' } });
+    };
+    try {
+      return [await run(), asked];
+    } finally {
+      globalThis.fetch = real;
+    }
+  };
+  const provider = { id: '100000000000000095', username: 'paulo' };
+  const t = await login(provider);
+  const link = (await call('POST', '/v1/links', { token: t, body: { character: 'Paulo_Lento', account: 'Paulo#0001', league: 'Standard' } })).data.link;
+  verifyLink('id = ?', link.id);
+  const card = 'POST /channels/800000000000000001/messages';
+  const [made, posts] = await slow(() => call('POST', '/v1/services', { token: t, body: ad(link.id, { title: 'Com pausa', details: 'Faço *já* [rápido]' }) }));
+  assert.deepEqual([made.status, posts.filter((a) => a === card).length], [200, 2]);
+  assert.ok(DB.raw.prepare('SELECT post_message AS id FROM services WHERE id = ?').get(made.data.service.id).id, 'o cartão fica salvo, para sair junto com o anúncio');
+  assert.equal(JSON.parse(discordCalls(/channels\/800000000000000001\/messages$/).at(-1).body).embeds[0].description, 'Faço \\*já\\* \\[rápido\\]', 'o texto do jogador não vira link nem formatação');
+
+  const ask = DB.raw.prepare("INSERT INTO requests (service_id, provider_id, requester_id, character, title, created_at) VALUES (999998, ?, ?, 'Paulo_Lento', 'Teste', ?) RETURNING id");
+  const rated = DB.raw.prepare("INSERT INTO vouches (request_id, provider_id, voter_id, stars, text, source, created_at) VALUES (?, ?, ?, 5, '', 'app', ?)");
+  for (let i = 1; i <= 4; i++) rated.run(ask.get(provider.id, `31000000000000000${i}`, clock).id, provider.id, `31000000000000000${i}`, clock);
+  const caio = await login(users.caio);
+  const [vote, asked] = await slow(() => call('POST', '/v1/vouches', { token: caio, body: { requestId: ask.get(provider.id, users.caio.id, clock - 20 * 60e3).id, stars: 5 } }));
+  assert.deepEqual([vote.status, vote.data.rep?.tier], [200, 'bronze'], vote.text);
+  const [message, medal] = ['POST /channels/800000000000000009/messages', `PUT /guilds/${env.GUILD_ID}/members/${provider.id}/roles/${env.ROLE_BRONZE}`];
+  assert.deepEqual(asked.slice(0, 2).sort(), [message, medal]);
+  assert.deepEqual([asked.filter((a) => a === message).length, asked.filter((a) => a === medal).length], [2, 2]);
 });
 
 await test('criar o cartão espera mais que apagar: o Discord pode criar e demorar a responder', async () => {

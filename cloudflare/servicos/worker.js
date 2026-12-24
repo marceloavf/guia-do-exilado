@@ -460,6 +460,7 @@ function shortWait(res, max) {
 }
 
 // For what nothing tries again later: a role left on a banned player, a rating never posted. Always runs after the player got the answer.
+// Cloudflare stops that work about 30 s after the answer: two of these never run one after the other.
 async function discordSure(env, method, path, body) {
   let res = await discordApi(env, method, path, body);
   for (let tries = 2; tries > 0; tries--) {
@@ -613,16 +614,14 @@ async function afterVouch(env, v, before, after) {
     footer: { text: `Reputação: ${repText(after).replace(/\n/g, ' · ')} · ID ${v.id}` },
     timestamp: new Date().toISOString(),
   };
-  await postMessage(env, env.CHANNEL_VOUCHES, { embeds: [embed] });
-  await syncTier(env, v.providerId, before.tier, after.tier);
+  await Promise.all([postMessage(env, env.CHANNEL_VOUCHES, { embeds: [embed] }), syncTier(env, v.providerId, before.tier, after.tier)]);
 }
 
 async function syncTier(env, userId, oldTier, newTier) {
   if (oldTier === newTier) return;
   const oldRole = TIERS.find(([t]) => t === oldTier);
   const newRole = TIERS.find(([t]) => t === newTier);
-  if (oldRole) await setRole(env, userId, oldRole[2], false);
-  if (newRole) await setRole(env, userId, newRole[2], true);
+  await Promise.all([oldRole && setRole(env, userId, oldRole[2], false), newRole && setRole(env, userId, newRole[2], true)]);
 }
 
 const userRoles = (env, id, on, vars) => Promise.all(vars.map((r) => setRole(env, id, r, on)));
