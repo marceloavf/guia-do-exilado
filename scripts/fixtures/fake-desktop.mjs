@@ -26,6 +26,7 @@ class FakePage extends EventEmitter {
   load(url) {
     Object.assign(this, { url, state: 'loading', heard: [] });
     setTimeout(() => {
+      if (this.state === 'gone') return;
       this.state = 'ready';
       this.emit('did-finish-load');
     }, LOAD_MS);
@@ -124,6 +125,7 @@ export function fakeDesktop({ monitors, userData = '' }) {
     isFocusable: () => false,
     destroy(w) {
       windows.delete(w);
+      w.webContents.state = 'gone';
       w.emit('closed');
     },
   };

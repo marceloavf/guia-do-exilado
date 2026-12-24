@@ -1037,6 +1037,35 @@ same(busy?.code, 'cancelled', 'importação em andamento usa o código "cancelle
   Date.now = now;
   same(err?.code, 'network', 'site que nunca responde: erro de rede, a importação não fica presa');
 }
+{
+  // The page of the site crashes: its window is closed for it, and the import says so instead of ending in silence.
+  const { EventEmitter } = await import('node:events');
+  class Page extends EventEmitter {
+    constructor() {
+      super();
+      this.webContents = Object.assign(new EventEmitter(), { setAudioMuted() {}, setWindowOpenHandler() {}, executeJavaScript: async () => null, debugger: { isAttached: () => false } });
+    }
+    gone = false;
+    isDestroyed = () => this.gone;
+    destroy() {
+      this.gone = true;
+      this.emit('closed');
+    }
+    async loadURL() {
+      this.webContents.emit('render-process-gone', {}, { reason: 'crashed' });
+      this.destroy();
+    }
+  }
+  const session = { fromPartition: () => ({ webRequest: { onBeforeRequest() {} }, setPermissionRequestHandler() {} }) };
+  const at = require.resolve('electron');
+  const kept = require.cache[at];
+  require.cache[at] = { id: at, filename: at, loaded: true, exports: { BrowserWindow: Page, session } };
+  const { pageFetch } = require('../main/src/follow/page-window.cjs');
+  const err = await pageFetch('ninja', 'https://poe.ninja/poe2/builds', '/x').then(() => null, (e) => e);
+  if (kept) require.cache[at] = kept;
+  else delete require.cache[at];
+  same(err?.code, 'network', 'página do site travou: a importação termina com um aviso');
+}
 // --- saved builds ---
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'gde-follow-'));
 try {
@@ -1224,7 +1253,7 @@ function pobFollowSets() {
   const sockets = `<PathOfBuilding2><Build level="90" className="Witch"/><Tree activeSpec="1"><Spec title="t" nodes="${Array.from({ length: jewels }, (_, i) => i + 1).join()}"><Sockets>${list(jewels, (i) => `<Socket nodeId="${jewels + 1 - i}" itemId="1"/>`)}<Socket nodeId="${jewels + 5}" itemId="1"/></Sockets></Spec></Tree></PathOfBuilding2>`;
   const tree = timed(() => parseBuildData(sockets).treeSpecs[0]);
   same(tree.out.jewels.length, jewels, 'joias: só as dos encaixes pegos na árvore');
-  ok(tree.ms < 4000, `código com milhares de encaixes: ${Math.round(tree.ms)} ms`);
+  ok(tree.ms < 1500, `código com milhares de encaixes: ${Math.round(tree.ms)} ms`);
 }
 
 console.log(

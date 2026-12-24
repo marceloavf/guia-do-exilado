@@ -21,7 +21,7 @@ process.on('exit', () => fs.rmSync(userData, { recursive: true, force: true, max
 const desk = fakeDesktop({ monitors: [BIG], userData });
 const windowing = (name) => `windowing/${name}.cjs`;
 const app = ['shared', 'constants', 'ipc', 'security', 'permissions', 'debug-log'].map((name) => `app/${name}.cjs`);
-const windows = ['main-window', 'hud-window', 'widgets', 'tree-window', 'macro-menu'].map(windowing);
+const windows = ['main-window', 'hud-window', 'widgets', 'tree-window', 'macro-menu', 'regex-menu', 'requests-window', 'castles-window'].map(windowing);
 const helpers = ['refit', 'crash-reload', 'overlays', 'overlay-show', 'zoom', 'widget-place', 'game-place', 'ultrawide'].map(windowing);
 // The HUD was left on a second monitor that is no longer there.
 const config = { hud: { enabled: true, pos: { x: 3000, y: 700 }, posV: 3 }, tree: { enabled: true } };
@@ -34,7 +34,7 @@ const logged = () => fs.readFileSync(path.join(userData, 'debug.log'), 'utf8').t
 let sitePage = null;
 requireMain('main.cjs', {
   electron: { ...desk.electron, globalShortcut, session: { defaultSession } },
-  real: [...app, 'host-files/store.cjs', ...windows, ...helpers],
+  real: [...app, 'host-files/store.cjs', 'shortcuts/one-press.cjs', ...windows, ...helpers],
   stubs: {
     'app/win32.cjs': desk.win32,
     'host-files/config-items.cjs': { openConfig: () => config },
@@ -130,13 +130,14 @@ for (const [name, win] of [['janela principal', shared.mainWin], ['HUD', shared.
   const zoom = page(win).getZoomFactor();
   page(win).crash();
   await desk.wait(300);
-  same([page(win).state, page(win).getURL(), page(win).getZoomFactor()], ['ready', url, zoom], `${name} travada: volta sozinha, na mesma tela`);
+  same([win.isDestroyed(), page(win).state, page(win).getURL(), page(win).getZoomFactor()], [false, 'ready', url, zoom], `${name} travada: volta sozinha, na mesma tela`);
 }
 
 // Made again at the next use: with its ready mark kept, it opened empty until the app closed.
 {
   const { toggleTree } = require('../main/src/windowing/tree-window.cjs');
   const { openMacroMenu, isMacroOpen } = require('../main/src/windowing/macro-menu.cjs');
+  const { openRegexMenu, isRegexOpen } = require('../main/src/windowing/regex-menu.cjs');
   const works = (win) => [!win.isDestroyed() && win.isVisible(), page(win)?.state];
   toggleTree();
   await desk.wait(300);
@@ -150,12 +151,42 @@ for (const [name, win] of [['janela principal', shared.mainWin], ['HUD', shared.
   same(works(shared.treeWin), [true, 'ready'], 'árvore travada: a tecla abre uma nova, que funciona');
 
   shared.config.macros = { items: [{ name: 'Refúgio', command: '/hideout' }] };
-  void openMacroMenu();
-  await desk.wait(300);
-  same([works(shared.macroWin), keys.has('1')], [[true, 'ready'], true], 'macros: o menu aberto usa as teclas de número');
-  page(shared.macroWin).crash();
-  await desk.wait(300);
-  same([isMacroOpen(), [...keys.keys()].filter((k) => /^\d$/.test(k))], [false, []], 'menu de macros travado: as teclas de número voltam para o jogo');
+  shared.config.regex = { quick: {}, saved: [{ id: 'a', name: 'Mapas', variants: ['x'] }] };
+  for (const [name, win, open, isOpen] of [['macros', 'macroWin', openMacroMenu, isMacroOpen], ['regex', 'regexWin', openRegexMenu, isRegexOpen]]) {
+    void open();
+    await desk.wait(300);
+    same([works(shared[win]), keys.has('1')], [[true, 'ready'], true], `${name}: o menu aberto usa as teclas de número`);
+    page(shared[win]).crash();
+    await desk.wait(300);
+    same([isOpen(), [...keys.keys()].filter((k) => /^\d$/.test(k))], [false, []], `menu de ${name} travado: as teclas de número voltam para o jogo`);
+  }
+}
+
+// The cards the focus poll shows by itself: a page that always crashes must not open a new window every second.
+{
+  const { syncRequestsCard, updateRequestsCard } = require('../main/src/windowing/requests-window.cjs');
+  const { syncCastlesCard, updateCastlesCard } = require('../main/src/windowing/castles-window.cjs');
+  shared.config.castles = { card: true };
+  updateRequestsCard({ requests: [{ id: 'a' }], sound: false });
+  updateCastlesCard({ status: 'ok' });
+  for (const [name, win, sync] of [['pedidos de compra', 'treqWin', syncRequestsCard], ['castelos', 'castlesWin', syncCastlesCard]]) {
+    await desk.wait(300);
+    ok(shared[win]?.isVisible(), `card de ${name}: abre`);
+    let opened = 0;
+    for (let second = 0; second < 29; second++) {
+      if (page(shared[win])?.state === 'ready') {
+        opened++;
+        page(shared[win]).crash();
+      }
+      await desk.wait(1000, 100);
+      sync(true);
+    }
+    same([opened, !!shared[win]], [1, false], `card de ${name} que trava sempre: espera antes de tentar de novo`);
+    await desk.wait(2000);
+    sync(true);
+    await desk.wait(300);
+    ok(shared[win]?.isVisible(), `card de ${name} travado: volta depois da espera`);
+  }
 }
 
 // ---------- A helper process that dies ----------

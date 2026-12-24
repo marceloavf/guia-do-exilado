@@ -35,7 +35,8 @@ function reloadOnCrash(win, name, url) {
 }
 
 // Every other window is made again when it is next asked for: a crashed one kept its ready mark and opened empty from then on.
-// The alarm and the note reload like the HUD: a timer brings them back every second, and one that always crashes would loop.
+// The alarm and the note reload like the HUD: a timer brings them back every second, and one that always crashes would loop
+// (the cards of the trade requests and of the castles wait before trying again, see their failedAt).
 function dropCrashedWindows(app) {
   app.on('browser-window-created', (_e, win) => {
     win.webContents.on('render-process-gone', (_ev, details) => {
