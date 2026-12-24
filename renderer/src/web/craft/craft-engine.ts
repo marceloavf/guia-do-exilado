@@ -238,10 +238,13 @@ function aboveMinimum(rows: CraftRow[], min: number, ilvl: number): CraftRow[] {
   return rows.filter((r) => r.lvl >= Math.min(min, best.get(variantKey(r))!));
 }
 
+// A base that grants a skill of one damage type never rolls the spell modifiers of the others.
+const fitsBase = (item: CraftItem, r: CraftRow): boolean => !r.no?.some((t) => item.base.no?.includes(t));
+
 function eligibleRows(item: CraftItem, data: CraftClassData, opts: { minLvl?: number; side?: 1 | 2; rarity?: Rarity } = {}): CraftRow[] {
   const fams = new Set(item.mods.map((m) => m.row.fam));
   const rarity = opts.rarity ?? item.rarity;
-  const rows = data.mods.filter((r) => r.w > 0 && r.lvl <= item.ilvl && !fams.has(r.fam) && (!opts.side || r.gen === opts.side) && slotOpen(item, r.gen, rarity));
+  const rows = data.mods.filter((r) => r.w > 0 && fitsBase(item, r) && r.lvl <= item.ilvl && !fams.has(r.fam) && (!opts.side || r.gen === opts.side) && slotOpen(item, r.gen, rarity));
   return aboveMinimum(rows, opts.minLvl ?? 0, item.ilvl);
 }
 
@@ -561,7 +564,7 @@ export function revealOptions(item: CraftItem, data: CraftClassData, rnd: () => 
   if (!u) return [];
   const fams = new Set(item.mods.map((m) => m.row.fam));
   const other = u.altered ? (data.sources ?? []).filter((s) => s.id === 'otherworldly').flatMap((s) => s.rows) : [];
-  const ok = (r: CraftRow): boolean => r.w > 0 && r.gen === u.row.gen && r.lvl <= item.ilvl && !fams.has(r.fam);
+  const ok = (r: CraftRow): boolean => r.w > 0 && fitsBase(item, r) && r.gen === u.row.gen && r.lvl <= item.ilvl && !fams.has(r.fam);
   const pool = aboveMinimum([...data.mods, ...data.desecrated, ...other].filter(ok), u.minLvl ?? 0, item.ilvl);
   const out: CraftRow[] = [];
   const take = (from: CraftRow[]) => {
@@ -628,7 +631,7 @@ function groupRows(rows: CraftRow[], chanceOf: (r: CraftRow) => number, onItem: 
 export function poolGroups(item: CraftItem, data: CraftClassData, opts: { minLvl?: number; side?: 1 | 2; rarity?: Rarity } = {}): { groups: PoolGroup[]; totalWeight: number } {
   const elig = new Set(eligibleRows(item, data, opts));
   const total = [...elig].reduce((s, r) => s + r.w, 0);
-  const groups = groupRows(data.mods, (r) => (elig.has(r) && total ? r.w / total : 0), new Set(item.mods.map((m) => m.row.fam)));
+  const groups = groupRows(data.mods.filter((r) => fitsBase(item, r)), (r) => (elig.has(r) && total ? r.w / total : 0), new Set(item.mods.map((m) => m.row.fam)));
   return { groups, totalWeight: total };
 }
 
@@ -636,7 +639,7 @@ export function poolGroups(item: CraftItem, data: CraftClassData, opts: { minLvl
 // (the reveal also draws the base's normal modifiers, so they share the weight).
 export function desecratedGroups(item: CraftItem, data: CraftClassData): PoolGroup[] {
   const fams = new Set(item.mods.map((m) => m.row.fam));
-  const ok = (r: CraftRow): boolean => r.w > 0 && r.lvl <= item.ilvl && !fams.has(r.fam);
+  const ok = (r: CraftRow): boolean => r.w > 0 && fitsBase(item, r) && r.lvl <= item.ilvl && !fams.has(r.fam);
   const total = { 1: 0, 2: 0 } as Record<1 | 2, number>;
   for (const r of [...data.mods, ...data.desecrated]) if (ok(r)) total[r.gen] += r.w;
   return groupRows(data.desecrated, (r) => (ok(r) && total[r.gen] ? r.w / total[r.gen] : 0), fams);

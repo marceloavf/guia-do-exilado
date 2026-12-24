@@ -10,6 +10,8 @@ interface CraftBase {
   lvl: number;
   implicit: string[];
   ptImplicit: string[];
+  /** Game tags that keep some modifiers out of this base (CraftRow.no). */
+  no?: string[];
 }
 
 export interface CraftRow {
@@ -33,6 +35,7 @@ export interface CraftRow {
   items?: string[];
   /** PoE2DB has no weight for this modifier yet (placeholder 1). */
   unk?: boolean;
+  no?: string[];
 }
 
 export interface CraftClassData {

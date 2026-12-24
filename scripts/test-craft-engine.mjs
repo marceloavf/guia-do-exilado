@@ -487,3 +487,32 @@ console.log('ok (runas presas)');
   assert.equal(info['orb of annulment'].ex, 115.7);
   console.log('ok (preços do craft presos à liga)');
 }
+{
+  // A wand or staff that grants a skill of one damage type never rolls the spell modifiers of the others.
+  const load = (slug) => JSON.parse(fs.readFileSync(path.join(root, `renderer/public/data/craft/${slug}.json`), 'utf8'));
+  const wands = load('Wands');
+  const staves = load('Staves');
+  const on = (d, name, over = {}) => ({ slug: d.slug, base: d.bases.find((b) => b.name === name), ilvl: 82, rarity: 'rare', mods: [], sockets: 2, socketed: [], ...over });
+  const spellTypes = (d, name) => [...new Set(E.poolGroups(on(d, name), d).groups.flatMap((x) => x.lines.map((l) => /Level of all (Fire|Cold|Lightning|Chaos|Physical) Spell/.exec(l.row.en)?.[1]).filter(Boolean)))].sort();
+  assert.deepEqual(spellTypes(wands, 'Withered Wand'), ['Chaos']);
+  assert.deepEqual(spellTypes(wands, 'Attuned Wand'), ['Chaos', 'Cold', 'Fire', 'Lightning', 'Physical'], 'base sem elemento: todos');
+  assert.deepEqual(spellTypes(staves, 'Ashen Staff'), ['Fire']);
+  // An import from PoE2DB without the tags of PoB2 would bring the wrong pool back in silence.
+  for (const d of [wands, staves]) assert.ok(d.bases.filter((b) => b.no).length >= 5 && d.mods.filter((r) => r.no).length >= 40, d.slug);
+  const chances = E.poolGroups(on(wands, 'Withered Wand'), wands).groups.reduce((sum, x) => sum + x.chance, 0);
+  assert.ok(Math.abs(chances - 1) < 1e-9, `${chances}`);
+
+  const wrong = /(?:Cold|Lightning|Chaos|Physical) Spell/;
+  for (let i = 0; i < 300; i++) {
+    const made = E.apply(on(staves, 'Ashen Staff', { rarity: 'normal' }), staves, cur('alchemy'), [], rnd).item;
+    assert.ok(!made.mods.some((m) => wrong.test(m.row.en)), 'alquimia');
+    for (const gen of [1, 2]) {
+      const hidden = { uid: 'x', row: { id: 'x', fam: '?', gen, lvl: 1, w: 0, tags: [], en: '', pt: '' }, vals: [], src: 'desecrated', fractured: false, unrevealed: true };
+      assert.ok(!E.revealOptions(on(staves, 'Ashen Staff', { mods: [hidden] }), staves, rnd).some((r) => wrong.test(r.en)), 'revelação');
+    }
+  }
+  // The normal modifiers share the weight of the reveal: with fewer of them, an Abyss one comes more often.
+  const abyss = (name) => E.desecratedGroups(on(staves, name), staves).reduce((sum, x) => sum + x.chance, 0);
+  assert.ok(abyss('Ashen Staff') > abyss('Chiming Staff'), 'peso só do que a base recebe');
+  console.log('ok (varinhas e cajados só com os modificadores da base)');
+}
