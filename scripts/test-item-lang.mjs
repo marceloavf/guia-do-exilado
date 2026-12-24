@@ -129,6 +129,8 @@ if (g.names.get('Chaos Orb') !== 'Orbe do Caos') fail(`moeda Chaos Orb → ${g.n
     ['Arcos', LIFE, 'Leeches 8.88(8-8.9)% of Physical Damage as Life'],
     ['Arcos', LIFE.replace('vida', 'mana'), 'Leeches 8.88(8-8.9)% of Physical Damage as Mana'],
     ['Anéis', LIFE, 'Leech 8.88(8-8.9)% of Physical Attack Damage as Life'],
+    ['Anéis', LIFE.replace('vida', 'mana'), 'Leech 8.88(8-8.9)% of Physical Attack Damage as Mana'],
+    ['Amuletos', LIFE.replace('vida', 'mana'), 'Leech 8.88(8-8.9)% of Physical Attack Damage as Mana'],
     ['Luvas', LIFE, 'Leech 8.88(8-8.9)% of Physical Attack Damage as Life'],
   ]) {
     checked++;

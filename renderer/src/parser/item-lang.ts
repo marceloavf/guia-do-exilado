@@ -353,11 +353,11 @@ function translateModLine(line: string, d: PtDicts, weapon = false): string {
   const found = d.statPtToEn.get(statKey(text));
   if (!found) return '';
   // The same Portuguese text is one mod on weapons and another on rings and gloves.
-  const onWeapon = weapon ? found.filter((c) => WEAPON_LEECH.test(c.en)) : [];
+  const own = found.filter((c) => WEAPON_LEECH.test(c.en) === weapon);
   // "+5%" and "-5%" are "more" and "less" in English: the text with the same sign goes first.
   const sign = signOf(text);
   const sameSign = (c: StatCand) => Number(!!sign && signOf(c.pt) === sign);
-  const cands = [...(onWeapon.length ? onWeapon : found)].sort((a, b) => sameSign(b) - sameSign(a));
+  const cands = [...(own.length ? own : found)].sort((a, b) => sameSign(b) - sameSign(a));
   let filled = '';
   for (const c of cands) {
     const m = candRegex(c).exec(text.trim());
