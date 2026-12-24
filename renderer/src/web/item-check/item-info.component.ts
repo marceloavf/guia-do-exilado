@@ -30,6 +30,7 @@ export class ItemInfoComponent implements AfterViewInit, OnDestroy {
     this.state.unsub = bridge.item.onShow((text) => {
       this.state.expanded.set(false);
       this.state.raw.set(text);
+      this.state.retryTiers();
       this.state.langError.set('');
       // Without the dictionaries the item would be read as English (wrong result), so a failure is shown instead.
       if (this.lang.isPt(text)) {

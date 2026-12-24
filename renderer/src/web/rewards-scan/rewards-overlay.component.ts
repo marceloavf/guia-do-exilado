@@ -66,6 +66,7 @@ export class RewardsOverlayComponent implements OnDestroy {
   protected readonly loading = signal(false);
   private readonly rewardsReady: Promise<void>;
   private seq = 0;
+  private pricesLeague = '';
   private shown = 0;
   private unsub: () => void;
 
@@ -184,9 +185,15 @@ export class RewardsOverlayComponent implements OnDestroy {
     this.loading.set(true);
     try {
       const l = await bridge.price.leagues();
-      if (!l.ok) return;
+      if (!l.ok || my !== this.seq) return;
       const chosen = this.cfg.config().price.league;
       const league = chosen && l.data.list.some((x) => x.id === chosen) ? chosen : l.data.suggested;
+      // Another league: the old prices would point at the wrong reward until the new ones arrive.
+      if (league !== this.pricesLeague) {
+        this.prices.set(new Map());
+        this.exPerDiv.set(null);
+      }
+      this.pricesLeague = league;
       const pages = [...new Set(['Currency', ...wanted])];
       const answers = await Promise.all(pages.map((page) => bridge.price.ninja(league, page)));
       if (my !== this.seq) return;

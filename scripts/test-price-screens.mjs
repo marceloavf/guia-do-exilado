@@ -3,11 +3,16 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { EMPTY_DATA } from './item-fixtures.mjs';
-import { ROOT, collector, installTsHarness, provide, signal } from './fixtures/test-harness.mjs';
+import { useAngularResource, useAngularSignals } from './fixtures/angular-signals.mjs';
+import { ROOT, collector, installTsHarness, provide } from './fixtures/test-harness.mjs';
 
 const t = collector('janelas de preço e item');
 globalThis.document = { body: { classList: { add: () => undefined } } };
-globalThis.fetch = async (url) => ({ ok: true, json: async () => JSON.parse(fs.readFileSync(path.join(ROOT, 'renderer/public', url), 'utf8')) });
+let busyFile = '';
+globalThis.fetch = async (url) => {
+  if (url === busyFile) throw new TypeError('Failed to fetch');
+  return { ok: true, json: async () => JSON.parse(fs.readFileSync(path.join(ROOT, 'renderer/public', url), 'utf8')) };
+};
 
 // One modifier in the two lists of the trade site.
 const LIFE = 'explicit.stat_3299347043';
@@ -31,7 +36,7 @@ class FollowGemData {}
 class I18n {}
 class IconsService {}
 class ItemArtService {}
-class ItemInfoState {}
+class MapInfoService {}
 class PriceDataService {}
 class PriceService {}
 // Components drawn inside the windows: only their templates use them.
@@ -62,22 +67,25 @@ installTsHarness({
     '../i18n/i18n': { I18n, TPipe: class {} },
     '../../i18n/i18n': { I18n, TPipe: class {} },
     './item-art.service': { ItemArtService },
-    './item-info.state': { ItemInfoState },
+    '../map-check/map-info.service': { MapInfoService },
     './trade/price-data.service': { PriceDataService },
     './trade/price.service': { PriceService },
     '../trade/price.service': { PriceService },
     ...Object.fromEntries(Object.entries(parts).map(([spec, name]) => [spec, { [name]: class {} }])),
   },
 });
+useAngularSignals();
+const loads = useAngularResource();
 // Names the components import and the harness lacks: interfaces, and decorators it takes out.
 Object.assign(globalThis.__harnessModules['@angular/core'], { AfterViewInit: null, OnDestroy: null, HostListener: null, Pipe: null });
 const { ElementRef, inject } = await import('@angular/core');
 
 let names = '';
 provide(ElementRef, {});
-provide(ConfigService, { config: () => ({ price: { listing: 'securable', bestMods: false } }) });
+provide(ConfigService, { config: () => ({ price: { listing: 'securable', bestMods: false }, itemInfo: {} }) });
 provide(DataService, { namesMode: () => names });
 for (const service of [FollowArtService, FollowGemData, IconsService, ItemArtService]) provide(service, { load: async () => undefined });
+provide(MapInfoService, {});
 provide(I18n, { t: (k) => k });
 provide(PriceDataService, { ...EMPTY_DATA, augments: async () => [] });
 const none = () => undefined;
@@ -98,6 +106,7 @@ const { PriceCheckState } = await import(web + 'price-check/price-check.state.ts
 const { PriceCheckComponent } = await import(web + 'price-check/price-check.component.ts');
 const { ItemFiltersComponent } = await import(web + 'price-check/filters/item-filters.component.ts');
 const { ItemInfoComponent } = await import(web + 'item-check/item-info.component.ts');
+const { ItemInfoState } = await import(web + 'item-check/item-info.state.ts');
 // Everything faked here answers at once: one turn of the event loop is enough.
 const settle = () => new Promise((r) => setImmediate(r));
 // The app just opened, with the item and base names in the given language.
@@ -109,6 +118,14 @@ const start = (language) => {
   provide(PriceCheckState, new PriceCheckState());
 };
 
+const item = (name) => fs.readFileSync(path.join(ROOT, 'scripts/fixtures/items', name), 'utf8');
+const openItemWindow = async (language) => {
+  start(language);
+  provide(ItemInfoState, new ItemInfoState());
+  new ItemInfoComponent();
+  await settle();
+};
+
 // ---------- Number filters of the item ----------
 {
   start('en');
@@ -116,7 +133,6 @@ const start = (language) => {
   const filters = new ItemFiltersComponent();
   const chips = () => filters.numChips().map((c) => c.key);
   t.same(chips(), [], 'sem item não há filtro de número');
-  const item = (name) => fs.readFileSync(path.join(ROOT, 'scripts/fixtures/items', name), 'utf8');
   await state.start(item('obliterator-bow.txt'));
   t.same([chips(), state.problem()], [['ilvl', 'quality', 'sockets'], null], 'arco: nível do item, qualidade e encaixes');
   filters.setNum('quality', { min: 0 });
@@ -140,20 +156,30 @@ const start = (language) => {
   const line = inject(GameTextService).stat('+50 to maximum Life', LIFE);
   t.same([downloads, line], [0, '+50 to maximum Life'], 'preço: com os nomes em inglês nada é baixado à toa');
 
-  const openItemWindow = async (language) => {
-    start(language);
-    provide(ItemInfoState, { expanded: signal(false), raw: signal(''), langError: signal('') });
-    new ItemInfoComponent();
-    await settle();
-    return inject(ItemLangService);
-  };
-  const pt = await openItemWindow('pt');
-  t.same(pt.ready(), true, 'item: as listas em português estão prontas antes do primeiro item');
-  const en = await openItemWindow('en');
+  await openItemWindow('pt');
+  t.same(inject(ItemLangService).ready(), true, 'item: as listas em português estão prontas antes do primeiro item');
+  await openItemWindow('en');
+  const en = inject(ItemLangService);
   t.same([en.ready(), downloads], [false, 0], 'item: com os nomes em inglês nada é baixado à toa');
   showItem('Classe do Item: Anéis\nRaridade: Raro\nFoo\nAnel de Rubi');
   await settle();
   t.same(en.ready(), true, 'item: um item copiado em português ainda carrega as listas na hora');
+}
+
+// ---------- Tiers of the item ----------
+{
+  await openItemWindow('en');
+  const show = async (name) => {
+    showItem(item(name));
+    await loads();
+    const [line] = inject(ItemInfoState).tierView().rows;
+    return line.tiers;
+  };
+  // Regression: after one failed read, every item of that class had no tiers until the app closed.
+  busyFile = 'data/craft/Daggers.json';
+  t.same(await show('ritual-dagger-corrupted-blood.txt'), null, 'item: tabela da classe ocupada, sem quantos tiers existem');
+  busyFile = '';
+  t.ok((await show('obsidian-dagger-ambush-bleed.txt')) > 0, 'item: o próximo item da mesma classe já mostra quantos tiers existem');
 }
 
 t.done();
