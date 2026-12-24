@@ -98,7 +98,7 @@ await test('horário: dias, minutos e fuso obrigatórios pelo app', () => {
   for (const z of [-721, 841, 1.5, undefined]) badInput(() => m.validateService(svc({ tz: z })));
 });
 
-const HIDDEN_LINKS = ['discord\u2060.gg/abc', 'dis\u00adcord.gg/abc', 'discord。gg/abc', 'discord．gg/abc', 'loja․com', '[Pagar](discord://-/channels/1/2)', 'steam://run/1'];
+const HIDDEN_LINKS = ['discord\u2060.gg/abc', 'dis\u00adcord.gg/abc', 'discord。gg/abc', 'discord．gg/abc', 'loja․com', 'golpe.com™ barato', '[Pagar](discord://-/channels/1/2)', 'steam://run/1'];
 await test('serviço: sem links, comandos ou menções', () => {
   for (const t of ['veja https://x.y', 'www.site.net', 'entra discord.gg/abc', 'loja.com/item', '/kick Nome', '@Nome oi']) badInput(() => m.validateService(svc({ type: 'other', title: t })));
   badInput(() => m.validateService(svc({ details: 'http://golpe' })));

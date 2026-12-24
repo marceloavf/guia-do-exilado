@@ -56,7 +56,8 @@ const folded = (s) => s.normalize('NFKC').replace(/\p{Default_Ignorable_Code_Poi
 function checkText(v, [min, max]) {
   const s = str(v).replace(CONTROL_RE, ' ').replace(/\s+/g, ' ').trim();
   if (s.length < min || s.length > max) throw new ServiceError('bad_input');
-  if (s && (LINK_RE.test(folded(s)) || /^[/@]/.test(s))) throw new ServiceError('bad_input');
+  // Both forms: folding turns ™ into the letters TM, which would hide the end of an address.
+  if (s && (LINK_RE.test(s) || LINK_RE.test(folded(s)) || /^[/@]/.test(s))) throw new ServiceError('bad_input');
   return s;
 }
 

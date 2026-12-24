@@ -257,7 +257,8 @@ function cleanText(value, min, max) {
   if (typeof value !== 'string' || value.length > 2000) fail('bad_input');
   const s = value.normalize('NFC').replace(CONTROL_RE, ' ').replace(/\s+/g, ' ').trim();
   const len = [...s].length;
-  if (len < min || len > max || LINK_RE.test(folded(s)) || /^[/@]/.test(s)) fail('bad_input');
+  // Both forms: folding turns ™ into the letters TM, which would hide the end of an address.
+  if (len < min || len > max || LINK_RE.test(s) || LINK_RE.test(folded(s)) || /^[/@]/.test(s)) fail('bad_input');
   return s;
 }
 
@@ -621,6 +622,9 @@ async function afterVouch(env, v, before, after) {
 
 async function syncTier(env, userId, oldTier, newTier) {
   if (oldTier === newTier) return;
+  // A blocked account has no roles: staff cleaning its fake ratings must not hand it a lower one.
+  const user = await env.DB.prepare('SELECT status FROM users WHERE discord_id = ?').bind(userId).first();
+  if (!user || user.status !== 'ok') return;
   const oldRole = TIERS.find(([t]) => t === oldTier);
   const newRole = TIERS.find(([t]) => t === newTier);
   await Promise.all([oldRole && setRole(env, userId, oldRole[2], false), newRole && setRole(env, userId, newRole[2], true)]);
@@ -1062,7 +1066,7 @@ async function oauthStart(c, request, url) {
 async function discordIdentify(c, code) {
   const tokenRes = await fetch(`${API}/oauth2/token`, {
     method: 'POST',
-    headers: { 'content-type': 'application/x-www-form-urlencoded' },
+    headers: { 'user-agent': BOT_AGENT, 'content-type': 'application/x-www-form-urlencoded' },
     body: new URLSearchParams({
       client_id: c.env.DISCORD_CLIENT_ID || '',
       client_secret: c.env.DISCORD_CLIENT_SECRET || '',
@@ -1074,7 +1078,7 @@ async function discordIdentify(c, code) {
   if (!tokenRes.ok) return null;
   const tok = await tokenRes.json();
   if (!tok || typeof tok.access_token !== 'string') return null;
-  const meRes = await fetch(`${API}/users/@me`, { headers: { authorization: `Bearer ${tok.access_token}` } });
+  const meRes = await fetch(`${API}/users/@me`, { headers: { authorization: `Bearer ${tok.access_token}`, 'user-agent': BOT_AGENT } });
   if (!meRes.ok) return null;
   const me = await meRes.json();
   if (!me || !RE.snowflake.test(String(me.id))) return null;

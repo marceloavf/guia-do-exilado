@@ -426,6 +426,7 @@ await test('serviços: criar, validar textos, postar no canal do tipo', async ()
     { details: 'dis\u00adcord.gg/abc' },
     { details: 'discord。gg/abc' },
     { details: 'loja․com' },
+    { details: 'golpe.com™ barato' },
     { details: 'chama @everyone' },
     { details: 'oi @here' },
     { title: '/kick todos' },
@@ -1606,7 +1607,8 @@ await test('Discord pede uma pausa: o cargo sai mesmo assim; pausa longa desiste
   assert.deepEqual([await banWith('60', 1), removed().length], [1, 0], 'pausa longa');
   assert.deepEqual([await banWith('0.01', 9), removed().length], [3, 0], 'nunca mais que três tentativas');
   assert.deepEqual([await banWith('0.01', 2), removed().length], [3, 1], 'pausa curta');
-  assert.match(removed()[0].headers['user-agent'], /^DiscordBot \(https:\/\/\S+, [\d.]+\)$/);
+  const noName = calls.filter((c) => !/^DiscordBot \(https:\/\/\S+, [\d.]+\)$/.test(c.headers['user-agent']));
+  assert.deepEqual(noName.map((c) => c.url), [], 'todo pedido ao Discord diz quem é, também o do login');
 });
 
 await test('Discord pede uma pausa: o cartão e a avaliação são postados mesmo assim, e a medalha não espera por eles', async () => {
@@ -1938,6 +1940,23 @@ await test('discord: Aprovar não dá o cargo a quem foi bloqueado', async () =>
   assert.match(r.data.data.content, /bloqueada/);
   assert.equal(discordCalls(new RegExp(`members/${u.id}/roles/${env.ROLE_VERIFIED}$`), 'PUT').length, 0);
   assert.equal(DB.raw.prepare("SELECT verified_at FROM links WHERE character_key = 'golpista'").get().verified_at, null);
+});
+
+await test('discord: tirar avaliação falsa de quem foi bloqueado não devolve uma medalha', async () => {
+  const u = { id: '100000000000000207', username: 'farsante' };
+  await login(u);
+  const ask = DB.raw.prepare("INSERT INTO requests (service_id, provider_id, requester_id, character, title, created_at, vouched) VALUES (999997, ?, ?, 'Farsante', 'Teste', ?, 1) RETURNING id");
+  const rated = DB.raw.prepare("INSERT INTO vouches (request_id, provider_id, voter_id, stars, text, source, created_at) VALUES (?, ?, ?, 5, '', 'app', ?)");
+  const ids = Array.from({ length: 15 }, (_, i) => ask.get(u.id, String(320000000000000000n + BigInt(i)), clock).id);
+  ids.forEach((id, i) => rated.run(id, u.id, String(320000000000000000n + BigInt(i)), clock));
+  DB.raw.prepare('UPDATE users SET rep_total = 15, rep_good = 15, rep_sum = 75 WHERE discord_id = ?').run(u.id);
+  const staff = (name, options) => interact(slash(users.staff, name, options, { roles: [STAFF_ROLE] }));
+  const given = () => discordCalls(new RegExp(`members/${u.id}/roles/${env.ROLE_BRONZE}$`), 'PUT').length;
+  await staff('banir', [o('usuario', u.id, 6), o('motivo', 'notas falsas')]);
+  assert.match((await staff('remover-avaliacao', [o('avaliacao_id', ids[0], 4)])).data.data.content, /: 14\./);
+  assert.equal(given(), 0, 'bloqueado: Prata caiu para Bronze, mas ele não tem cargo');
+  await staff('desbanir', [o('usuario', u.id, 6)]);
+  assert.equal(given(), 1, 'desbloqueado: a medalha certa volta');
 });
 
 await test('limite: pedido recusado pelo limite do dia não escreve no banco', async () => {
