@@ -29,7 +29,13 @@ const templates = fs
   same(i18n.t('live.agoM', { n: 1 }), 'há 1 min', 'contagem com 1: um texto sem versão no singular fica como é');
   ui.set({ lang: 'en' });
   same([1, 2].map((n) => i18n.t('live.listingsN', { n })), ['1 listing', '2 listings'], 'contagem com 1 em inglês');
+  same(['svc.unitsN', 'svc.new.lot', 'castles.lords.cmd'].map((key) => i18n.t(key, { n: 1 })), ['1 unit', 'Whole lot (1 unit)', '1 commander'], 'contagem com 1 em inglês: serviços e castelos');
   same(Object.keys(PT_BR).filter((k) => k.endsWith('.one') && /\{(?!n\b|total\b|league\b|t\b|g:)/.test(PT_BR[k])), [], 'textos no singular: só usam o que a tela já passa');
+  // The singular is chosen by the number called n: a screen that gives it another name would never show it.
+  const code = templates.filter(([f]) => !f.includes('i18n')).map(([, text]) => text).join('\n');
+  const calls = [...code.matchAll(/'([\w.]+)'(?:\s*\|\s*t:|,)\s*\{([^}]*)\}/g)].filter(([, key]) => PT_BR[key + '.one']);
+  ok(calls.length > 20, `chamadas de textos com singular: ${calls.length}`);
+  same(calls.filter(([, , given]) => !/(^|[\s,])n\b/.test(given)).map((c) => c[0]), [], 'textos com singular: a tela passa o número como n');
 }
 
 // ---------- Names inside a text (background/game-text.ts) ----------

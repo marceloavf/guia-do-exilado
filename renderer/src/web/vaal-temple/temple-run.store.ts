@@ -4,7 +4,7 @@ import type { TempleRun } from '../background/models';
 import { I18n } from '../i18n/i18n';
 import type { EnginePlan } from './engine/engine.mjs';
 import { packBoard, packCard, readBoard, readGoal, readHand, readInventory } from './temple-codec';
-import { ALL_EXITS, ENTRANCE, HAND_MAX, MEDALLION_MAX, afterRun, blockReason, capOf, certainLosses, dropTierFour, planTurn, putRoom, removeRoom, setExits, setTier, spentInventory, start, tile } from './temple-engine';
+import { ALL_EXITS, ENTRANCE, HAND_MAX, MEDALLION_MAX, afterRun, blockReason, capOf, certainLosses, dropTierFour, planTurn, putRoom, removeRoom, setConverted, setExits, setTier, spentInventory, start, tile } from './temple-engine';
 import { TempleStore } from './temple.store';
 import type { Board, Cell, Goal, InventoryItem, RoomId } from './temple-types';
 
@@ -39,6 +39,8 @@ export class TempleRunStore {
   readonly needsBoss = computed(() => this.goal() === 'rush' && !this.board().some((c) => c?.id === 'architect' || c?.id === 'access'));
 
   private ready = false;
+  // The temple before Tier IV was switched off, to put back when it comes on again untouched.
+  private beforeDrop: { full: Board; dropped: Board } | null = null;
   private saveTimer: ReturnType<typeof setTimeout> | null = null;
 
   constructor() {
@@ -91,7 +93,11 @@ export class TempleRunStore {
   }
 
   toggleTier4(): void {
-    if (this.tier4()) this.board.update(dropTierFour);
+    const board = this.board();
+    if (this.tier4()) {
+      this.beforeDrop = { full: board, dropped: dropTierFour(board) };
+      this.board.set(this.beforeDrop.dropped);
+    } else if (this.beforeDrop?.dropped === board) this.board.set(this.beforeDrop.full);
     this.tier4.update((on) => !on);
     if (this.phase() === 'plan') this.solve();
   }
@@ -145,6 +151,10 @@ export class TempleRunStore {
     const i = this.selected();
     if (i !== null && this.board()[i]?.id === 'path') this.board.update((b) => setExits(b, i, mask, this.cap()));
     else this.mask.set(mask);
+  }
+
+  toggleConverted(i: number): void {
+    this.board.update((b) => setConverted(b, i, !b[i]?.converted));
   }
 
   restart(): void {

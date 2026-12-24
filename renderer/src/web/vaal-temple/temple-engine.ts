@@ -87,6 +87,14 @@ export function setExits(b: Board, i: number, mask: number, cap: number): Board 
   return adjustTiers(b, withCell(b, i, { ...c, mask }), cap);
 }
 
+// The game turns a lost room that holds others into a Path: it links rooms, but no Path starts from it.
+export function setConverted(b: Board, i: number, on: boolean): Board {
+  const c = b[i];
+  if (c?.id !== 'path' || i === ENTRANCE) return b;
+  const { converted, ...plain } = c;
+  return withCell(b, i, on ? { ...plain, converted: true } : plain);
+}
+
 export function removeRoom(b: Board, i: number, cap: number): Board {
   if (i === ENTRANCE || !b[i]) return b;
   return adjustTiers(b, withCell(b, i, null), cap);
