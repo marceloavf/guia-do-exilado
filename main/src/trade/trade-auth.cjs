@@ -32,6 +32,7 @@ let loginDone = null;
 let state = { loggedIn: false, account: '', checkedAt: 0 };
 // Set when the trade site refused the cookie; cleared only when the site confirms the login again.
 let expired = false;
+let signOuts = 0;
 
 function authSession() {
   const ses = session.fromPartition(PARTITION);
@@ -165,11 +166,14 @@ const unknownCheckedAt = () => Date.now() - STATUS_TTL_MS + UNKNOWN_TTL_MS;
 
 async function status(force = false) {
   if (!force && state.checkedAt && Date.now() - state.checkedAt < STATUS_TTL_MS) return publicState();
+  const before = signOuts;
   try {
     if (!(await hasSiteCookie())) {
       state = { loggedIn: false, account: '', checkedAt: Date.now() };
     } else {
       const site = await askSite();
+      // Signed out while the site was answering: the answer is about a session that is gone.
+      if (before !== signOuts) return publicState();
       if (site?.loggedIn) expired = false;
       state = site ? { ...site, checkedAt: Date.now() } : { ...state, checkedAt: unknownCheckedAt() };
     }
@@ -239,8 +243,14 @@ function login() {
     }
     dlog('trade login: redirecionado para site fora da lista', { host });
   });
+  // Electron shows an empty page when the address does not load: closes and says so instead.
+  let failed = false;
   win.webContents.on('did-fail-load', (_ev, code, desc, url, isMain) => {
-    if (isMain && code !== -3) dlog('trade login: página não abriu', { code, desc, url: logUrl(url) });
+    // -3: another page took its place, which is not a failure.
+    if (!isMain || code === -3) return;
+    failed = true;
+    dlog('trade login: página não abriu', { code, desc, url: logUrl(url) });
+    if (!win.isDestroyed()) win.close();
   });
   win.webContents.on('did-navigate', async (_ev, url) => {
     let u;
@@ -257,13 +267,15 @@ function login() {
     const now = await status(true);
     if (now.loggedIn && !win.isDestroyed()) win.close();
   });
-  loginDone = new Promise((resolve) => {
+  loginDone = new Promise((resolve, reject) => {
     win.on('closed', async () => {
       loginWin = null;
-      resolve(await status(true));
+      const now = await status(true);
+      if (failed && !now.loggedIn) reject(new Error(tr('A página de login não abriu. Confira a internet e tente de novo.', 'The sign-in page did not open. Check your internet connection and try again.')));
+      else resolve(now);
     });
   });
-  void win.loadURL(`${SITE}/login`);
+  void win.loadURL(`${SITE}/login`).catch(() => {});
   dlog('trade login: janela aberta');
   return loginDone;
 }
@@ -273,10 +285,11 @@ async function logout() {
   const ses = authSession();
   await ses.clearStorageData();
   await ses.clearCache();
+  signOuts++;
   state = { loggedIn: false, account: '', checkedAt: Date.now() };
   expired = false;
   dlog('trade login: saiu');
   return publicState();
 }
 
-Object.assign(exports, { authSession, status, login, logout, canSign, markMaybeExpired, markExpired, isLoginContents });
+Object.assign(exports, { authSession, status, login, logout, canSign, markMaybeExpired, markExpired, isLoginContents, isLoginHost });

@@ -7,6 +7,7 @@ const shared = require('../app/shared.cjs');
 const { dlog } = require('../app/debug-log.cjs');
 const { tr } = require('../app/lang.cjs');
 const { JsonStore } = require('../host-files/store.cjs');
+const storeProblem = require('../host-files/store-problem.cjs');
 const overlays = require('../windowing/overlays.cjs');
 const { readStash, buildPriceIndex, aggregate, cleanAccount, pricesUsable, PatrimonyError } = require('./patrimony.cjs');
 const { cleanSaved, nextSaved, withTabs, readyAt, MAX_FILE_BYTES, MAX_TABS } = require('./patrimony-store.cjs');
@@ -156,7 +157,7 @@ function cancelOnReload(wc) {
 }
 
 function registerPatrimonyIpc() {
-  store = new JsonStore(app.getPath('userData'), 'patrimony', (p) => dlog('patrimônio: problema no arquivo', p));
+  store = new JsonStore(app.getPath('userData'), 'patrimony', storeProblem.report);
   saved = loadSaved();
   ipcMain.handle('patrimony:state', () => state());
   ipcMain.handle('patrimony:refresh', (e) => refresh(e.sender));

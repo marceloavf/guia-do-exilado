@@ -111,9 +111,11 @@ export class LiveSearchComponent {
 
   protected async login(): Promise<void> {
     this.authBusy.set(true);
+    this.error.set('');
     try {
       const r = await bridge.price.login();
       if (r.ok) this.auth.set(r.data);
+      else this.error.set(r.error);
     } finally {
       this.authBusy.set(false);
     }
