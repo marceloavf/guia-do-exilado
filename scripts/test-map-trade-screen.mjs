@@ -36,8 +36,12 @@ const SITE = good({
 const site = {};
 const opened = [];
 const copied = [];
+// As the app does: a failed answer is repeated for 3 minutes, unless it is told to forget it.
+const failed = {};
+const answer = (what) => async () => failed[what] ?? (site[what].ok ? site[what] : (failed[what] = site[what]));
+const forgetFailures = () => Object.keys(failed).forEach((what) => delete failed[what]);
 const bridge = {
-  price: { leagues: async () => site.leagues, data: async () => site.data, logUnmatched: () => undefined },
+  price: { leagues: answer('leagues'), data: answer('data'), forgetFailures, logUnmatched: () => undefined },
   files: { openExternal: async (url) => void opened.push(url) },
   clipboard: { write: async (text) => (copied.push(text), true) },
 };
@@ -90,6 +94,7 @@ function open({ lang = 'pt-BR', gameNames = 'en', league = '', leagues = LEAGUES
     mapInfo: { ranks: {}, hidden: {}, profile: 'Padrão', profiles: {}, interest: {}, mins: {}, farmProfile: 'Currency', farmProfiles: {}, ...mapInfo },
   });
   Object.assign(site, { leagues, data });
+  forgetFailures();
   opened.length = copied.length = 0;
   for (const S of [I18n, MapInfoService, WaystoneTradeService, MapsState, ModRegexStore, ModTradeService]) provide(S, new S());
   return { maps: core.inject(MapInfoService), trade: core.inject(WaystoneTradeService), screen: core.inject(MapsState), mods: core.inject(ModTradeService), buttons: new MapsActionsComponent() };
@@ -202,6 +207,7 @@ for (const [lang, start] of [['pt-BR', 'Não foi possível'], ['en', 'Could not 
   await buttons.openTrade();
   same([searched(opened[0]).league, searched(opened[0]).stats], ['Dawn of War', { count: ['desecrated.abyss'] }], 'clicar de novo tenta outra vez, com a liga das Configurações');
   site.leagues = good({ list: [{ id: 'Nova', text: 'Nova' }], suggested: 'Nova' });
+  forgetFailures();
   await trade.load();
   same(trade.league(), 'Nova', 'liga salva que acabou dá lugar à atual');
   patch('price', { league: 'Amigos (PL42)' });

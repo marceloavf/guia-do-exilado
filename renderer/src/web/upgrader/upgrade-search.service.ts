@@ -508,8 +508,12 @@ export class UpgradeSearchService {
     };
     await this.run(async () => {
       // With no league known, "Standard" would bring items of the wrong market with no warning.
-      const err = this.leagueChoice() || this.trade.leagueKnown() ? null : await this.trade.load();
-      if (err && !this.trade.leagueKnown()) return { ok: false, error: err };
+      if (!this.leagueChoice() && !this.trade.leagueKnown()) {
+        // The app repeats a failed answer for 3 minutes; a click asks the site again.
+        bridge.price.forgetFailures();
+        const err = await this.trade.load();
+        if (err && !this.trade.leagueKnown()) return { ok: false, error: err };
+      }
       return bridge.pobTrader.searchUpgrades({ ...opts, league: this.league() });
     });
   }

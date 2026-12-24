@@ -106,6 +106,8 @@ export class ModTradeService {
   // Copies the stash regex first (the player pastes it at the seller), then opens the trade site with the same choices.
   async open(kind: ModKind, sel: ModSelection): Promise<ModTradeOpenResult> {
     const fileId = kind === 'base' ? sel.cls : kind;
+    // The app repeats a failed answer for 3 minutes; a click asks the site again.
+    if (!this.stats() || !this.site.leagueKnown()) bridge.price.forgetFailures();
     const [err, own] = await Promise.all([this.load(), this.store.need(fileId)]);
     const data = own && sel.allMods && kind === 'base' ? await this.mergedAll(fileId) : own;
     if (!data) return { ok: false, skipped: [], cut: [], copy: null, error: 'data' };

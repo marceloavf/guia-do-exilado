@@ -194,6 +194,8 @@ export class WaystoneTradeService {
   }
 
   async open(o: MapSearchPrefs): Promise<WaystoneTradeResult | { error: string }> {
+    // The app repeats a failed answer for 3 minutes; a click asks the site again.
+    if (!this.match() || !this.leagueKnown()) bridge.price.forgetFailures();
     const err = await this.load();
     // With no league known, "Standard" would open the wrong market with no warning.
     if (err && (!this.match() || !this.leagueKnown())) return { error: err };

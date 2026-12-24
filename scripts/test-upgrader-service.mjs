@@ -22,12 +22,20 @@ const sent = [];
 const tell = (name) => async (...args) => (sent.push([name, args[0]]), site[name](...args));
 const calls = (name) => sent.filter((c) => c[0] === name).map((c) => c[1]);
 const answers = (...names) => Object.fromEntries(names.map((n) => [n, tell(n)]));
+// As the app does: a failed league list is repeated for 3 minutes, unless it is told to forget it.
+let leaguesFailed = null;
+const leagues = async () => {
+  if (leaguesFailed) return leaguesFailed;
+  const r = await tell('leagues')();
+  if (!r.ok) leaguesFailed = r;
+  return r;
+};
 let progress = () => undefined;
 const bridge = {
   isElectron: true,
   pob: { onStatus: () => () => undefined, status: async () => ({ state: 'idle' }), loadBuild: async (o) => good({ of: o.buildPath, presets: {} }), setPreset: async (o) => good({ of: o.context, presets: {} }) },
   pobTrader: { ...answers('getMeta', 'listSlotMods', 'detectSlot', 'searchUpgrades', 'evaluateUrl'), onProgress: (cb) => (progress = cb) },
-  price: { ...answers('leagues', 'authStatus'), data: async () => good({ stats: [], static: [] }), logUnmatched: () => undefined },
+  price: { ...answers('authStatus'), leagues, forgetFailures: () => (leaguesFailed = null), data: async () => good({ stats: [], static: [] }), logUnmatched: () => undefined },
 };
 class ConfigService {}
 class DataService {}
@@ -101,6 +109,7 @@ async function open({ lang = 'pt-BR', league = '', character = true, ...replies 
     ...replies,
   });
   effects = [];
+  leaguesFailed = null;
   dictionaries = null;
   provide(I18n, new I18n());
   provide(PobService, new PobService());

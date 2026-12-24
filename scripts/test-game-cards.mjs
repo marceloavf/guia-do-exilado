@@ -26,8 +26,8 @@ globalThis.fetch = async (url) => ({ ok: true, json: async () => localFile(url) 
 // ---------- poe.ninja ----------
 // In Divine. Rates: how many of each currency a Divine is worth.
 const market = {
-  Aldur: { exalted: 300, 'Adaptive Alloy': 2, "Arcanist's Etcher": 0.01, "Armourer's Scrap": 0.02 },
-  Standard: { exalted: 1000, 'Adaptive Alloy': 0.001, "Arcanist's Etcher": 3 },
+  Aldur: { exalted: 300, vaal: 0.5, 'Adaptive Alloy': 2, "Arcanist's Etcher": 0.01, "Armourer's Scrap": 0.02 },
+  Standard: { exalted: 1000, vaal: 1.5, 'Adaptive Alloy': 0.001, "Arcanist's Etcher": 3 },
 };
 const net = { online: true, broken: [], waiting: [], hold: false };
 const page = (league, cat) => {
@@ -50,6 +50,7 @@ const bridge = {
   },
   runes: { onShow: listen('runes'), focus: async () => bridge.keyboard, blur: tell('blur'), close: tell('close'), pin: tell('pin'), size() {} },
   rewardsScan: { onShow: listen('scan'), painted() {}, close: tell('close') },
+  stash: { onShow: listen('stash') },
   treq: { onCard: listen('card'), act: (id, action) => (calls.push(['act', id, action]), bridge.answer()), item: (id) => (calls.push(['item', id]), bridge.item()), tip: tell('tip'), pin: tell('pin'), close: tell('close') },
 };
 const took = () => calls.splice(0);
@@ -72,18 +73,19 @@ installTsHarness({
 const { signal, flush } = useAngularSignals();
 Object.assign(globalThis.__harnessModules['@angular/core'], names('OnDestroy', 'AfterViewInit'));
 const { ElementRef } = globalThis.__harnessModules['@angular/core'];
-const config = signal({ price: { league: 'Aldur', coreCurrency: 'exalted' }, runes: { pinned: false }, hotkeys: {}, ui: { gameNames: 'en' }, rewardsScan: { minExalted: 50 } });
+const config = signal({ price: { league: 'Aldur', coreCurrency: 'exalted' }, runes: { pinned: false }, stash: { tab: 'currency1', min: 0, offsetX: 0, offsetY: 0 }, hotkeys: {}, ui: { gameNames: 'en' }, rewardsScan: { minExalted: 50 } });
 const setLeague = (league) => config.set({ ...config(), price: { ...config().price, league } });
 provide(ElementRef, { nativeElement: {} });
 provide(tokens.ConfigService, { config });
 provide(tokens.DataService, { load: async () => {}, loaded: () => true, gameName: (en) => en, namesPt: () => ({ uniques: { 'Seed of Cataclysm': 'Semente do Cataclismo' }, bases: {} }) });
 provide(tokens.IconsService, { load: async () => {}, get: (n) => n && `${n}.png` });
-provide(tokens.I18n, { t: (k, p) => (p ? `${k} ${Object.values(p)}` : k), locale: () => 'en-US' });
+provide(tokens.I18n, { t: (k, p) => (p ? `${k} ${Object.values(p)}` : k), lang: () => 'en', locale: () => 'en-US' });
 provide(tokens.FollowArtService, { load() {}, isUnique: (n) => n === 'Seed of Cataclysm', itemIcon: ({ name }) => name });
 provide(tokens.GameTextService, { name: (n) => n, tip: (t) => t });
 const web = '../renderer/src/web/';
 const { RunesOverlayComponent } = await import(web + 'runes/runes-overlay.component.ts');
 const { RewardsOverlayComponent } = await import(web + 'rewards-scan/rewards-overlay.component.ts');
+const { StashOverlayComponent } = await import(web + 'stash-prices/stash-overlay.component.ts');
 const { RequestsCardComponent } = await import(web + 'trade-requests/requests-card.component.ts');
 
 const wait = async (ms = 0) => {
@@ -226,6 +228,28 @@ const release = async (list) => {
   ritual();
   await wait(6000);
   same([c.mode(), took()], ['ritual', []], 'uma leitura boa logo depois do erro fica na tela');
+  c.ngOnDestroy();
+}
+
+// ---------- Prices over the stash ----------
+{
+  setLeague('Aldur');
+  const c = new StashOverlayComponent();
+  const open = async () => (on.stash({ clientW: 1920, clientH: 1080, bandX: 0 }), await wait(50));
+  const shown = () => c.tags().map((x) => `${x.key} ${x.n} ${x.unit}`);
+  await wait();
+  await open();
+  same(shown(), ['vaal orb 150 ex'], 'baú: preço da liga escolhida');
+  net.hold = true;
+  await open();
+  same(shown(), ['vaal orb 150 ex'], 'baú: abrir de novo na mesma liga já mostra os preços que tinha');
+  await release(net.waiting);
+  setLeague('Standard');
+  await open();
+  same([shown(), c.message()], [[], 'stashov.loading'], 'baú: ao trocar de liga não mostra o preço da outra enquanto espera');
+  net.hold = false;
+  await release(net.waiting);
+  same(shown(), ['vaal orb 1.5 div'], 'baú: e depois mostra os da liga nova');
   c.ngOnDestroy();
 }
 
