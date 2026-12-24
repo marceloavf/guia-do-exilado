@@ -46,7 +46,7 @@ function sendChatCommand(command, heldAccelerator = '') {
 
 async function sendOne(command, heldAccelerator) {
   // One key = one message: only the first line counts (a line break in the text would send more than one message).
-  const text = String(command || '').split(/\r?\n/)[0].trim().slice(0, 256);
+  const text = String(command || '').split(/[\r\n\v\f\u0085\u2028\u2029]/)[0].trim().slice(0, 256);
   if (!text || !foregroundInfo().poeFocused) return false;
   shared.suppressClipUntil = Date.now() + RESTORE_MS + 1000;
   // A second message right after another: the clipboard still holds the first one, so keep what was saved before it.

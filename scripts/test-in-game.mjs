@@ -173,6 +173,15 @@ for (const counts of [true, false]) {
   same(pc.clip, 'texto do jogador', `macro: o que o jogador copia logo depois não é trocado pelo antigo${how}`);
 }
 
+// ---------- One key, one chat line ----------
+{
+  await goTo('game');
+  pc.chat = [];
+  for (const cut of ['\n', '\r\n', '\r', '\v', '\f', '\u0085', '\u2028', '\u2029']) await sendChatCommand(`@Ana olá, ação${cut}/kills`);
+  await pass(3000);
+  same(pc.chat, Array(8).fill('@Ana olá, ação'), 'chat: nenhuma quebra de linha manda uma segunda mensagem');
+}
+
 // ---------- Drawing board and the Guide over the game ----------
 {
   shared.config = {};
