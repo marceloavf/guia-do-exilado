@@ -565,6 +565,59 @@ await test('botão Sair sem servidor: o primeiro clique avisa, o segundo sai nes
   assert.deepEqual([second.ok, second.data?.loggedIn, account.token], [true, false, '']);
 });
 
+await test('conta no computador: vale depois de reabrir, some quando o servidor recusa e fica quando ele só não responde', async () => {
+  // As in Chromium: a cookie reaches the disk on a flush, and one with no expiry goes away with the app.
+  const jar = { value: '', expires: 0, disk: '', broken: false };
+  const cookies = {
+    get: async () => (jar.value ? [{ value: jar.value }] : []),
+    set: async (c) => {
+      if (jar.broken) throw new Error('disk full');
+      Object.assign(jar, { value: c.value, expires: c.expirationDate ?? 0 });
+    },
+    flushStore: async () => void (jar.disk = jar.expires * 1000 > Date.now() ? jar.value : ''),
+  };
+  const sent = [];
+  let server;
+  const open = () => {
+    jar.value = jar.disk;
+    const fetch = async (_url, { headers }) => (sent.push(headers.authorization ?? ''), server());
+    const electron = { net: { fetch }, session: { fromPartition: () => ({ cookies, clearStorageData: async () => (jar.value = '') }) } };
+    return loadFresh('services/services-client.cjs', { electron, real: ['services/services-model.cjs'] });
+  };
+  const answers = (status, body) => (server = async () => new Response(JSON.stringify(body), { status }));
+  const me = (client) => client.call('GET', '/v1/me', { auth: true }).then(() => 'ok', (e) => e.code);
+  const [first, second] = ['A', 'B'].map((c) => c.repeat(43));
+  answers(200, {});
+  assert.deepEqual(await me(open()), 'login', 'sem conta: não chega a pedir');
+  await open().setToken(first);
+  let client = open();
+  assert.deepEqual([await me(client), sent.splice(0)], ['ok', [`Bearer ${first}`]], 'depois de reabrir o app');
+  for (const [status, body, code] of [[500, {}, 'server'], [429, { error: 'limit' }, 'limit'], [503, 'Cloudflare', 'server']]) {
+    answers(status, body);
+    assert.deepEqual([await me(client), jar.value], [code, first], `resposta ${status}: continua conectado`);
+  }
+  server = async () => {
+    throw new Error('ERR_INTERNET_DISCONNECTED');
+  };
+  assert.deepEqual([await me(client), jar.value], ['offline', first], 'sem internet: continua conectado');
+  // The refusal of the old session arrives after the player signed in again.
+  server = async () => {
+    await client.setToken(second);
+    return new Response('{"error":"login"}', { status: 401 });
+  };
+  assert.deepEqual([await me(client), jar.value], ['login', second], 'recusa atrasada da sessão antiga não derruba a nova');
+  answers(401, { error: 'login' });
+  sent.length = 0;
+  assert.deepEqual([await me(client), jar.value, await me(client), sent.length], ['login', '', 'login', 1], 'sessão recusada: sai e não pede de novo');
+  assert.deepEqual([await me(open()), jar.value], ['login', ''], 'sessão recusada: não volta quando o app reabre');
+  jar.disk = 'cookie estragado';
+  client = open();
+  sent.length = 0;
+  assert.deepEqual([await me(client), sent], ['login', []], 'conta guardada estragada: nada dela vai para o servidor');
+  jar.broken = true;
+  await assert.rejects(client.setToken(first), /disk full/, 'não deu para guardar a conta: quem entrou fica sabendo');
+});
+
 fs.rmSync(userData, { recursive: true, force: true, maxRetries: 5 });
 
 console.log(errors ? `\n${errors} de ${checked} teste(s) falharam.` : `serviços: ${checked} testes OK`);

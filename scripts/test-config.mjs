@@ -341,6 +341,32 @@ for (const [code, saves] of [['EINVAL', true], ['EPERM', true], ['EIO', false]])
   same([await store.save(circular), store.read()], [false, { v: 1 }], 'save: dado que não vira texto não estraga o arquivo');
 }
 
+// ---------- Notices about the files (main/src/host-files/store-problem.cjs) ----------
+{
+  const shown = [];
+  const problems = requireMain('host-files/store-problem.cjs', { electron: { dialog: { showMessageBox: async ({ message }) => void shown.push(message) } }, real: ['app/lang.cjs'] });
+  const { setLang } = require('../main/src/app/lang.cjs');
+  const file = path.join(tmpRoot, 'config.json');
+  const realNow = Date.now;
+  let clock = realNow();
+  Date.now = () => clock;
+  problems.report({ kind: 'corrupt', file, restored: true });
+  same(shown, [], 'aviso de arquivo: espera o app ficar pronto para mostrar');
+  problems.ready();
+  same(shown.splice(0), ['O arquivo config.json estava danificado. O Guia voltou para a última cópia boa; o arquivo danificado ficou guardado na mesma pasta.'], 'arquivo danificado: diz que voltou para a cópia boa');
+  problems.report({ kind: 'corrupt', file: path.join(tmpRoot, 'state.json'), restored: false });
+  ok(/state\.json.*começou com o padrão/.test(shown.splice(0)[0]), 'arquivo danificado sem cópia: diz que começou com o padrão');
+  // A full disk: the app tries to save every few seconds.
+  for (let i = 0; i < 20; i++, clock += 5000) problems.report({ kind: 'write', file, error: 'ENOSPC' });
+  same([shown.length, /pode se perder ao fechar/.test(shown.splice(0)[0])], [1, true], 'disco cheio: avisa uma vez, não a cada tentativa');
+  clock += 10 * 60_000;
+  setLang('en');
+  problems.report({ kind: 'write', file, error: 'ENOSPC' });
+  same([shown.length, /^Could not save config\.json/.test(shown[0])], [1, true], 'disco cheio dez minutos depois: avisa de novo, no idioma do app');
+  setLang('pt-BR');
+  Date.now = realNow;
+}
+
 // ---------- Broken items (main/src/host-files/config-items.cjs) ----------
 const { openConfig } = require('../main/src/host-files/config-items.cjs');
 const good = { id: 'u1', name: 'Minha', category: 'Vendedor', variants: ['"x"'] };
