@@ -70,7 +70,7 @@
   </div>
 </aside>
 
-<main class="content" tabindex="-1" #screen>
+<main class="content" (pointerdown)="screen.removeAttribute('tabindex')" #screen>
   <router-outlet />
 </main>
 

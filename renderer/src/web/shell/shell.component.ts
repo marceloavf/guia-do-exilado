@@ -149,7 +149,11 @@ export class ShellComponent {
   // Enter on an entry (a click with no presses counted) takes the focus to the screen: the menu closes and Tab goes on there.
   protected releaseFocus(ev: MouseEvent, screen: HTMLElement): void {
     if (ev.detail > 0) (document.activeElement as HTMLElement | null)?.blur();
-    else if ((ev.target as Element).closest('a')) screen.focus({ preventScroll: true });
+    else if ((ev.target as Element).closest('a')) {
+      // Only until the next click: a screen that takes the focus on every click stops Page Down and the arrows in its lists.
+      screen.tabIndex = -1;
+      screen.focus({ preventScroll: true });
+    }
   }
 
   protected isActive(link: NavLink): boolean {

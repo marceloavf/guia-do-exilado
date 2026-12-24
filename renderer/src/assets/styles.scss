@@ -77,9 +77,21 @@
   box-sizing: border-box;
 }
 
-// Keeps its place. With an alt text the picture says something (the currency beside a price): the text stays on screen.
-img.no-pic[alt=''] {
+// Keeps its place. With an alt text the picture says something (the currency beside a price): the text takes its place.
+img.no-pic {
   visibility: hidden;
+  &:not([alt='']) {
+    position: relative;
+    width: auto !important;
+    &::after {
+      content: attr(alt);
+      position: absolute;
+      top: 0;
+      left: 0;
+      visibility: visible;
+      white-space: nowrap;
+    }
+  }
 }
 
 html:not(:has(body.hud-mode)) {

@@ -79,7 +79,8 @@ same(
   tell('load', img);
   same([...img.marks], [], 'imagem que chegou depois: volta');
   tell('error', { tagName: 'SCRIPT' });
-  ok(fs.readFileSync(path.join(ROOT, 'renderer/src/assets/styles.scss'), 'utf8').includes("img.no-pic[alt='']"), 'imagem que não chegou: há estilo para ela');
+  const [style] = /^img\.no-pic \{[\s\S]*?^\}/m.exec(fs.readFileSync(path.join(ROOT, 'renderer/src/assets/styles.scss'), 'utf8')) ?? [''];
+  same([style.includes('visibility: hidden'), style.includes('content: attr(alt)')], [true, true], 'imagem que não chegou: o ícone rasgado some, e o nome da moeda ao lado do preço aparece no lugar');
   // These say which currency it is, so they cannot just disappear: they come with the app.
   const { CURRENCY_IMAGES } = await import('../renderer/src/web/services/services-view.ts');
   same(Object.values(CURRENCY_IMAGES).filter((file) => !fs.existsSync(path.join(ROOT, 'renderer', 'public', file))), [], 'Serviços: a imagem das moedas vem com o app');
@@ -95,10 +96,12 @@ same(
   const click = (detail, inLink) => {
     const did = [];
     globalThis.document.activeElement = { blur: () => did.push('solta') };
-    ShellComponent.prototype.releaseFocus({ detail, target: { closest: () => inLink || null } }, { focus: () => did.push('tela') });
+    ShellComponent.prototype.releaseFocus({ detail, target: { closest: () => inLink || null } }, { focus() { did.push('tela', this.tabIndex); } });
     return did;
   };
-  same([click(1, true), click(0, true), click(0, false)], [['solta'], ['tela'], []], 'menu lateral: o clique solta o foco, Enter leva para a tela, e o botão de fixar fica com ele');
+  same([click(1, true), click(0, true), click(0, false)], [['solta'], ['tela', -1], []], 'menu lateral: o clique solta o foco, Enter leva para a tela, e o botão de fixar fica com ele');
+  const [screen] = /<main [^>]*>/.exec(fs.readFileSync(path.join(web, 'shell', 'shell.component.html'), 'utf8'));
+  same([/\btabindex="/.test(screen), screen.includes('(pointerdown)="screen.removeAttribute(\'tabindex\')"')], [false, true], 'clicar na tela não prende o foco nela: Page Down e as setas continuam rolando a lista');
 }
 
 done();
