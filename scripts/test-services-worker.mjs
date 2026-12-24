@@ -1951,14 +1951,16 @@ await test('limite: pedido recusado pelo limite do dia não escreve no banco', a
   assert.equal(writes(), before);
 });
 
-await test('app: nome de personagem não aceita letra invisível', async () => {
+await test('app: nome de personagem e de conta não aceitam letra invisível', async () => {
   const u = { id: '100000000000000206', username: 'sombra' };
   const t = await login(u);
-  for (const c of ['\u3164', '\u115f', '\u1160', '\uffa0']) {
-    const r = await call('POST', '/v1/links', { token: t, body: { character: `Sombra${c}`, account: 'Sombra#1111', league: 'Standard' } });
-    assert.deepEqual([r.status, r.data], [400, { error: 'bad_input' }], c.codePointAt(0).toString(16));
+  for (const c of ['\u3164', '\u115f', '\u1160', '\uffa0', '\u200d']) {
+    for (const names of [{ character: `Sombra${c}`, account: 'Sombra#1111' }, { character: 'Sombra', account: `Sombra${c}#1111` }]) {
+      const r = await call('POST', '/v1/links', { token: t, body: { ...names, league: 'Standard' } });
+      assert.deepEqual([r.status, r.data], [400, { error: 'bad_input' }], c.codePointAt(0).toString(16));
+    }
   }
-  assert.equal((await call('POST', '/v1/links', { token: t, body: { character: 'Ação_Ñandú', account: 'Sombra#1111', league: 'Standard' } })).status, 200);
+  assert.equal((await call('POST', '/v1/links', { token: t, body: { character: 'Ação_Ñandú', account: 'Sómbra_ñ#1111', league: 'Standard' } })).status, 200);
 });
 
 await test('wrangler.toml: um deploy mantém as variáveis que só existem no painel, e o arquivo diz quais são', () => {

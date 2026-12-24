@@ -88,7 +88,7 @@ const STATUS = { bad_input: 400, login: 401, banned: 403, not_found: 404, taken:
 const RE = {
   // Some invisible characters count as letters: "Name" and "Name" + one of them would be two people.
   character: /^(?!.*\p{Default_Ignorable_Code_Point})[\p{L}\p{N}_]{3,23}$/u,
-  account: /^[^#\s]{1,32}#\d{4}$/u,
+  account: /^[^#\s\p{Default_Ignorable_Code_Point}]{1,32}#\d{4}$/u,
   // Words separated by single spaces, starting with a letter or digit.
   league: /^(?=.{2,40}$)[\p{L}\p{N}][\p{L}\p{N}'\-]*(?: [\p{L}\p{N}'\-]+)*$/u,
   token: /^[A-Za-z0-9_-]{43}$/,
