@@ -34,7 +34,9 @@ const siteSession = {
     if (url.includes('/api/')) return new Response('{}', { status: site.trade ? 200 : 401 });
     site.asked.push(url);
     const { html, to } = visit(url);
-    return to ? new Response(null, { status: 302, headers: { location: to } }) : new Response(html);
+    // Electron 45 never gives back a redirect that is not followed: it fails with this.
+    if (to) throw new Error('Redirect was cancelled');
+    return new Response(html);
   },
 };
 
@@ -143,7 +145,7 @@ same(brief(await ask('list', 'force')), [[...LIST, 'Z - Uber Endgame'], null], '
   await settle();
   const win = windows.at(-1);
   same([win.url, win.title], [`${HOST}/login`, 'Filtros do Zahduk: verificação do site'], 'janela do site: abre no login dele');
-  same(['https://steamcommunity.com/openid/login', 'https://login.live.com/oauth20_authorize.srf'].map((u) => win.goes(u, 'will-redirect')), [true, true], 'janela do site: dá para entrar com Steam ou Xbox');
+  same(['https://steamcommunity.com/openid/login', 'https://www.epicgames.com/id/authorize', 'https://login.live.com/oauth20_authorize.srf', 'https://ca.account.sony.com/api/authz/v3/oauth/authorize'].map((u) => win.goes(u, 'will-redirect')), [true, true, true, true], 'janela do site: dá para entrar com Steam, Epic, Xbox ou PlayStation');
   same(['https://golpe.example/', 'http://www.pathofexile.com/', 'file:///C:/Windows/', 'https://pathofexile.com.golpe.example/'].map((u) => win.goes(u)), [false, false, false, false], 'janela do site: não sai para outros endereços');
   same(win.goes('https://golpe.example/', 'will-redirect'), false, 'janela do site: também não sai quando é o site que manda para outro endereço');
   // -3: another page took the place of the one that was loading. The other failure is a picture or an ad inside the page.

@@ -165,8 +165,10 @@ same([await canTravel(), site.searches], [false, 1], 'sem conta: a mesma pesquis
   void handlers['trade:auth-login']({});
   same([pc.windows.length, win.focused], [1, 1], 'entrar de novo com a janela aberta: a mesma janela vem para a frente');
   win.click('https://steamcommunity.com/openid/login');
+  // The second page of a sign-in is a link on the provider's own page.
+  win.click('https://www.epicgames.com/id/login');
   win.popup({ url: 'https://login.live.com/oauth20_authorize.srf' });
-  same([win.url, pc.browser], ['https://login.live.com/oauth20_authorize.srf', []], 'entrar com Steam ou Xbox: fica na mesma janela');
+  same([win.url, pc.browser], ['https://login.live.com/oauth20_authorize.srf', []], 'entrar com Steam, Epic ou Xbox: fica na mesma janela');
   for (const url of ['https://www.reddit.com/r/pathofexile2', 'https://pathofexile2.com.golpe.example/login', 'ms-settings:privacy']) win.click(url);
   same([win.url, pc.browser.length], ['https://login.live.com/oauth20_authorize.srf', 2], 'outros sites não abrem na janela do login: vão para o navegador, e só páginas');
   // -3: another page took the place of the one that was loading. The other failure is a picture or an ad inside the page.

@@ -37,11 +37,12 @@ async function fetchProfile() {
       signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
     });
   } catch (err) {
+    // Electron fails with this instead of giving back the redirect: the site only redirects this page to the sign-in.
+    if (/redirect was cancelled/i.test(err?.message)) return { error: 'login' };
     dlog('filtros do autor: sem resposta', { msg: String(err?.message || err).slice(0, 80) });
     return { error: 'network' };
   }
-  // A manual redirect may come back opaque (status 0): the site only redirects this page to the sign-in.
-  if (res.status === 401 || res.type === 'opaqueredirect' || res.status === 0 || (res.status >= 300 && res.status < 400)) return { error: 'login' };
+  if (res.status === 401) return { error: 'login' };
   if (res.status === 403 || res.status === 503) return { error: 'blocked' };
   if (res.status !== 200) {
     dlog('filtros do autor: resposta inesperada', { status: res.status });
@@ -70,7 +71,7 @@ function openSiteWindow(url, title) {
   win.on('page-title-updated', (ev) => ev.preventDefault());
   // Page scripts can navigate without a click too, so nothing from here reaches the system browser.
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
-  // The old site has a sign-in of its own, which goes through Steam or Xbox.
+  // The old site has a sign-in of its own, which goes through the page of the provider the player picks.
   const guard = (ev, target) => {
     if (!isSiteUrl(target) && !tradeAuth.isLoginHost(target)) ev.preventDefault();
   };

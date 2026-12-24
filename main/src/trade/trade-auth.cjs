@@ -8,18 +8,21 @@ const { SITE, API, SITE_HOST_RE, LEGACY_SITE } = require('./trade-site.cjs');
 
 const PARTITION = 'persist:ggg-trade';
 // Anything else goes to the system browser. A sign-in that leaves this window midway breaks (the provider's cookie stays here),
-// so the whole Steam and Microsoft/Xbox flows are allowed.
+// so the whole flow of each sign-in the site offers is allowed: Steam, Epic, Microsoft/Xbox and PlayStation.
 const LOGIN_HOSTS = [
   SITE_HOST_RE,
   /(^|\.)pathofexile\.com$/i,
   /(^|\.)steamcommunity\.com$/i,
   /(^|\.)steampowered\.com$/i,
+  /(^|\.)epicgames\.com$/i,
   /^(login|account|signup)\.live\.com$/i,
   /^login\.microsoftonline\.com$/i,
   /^login\.microsoft\.com$/i,
   /^account\.microsoft\.com$/i,
   /(^|\.)xboxlive\.com$/i,
   /^account\.xbox\.com$/i,
+  /(^|\.)account\.sony\.com$/i,
+  /(^|\.)sonyentertainmentnetwork\.com$/i,
 ];
 const STATUS_TTL_MS = 5 * 60 * 1000;
 const UNKNOWN_TTL_MS = 60 * 1000;
