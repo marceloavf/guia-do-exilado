@@ -204,6 +204,18 @@ async function noteOwnWrite(writing) {
   }
 }
 
+let omnikeyPoll = null;
+
+// The omnikey just asked the game for a copy: looked for every 40 ms, like the price check, only until it arrives.
+function expectCopy() {
+  clearInterval(omnikeyPoll);
+  const before = lastSeq;
+  omnikeyPoll = setInterval(() => {
+    if (!clipTimer || lastSeq !== before || Date.now() >= shared.forceShowUntil) return clearInterval(omnikeyPoll);
+    void clipboardTick();
+  }, 40);
+}
+
 // Called when a price/compare wait gives up, once no other wait is left.
 function copyWaitEnded() {
   if (priceWindow.hasPendingPrice() || compareWindow.hasPendingCompare()) return;
@@ -233,4 +245,4 @@ function startClipboardWatch() {
   }
 }
 
-Object.assign(exports, { clipboardTick, readClipboardText, startClipboardWatch, stopClipboardWatch, syncCtrlPoll, registerItemRoute, copyWaitEnded, noteOwnWrite });
+Object.assign(exports, { clipboardTick, readClipboardText, startClipboardWatch, stopClipboardWatch, syncCtrlPoll, registerItemRoute, expectCopy, copyWaitEnded, noteOwnWrite });

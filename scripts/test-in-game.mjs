@@ -55,6 +55,7 @@ class BrowserWindow {
     this.visible = false;
   }
 }
+const keys = new Map();
 const electron = {
   app: { on() {} },
   ipcMain: { on() {}, handle() {} },
@@ -62,6 +63,7 @@ const electron = {
   clipboard,
   ClipboardItem,
   BrowserWindow,
+  globalShortcut: { register: (key, press) => !!keys.set(key, press), unregisterAll() {} },
 };
 const stubs = {
   'app/win32.cjs': {
@@ -71,6 +73,10 @@ const stubs = {
     foregroundHandle: () => null,
     gameWindowExists: () => true,
     isKeyDown: () => pc.ctrl,
+    // The game answers the omnikey a moment later, or not at all.
+    sendItemCopy: () => pc.answer && setTimeout(() => copy(pc.answer), 30),
+    vkOf: () => 0x14,
+    keyRepeatDelayMs: () => 250,
     sendChatPaste: async () => !!pc.chat.push(pc.clip),
   },
   'windowing/price-window.cjs': {
@@ -93,6 +99,8 @@ const real = [
   'app/item-text.cjs',
   'shortcuts/clipboard-watch.cjs',
   'shortcuts/clip-content.cjs',
+  'shortcuts/hotkeys.cjs',
+  'shortcuts/one-press.cjs',
   'windowing/whiteboard-window.cjs',
   'windowing/overlay-show.cjs',
 ];
@@ -109,6 +117,7 @@ const pass = async (ms) => {
 
 const { pollEnv } = load('shortcuts/game-focus.cjs');
 const { startClipboardWatch } = load('shortcuts/clipboard-watch.cjs');
+const { registerHotkeys } = load('shortcuts/hotkeys.cjs');
 const { sendChatCommand } = load('shortcuts/chat.cjs');
 const { toggleWhiteboard } = load('windowing/whiteboard-window.cjs');
 // Counts how often the app's timers wake it up.
@@ -149,6 +158,26 @@ const tapCtrlC = async (text) => {
   pc.wakeUps = 0;
   await pass(1000);
   ok(pc.wakeUps < 20, 'de volta ao navegador: o app deixa de acompanhar a tecla Ctrl e quase não trabalha');
+}
+
+// ---------- Omnikey ----------
+{
+  await goTo('game');
+  registerHotkeys();
+  Object.assign(pc, { popups: [], answer: item('Doom Loop') });
+  // Eight presses, each at another moment between two of the normal clipboard checks.
+  for (let i = 0; i < 8; i++) {
+    keys.get('Capslock')();
+    await pass(100);
+    same(pc.popups.length, i + 1, `omnikey: o card abre logo depois da cópia (${i + 1})`);
+    await pass(1025);
+  }
+  pc.answer = '';
+  keys.get('Capslock')();
+  await pass(2000);
+  pc.wakeUps = 0;
+  await pass(1000);
+  ok(pc.wakeUps < 50, `omnikey: sem cópia do jogo, a procura rápida acaba sozinha (${pc.wakeUps})`);
 }
 
 // ---------- Chat macro during a price check ----------
