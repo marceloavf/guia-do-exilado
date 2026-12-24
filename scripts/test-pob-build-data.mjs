@@ -124,14 +124,16 @@ const hostile = {
 };
 const LIMIT_MS = 1500;
 const timed = (name, fn) => {
-  const t0 = performance.now();
+  // Processor time: the other tests running beside this one do not count.
+  const start = process.cpuUsage();
   try {
     fn();
   } catch (err) {
     // Refused before it was read, the code proves nothing.
     ok(false, `texto hostil (${name}) foi recusado: ${err.message}`);
   }
-  const ms = performance.now() - t0;
+  const used = process.cpuUsage(start);
+  const ms = (used.user + used.system) / 1000;
   ok(ms < LIMIT_MS, `texto hostil (${name}) levou ${Math.round(ms)} ms`);
 };
 for (const [name, text] of Object.entries(hostile)) {

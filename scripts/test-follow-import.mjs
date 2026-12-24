@@ -1242,10 +1242,12 @@ function pobFollowSets() {
   const list = (n, row) => Array.from({ length: n }, (_, i) => row(i + 1)).join('');
   const n = 6000;
   const many = `<PathOfBuilding2><Build level="90" className="Witch"/><Skills activeSkillSet="1">${list(n, (i) => `<SkillSet id="${i}" title="s${i}"></SkillSet>`)}</Skills><Tree activeSpec="1">${list(n, (i) => `<Spec title="t${i}" nodes="1"></Spec>`)}</Tree><Items>${list(n, (i) => `<ItemSet id="${i}" title="i${i}"></ItemSet>`)}</Items></PathOfBuilding2>`;
+  // Processor time: the other tests running beside this one do not count.
   const timed = (fn) => {
-    const t0 = performance.now();
+    const start = process.cpuUsage();
     const out = fn();
-    return { out, ms: performance.now() - t0 };
+    const { user, system } = process.cpuUsage(start);
+    return { out, ms: (user + system) / 1000 };
   };
   const big = timed(() => buildFromPobXml(many, { id: 'x' }));
   same(big.out.stages.length, 200, 'código com milhares de conjuntos: fica com as primeiras etapas');
@@ -1283,6 +1285,16 @@ function pobFollowSets() {
   const variants = rows(4000, (i) => ({ id: `v${i}`, title: `t${i}`, childrenIds }));
   read('Mobalytics com a mesma nota em todas as etapas', 1500, () =>
     mobalytics.buildFromMobalyticsDoc({ data: { name: 'n', buildVariants: { values: variants } }, content: [{ id: 'c', data: { childrenVariants: variants } }, { id: 'w', data: { description: note } }] }),
+  );
+  // One huge variant listed in every stage.
+  const same200 = rows(200, (i) => ({ id: 'v', title: `t${i}` }));
+  const huge = {
+    id: 'v',
+    skillGems: { gems: rows(8000, () => ({ activeSkill: { gemSlug: 'spark' }, subSkills: rows(5, () => ({ gemSlug: 'rage-i', gemType: 'SUPPORT' })) })) },
+    passiveTree: { mainTree: { selectedSlugs: rows(100_000, (i) => `node-${i + 1}`) } },
+  };
+  read('Mobalytics com a mesma variante em todas as etapas', 1500, () =>
+    mobalytics.buildFromMobalyticsDoc({ data: { name: 'n', buildVariants: { values: [huge] } }, content: [{ id: 'c', data: { childrenVariants: same200 } }] }),
   );
 }
 
