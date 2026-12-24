@@ -207,6 +207,9 @@ export function buildNameMap(enItems: Entries, ptItems: Entries, enStatic: Entri
   return out;
 }
 
+// "Mjolner" in our lists is "Mjölner" on the site.
+const plain = (name: string): string => name.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f’']/g, '');
+
 export function buildDicts(
   names: { classes?: Record<string, string>; bases?: Record<string, string>; uniques?: Record<string, string>; items?: Record<string, string> },
   statPtToEn: StatMap,
@@ -215,7 +218,7 @@ export function buildDicts(
   const rev = (o: Record<string, string> = {}) => new Map(Object.entries(o).map(([en, pt]) => [pt, en]));
   // The name lists drop apostrophes ("Alphas Howl"); the trade site requires the exact name.
   const exact = new Map<string, string>();
-  for (const en of tradeNames.values()) exact.set(en.toLowerCase().replace(/[’']/g, ''), en);
+  for (const en of tradeNames.values()) exact.set(plain(en), en);
   return { statPtToEn, classes: rev(names.classes), bases: rev(names.bases), uniques: rev(names.uniques), items: rev(names.items), names: tradeNames, exact };
 }
 
@@ -416,7 +419,7 @@ function magicBasePt(line: string, d: PtDicts): string | null {
 const knownName = (line: string, d: PtDicts): string | undefined => d.uniques.get(line) ?? d.bases.get(line) ?? d.items.get(line) ?? d.names.get(line);
 
 // The name as the trade site writes it, with its apostrophes.
-const exactName = (name: string, d: PtDicts): string => d.exact?.get(name.toLowerCase().replace(/[’']/g, '')) ?? name;
+const exactName = (name: string, d: PtDicts): string => d.exact?.get(plain(name)) ?? name;
 
 // The game puts these after the base in Portuguese and before it in English.
 const QUALITY_NAMES: [RegExp, string][] = [
@@ -430,6 +433,31 @@ function qualityName(line: string, d: PtDicts): string | undefined {
     if (base) return prefix + exactName(base, d);
   }
   return undefined;
+}
+
+// Bases that share their Portuguese name: the attributes the item asks for, [str, dex, int], tell them apart.
+const SAME_PT: [string, number[], string, number[]][] = [
+  ['Vaal Mitts', [94, 0, 0], 'Vaal Gloves', [0, 0, 94]],
+  ['Sombre Gloves', [0, 0, 17], 'Grim Gloves', [0, 0, 80]],
+  ['Runeforged Vaal Mitts', [94, 0, 0], 'Runeforged Vaal Gloves', [0, 0, 94]],
+  ['Runeforged Sombre Gloves', [0, 0, 17], 'Runeforged Grim Gloves', [0, 0, 80]],
+  ['Tense Crossbow', [9, 9, 0], 'Taut Crossbow', [45, 45, 0]],
+  ['Robust Crossbow', [48, 48, 0], 'Stout Crossbow', [74, 74, 0]],
+  ['Crescent Quarterstaff', [0, 30, 14], 'Waxing Quarterstaff', [0, 75, 30]],
+  ['Chain Mail', [0, 0, 0], 'Ring Mail', [41, 41, 0]],
+  ['Mail Vestments', [17, 0, 17], 'Chain Vestments', [45, 0, 45]],
+  ['Druidic Circlet', [0, 0, 64], 'Druidic Crown', [50, 0, 50]],
+];
+function twinBase(name: string, raw: string): string {
+  const [, prefix = '', base] = /^(Superior |Exceptional )?(.*)$/.exec(name)!;
+  // These two ask for nothing: the implicit tells.
+  if (base === 'Twisted Amulet' || base === 'Distorted Amulet') return prefix + (/^-1 modificador de sufixo permitido/im.test(raw) ? 'Distorted Amulet' : 'Twisted Amulet');
+  const pair = SAME_PT.find((p) => p[0] === base || p[2] === base);
+  if (!pair) return name;
+  const line = /^Requer: .*$/m.exec(raw)?.[0] ?? '';
+  const asks = ['For', 'Des', 'Int'].map((a) => Number(new RegExp(`(\\d+)[^,]*? ${a}\\b`).exec(line)?.[1] ?? 0));
+  const off = (req: number[]) => req.reduce((n, v, i) => n + Math.abs(v - asks[i]), 0);
+  return prefix + (off(pair[1]) < off(pair[3]) ? pair[0] : pair[2]);
 }
 
 export function translateItemText(raw: string, d: PtDicts): string {
@@ -470,11 +498,11 @@ export function translateItemText(raw: string, d: PtDicts): string {
         // Magic item: the line becomes the English base, or the base search would find nothing.
         const base = magicBasePt(line, d);
         if (base) {
-          out.push(base);
+          out.push(twinBase(exactName(base, d), raw));
           continue;
         }
       }
-      out.push(known ? exactName(known, d) : line);
+      out.push(known ? twinBase(exactName(known, d), raw) : line);
       continue;
     }
     if (FLAGS[line]) {

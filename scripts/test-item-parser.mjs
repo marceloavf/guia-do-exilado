@@ -498,6 +498,35 @@ if (!translate) {
     assert.equal(helmet('Normal', 'Coroa Desconhecida Superior').base, 'Coroa Desconhecida Superior', 'nome que o app não conhece fica como veio');
   });
 
+  test('PT: duas bases com o mesmo nome em português são separadas pelo que o item pede', () => {
+    const data = (...p) => JSON.parse(fs.readFileSync(path.join(root, 'renderer', 'public', 'data', ...p), 'utf8'));
+    const shipped = data('names-pt.json');
+    const dicts = lang.buildDicts(shipped, lang.buildStatMap([], []));
+    const classPt = 'Classe do Item: Luvas';
+    const byPt = new Map();
+    for (const file of fs.readdirSync(path.join(root, 'renderer', 'public', 'data', 'craft'))) {
+      for (const b of data('craft', file).bases ?? []) byPt.set(shipped.bases[b.name], new Map(byPt.get(shipped.bases[b.name])).set(b.name, b));
+    }
+    const twins = [...byPt.values()].filter((m) => m.size > 1).flatMap((m) => [...m.values()]);
+    assert.ok(twins.length >= 20, `${twins.length}`);
+    for (const b of twins) {
+      const pt = shipped.bases[b.name];
+      const rest = [...(b.ptReq ? ['--------', b.ptReq] : []), '--------', 'Nível do Item: 80', ...(b.ptImplicit?.length ? ['--------', ...b.ptImplicit.map((l) => `${l} (implicit)`)] : [])];
+      const base = (...head) => lang.translateItemText([classPt, ...head, ...rest].join('\n'), dicts).split('\n')[head.length];
+      assert.equal(base('Raridade: Normal', pt), b.name);
+      assert.equal(base('Raridade: Normal', `${pt} Superior`), `Superior ${b.name}`);
+      assert.equal(base('Raridade: Raro', 'Punho da Ruína', pt), b.name);
+      assert.equal(base('Raridade: Mágico', `${pt} da Raposa`), b.name);
+    }
+  });
+
+  test('PT: nome com acento no site (Mjölner) e base mágica com apóstrofo', () => {
+    const own = lang.buildDicts({ bases: { 'Runefathers Mail': 'Malha do Pai das Runas' }, uniques: { Mjolner: 'Mjölner' }, classes: names.classes }, lang.buildStatMap([], []), new Map([["Runefather's Mail", "Runefather's Mail"], ['Mjölner', 'Mjölner']]));
+    const second = (...lines) => lang.translateItemText(['Classe do Item: Elmos', ...lines].join('\n'), own).split('\n')[2];
+    assert.equal(second('Raridade: Único', 'Mjölner', 'Torment Club'), 'Mjölner');
+    assert.equal(second('Raridade: Mágico', 'Malha do Pai das Runas da Raposa'), "Runefather's Mail");
+  });
+
   test('PT: único metalizado e cabeçalho com ranque', () => {
     assert.equal(helmet('Único', 'Alcance de Cornathaum\nCoroa Divina', 'Único Metalizado').foil, true);
     const mod = helmet('Raro', 'Nome Raro\nCoroa Divina', '{ Prefixo Modificador "Teste" (Ranque: 2) — Vida }', '+50 à vida máxima').mods[0];
