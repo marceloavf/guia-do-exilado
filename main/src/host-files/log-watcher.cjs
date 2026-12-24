@@ -29,7 +29,7 @@ const RE_LEVEL = new RegExp(`^[^\\]]*\\] : (.+?) \\(([^)]+)\\)(?:${LEVEL_TAILS.j
 // Login screen, game start (log opening) and character death lines.
 // Character names have no spaces or colons, so a chat line ("#Name: ... morreu.") never matches.
 const RE_DEATH = /^[^\]]*\] : ([^\s:]+) (?:has been slain|has committed suicide|morreu)\.?$/;
-const RE_LOGIN = /\] connected to [^ ]*\.login\.|^[\d/: ]*\*{5} LOG FILE OPENING/i;
+const RE_LOGIN = /^[^\]]*\] connected to [^ ]*\.login\.|^[\d/: ]*\*{5} LOG FILE OPENING/i;
 const RE_TIME = /^(\d{4}\/\d{2}\/\d{2} \d{2}:\d{2}:\d{2})/;
 // Area done loading; "(null)" and "(unknown)" show up between areas and at the login screen.
 const RE_SCENE = /^[^\]]*\] \[SCENE\] Set Source \[(?!\(null\)\]|\(unknown\)\])([^\]]+)\]/;

@@ -139,6 +139,8 @@ test('login: login server line and log opening line, in any case', () => {
 
 test('chat lines quoting the login text are not logins', () => {
   assert.equal(parseLine(`${T} [INFO Client 2772] #Fulano: connected to sao.login.pathofexile2.com`), null);
+  // Closing the bracket by hand does not make it a header.
+  for (const who of ['#', '$', '%', '&', '@To ', '']) assert.equal(parseLine(`${T} [INFO Client 2772] ${who}Fulano: ] connected to sao.login.pathofexile2.com`), null, who);
 });
 
 test('junk, empty and timestamp-only lines give null', () => {
