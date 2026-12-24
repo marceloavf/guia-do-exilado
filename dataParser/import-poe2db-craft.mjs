@@ -273,13 +273,15 @@ export function withPobLevel(b, reqs = pobReqs()) {
 }
 
 // A wand or staff that grants a skill of one damage type never rolls the spell modifiers of the others. PoE2DB lists one pool per class;
-// the tags that tell them apart are in PoB2: `no` on the base and on the modifiers those tags keep out.
+// the tags that tell them apart are in PoB2: `no` on the base and on the modifiers those tags keep out. A modifier of one type also gives its
+// item the tags of the others (`adds`), so two types never come together.
 const SKILL_TAG = /^(?:no_\w+_spell_mods|\w+_implicit_skill)$/;
 function pobMods() {
   const lua = fs.readFileSync(path.join(pobData(), 'ModItem.lua'), 'utf8');
   const out = [];
-  for (const m of lua.matchAll(/type = "(Prefix|Suffix)", affix = "([^"]*)".*? level = (\d+),.*? weightKey = \{([^}]*)\}, weightVal = \{([^}]*)\}/g)) {
-    out.push({ gen: m[1] === 'Prefix' ? 1 : 2, name: m[2], lvl: Number(m[3]), keys: [...m[4].matchAll(/"([^"]+)"/g)].map((k) => k[1]), weights: m[5].split(',').map(Number) });
+  for (const m of lua.matchAll(/type = "(Prefix|Suffix)", affix = "([^"]*)".*? level = (\d+),.*? weightKey = \{([^}]*)\}, weightVal = \{([^}]*)\}(?:, tags = \{([^}]*)\})?/g)) {
+    const words = (list = '') => [...list.matchAll(/"([^"]+)"/g)].map((k) => k[1]);
+    out.push({ gen: m[1] === 'Prefix' ? 1 : 2, name: m[2], lvl: Number(m[3]), keys: words(m[4]), weights: m[5].split(',').map(Number), tags: words(m[6]) });
   }
   return out;
 }
@@ -296,6 +298,8 @@ export function addSkillTags(data, reqs = pobReqs(), mods = pobMods()) {
     if (same.length !== 1) throw new Error(`${data.slug}: ${r.name?.en} (nível ${r.lvl}) aparece ${same.length} vezes no PoB2`);
     const no = same[0].keys.slice(0, at(same[0])).filter((k, i) => same[0].weights[i] === 0 && SKILL_TAG.test(k));
     if (no.length) r.no = no;
+    const adds = (same[0].tags ?? []).filter((t) => SKILL_TAG.test(t));
+    if (adds.length) r.adds = adds;
   }
 }
 

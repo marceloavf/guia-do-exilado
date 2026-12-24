@@ -36,6 +36,8 @@ export interface CraftRow {
   /** PoE2DB has no weight for this modifier yet (placeholder 1). */
   unk?: boolean;
   no?: string[];
+  /** Tags it gives the item while it is there: they keep the modifiers of the other damage types out. */
+  adds?: string[];
 }
 
 export interface CraftClassData {

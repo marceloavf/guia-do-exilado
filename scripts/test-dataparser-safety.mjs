@@ -99,7 +99,7 @@ await test('craft importer reads from PoB2 which modifiers a wand cannot get', (
   const wand = () => ({ slug: 'Wands', kind: 'wand', bases: [{ name: 'Withered Wand' }, { name: 'Attuned Wand' }], mods: [{ gen: 2, lvl: 5, name: { en: 'of Coals' } }, { gen: 1, lvl: 1, name: { en: 'Beryl' } }] });
   const reqs = new Map([['Withered Wand', [{ tags: ['chaos_implicit_skill', 'no_fire_spell_mods', 'onehand', 'wand'] }]], ['Attuned Wand', [{ tags: ['wand'] }]]]);
   const mods = [
-    { gen: 2, name: 'of Coals', lvl: 5, keys: ['focus', 'no_fire_spell_mods', 'wand', 'no_cold_spell_mods', 'default'], weights: [0, 0, 500, 0, 0] },
+    { gen: 2, name: 'of Coals', lvl: 5, keys: ['focus', 'no_fire_spell_mods', 'wand', 'no_cold_spell_mods', 'default'], weights: [0, 0, 500, 0, 0], tags: ['no_cold_spell_mods', 'other'] },
     { gen: 1, name: 'Beryl', lvl: 1, keys: ['wand', 'default'], weights: [1000, 0] },
     { gen: 1, name: 'Beryl', lvl: 1, keys: ['ring', 'default'], weights: [1000, 0] },
   ];
@@ -107,6 +107,7 @@ await test('craft importer reads from PoB2 which modifiers a wand cannot get', (
   addSkillTags(data, reqs, mods);
   assert.deepEqual(data.bases.map((b) => b.no), [['chaos_implicit_skill', 'no_fire_spell_mods'], undefined]);
   assert.deepEqual(data.mods.map((m) => m.no), [['no_fire_spell_mods'], undefined], 'só as etiquetas antes da classe valem');
+  assert.deepEqual(data.mods.map((m) => m.adds), [['no_cold_spell_mods'], undefined]);
   assert.throws(() => addSkillTags(wand(), reqs, mods.slice(1)), /of Coals \(nível 5\) aparece 0 vezes/);
 });
 console.log(`${n} testes ok`);

@@ -511,6 +511,23 @@ console.log('ok (runas presas)');
       assert.ok(!E.revealOptions(on(staves, 'Ashen Staff', { mods: [hidden] }), staves, rnd).some((r) => wrong.test(r.en)), 'revelação');
     }
   }
+  // On a base with no type, the first modifier of one type keeps the others out.
+  // (Physical is left out: in the game it can come after an ailment.)
+  const typed = /(Fire|Cold|Lightning|Chaos) Spell Skills|(Flammability|Freeze Buildup|chance to Shock)/;
+  const SAME = { Flammability: 'Fire', 'Freeze Buildup': 'Cold', 'chance to Shock': 'Lightning' };
+  const typesOf = (rows) => new Set(rows.map((r) => typed.exec(r.en)).filter(Boolean).map((m) => m[1] ?? SAME[m[2]]));
+  let withType = 0;
+  for (let i = 0; i < 2000; i++) {
+    const made = E.apply(on(wands, 'Attuned Wand', { rarity: 'normal' }), wands, cur('alchemy'), [], rnd).item;
+    const types = typesOf(made.mods.map((m) => m.row));
+    withType += types.size ? 1 : 0;
+    assert.ok(types.size <= 1, made.mods.map((m) => m.row.en).join(' + '));
+  }
+  assert.ok(withType > 200, `${withType}`);
+  const fire = wands.mods.find((r) => /all Fire Spell Skills/.test(r.en));
+  const left = E.poolGroups(on(wands, 'Attuned Wand', { mods: [{ uid: 1, row: fire, vals: [1], src: 'explicit', fractured: false }] }), wands).groups;
+  assert.deepEqual([...typesOf(left.filter((x) => x.chance > 0).flatMap((x) => x.lines.map((l) => l.row)))], ['Fire']);
+  assert.equal(typesOf(left.flatMap((x) => x.lines.map((l) => l.row))).size, 4, 'os outros seguem na lista, com chance zero');
   // The normal modifiers share the weight of the reveal: with fewer of them, an Abyss one comes more often.
   const abyss = (name) => E.desecratedGroups(on(staves, name), staves).reduce((sum, x) => sum + x.chance, 0);
   assert.ok(abyss('Ashen Staff') > abyss('Chiming Staff'), 'peso só do que a base recebe');

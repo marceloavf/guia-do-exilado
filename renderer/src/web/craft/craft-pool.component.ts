@@ -65,7 +65,7 @@ type SectionId = 'base' | 'desecrated' | 'essence' | 'alloy' | 'other';
 export class CraftPoolComponent {
   protected readonly i18n = inject(I18n);
   protected readonly state = inject(CraftState);
-  protected readonly tag = signal('');
+  private readonly picked = signal('');
 
   protected readonly pool = computed(() => {
     const it = this.state.item();
@@ -85,11 +85,18 @@ export class CraftPoolComponent {
 
   protected readonly poolShown = computed(() => this.pool().groups.filter((g) => this.matches(g, true)));
 
-  protected readonly tagList = computed(() => {
+  private readonly desecrated = computed(() => {
+    const it = this.state.item();
     const d = this.state.data();
-    const have = new Set((d?.mods ?? []).flatMap((r) => r.tags));
+    return it && d ? desecratedGroups(it, d) : [];
+  });
+
+  // Only what this base can get: a button for the rest would leave the list empty.
+  protected readonly tagList = computed(() => {
+    const have = new Set([...this.pool().groups, ...this.desecrated()].flatMap((g) => g.rows.flatMap((r) => r.row.tags)));
     return TAG_ICONS.filter((t) => t.tags.some((x) => have.has(x)));
   });
+  protected readonly tag = computed(() => (this.tagList().some((t) => t.id === this.picked()) ? this.picked() : ''));
 
   private readonly bodyEl = viewChild<ElementRef<HTMLElement>>('body');
   protected readonly active = signal<SectionId>('base');
@@ -149,12 +156,7 @@ export class CraftPoolComponent {
 
   protected readonly sides = computed(() => this.buildSides(this.poolShown(), ''));
 
-  protected readonly desSides = computed(() => {
-    const it = this.state.item();
-    const d = this.state.data();
-    if (!it || !d) return [];
-    return this.buildSides(desecratedGroups(it, d).filter((g) => this.matches(g, true)), 'd:');
-  });
+  protected readonly desSides = computed(() => this.buildSides(this.desecrated().filter((g) => this.matches(g, true)), 'd:'));
 
   protected readonly sections = computed(() => {
     const out: { id: SectionId; label: string; icon: string }[] = [{ id: 'base', label: this.i18n.t('craft.origin.base'), icon: '' }];
@@ -208,7 +210,7 @@ export class CraftPoolComponent {
   });
 
   protected pickTag(id: string): void {
-    this.tag.set(this.tag() === id ? '' : id);
+    this.picked.set(this.tag() === id ? '' : id);
   }
 
   private originOf(mats: Material[]) {
