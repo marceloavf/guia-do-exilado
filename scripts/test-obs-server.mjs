@@ -5,6 +5,7 @@ import http from 'node:http';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
+import vm from 'node:vm';
 import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
@@ -87,7 +88,7 @@ await test('fluxo manda a versão e cada janela com ordem, canto e fundo', async
   server.setLayer('w9', { x: 0, y: 0, w: 100, h: 50 }, 2, { round: 0, bg: '' });
   server.hideLayer('w9');
   const ev = events((await get(`/obs-api/events?key=${KEY}`, { waitMs: 300 })).body);
-  assert.deepEqual(ev[0], { event: 'ver', data: 15 });
+  assert.deepEqual(ev[0], { event: 'ver', data: 16 });
   const main = ev.find((e) => e.event === 'layer' && e.data.name === 'main').data;
   assert.deepEqual(main, { name: 'main', x: 10, y: 20, w: 1320, h: 822, z: 1, round: 8, bg: '#181613' });
   const item = ev.find((e) => e.event === 'layer' && e.data.name === 'w7').data;
@@ -101,6 +102,51 @@ await test('janela fechada sai do OBS e não volta para quem conecta depois', as
   const ev = events((await get(`/obs-api/events?key=${KEY}`, { waitMs: 300 })).body);
   assert.equal(ev.some((e) => e.event === 'layer' && e.data.name === 'w7'), false);
   assert.equal(server.layers.has('w7'), false);
+});
+
+await test('app fechado ou OBS desligado nas Configurações: as janelas saem da live, e voltam quando ele conecta de novo', async () => {
+  // Runs the page's own script over the few pieces of a browser that it uses.
+  const element = () => ({
+    style: {},
+    kids: [],
+    appendChild(kid) {
+      this.kids.push(kid);
+      kid.remove = () => this.kids.splice(this.kids.indexOf(kid), 1);
+    },
+  });
+  const screen = element();
+  const page = { reloads: 0 };
+  class EventSource {
+    heard = {};
+    constructor() {
+      page.source = this;
+    }
+    addEventListener(type, fn) {
+      this.heard[type] = fn;
+    }
+    get(type, data) {
+      this.heard[type]?.({ data: JSON.stringify(data) });
+    }
+    fail() {
+      this.onerror?.({});
+      this.heard.error?.({});
+    }
+  }
+  const [, script] = /<script>([\s\S]*)<\/script>/.exec((await get('/')).body);
+  const document = { getElementById: () => screen, createElement: element, head: element() };
+  vm.runInNewContext(script, { window: {}, document, location: { search: '?key=x', reload: () => page.reloads++ }, URLSearchParams, EventSource, addEventListener() {}, innerWidth: 1600, innerHeight: 900 });
+  const connect = async () => {
+    for (const e of events((await get(`/obs-api/events?key=${KEY}`, { waitMs: 300 })).body)) page.source.get(e.event, e.data);
+  };
+  await connect();
+  assert.ok(screen.kids.length > 0, 'nenhuma janela na live');
+  const open = screen.kids.length;
+  page.source.fail();
+  assert.equal(screen.kids.length, 0, 'a última imagem do app fica parada na live');
+  page.source.fail();
+  await connect();
+  assert.equal(screen.kids.length, open, 'as janelas não voltam sozinhas');
+  assert.equal(page.reloads, 0, 'a página recarrega sem precisar');
 });
 
 await test('página troca o reprodutor a cada quadro completo (memória não cresce sem fim)', async () => {
