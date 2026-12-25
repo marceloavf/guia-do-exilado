@@ -347,6 +347,26 @@ test('after the character selection, a town in the same act does not move the st
   assert.equal(id(), 'a1-14');
 });
 
+test('log read again (a change in the settings) while visiting an old act keeps the progress', () => {
+  const { app, go, id } = open({ step: 'a3-11', initial: 'g3_town' });
+  go('g1_town');
+  app.area('g1_town', true);
+  assert.equal(id(), 'a3-11');
+  go('g3_town');
+  assert.equal(id(), 'a3-11');
+  const done = open({ step: 'a6-05', finished: true, initial: 'g_endgame_town' });
+  done.go('g1_1');
+  done.app.area('g1_1', true);
+  assert.deepEqual([done.id(), done.e.finished()], ['a6-05', true]);
+});
+
+test('log read again after the character selection: another character may be further back', () => {
+  const { app, id } = open({ step: 'a3-11', initial: 'g3_town' });
+  app.login();
+  app.area('g1_4', true);
+  assert.equal(id(), 'a1-06');
+});
+
 // ---------- deaths, reloads and manual moves ----------
 
 test('death then respawn does not count as reaching the target; the next real area does', () => {
