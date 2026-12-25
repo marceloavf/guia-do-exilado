@@ -872,5 +872,55 @@ test('em grupo, antes do seu primeiro nível: a morte de quem o app nunca viu n�
   assert.equal(dies('Desconhecido'), 1, 'na campanha pode ser um personagem novo');
 });
 
+test('trocar de personagem com o app aberto: as mortes dele contam antes do primeiro nível', () => {
+  const s = anaAndBia();
+  const deaths = () => s.t.run().deaths ?? 0;
+  s.app.death('Bia');
+  assert.equal(deaths(), 1);
+  s.app.login();
+  s.go('g3_town', 'g3_1');
+  s.app.death('Amigo');
+  s.app.death('Ana');
+  s.app.death('Ana');
+  s.app.level('Ana', 32);
+  s.app.death('Ana');
+  s.app.death('Bia');
+  assert.deepEqual([s.who(), deaths()], ['Ana', 3], 'nem o amigo nem a Bia, que não está jogando');
+  s.app.login();
+  s.go('g1_1');
+  s.app.death('Caio');
+  s.app.level('Caio', 2);
+  assert.deepEqual([s.who(), deaths()], ['Caio', 1], 'o personagem novo morre antes do nível 2');
+});
+
 console.log(errors ? `${errors} de ${checked} falharam` : `campanha por personagem: ${checked} testes OK`);
 process.exit(errors ? 1 : 0);
+test('amigo que joga sempre com você: as mortes dele nunca contam, mesmo que ele suba de nível em várias sessões', () => {
+  const dies = (s, ...names) => {
+    let deaths = 0;
+    const sub = s.app.log.death$.subscribe(() => deaths++);
+    names.forEach((n) => s.app.death(n));
+    sub.unsubscribe();
+    return deaths;
+  };
+  const session = (s, area, ...levels) => {
+    s.app.login();
+    s.go(area);
+    for (const [name, level] of levels) s.app.level(name, level);
+  };
+  const maps = open();
+  session(maps, 'mapsteppe', ['Ana', 90], ['Ana', 91]);
+  session(maps, 'mapsteppe', ['Zeca', 80], ['Zeca', 81]);
+  session(maps, 'mapsteppe', ['Zeca', 82]);
+  session(maps, 'mapsteppe', ['Ana', 92]);
+  session(maps, 'mapsteppe');
+  assert.deepEqual([maps.who(), dies(maps, 'Zeca', 'Zeca', 'Ana')], ['Ana', 1], 'nos mapas');
+  // In the campaign the app cannot tell a friend from a new character of the player, until both level in the same session.
+  const duo = open();
+  session(duo, 'g3_1', ['Ana', 30], ['Ana', 31]);
+  session(duo, 'g3_1', ['Zeca', 31], ['Zeca', 32]);
+  session(duo, 'g3_1', ['Ana', 32], ['Ana', 33], ['Zeca', 33]);
+  session(duo, 'g3_1');
+  assert.deepEqual([duo.who(), dies(duo, 'Zeca', 'Ana')], ['Ana', 1], 'na campanha');
+});
+

@@ -64,6 +64,12 @@ export class LogWatcherService {
   rankOf: (name: string) => number = () => 0;
   // Seen leveling here before: the player's other character, or a friend from an older session (they cannot be told apart).
   isKnown: (name: string) => boolean = () => false;
+  // Known and never seen as a visitor.
+  isOwn: (name: string) => boolean = () => false;
+  // Someone else leveled after the one playing did: a friend.
+  onOther: (name: string) => void = () => undefined;
+  // The endgame town was seen since the login: who plays has finished the campaign.
+  endgameTown = false;
   private cfg = inject(ConfigService);
 
   start(): void {
@@ -92,7 +98,10 @@ export class LogWatcherService {
         if (!ev.initial) this.areaEntered$.next(ev);
         break;
       case 'level':
-        if (!this.pickLevel(ev)) break;
+        if (!this.pickLevel(ev)) {
+          if (!ev.initial && this.leveled) this.onOther(ev.character);
+          break;
+        }
         this.seeded = false;
         if (ev.character !== this.character()) this.newSession(false);
         if (!ev.initial) this.leveled = true;
@@ -133,10 +142,12 @@ export class LogWatcherService {
     if (c.level != null) this.saveLevel({ character: c.character, className: c.className, level: c.level });
   }
 
-  // Before the first level-up the character shown is a guess: in a map, a name the app does not know is from the party.
+  // Before the first level-up of the session the character shown is a guess. A name the app does not know may be the
+  // player's only in the campaign: with the app just opened, or where a new character starts.
   private isOwnDeath(name: string): boolean {
     if (!this.character() || name === this.character()) return true;
-    return this.seeded && (this.isKnown(name) || (this.areaLevel() ?? 0) < MAP_LEVEL);
+    if (this.leveled || this.picked) return false;
+    return this.seeded ? this.isKnown(name) || (this.areaLevel() ?? 0) < MAP_LEVEL : this.isOwn(name) || this.areaId() === 'g1_1';
   }
 
   private newSession(picked: boolean): void {
