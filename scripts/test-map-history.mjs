@@ -131,6 +131,7 @@ test('dia e hora no idioma do app', () => {
   assert.equal(h.dayLabel(i18n('pt-BR'), Date.now()), 'hist.today');
 });
 
+const { runWithoutMapId } = await import('../renderer/src/web/map-check/session-core.ts');
 const { mergeMaps, readWorldMaps } = await import('../dataParser/import-atlas-maps.mjs');
 const { maps: ATLAS, skipped: SKIPPED } = JSON.parse(fs.readFileSync('renderer/public/data/atlas-maps.json', 'utf8'));
 
@@ -154,6 +155,13 @@ test('lista de mapas sem id nem nome repetido, com os da 1.0', () => {
 // Against the installed PoB2: a new league brings maps the app would silently leave out.
 const areasFile = path.join(process.env.APPDATA ?? '', 'Path of Building Community (PoE2)', 'Data', 'WorldAreas.lua');
 if (fs.existsSync(areasFile)) {
+  test('os do PoB2 sem "Map" no id também estão na lista', () => {
+    const ids = new Set(ATLAS.flatMap((m) => [m.id, ...(m.aliases ?? [])]));
+    const areas = fs.readFileSync(areasFile, 'utf8').split(/\nworldAreas\[/).slice(1);
+    const tagged = areas.filter((b) => /tags = \{[^}]*"(map|pinnacle_boss)"/.test(b)).map((b) => /^"([^"]+)/.exec(b)[1]).filter((id) => !/^Map/.test(id));
+    assert.ok(tagged.length > 20, `${tagged.length}`);
+    assert.deepEqual(tagged.filter((id) => !ids.has(runWithoutMapId(id))), []);
+  });
   test('todo mapa do PoB2 está na lista (rodar dataParser/import-atlas-maps.mjs)', () => {
     const ids = new Set([...SKIPPED, ...ATLAS.flatMap((m) => [m.id, ...(m.aliases ?? [])])]);
     assert.deepEqual(readWorldMaps(fs.readFileSync(areasFile, 'utf8')).filter((a) => !ids.has(a.id)).map((a) => a.id), []);

@@ -78,10 +78,17 @@ const RUNS: readonly (readonly [RegExp, string])[] = [
   [/^expeditionlogbook_/, 'expeditionlogbook'],
   [/^ritualleagueboss/, 'ritualleagueboss'],
   [/^breachdomain/, 'breachdomain_01'],
+  [/^expeditionleagueboss/, 'expeditionleagueboss'],
+  [/^abyss_pinnacle/, 'abyss_pinnacle'],
+  // The Simulacrum.
+  [/^delirium_act1town/, 'delirium_act1town'],
 ];
+// Endgame war battles (the campaign ones have no "_endgame") and the castles of the lords: the same id in atlas-maps.json.
+const WAR_RUN = /^conquerors_(.+_endgame|castle_(ezomyte|maraketh|karui|vampire_arena)$)/;
 
 export function runWithoutMapId(areaId: string): string | null {
   const id = areaId.toLowerCase();
+  if (WAR_RUN.test(id)) return id;
   return RUNS.find(([re]) => re.test(id))?.[1] ?? null;
 }
 
@@ -94,7 +101,7 @@ export function areaKind(areaId: string | null | undefined): AreaKind {
   const id = (areaId ?? '').toLowerCase();
   if (!id) return 'other';
   if (id.includes('hideout')) return 'hideout';
-  if (id.endsWith('town')) return 'town';
+  if (id.endsWith('_town')) return 'town';
   if (id.startsWith('map') || runWithoutMapId(id) || isInsideMap(id)) return 'map';
   return 'other';
 }

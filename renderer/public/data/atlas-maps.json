@@ -57,6 +57,11 @@
    "boss": "queen of filth"
   },
   {
+   "id": "conquerors_ziggurat_endgame",
+   "name": "Barren Marsh",
+   "boss": null
+  },
+  {
    "id": "bastille",
    "name": "Bastille",
    "boss": "oswin"
@@ -65,6 +70,11 @@
    "id": "bazaar",
    "name": "Bazaar",
    "boss": "viper"
+  },
+  {
+   "id": "conquerors_village_offense_endgame_story",
+   "name": "Besieged Village",
+   "boss": null
   },
   {
    "id": "bloodwood",
@@ -147,9 +157,19 @@
    "boss": "remius"
   },
   {
+   "id": "conquerors_karui_defence_endgame",
+   "name": "Coastal Warcamp",
+   "boss": null
+  },
+  {
    "id": "birdcolony",
    "name": "Colony",
    "boss": "chetza"
+  },
+  {
+   "id": "conquerors_picts_village_endgame",
+   "name": "Commune of the Lost",
+   "boss": "vasya"
   },
   {
    "id": "sevenwaters",
@@ -190,6 +210,11 @@
    "boss": "rotten druid"
   },
   {
+   "id": "conquerors_village_offense_endgame",
+   "name": "Defiled Village",
+   "boss": null
+  },
+  {
    "id": "deforestation",
    "name": "Deforestation",
    "boss": "lythara"
@@ -198,6 +223,11 @@
    "id": "derelictmansion",
    "name": "Derelict Mansion",
    "boss": "elswyth + wulfric"
+  },
+  {
+   "id": "conquerors_watertemple_endgame",
+   "name": "Desert Forum",
+   "boss": null
   },
   {
    "id": "deserted",
@@ -226,6 +256,11 @@
    "id": "domicile",
    "name": "Domicile",
    "boss": "netor"
+  },
+  {
+   "id": "conquerors_faridunqimah_endgame",
+   "name": "Dried Cistern",
+   "boss": "meslar"
   },
   {
    "id": "uberboss_stonecitadel_quest",
@@ -264,14 +299,29 @@
    ]
   },
   {
+   "id": "conquerors_prison_endgame",
+   "name": "Fortified Penitentiary",
+   "boss": "oswin"
+  },
+  {
    "id": "fortress",
    "name": "Fortress",
    "boss": "balbala"
   },
   {
+   "id": "conquerors_karui_offence_endgame",
+   "name": "Frenzied Village",
+   "boss": null
+  },
+  {
    "id": "frozenfalls",
    "name": "Frozen Falls",
    "boss": "rakkar"
+  },
+  {
+   "id": "conquerors_temples_endgame",
+   "name": "Gemling Sanctum",
+   "boss": "paron"
   },
   {
    "id": "ghetto",
@@ -289,6 +339,11 @@
    "boss": "asinia"
   },
   {
+   "id": "conquerors_estatesiege_endgame",
+   "name": "Guarded Manse",
+   "boss": null
+  },
+  {
    "id": "headland",
    "name": "Headland",
    "boss": "hask"
@@ -304,14 +359,34 @@
    "boss": "rotten druid"
   },
   {
+   "id": "conquerors_forestcamp_endgame",
+   "name": "Hostage Encampment",
+   "boss": null
+  },
+  {
    "id": "icecave",
    "name": "Ice Cave",
    "boss": "yeti"
   },
   {
+   "id": "conquerors_faridungates_endgame",
+   "name": "Impenetrable Fortress",
+   "boss": "ryaldon"
+  },
+  {
    "id": "inferno",
    "name": "Inferno",
    "boss": null
+  },
+  {
+   "id": "expeditionleagueboss",
+   "name": "Kalguuran Tomb",
+   "boss": "olroth"
+  },
+  {
+   "id": "conquerors_castle_maraketh",
+   "name": "Lazarin Castle",
+   "boss": "rithva"
   },
   {
    "id": "loftysummit",
@@ -335,6 +410,11 @@
    "id": "mausoleum",
    "name": "Mausoleum",
    "boss": "ravaging blightfiend"
+  },
+  {
+   "id": "conquerors_carver_endgame",
+   "name": "Merciless Tribe",
+   "boss": "amatili + apokito"
   },
   {
    "id": "mesa",
@@ -367,6 +447,16 @@
    "boss": "micata"
   },
   {
+   "id": "conquerors_castle_karui",
+   "name": "Morukoa Castle",
+   "boss": "laukoto"
+  },
+  {
+   "id": "conquerors_lostmen_ritual_endgame",
+   "name": "Necromancer's Gathering",
+   "boss": "rek tak por"
+  },
+  {
    "id": "necropolis",
    "name": "Necropolis",
    "boss": "draven",
@@ -375,9 +465,24 @@
    ]
   },
   {
+   "id": "conquerors_docks_endgame",
+   "name": "Neglected Lighthouse",
+   "boss": "avalius"
+  },
+  {
+   "id": "conquerors_noblecemetery_endgame",
+   "name": "Noble Necropolis",
+   "boss": "sigbert of the sullied oath + godwin of the shattered creed"
+  },
+  {
    "id": "oasis",
    "name": "Oasis",
    "boss": "jamanra"
+  },
+  {
+   "id": "conquerors_picts_ritual_endgame",
+   "name": "Ominous Altar",
+   "boss": "crizar"
   },
   {
    "id": "orbalascrossing",
@@ -392,6 +497,11 @@
   {
    "id": "outlands",
    "name": "Outlands",
+   "boss": null
+  },
+  {
+   "id": "conquerors_caravan_endgame",
+   "name": "Outlaw Convoy",
    "boss": null
   },
   {
@@ -436,6 +546,16 @@
     "precursortowerswamp",
     "uniqueinitialtower"
    ]
+  },
+  {
+   "id": "conquerors_castle_ezomyte",
+   "name": "Rathmire Castle",
+   "boss": "eldra"
+  },
+  {
+   "id": "conquerors_goblincamp_endgame",
+   "name": "Raucous Menagerie",
+   "boss": "karash"
   },
   {
    "id": "ravine",
@@ -527,6 +647,16 @@
    "id": "septic",
    "name": "Septic",
    "boss": "the rabid king"
+  },
+  {
+   "id": "conquerors_serpentclan_endgame",
+   "name": "Serpent Territory",
+   "boss": "ihemod"
+  },
+  {
+   "id": "delirium_act1town",
+   "name": "Simulacrum of Delusion",
+   "boss": null
   },
   {
    "id": "sinkhole",
@@ -673,6 +803,11 @@
    ]
   },
   {
+   "id": "conquerors_castle_vampire_arena",
+   "name": "The Sanguar Sanctuary",
+   "boss": "sevira"
+  },
+  {
    "id": "uniqueselenite",
    "name": "The Silent Cave",
    "boss": "random boss"
@@ -688,14 +823,29 @@
    "boss": null
   },
   {
+   "id": "abyss_pinnacle",
+   "name": "The Well of Souls",
+   "boss": "vessel of kulemak"
+  },
+  {
    "id": "uberboss_delirium",
    "name": "The Withered Willow",
    "boss": "raventrickster"
   },
   {
+   "id": "conquerors_quarrycamp_endgame",
+   "name": "Treacherous Dig Site",
+   "boss": "bodom"
+  },
+  {
    "id": "trenches",
    "name": "Trenches",
    "boss": "devourer"
+  },
+  {
+   "id": "conquerors_lighthouse_endgame",
+   "name": "Twilight Watchtower",
+   "boss": "pruvius"
   },
   {
    "id": "breachdomain_01",
@@ -723,6 +873,11 @@
   {
    "id": "uniquevault",
    "name": "Vaults of Kamasa",
+   "boss": null
+  },
+  {
+   "id": "conquerors_village_defence_endgame",
+   "name": "Vulnerable Colony",
    "boss": null
   },
   {

@@ -24,7 +24,6 @@ for (const [id, kind] of [
   ['MapHideoutCanal_Claimable', 'hideout'],
   ['HideoutRemidusMonastery_', 'hideout'],
   ['P2_Town', 'town'],
-  ['Delirium_Act1Town', 'town'],
   ['MapUberBoss_Ritual', 'map'],
   ['MapSpring_', 'map'],
   ['Abyss_Hub', 'other'],
@@ -36,6 +35,27 @@ for (const [id, kind] of [
   assert.equal(sc.areaKind(id), kind, `área real ${id}`);
 }
 
+// Endgame runs without "Map" in the id, and what is left out of them: names and levels are in PoB2's WorldAreas.
+for (const [id, kind] of [
+  ['Conquerors_Prison_Endgame', 'map'],
+  ['Conquerors_Village_Offense_Endgame_Story', 'map'],
+  ['Conquerors_Castle_Karui', 'map'],
+  ['Conquerors_Castle_Vampire_Arena', 'map'],
+  ['ExpeditionLeagueBoss', 'map'],
+  ['Abyss_Pinnacle', 'map'],
+  // The Simulacrum: its id ends in "town", as the one of another Delirium area.
+  ['Delirium_Act1Town', 'map'],
+  ['Delirium_Act3Town', 'other'],
+  // The same battle in the campaign, the recruiter, and a castle that may be the player's own.
+  ['Conquerors_Prison', 'other'],
+  ['Conquerors_Endgame_Recruit', 'other'],
+  ['Conquerors_Castle_KaruiPvP', 'other'],
+  // The Trials use one id in the campaign and in the endgame.
+  ['Sanctum_1', 'other'],
+  ['G3_10', 'other'],
+]) {
+  assert.equal(sc.areaKind(id), kind, `área ${id}`);
+}
 // Side areas of a logbook (PoB2's WorldAreas); the ones with an act are met in the campaign.
 assert.equal(sc.areaKind('ExpeditionSubArea_OlrothBoss'), 'map', 'chefe do diário');
 assert.equal(sc.areaKind('ExpeditionSubArea_Kalguur'), 'map', 'caverna do diário');
@@ -388,6 +408,27 @@ assert.deepEqual(sc.normalizeSession({ id: '1', start: 1, end: 2, time: {}, maps
   const arenas = [['ritualleagueboss', 40], ['breachdomain_01', 50], ['steppe', 100]];
   assert.deepEqual(runs(), arenas, 'chefes do Ritual e da Fenda entram no histórico; o do Abismo soma no mapa; a campanha fica fora');
   assert.deepEqual(open(), arenas, 'a sessão conta os mesmos mapas');
+
+  // War battles, a lord's castle and a Simulacrum go to the history under their own name.
+  await boot();
+  env();
+  for (const [areaId, seed, stay] of [
+    ['Conquerors_Prison_Endgame', '1', 40],
+    ['hideoutfelled', '9', 5],
+    ['Conquerors_Castle_Karui', '2', 50],
+    ['hideoutfelled', '9', 5],
+    ['Delirium_Act1Town', '3', 60],
+    ['hideoutfelled', '9', 5],
+    ['Conquerors_Prison', '4', 20],
+    ['Sanctum_1', '5', 20],
+    ['hideoutfelled', '9', 0],
+  ]) {
+    enter(areaId, seed);
+    secs(stay);
+  }
+  const names = new Map(app.maps.maps().map((m) => [m.id, m.name]));
+  assert.deepEqual(app.maps.runs().map((r) => [names.get(r.mapId), r.secs]), [['Fortified Penitentiary', 40], ['Morukoa Castle', 50], ['Simulacrum of Delusion', 60]], 'a batalha da campanha e a Provação ficam fora');
+  assert.equal(app.sess.current().time.other, 40);
 
   // App opened with the player already inside a map.
   await boot();
