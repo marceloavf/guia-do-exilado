@@ -3,14 +3,13 @@ import { ConfigService } from '../background/config.service';
 import { DataService } from '../background/data.service';
 import { LogWatcherService } from '../background/log-watcher.service';
 import { CAMPAIGN_ACTS, ENDGAME_ACT } from './campaign-acts';
+import { ENDGAME_LEVEL, leveledInMap } from './campaign-fit';
 import { guideStyleOf } from './guide-style';
 import { PersistedStateService } from './persisted-state.service';
 import type { FlatStep, GuideProgress } from '../background/models';
 
 const MANUAL_GRACE_MS = 2000;
 const SYNC_LOOKAHEAD = 8;
-// Leveling outside every act: from here on it is the endgame, not a side area of the campaign.
-const ENDGAME_LEVEL = 60;
 // Steps removed from the guide, mapped to where a saved run should resume (1.0: Una is summoned in The Grim Tangle).
 const REMOVED_STEPS: Record<string, string> = { 'a1-10': 'a1-11' };
 
@@ -82,6 +81,7 @@ export class GuideEngine {
     this.currentId.set((saved && REMOVED_STEPS[saved]) || saved);
     this.ended.set(!!this.state.get().guide.finished);
     this.log.area$.subscribe((ev) => this.onArea(ev.areaId, ev.initial));
+    this.log.levelUp$.subscribe((ev) => this.onLevel(ev.level));
     this.log.login$.subscribe(() => {
       // Went back to character selection: the next one may be at another point of the campaign.
       this.allowBackward = true;
@@ -179,6 +179,11 @@ export class GuideEngine {
     if (step.id !== this.current()?.id) this.setEnded(false);
     this.currentId.set(step.id);
     this.state.update((s) => (s.guide.stepId = step.id), true);
+  }
+
+  private onLevel(level: number): void {
+    if (this.frozen || this.lastManual || !this.cfg.config().guide.autoAdvance) return;
+    if (!this.finished() && leveledInMap(level, this.log)) this.finishAll();
   }
 
   private onArea(areaId: string, initial: boolean): void {

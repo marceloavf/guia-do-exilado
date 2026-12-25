@@ -93,6 +93,7 @@ export class LogWatcherService {
       case 'area':
         this.areaId.set(ev.areaId);
         this.areaLevel.set(ev.areaLevel);
+        if (/^g_endgame_town/i.test(ev.areaId)) this.endgameTown = true;
         this.areaSeed.set(ev.seed);
         this.area$.next(ev);
         if (!ev.initial) this.areaEntered$.next(ev);
@@ -117,6 +118,7 @@ export class LogWatcherService {
         if (!ev.initial && this.isOwnDeath(ev.character)) this.death$.next();
         break;
       case 'login':
+        this.endgameTown = false;
         this.newSession(false);
         this.login$.next();
         break;
