@@ -32,8 +32,10 @@ rest();
 ok(drawn().length > top && drawn().length < 200, 'busca: o resto entra aos poucos');
 rows.set(items(1029, 'novo'));
 ok(drawn().length > top && drawn()[0] === 'novo 0', 'preços novos para a mesma busca: a lista não encolhe');
-for (let i = 0; i < 100 && idle.size + drawn().length < rows().length + 1; i++) rest();
+let steps = 1;
+for (; steps < 100 && drawn().length < rows().length; steps++) rest();
 same(drawn(), rows(), 'busca: a lista fica inteira');
+ok(steps <= 12, `busca: a lista fica inteira em poucos passos, porque cada um refaz a lista toda (foram ${steps})`);
 flush();
 same(idle.size, 0, 'lista inteira: nada mais fica esperando');
 
