@@ -8,6 +8,7 @@ const { dlog } = require('../app/debug-log.cjs');
 const { tr } = require('../app/lang.cjs');
 const { JsonStore } = require('../host-files/store.cjs');
 const storeProblem = require('../host-files/store-problem.cjs');
+const { leagueEnded } = require('../trade/league.cjs');
 const overlays = require('../windowing/overlays.cjs');
 const { readStash, buildPriceIndex, aggregate, cleanAccount, pricesUsable, PatrimonyError } = require('./patrimony.cjs');
 const { cleanSaved, nextSaved, withTabs, readyAt, MAX_FILE_BYTES, MAX_TABS } = require('./patrimony-store.cjs');
@@ -42,12 +43,10 @@ function current() {
   return saved?.account && saved.account === account() ? saved : null;
 }
 
-// The league chosen in Settings. Same rule as the price check: one that ended gives way to the current one; offline, or a
-// private league "(PL12345)" the public list never shows, the chosen one stays.
+// The league chosen in Settings; one that ended gives way to the current one.
 function chosenLeague(leagues) {
   const chosen = String(shared.config?.price?.league || '').trim();
-  const ended = chosen && leagues?.list.length && !/\(PL\d+\)$/.test(chosen) && !leagues.list.some((l) => l.id === chosen);
-  return ended ? leagues.suggested : chosen;
+  return leagueEnded(chosen, leagues) ? leagues.suggested : chosen;
 }
 
 function state() {

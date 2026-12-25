@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import { createRequire, registerHooks } from 'node:module';
-import { installTsHarness, provide } from './fixtures/test-harness.mjs';
+import { installTsHarness, provide, requireMain } from './fixtures/test-harness.mjs';
 
 const require = createRequire(import.meta.url);
 const castles = require('../main/src/castles/castles.cjs');
@@ -566,6 +566,43 @@ await test('mapa pintado: voltar à tela não pinta de novo, e uma leitura nova 
   assert.equal(painted.length, 6, 'uma facção perdeu um castelo para outra');
   assert.equal(await paint.paintMap(paint.paintGeo([C(0, 'Ezomyte', { x: 9, y: 9 })]), () => false), null, 'o jogador saiu da tela');
   assert.equal(painted.length, 6);
+});
+
+await test('liga escolhida nas configurações que já acabou: a guerra é a da liga atual, e o botão não some', async () => {
+  const handlers = {};
+  const war = (url) => decodeURIComponent(url).endsWith('/Conquerors of Wraeclast');
+  const electron = {
+    app: { getPath: () => 'nowhere' },
+    ipcMain: { handle: (c, fn) => (handlers[c] = fn), on: () => {} },
+    net: { fetch: async (url) => (war(url) ? response(200, reply([row(1)])) : response(404)) },
+  };
+  class JsonStore {
+    read = () => null;
+    write = () => true;
+  }
+  const real = ['app/shared.cjs', 'castles/castles.cjs', 'castles/castles-history.cjs', 'trade/league.cjs'];
+  const castles = requireMain('castles/castles-ipc.cjs', { electron, real, stubs: { 'host-files/store.cjs': { JsonStore } } });
+  castles.registerCastlesIpc();
+  const shared = require('../main/src/app/shared.cjs');
+  const list = ['Conquerors of Wraeclast', 'Standard'].map((id) => ({ id, text: id }));
+  const read = async (league, leagueList) => {
+    Object.assign(shared, { trade: { leagueList }, config: { price: { league } } });
+    const s = await handlers['castles:refresh']();
+    return [s.league, s.status];
+  };
+  const known = { value: { list, suggested: 'Conquerors of Wraeclast' } };
+  assert.deepEqual(await read('Standard', known), ['Standard', 'no-war'], 'liga que ainda existe: fica');
+  assert.deepEqual(await read('Amigos (PL12345)', known), ['Amigos (PL12345)', 'no-war'], 'liga privada: fica, mesmo fora da lista');
+  assert.deepEqual(await read('Liga que acabou', null), ['Liga que acabou', 'no-war'], 'sem a lista de ligas: fica');
+  assert.deepEqual(await read('Liga que acabou', known), ['Conquerors of Wraeclast', 'ok']);
+  // With the price check off, nobody else asks for the list when the app opens.
+  const asked = [];
+  for (const league of ['Liga que acabou', '']) {
+    Object.assign(shared, { trade: { leagues: async () => (asked.push(league), known.value) }, config: { price: { league, enabled: false } } });
+    castles.startCastles();
+    castles.stopCastles();
+  }
+  assert.deepEqual(asked, ['Liga que acabou'], 'ao abrir: a lista só é pedida quando há uma liga escolhida');
 });
 
 class CastlesService {}

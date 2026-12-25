@@ -67,7 +67,7 @@ function openApp(lang = 'pt-BR') {
   told = [];
   page = Object.assign(new EventEmitter(), { heard: [] });
   const electron = { app: { getPath: () => userData }, ipcMain: { handle: (c, fn) => (handlers[c] = fn), on: (c, fn) => (handlers[c] = fn) } };
-  const real = ['app/shared.cjs', 'app/lang.cjs', 'host-files/store.cjs', 'patrimony/patrimony.cjs', 'patrimony/patrimony-store.cjs'];
+  const real = ['app/shared.cjs', 'app/lang.cjs', 'host-files/store.cjs', 'patrimony/patrimony.cjs', 'patrimony/patrimony-store.cjs', 'trade/league.cjs'];
   const stubs = {
     'windowing/overlays.cjs': { send: (_win, _channel, progress) => page.heard.push(progress.stage) },
     'host-files/store-problem.cjs': { report: (p) => told.push(p.kind) },
