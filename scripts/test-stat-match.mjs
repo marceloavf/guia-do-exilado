@@ -175,6 +175,21 @@ const asks = (site, line, itemClass = 'Belts', type = 'explicit') => {
   ]);
   same(asks(added, '20% increased Attribute Requirements'), ['explicit.stat_3639275092', { max: 20 }], 'requisitos maiores: busca 20 ou menos');
   same(asks(added, '20% reduced Duration of Curses on you'), ['explicit.stat_2920970371', { max: -20 }], 'maldições mais curtas: busca -20 ou menos');
+  // What protects the player, on armour and jewels: a better roll is a lower number.
+  const defences = [
+    ['explicit.stat_3301100256', '#% increased Poison Duration on you', 'Body Armours'],
+    ['explicit.stat_4270096386', 'Hits have #% increased Critical Hit Chance against you', 'Shields'],
+    ['explicit.stat_3923947492', 'Hits against you have #% increased Critical Hit Chance while you are Chilled', 'Rings'],
+    ['explicit.stat_752930724', 'Equipment and Skill Gems have #% increased Attribute Requirements', 'Amulets'],
+    ['explicit.stat_548070846', '#% increased duration of Ailments on you', 'Boots'],
+    ['explicit.stat_2580617872', 'Notable Passive Skills in Radius also grant #% increased Slowing Potency of Debuffs on You', 'Jewels'],
+    ['explicit.stat_2135541924', 'Notable Passive Skills in Radius also grant Hits have #% increased Critical Hit Chance against you', 'Jewels'],
+  ];
+  const armour = await siteWith(defences);
+  for (const [id, text, itemClass] of defences) {
+    const line = text.replace('#', '20').replace('increased', 'reduced');
+    same(asks(armour, line, itemClass), [id, { max: -20 }], `"${line}" busca 20% ou mais de redução`);
+  }
 }
 
 // "reduced" on a stat the site only has as "increased": the roll range turns around with the value, so the item itself is always inside the search.

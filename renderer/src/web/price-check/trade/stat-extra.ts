@@ -21,6 +21,14 @@ const LOWER_IS_BETTER = new Set([
   'stat_396200591', // Skills have # seconds to Cooldown
   'stat_2905515354', // You take #% of damage from Blocked Hits
   'stat_3694078435', // You take #% of damage from Blocked Hits while Blocking
+  // Ours too.
+  'stat_3301100256', // #% increased Poison Duration on you
+  'stat_548070846', // #% increased duration of Ailments on you
+  'stat_4270096386', // Hits have #% increased Critical Hit Chance against you
+  'stat_3923947492', // Hits against you have #% increased Critical Hit Chance while you are Chilled
+  'stat_752930724', // Equipment and Skill Gems have #% increased Attribute Requirements
+  'stat_2580617872', // Notable Passive Skills in Radius also grant #% increased Slowing Potency of Debuffs on You
+  'stat_2135541924', // Notable Passive Skills in Radius also grant Hits have #% increased Critical Hit Chance against you
   // Flesh Crucible drawbacks.
   'stat_1633735772', // #% less maximum Life
   'stat_3045154261', // #% less maximum Mana
