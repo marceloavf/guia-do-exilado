@@ -154,10 +154,75 @@ local function set_context_inputs()
 	tab:BuildModList()
 end
 
+-- A PoB frame draws the window, fills the Calcs tab and calculates every other skill for warnings the app never reads:
+-- most of its time. A lean frame leaves those out and gives the same numbers for the skill in use.
+local LEAN = { on = false, trusted = false }
+
+-- PoB makes these functions again with every build.
+function LEAN.install()
+	local tab = build.calcsTab
+	local calcs = tab and tab.calcs
+	if not (calcs and calcs.buildOutput and calcs.buildActiveSkill and calcs.calcFullDPS and calcs.getMiscCalculator) then return false end
+	if calcs.buildOutput == LEAN.build_output then return true end
+	local build_output, build_skill, full_dps, misc = calcs.buildOutput, calcs.buildActiveSkill, calcs.calcFullDPS, calcs.getMiscCalculator
+	local get_misc = tab.GetMiscCalculator
+	local main_env, other_skills
+
+	LEAN.build_output = function(target, mode)
+		if not LEAN.on or target ~= build then return build_output(target, mode) end
+		-- Only what the Calcs tab shows comes from this pass.
+		if mode == "CALCS" and main_env then return main_env end
+		other_skills = false
+		main_env = build_output(target, mode)
+		other_skills = false
+		return main_env
+	end
+	calcs.buildOutput = LEAN.build_output
+
+	-- In buildOutput, what comes after Full DPS is one pass for each skill of the build.
+	calcs.calcFullDPS = function(...)
+		local result = full_dps(...)
+		other_skills = LEAN.on
+		return result
+	end
+	calcs.buildActiveSkill = function(env, mode, skill, ...)
+		local group = skill and skill.socketGroup
+		-- The groups of the other weapon set stay: their list of skills only comes from their own pass.
+		if LEAN.on and other_skills and group and group.usingSkillSet == env.weaponSet and group ~= build.skillsTab.socketGroupList[build.mainSocketGroup] then return end
+		return build_skill(env, mode, skill, ...)
+	end
+
+	-- The calculator of the trade screens and of the lines of an item: made when one of them asks.
+	calcs.getMiscCalculator = function(target)
+		if target == build then tab.gde_misc_late = LEAN.on end
+		if not tab.gde_misc_late or target ~= build then return misc(target) end
+		return misc, main_env.player.output
+	end
+	tab.GetMiscCalculator = function(self, ...)
+		if self.gde_misc_late and not LEAN.on then
+			self.gde_misc_late = false
+			self.miscCalculator = { misc(build) }
+		end
+		return get_misc(self, ...)
+	end
+	return true
+end
+
+local function frame()
+	LEAN.on = LEAN.trusted
+	local view = build.viewMode
+	if LEAN.on then build.viewMode = "NOTES" end
+	local ok, err = pcall(runCallback, "OnFrame")
+	if LEAN.on then build.viewMode = view end
+	LEAN.on = false
+	if not ok then error(err, 0) end
+end
+gde_frame = frame
+
 local function apply_context()
 	set_context_inputs()
 	build.buildFlag = true
-	runCallback("OnFrame")
+	frame()
 end
 
 -- A PoB frame may change the auto character level without setting buildFlag; recalc until stable.
@@ -198,7 +263,7 @@ local function settle_frames()
 		build.buildFlag = true
 		local t_frame = PERF.on and perf_now() or 0
 		if PERF.on then PERF.frames = PERF.frames + 1 end
-		runCallback("OnFrame")
+		frame()
 		if PERF.on then
 			PERF.frame_ms = PERF.frame_ms or {}
 			PERF.frame_ms[#PERF.frame_ms + 1] = perf_now() - t_frame
@@ -216,6 +281,13 @@ local function recalc()
 	take_pob_error()
 	settle_frames()
 	local message = take_pob_error()
+	if message and LEAN.trusted then
+		LEAN.trusted = false
+		settle_frames()
+		message = take_pob_error()
+		-- PoB's own frame fails too: the build is at fault, not the lean frame.
+		LEAN.trusted = message ~= nil
+	end
 	if message then
 		STATE.healthy = false
 		error({ code = "CALC_FAILED", message = "PoB2 could not calculate this build: " .. tostring(message) })
@@ -2309,6 +2381,19 @@ local function metrics_equal(a, b, tol)
 	return true
 end
 
+-- Lean frames are used only after one gave the numbers of PoB's own frame for this build: a PoB update cannot change them unnoticed.
+function LEAN.check()
+	if not LEAN.install() then return recalc() end
+	for _ = 1, 2 do
+		local full = collect_metrics()
+		LEAN.trusted = true
+		recalc()
+		if metrics_equal(collect_metrics(), full, 1e-6) then return end
+		LEAN.trusted = false
+		recalc()
+	end
+end
+
 local function equipment_equal(a, b)
 	for slot, raw in pairs(a) do
 		if (b[slot] or "") ~= (raw or "") then
@@ -4129,6 +4214,7 @@ function M.dispatch(req)
 		return {
 			loaded = STATE.loaded,
 			healthy = STATE.healthy,
+			lean = LEAN.trusted,
 			build_path = STATE.build_path,
 			context = STATE.context,
 			slots = STATE.loaded and slot_names() or {},
@@ -4187,6 +4273,7 @@ function M.dispatch(req)
 		-- xml_path: snapshot of the exact bytes the caller hashed.
 		local xml = read_file(params.xml_path or path)
 		take_pob_error()
+		LEAN.trusted = false
 		local ok, err = pcall(function()
 			loadBuildFromXML(xml, path)
 			runCallback("OnFrame")
@@ -4213,7 +4300,8 @@ function M.dispatch(req)
 		STATE.context = requested_context
 		remember_penalties()
 		apply_context()
-		recalc()
+		-- full_frames is only for the test that compares both.
+		if params.full_frames then recalc() else LEAN.check() end
 		settle_main_effect()
 		STATE.active_loadout = active_loadout_name()
 		STATE.active_item_set_id = build.itemsTab.activeItemSetId
