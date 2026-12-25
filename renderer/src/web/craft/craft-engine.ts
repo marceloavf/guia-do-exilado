@@ -463,10 +463,10 @@ export function apply(src: CraftItem, data: CraftClassData, mat: Material, omens
       if (item.mods.some((m) => m.row.fam === f.to)) return fail('craft.err.sameFamily');
       // Since 1.0 a flux transforms a single random eligible modifier.
       const m = todo[Math.floor(rnd() * todo.length)];
-      // Same tier as the source family; the value keeps its position within the range.
+      // Same tier as the source family (by level: an essence row is not in the base pool); the value keeps its position within the range.
       const from = data.mods.filter((r) => r.fam === m.row.fam && r.gen === 2).sort((a, b) => b.lvl - a.lvl);
-      const idx = Math.max(0, from.findIndex((r) => r.id === m.row.id));
-      const to = targets[Math.min(idx, targets.length - 1)];
+      const idx = from.findIndex((r) => r.lvl <= m.row.lvl);
+      const to = targets.at(Math.min(idx, targets.length - 1))!;
       const old = rangesOf(m.row.en)[0];
       const frac = old && old[1] > old[0] ? ((m.vals[0] ?? old[0]) - old[0]) / (old[1] - old[0]) : 0.5;
       const nr = rangesOf(to.en)[0];

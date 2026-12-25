@@ -327,6 +327,17 @@ console.log('ok (runas presas)');
     left.add(fx.item.mods.find((m) => m.row.fam !== 'FireResistance').row.fam);
   }
   assert.equal(left.size, 2, 'flux sorteia qual resistência muda');
+  // A resistance from an essence keeps its tier too: a weak one never becomes the best of the other element.
+  const magic = { slug: 'Rings', base: ring.bases[0], ilvl: 82, rarity: 'magic', mods: [], sockets: 0, socketed: [] };
+  for (const [name, want] of [['Lesser Essence of Grounding', '+(11—15)% to Fire Resistance'], ['Essence of Grounding', '+(21—25)% to Fire Resistance'], ['Greater Essence of Grounding', '+(31—35)% to Fire Resistance']]) {
+    const made = E.apply(magic, ring, E.essenceMaterials(ring).find((m) => m.name === name), [], rnd).item;
+    assert.equal(E.apply(made, ring, fire, [], rnd).added[0].row.en, want, `flux depois de ${name}`);
+  }
+  const tiers = ring.mods.filter((m) => m.fam === 'LightningResistance' && m.gen === 2);
+  for (const r of tiers) {
+    const x = E.apply({ ...magic, mods: [mk(r, 1)] }, ring, fire, [], rnd).added[0];
+    assert.equal(E.tierOf(E.tierMap(ring), x.row), E.tierOf(E.tierMap(ring), r), `flux mantém o tier de ${r.en}`);
+  }
   console.log('ok (regras da 1.0: fratura e flux)');
 }
 
