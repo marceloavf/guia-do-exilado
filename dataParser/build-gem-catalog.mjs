@@ -35,9 +35,9 @@ const previous = fs.existsSync(out) ? (JSON.parse(fs.readFileSync(out, 'utf8')).
 const gems = {};
 for (const [name, g] of Object.entries(reply.data).sort(([a], [b]) => a.localeCompare(b))) {
   if (!name || name.startsWith('[')) continue;
-  gems[name] = { id: g.gameId || '', slug: slugOf(name), color: g.color || 'white', support: Boolean(g.support) };
+  gems[name] = { id: g.gameId || '', ...(g.otherIds && { also: g.otherIds }), slug: slugOf(name), color: g.color || 'white', support: Boolean(g.support) };
 }
-const current = new Set(Object.values(gems).map((g) => g.id));
+const current = new Set(Object.values(gems).flatMap((g) => [g.id, ...(g.also ?? [])]));
 for (const [name, g] of Object.entries(previous)) if (!gems[name]) gems[name] = g.id && current.has(g.id) ? { ...g, old: true } : g;
 const sorted = Object.fromEntries(Object.entries(gems).sort(([a], [b]) => a.localeCompare(b)));
 

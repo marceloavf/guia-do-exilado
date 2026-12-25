@@ -221,7 +221,7 @@ const sorc = pobFollow.buildFromPobXml(xml, { id: 'sorc', importedAt: 1 });
 same([sorc.className, sorc.ascendancy, sorc.stages.length, sorc.notes], ['Sorceress', 'Stormweaver', 1, ''], 'build do PoB sem etapas');
 const st = sorc.stages[0];
 same([st.groups.length, st.tree?.nodes.length, st.items.length], [12, 156, 12], 'gemas, árvore e itens da etapa única');
-same(st.groups[0].gems.map((g) => g.name), ['Elemental Storm', 'Blind II', 'Cooldown Recovery II', 'Magnified Area II', 'Slow Potency', 'Execute III'], 'primeiro grupo de gemas');
+same(st.groups[0].gems.map((g) => g.name), ['Elemental Storm', 'Blinding Potency', 'Cooldown Recovery II', 'Magnified Area II', 'Slow Potency', 'Execute III'], 'primeiro grupo de gemas');
 const belt = st.items.find((i) => i.slot === 'belt');
 same([belt?.name, belt?.base, belt?.rarity, belt?.implicitCount], ['Headhunter', 'Heavy Belt', 'unique', 2], 'cinto único');
 ok(st.items.every((i) => model.SLOT_ORDER.includes(i.slot) || /^(flask|charm)\d$/.test(i.slot)), 'todos os espaços conhecidos (troca de arma fica de fora)');
@@ -232,7 +232,7 @@ ok(st.items.every((i) => model.SLOT_ORDER.includes(i.slot) || /^(flask|charm)\d$
   const set = (id, ...groups) => `<SkillSet id="${id}" title="Level ${id}+">${groups.map((g) => `<Skill enabled="true">${g.join('')}</Skill>`).join('')}</SkillSet>`;
   const offXml = `<PathOfBuilding2><Build className="Ranger" level="90"/><Skills activeSkillSet="2">${set(1, [gem('Spark'), gem('Pierce')])}${set(2, [gem('Spark'), gem('Pierce'), gem('Chain', false)], [gem('Comet', false), gem('Chain')])}</Skills></PathOfBuilding2>`;
   const { stages } = pobFollow.buildFromPobXml(offXml, { id: 'off' });
-  same(stages[1].groups.map((g) => [g.enabled, g.gems.map((x) => x.name)]), [[true, ['Spark', 'Pierce']], [false, ['Comet', 'Chain']]], 'gema desmarcada no PoB fica fora; com a skill desmarcada o grupo todo fica desligado');
+  same(stages[1].groups.map((g) => [g.enabled, g.gems.map((x) => x.name)]), [[true, ['Spark', 'Pierce I']], [false, ['Comet', 'Chain I']]], 'gema desmarcada no PoB fica fora; com a skill desmarcada o grupo todo fica desligado');
   same([stage.noticeGroups(stages[0], stages[1]), stage.diffStages(stages[0], stages[1]).addedGems], [[], []], 'aviso: gema desmarcada no PoB não é para adicionar');
   same(pobFollow.activeStageFromPobXml(offXml).groups.map((g) => g.gems.length), [3, 2], 'Meu personagem continua mostrando todas as gemas dele');
 }
@@ -506,9 +506,10 @@ const mobWithPob = mobalytics.buildFromMobalyticsDoc(mobDoc('mobalytics-public-m
 ok(mobWithPob.stages.length > 1 && pobFollow.pobXmlOf(mobWithPob).startsWith('<'), 'Mobalytics com PoB: etapas do site e PoB para o Upgrader');
 same(pobFollow.pobXmlOf(mobalytics.buildFromMobalyticsDoc(mobDoc('mobalytics-public-act-titles.json'), { id: 'm2' })), '', 'Mobalytics sem PoB: sem build no Upgrader');
 
+const swapped = xml.replace('Elemental Storm', 'Spark').replace('SkillGemAscendancyElementalStorm', 'SkillGemSpark');
 const twoStages = { ...pobFollow.buildFromPobXml(xml, { id: 'p1' }) };
 const typedBuild = { ...twoStages, name: 'Minha Sorc', stages: twoStages.stages.map((s) => ({ ...s, userLevel: 42 })), pob: { profileId: 'pob-1', xmlPath: 'C:/x/b.xml', mtimeMs: 1 } };
-const again = followPob.refreshFromXml(typedBuild, xml.replace('Elemental Storm', 'Spark'), 2);
+const again = followPob.refreshFromXml(typedBuild, swapped, 2);
 same([again.name, again.stages[0].userLevel, again.pob.mtimeMs, again.pob.profileId], ['Minha Sorc', 42, 2, 'pob-1'], 'PoB editado: nome, nível digitado e ligação continuam');
 ok(again.stages[0].groups[0].gems[0].name === 'Spark', 'PoB editado: etapas lidas de novo');
 
@@ -541,7 +542,7 @@ const mobAgain = followPob.refreshFromXml(mobLinked, xml, 9);
 same([mobAgain.stages.length, mobAgain.pob.mtimeMs], [mobWithPob.stages.length, 9], 'Mobalytics com PoB: PoB editado não troca as etapas do site');
 {
   const onlyPob = mobalytics.buildFromMobalyticsDoc({ id: 'z', data: { name: 'Só PoB', pobCode: code, buildVariants: { values: {} } }, content: [] }, { id: 'm3' });
-  const edited = followPob.refreshFromXml({ ...onlyPob, pob: { profileId: 'm3', xmlPath: 'C:/x/z.xml', mtimeMs: 1 } }, xml.replace('Elemental Storm', 'Spark'), 9);
+  const edited = followPob.refreshFromXml({ ...onlyPob, pob: { profileId: 'm3', xmlPath: 'C:/x/z.xml', mtimeMs: 1 } }, swapped, 9);
   same([edited.name, edited.source.kind, edited.stages[0].groups[0].gems[0].name], ['Só PoB', 'mobalytics', 'Spark'], 'Mobalytics só com o PoB: PoB editado troca as etapas');
   // The ids of these stages are only positions: a stage added in front must not hand the marks to its neighbour.
   const sets = (...titles) => `<PathOfBuilding2><Build className="Sorceress" level="90"/><Skills activeSkillSet="1">${titles.map((t, i) => `<SkillSet id="${i + 1}" title="${t}"><Skill enabled="true"><Gem nameSpec="Spark" gemId="Metadata/Items/Gems/SkillGemSpark" level="1" enabled="true"/></Skill></SkillSet>`).join('')}</Skills><Tree activeSpec="1"><Spec title="x" treeVersion="0_5" classId="1" ascendClassId="0" nodes="1,2"/></Tree></PathOfBuilding2>`;

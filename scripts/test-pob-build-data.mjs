@@ -40,6 +40,24 @@ same([sets[1].groups[1].enabled, sets[1].groups[1].source, sets[1].groups[1].gem
 const legacy = '<PathOfBuilding2><Skills><Skill enabled="true"><Gem nameSpec="Fireball" skillId="FireballPlayer" level="5"/></Skill></Skills></PathOfBuilding2>';
 same(bd.parseSkillSets(legacy).map((s) => [s.id, s.active, s.groups[0].gems[0].name]), [[1, true, 'Fireball']], 'build antiga sem SkillSet');
 same(bd.parseSkillSets('<PathOfBuilding2></PathOfBuilding2>'), [], 'build sem gemas');
+{
+  // A code saved before the game renamed gems: the current name, as PoB2 shows it.
+  const nameOf = (name, id) => bd.parseSkillSets(`<PathOfBuilding2><Skills><Skill enabled="true"><Gem nameSpec="${name}" gemId="${id && `Metadata/Items/${id}`}"/></Skill></Skills></PathOfBuilding2>`)[0].groups[0].gems[0].name;
+  const gemsNow = [
+    ['Blind II', 'Gems/SupportGemBlindTwo', 'Blinding Potency'],
+    ['Shockburst Rounds', 'Gem/SkillGemShockburstRounds', 'Galvanic Rounds'],
+    ['Shockburst Rounds', 'Gems/SkillGemShockburstRounds', 'Galvanic Rounds'],
+    ['Cold Penetration', 'Gems/SupportGemColdPenetration', 'Elemental Penetration'],
+    ['Elemental Penetration', 'Gems/SupportGemLightningPenetration', 'Elemental Penetration'],
+    ['Skeletal Sniper', 'Gems/SkillGemSkeletalSniper', 'Skeletal Sniper'],
+    ['Ice Shot', 'Gems/SkillGemIceShot', 'Ice Shot'],
+    ['Companion: Quill Crab', 'Gems/SkillGemSummonBeast', 'Companion: Quill Crab'],
+    ['Spectre: Rust Skeleton', 'Gems/SkillGemSummonSpectre', 'Spectre: Rust Skeleton'],
+    ['Gema Nova', 'Gems/SkillGemAindaForaDaLista', 'Gema Nova'],
+    ['Blind II', '', 'Blind II'],
+  ];
+  same(gemsNow.map(([name, id]) => nameOf(name, id)), gemsNow.map(([, , now]) => now), 'gema que mudou de nome');
+}
 
 const specs = bd.parseTreeSpecs(xml);
 same(specs, [

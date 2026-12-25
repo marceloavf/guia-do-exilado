@@ -1,7 +1,8 @@
 'use strict';
-// Gem setups and passive trees from a PoB2 build XML. Pure: no Electron or file access.
+// Gem setups and passive trees from a PoB2 build XML. No Electron; the only file read is the app's gem catalog.
 // Builds older than skill sets keep <Skill> right under <Skills>; they become set 1.
 const { fillShares } = require('./roll-ranges.cjs');
+const { gemById } = require('../follow/import-common.cjs');
 
 // An entity past the last Unicode code point stays as text (fromCodePoint would throw).
 const codePoint = (cp, raw) => (cp <= 0x10ffff ? String.fromCodePoint(cp) : raw);
@@ -61,11 +62,17 @@ function numberOr(v, fallback) {
   return v !== undefined && v !== '' && v !== 'nil' && Number.isFinite(n) ? n : fallback;
 }
 
+// As in PoB2, the id decides: a code saved before a rename has the old name. "Companion: {0}" stands for the beast named in the code.
+function gemName(attrs) {
+  const known = gemById(attrs.gemId)?.name;
+  return attrs.nameSpec && known && !known.includes('{') ? known : attrs.nameSpec || '';
+}
+
 function parseGem(attrs) {
   const gemId = attrs.gemId || '';
   const skillId = attrs.skillId || '';
   return {
-    name: attrs.nameSpec || '',
+    name: gemName(attrs),
     support: /SupportGem/i.test(gemId) || /^Support/.test(skillId),
     enabled: attrs.enabled === undefined ? true : attrs.enabled === 'true',
     level: numberOr(attrs.level, null),
@@ -310,4 +317,4 @@ function parseBuildData(xml) {
   return { meta: parseBuildMeta(xml), skillSets: parseSkillSets(xml), treeSpecs: parseTreeSpecs(xml) };
 }
 
-Object.assign(exports, { parseSkillSets, parseTreeSpecs, parseBuildMeta, parseBuildData, parseItem, parseItems, parseNotes, isPobXml, OLD_TREE });
+Object.assign(exports, { gemName, parseSkillSets, parseTreeSpecs, parseBuildMeta, parseBuildData, parseItem, parseItems, parseNotes, isPobXml, OLD_TREE });

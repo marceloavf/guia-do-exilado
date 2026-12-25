@@ -317,8 +317,10 @@ function parseGemsLua(text) {
       family: str('gemFamily'),
       gameId: str('gameId'),
     };
-    // A few names appear twice (old and new versions of a gem): the first one, as PoB2 lists them, wins.
-    if (!out[name]) out[name] = info;
+    // A few names appear twice (old and new versions of a gem): the first one, as PoB2 lists them, wins, and keeps the other game ids.
+    const first = out[name];
+    if (!first) out[name] = info;
+    else if (info.gameId && info.gameId !== first.gameId) first.otherIds = [...(first.otherIds ?? []), info.gameId];
   }
   return out;
 }

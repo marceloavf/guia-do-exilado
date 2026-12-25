@@ -529,8 +529,9 @@ same(
   );
   const slugs = { 'projectile-acceleration-ii': 'Phasing', phasing: 'Phasing', rupture: 'Compound Fracture', 'rage-i': 'Rage I' };
   same(Object.keys(slugs).map((s) => common.gemBySlug(s)?.name), Object.values(slugs), 'Mobalytics: gema que mudou de nome aparece com o nome atual');
-  const byId = Object.groupBy(Object.entries(JSON.parse(fs.readFileSync(path.join(root, 'renderer/public/data/gem-catalog.json'), 'utf8')).gems), ([, g]) => g.id);
-  same(Object.keys(byId).filter((id) => id && byId[id].filter(([, g]) => !g.old).length !== 1), [], 'catálogo de gemas: um só nome atual para cada id do jogo');
+  const catalog = Object.entries(JSON.parse(fs.readFileSync(path.join(root, 'renderer/public/data/gem-catalog.json'), 'utf8')).gems);
+  const byId = Object.groupBy(catalog.flatMap(([, g]) => [g.id, ...(g.also ?? [])].map((id) => ({ id, old: g.old }))), (g) => g.id);
+  same(Object.keys(byId).filter((id) => id && byId[id].filter((g) => !g.old).length !== 1), [], 'catálogo de gemas: um só nome atual para cada id do jogo');
 }
 same(
   [grim.className, grim.name, grim.source.kind],
@@ -1194,6 +1195,17 @@ try {
     store.saveBuild(linked);
     same(marks(sameAsSaved(fromLink(newStages))), kept, 'etapa nova no começo no mesmo link: a pulada e o nível digitado seguem as etapas deles');
     store.removeBuild(linked.id);
+    // A Mobalytics page with only a PoB code: its stages come from the code, with ids by position.
+    const mobUrl = 'https://mobalytics.gg/poe-2/builds/so-pob';
+    const onlyPob = (titles) => buildFromPobXml(pobWith(titles).replaceAll('<Spec ', '<Spec treeVersion="0_5" '), { id: store.newId(), sourceKind: 'mobalytics', sourceUrl: mobUrl });
+    const fromSite = marked(onlyPob(oldStages));
+    store.saveBuild(fromSite);
+    same(marks(sameAsSaved(onlyPob(newStages))), kept, 'Mobalytics só com o PoB, etapa nova no começo no site: as marcas seguem as etapas deles');
+    // Followed before the game renamed a gem.
+    const gem = (name) => ({ ...fromSite, stages: fromSite.stages.map((s) => ({ ...s, groups: [{ label: '', enabled: true, gems: [{ name, support: true, level: 1, gameId: 'Metadata/Items/Gems/SupportGemBlindTwo' }] }] })) });
+    store.saveBuild(gem('Blind II'));
+    same(store.loadBuild(fromSite.id).stages[0].groups[0].gems[0].name, 'Blinding Potency', 'build salva antes de a gema mudar de nome: mostra o nome atual');
+    store.removeBuild(fromSite.id);
     [shared.config, shared.configStore] = before;
   }
   same(store.loadBuild('nao-existe'), null, 'arquivo que não existe');

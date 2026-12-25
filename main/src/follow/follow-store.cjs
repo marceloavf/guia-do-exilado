@@ -6,7 +6,7 @@ const crypto = require('node:crypto');
 const { FOLLOW_FORMAT, MAX_NODES, treeSets, gameIcon } = require('./follow-model.cjs');
 const { MAX_STAGES } = require('./follow-payloads.cjs');
 const { replaceOnDisk } = require('../host-files/store.cjs');
-const { OLD_TREE } = require('../pob/pob-build-data.cjs');
+const { OLD_TREE, gemName } = require('../pob/pob-build-data.cjs');
 
 const BUILDS_KEPT = 5;
 const MAX_FILE_BYTES = 5 * 1024 * 1024;
@@ -40,7 +40,8 @@ const isObj = (v) => Boolean(v) && typeof v === 'object' && !Array.isArray(v);
 
 function cleanGem(g) {
   if (!isObj(g) || !str(g.name)) return null;
-  const out = { name: str(g.name), support: g.support === true, level: int(g.level), gameId: str(g.gameId) };
+  // A build saved before the game renamed a gem gets the current name too.
+  const out = { name: str(gemName({ nameSpec: g.name, gemId: str(g.gameId) })), support: g.support === true, level: int(g.level), gameId: str(g.gameId) };
   const icon = gameIcon(g.icon);
   return icon ? { ...out, icon } : out;
 }
