@@ -24,6 +24,9 @@ const EN = {
     siteStats('enchant', [
       ['stat_210067635', '#% increased Attack Speed (Local)'],
       ['stat_3299347043', '# to maximum Life'],
+      ['stat_2954116742|1', 'Allocates Grit'],
+      ['stat_2954116742|2', 'Allocates Sniper'],
+      ['stat_2954116742|3', 'Allocates Ruin'],
     ]),
   ],
   items: [{ id: 'weapon', entries: [{ type: 'Crude Bow' }] }],
@@ -35,6 +38,12 @@ const PT = {
     siteStats('explicit', [
       ['stat_681332047', 'Velocidade de Ataque aumentada em #%'],
       ['stat_3299347043', '# de vida máxima'],
+    ]),
+    // Two passives with one name in Portuguese; only Sniper takes a costly oil.
+    siteStats('enchant', [
+      ['stat_2954116742|1', 'Atribui Sede de Poder'],
+      ['stat_2954116742|2', 'Atribui Sede de Poder'],
+      ['stat_2954116742|3', 'Atribui Ruína'],
     ]),
   ],
 };
@@ -122,6 +131,18 @@ const check = (text) => {
   state.touch();
   await state.search();
   same(searched(), ['explicit.stat_681332047', 'explicit.stat_210067635'], 'velocidade de ataque comum: marcada, a busca aceita os dois textos do site');
+}
+
+// --- Anointed amulet copied in Portuguese: the name of two passives searches both
+{
+  const amulet = (passive, ...more) => [`Classe do Item: Amuletos\nRaridade: Raro\nLaço Sombrio\nAmuleto Solar`, 'Nível do Item: 80', `{ Melhoria }\nAtribui ${passive} — Valor não escalável`, ...more].join('\n--------\n');
+  const anoint = () => state.plan()?.stats.filter((s) => s.tag === 'enchant').map((s) => [s.text, s.enabled, !!s.hidden]);
+  await check(amulet('Sede de Poder'));
+  same([anoint(), searched()], [[['Allocates Grit', true, false]], ['enchant.stat_2954116742|1', 'enchant.stat_2954116742|2']], 'unção com o nome de duas passivas: a busca aceita as duas, e a cara conta no preço');
+  await check(amulet('Ruína'));
+  same([anoint(), searched()], [[['Allocates Ruin', false, true]], []], 'unção barata de nome único continua fora da busca');
+  await check(item('Amulets', 'Dread Knot', 'Solar Amulet', 'Item Level: 80', '{ Enhancement }\nAllocates Sniper — Unscalable Value'));
+  same(searched(), ['enchant.stat_2954116742|2'], 'item em inglês: só a passiva dele');
 }
 
 // --- Number fields of the card (item level, quality, sockets, required level)

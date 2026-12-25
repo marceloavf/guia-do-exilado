@@ -27,6 +27,21 @@ export function buildStatTexts(ptStats: { entries: { id: string; text: string }[
   return { pt: read(ptStats), en: read(enStats) };
 }
 
+export interface StatName {
+  id: string;
+  text: string;
+}
+
+// Only the stats the site lists one by one, "stat_123|456" (passives, keystones). `text` is in English.
+export function statNamesakes(texts: StatTexts, id: string): StatName[] {
+  const kind = id.slice(0, id.indexOf('|') + 1);
+  const pt = kind && texts.pt.get(id);
+  if (!pt) return [];
+  const out: StatName[] = [];
+  for (const [other, text] of texts.pt) if (other !== id && text === pt && other.startsWith(kind)) out.push({ id: other, text: texts.en.get(other) ?? '' });
+  return out;
+}
+
 interface StatCand {
   pt: string;
   en: string;
