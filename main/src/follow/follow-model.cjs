@@ -179,4 +179,4 @@ function makeBuild(fields) {
   };
 }
 
-Object.assign(exports, { MAX_NODES, once, FOLLOW_FORMAT, fold, cleanTitle, levelHints, slotOf, SLOT_ORDER, treeSets, gameIcon, makeStage, makeBuild });
+Object.assign(exports, { MAX_NODES, once, FOLLOW_FORMAT, fold, cleanTitle, levelHints, startAfterUntil, slotOf, SLOT_ORDER, treeSets, gameIcon, makeStage, makeBuild });

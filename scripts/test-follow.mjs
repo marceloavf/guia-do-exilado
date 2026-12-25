@@ -291,9 +291,21 @@ same(
   same(joined(['Leveling {b}', 'Leveling {a}'], ['Leveling {a}', 'Leveling {b}'], []).map((p) => p[1]), ['Leveling {b}', 'Leveling {a}'], 'PoB com conjuntos ligados por {a}: vale antes do nome igual');
   same(joined(['A {1}', 'B {2}'], ['x', 'y'], []).map((p) => p[1]), ['x', 'y'], 'PoB com a ligação só de um lado: pela posição');
   same(joined(['Leveling {1}', 'Maps {2,3}'], ['Leveling {1,2}', 'Endgame {3}'], []).map((p) => p[1]), ['Leveling {1,2}', 'Endgame {3}'], 'PoB com um conjunto ligado a dois: usa a árvore que nenhuma etapa mostrou ainda');
+  // One set per act on one side, one for two acts on the other.
+  const perAct = ['Act 1', 'Act 2', 'Act 3', 'Act 4', 'Endgame'];
+  const forTwo = ['Act 1-2', 'Act 1-2', 'Act 3-4', 'Act 3-4', 'Endgame'];
+  same(joined(perAct, ['Act 1-2', 'Act 3-4', 'Endgame'], []).map((p) => p[1]), forTwo, 'uma árvore para dois atos: os atos 3 e 4 usam a deles');
+  same(joined(['Act 1-2', 'Act 3-4', 'Endgame'], perAct, []).map((p) => p[0]), forTwo, 'gemas para dois atos: os atos 3 e 4 usam as deles');
+  same(joined(['Endgame', 'Ato 1', 'Ato 2', 'Ato 3', 'Interlúdios'], ['Atos 3 e 4', 'Atos 1 e 2', 'Endgame'], []).map((p) => p[1]), ['Endgame', 'Atos 1 e 2', 'Atos 1 e 2', 'Atos 3 e 4', 'Atos 3 e 4'], 'árvore para dois atos em português e fora de ordem');
+  same(joined(['Act 1', 'Act 2', 'Swap to Comet', 'Act 3', 'Act 4', 'Endgame'], ['Act 1', 'Swap to Comet', 'Endgame'], []).map((p) => p[1]), ['Act 1', 'Act 1', 'Swap to Comet', 'Swap to Comet', 'Swap to Comet', 'Endgame'], 'árvore trocada no meio dos atos: a do ato 1 não volta');
 }
 
 // --- Portuguese names of uniques and bases with an apostrophe (PoE2DB addresses drop it) ---
+  const twice = ['Fire Act 1', 'Fire Act 2', 'Fire Act 3', 'Cold Act 1', 'Cold Act 2', 'Cold Act 3'];
+  same(joined(twice, ['Acts 1-2', 'Act 3'], []).map((p) => p[1]), ['Acts 1-2', 'Acts 1-2', 'Act 3', 'Acts 1-2', 'Acts 1-2', 'Act 3'], 'atos repetidos em duas versões da build: cada ato usa a árvore dele');
+  // Titles that say only where the stage ends: each one starts after the one before it, in every list.
+  same(joined(['Até level 14', 'Até level 30', 'Até level 52', 'Endgame'], ['Até level 30', 'Até level 65', 'Mapas'], []).slice(0, 3).map((p) => p[1]), ['Até level 30', 'Até level 30', 'Até level 65'], 'etapas e árvores só com o fim no título');
+  same(joined(['Até level 14', 'Até level 30', 'Até level 52', 'Endgame'], ['Level 1-14', 'Level 15-52', 'Endgame'], []).map((p) => p[1]), ['Level 1-14', 'Level 15-52', 'Level 15-52', 'Endgame'], 'etapas só com o fim e árvores com faixa de nível');
 {
   const names = JSON.parse(fs.readFileSync(path.join(root, 'renderer/public/data/names-pt.json'), 'utf8'));
   const catalog = JSON.parse(fs.readFileSync(path.join(root, 'renderer/public/data/item-catalog.json'), 'utf8'));

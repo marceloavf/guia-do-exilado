@@ -43,9 +43,11 @@ function itemsOf(set, byId) {
   return out;
 }
 
-// A row's start level: the source's own (Maxroll minLevel) or the one written in its title.
-function rowLevel(row) {
-  return Number.isInteger(row?.level) && row.level > 0 ? row.level : model.levelHints(row?.title).level;
+// Each row's start level: the source's own (Maxroll minLevel) or the one written in the titles of its list.
+function rowLevels(rows) {
+  const own = (row) => Number.isInteger(row?.level) && row.level > 0;
+  const read = rows.map((row) => ({ title: row?.title, level: own(row) ? row.level : model.levelHints(row?.title).level, levelFrom: own(row) ? 'source' : 'title' }));
+  return model.startAfterUntil(read).map((r) => r.level);
 }
 
 // PoB2 joins the sets that share an id in braces into one loadout ("Leveling {1,2}" and "Act 1 {1}").
@@ -55,7 +57,7 @@ function linksOf(row) {
 }
 
 // One list drives the stages (the longest); the others join by PoB2 link, then by title, then by position when the counts match,
-// then by start level; otherwise a stage keeps the previous stage's row. A list with a single entry is shared by every stage.
+// then by start level or act; otherwise a stage keeps the previous stage's row. A list with a single entry is shared by every stage.
 // Cut before pairing: every row is compared with every row of the other lists.
 function pairStages(allSkills, allSpecs, allItems) {
   const [skillSets, specs, itemSets] = [allSkills, allSpecs, allItems].map((rows) => rows.slice(0, MAX_STAGES));
@@ -65,7 +67,9 @@ function pairStages(allSkills, allSpecs, allItems) {
     { kind: 'items', rows: itemSets },
   ];
   const lead = lists.reduce((a, b) => (b.rows.length > a.rows.length ? b : a));
-  const [keyOf, levelOf] = [model.once((row) => key(row.title)), model.once(rowLevel)];
+  const [keyOf, actOf] = [model.once((row) => key(row.title)), model.once((row) => model.levelHints(row.title).act)];
+  const levels = new Map(lists.flatMap(({ rows }) => rowLevels(rows).map((level, i) => [rows[i], level])));
+  const levelOf = (row) => levels.get(row);
   const sameTitle = (a, b) => Boolean(keyOf(a)) && keyOf(a) === keyOf(b);
   const byLink = model.once((rows) => new Map(rows.flatMap((r) => linksOf(r).map((id) => [id, r]))));
   const used = new Set();
@@ -77,10 +81,12 @@ function pairStages(allSkills, allSpecs, allItems) {
     const byTitle = rows.find((r) => sameTitle(r, row));
     if (byTitle) return byTitle;
     if (rows.length === lead.rows.length) return rows[index];
-    const level = levelOf(row);
-    if (level != null) {
-      const below = rows.filter((r) => levelOf(r) != null && levelOf(r) <= level);
-      if (below.length) return below.reduce((a, b) => (levelOf(b) >= levelOf(a) ? b : a));
+    for (const startOf of [levelOf, actOf]) {
+      const start = startOf(row);
+      const below = start == null ? [] : rows.filter((r) => startOf(r) != null && startOf(r) <= start);
+      const best = below.length ? below.reduce((a, b) => (startOf(b) >= startOf(a) ? b : a)) : null;
+      // An act's row the build already left ("Act 1", then "Swap to Comet") does not come back; the acts of another variant do.
+      if (best) return startOf === actOf && prev && actOf(prev) == null && used.has(best) ? prev : best;
     }
     if (prev) return prev;
     // First stage with no match: the first row no other stage claims by title (not the endgame one).
