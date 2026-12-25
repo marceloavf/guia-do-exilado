@@ -105,6 +105,7 @@ export class CastlesMapComponent {
   });
   protected readonly baked = signal<PaintedMap | null>(null);
   private bakeRun = 0;
+  private bakedFor = '';
 
   protected readonly labels = computed(() =>
     this.geo().labels.map((l) => ({ ...l, name: l.faction.toUpperCase(), em: l.size / LABEL_EM_BASE, faction: l.faction })),
@@ -260,6 +261,10 @@ export class CastlesMapComponent {
 
   private async bake(g: ReturnType<typeof paintGeo>): Promise<void> {
     const run = ++this.bakeRun;
+    // Painted for another league or another size of the map: it does not fit under the castles there are now.
+    const forMap = `${this.svc.state()?.league} ${g.w}x${g.h}`;
+    if (forMap !== this.bakedFor) this.baked.set(null);
+    this.bakedFor = forMap;
     // A newer reading started its own bake, or the player left: stop painting layers nobody will see.
     const map = await paintMap(g, () => run === this.bakeRun);
     if (map) this.baked.set(map);

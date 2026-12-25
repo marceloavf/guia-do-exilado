@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import { createRequire, registerHooks } from 'node:module';
+import { useAngularSignals } from './fixtures/angular-signals.mjs';
 import { installTsHarness, provide, requireMain } from './fixtures/test-harness.mjs';
 
 const require = createRequire(import.meta.url);
@@ -607,7 +608,11 @@ await test('liga escolhida nas configurações que já acabou: a guerra é a da 
 
 class CastlesService {}
 class I18n {}
-installTsHarness({ virtual: { './castles.service': { CastlesService }, '../i18n/i18n': { I18n, TPipe: class {} } } });
+const shield = { CastlesShieldComponent: class {}, PIP_FILL: '', PIP_STROKE: '', SHIELD_VIEW_H: 110, SHIELD_VIEW_W: 100, pipXs: () => [], shieldParts: () => [] };
+installTsHarness({ virtual: { './castles.service': { CastlesService }, '../i18n/i18n': { I18n, TPipe: class {} }, './castles-shield': shield } });
+const { signal, flush: turn } = useAngularSignals();
+const core = globalThis.__harnessModules['@angular/core'];
+core.afterNextRender = () => {};
 const { CastlesConquestsComponent } = await import('../renderer/src/web/castles/castles-conquests.component.ts');
 
 await test('diário: castelo retomado com o app fechado aparece, e a mesma conquista não aparece duas vezes', () => {
@@ -661,6 +666,34 @@ await test('mapa pintado sem placa de vídeo: cada camada sai em faixas que cobr
   const other = cpu.paintGeo([C(0, 'Ezomyte', { x: 0, y: 0 }), C(1, 'Karui', { x: 11, y: 7 })]);
   assert.equal(await cpu.paintMap(other, () => rows.length < 2), null);
   assert.deepEqual([rows.length, made], [2, 0]);
+});
+
+await test('mapa: ao trocar de liga, os territórios da liga anterior não ficam embaixo dos castelos novos; dono novo mantém o desenho até o outro ficar pronto', async () => {
+  provide(core.DestroyRef, { onDestroy: () => {} });
+  provide(core.ElementRef, { nativeElement: {} });
+  provide(I18n, { t: (k) => k, locale: () => 'pt-BR' });
+  globalThis.window = { addEventListener() {}, removeEventListener() {} };
+  const war = (league, east, faction = 'Karui') => ({ league, status: 'ok', castles: [C(0, 'Ezomyte', { x: 0, y: 0 }), C(1, faction, { x: east, y: 7 })] });
+  const state = signal(war('A', 9));
+  const svc = { state, castles: () => state().castles, focusOn: signal(null), query: signal(''), account: () => '', followed: () => [], myFaction: () => 'Ezomyte', now: () => 0, byIndex: () => new Map(), selected: signal(null), targets: () => [] };
+  provide(CastlesService, svc);
+  globalThis.document = {
+    createElement: () => ({ getContext: (kind) => (kind === 'webgl' ? {} : { drawImage: () => {} }), toDataURL: (type) => `data:${type}` }),
+  };
+  const { CastlesMapComponent } = await import('../renderer/src/web/castles/castles-map.component.ts');
+  const map = new CastlesMapComponent();
+  const painted = async (turns) => {
+    turn();
+    for (let i = 0; i < turns; i++) await new Promise((r) => setTimeout(r));
+    return !!map.baked();
+  };
+  assert.equal(await painted(40), true);
+  state.set(war('A', 9, 'Maraketh'));
+  assert.deepEqual([await painted(0), await painted(40)], [true, true], 'dono novo');
+  state.set(war('B', 9));
+  assert.deepEqual([await painted(0), await painted(40)], [false, true], 'outra liga');
+  state.set(war('B', 20));
+  assert.deepEqual([await painted(0), await painted(40)], [false, true], 'outro tamanho do mapa');
 });
 
 console.log(errors ? `\n${errors} de ${checked} teste(s) falharam.` : `castelos: ${checked} testes OK`);
