@@ -551,6 +551,29 @@ test('repeated Applies with the same text keep the older backups', () => {
   }
 });
 
+test('a PC clock set back never removes the copy just made', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gde-lootfilter-'));
+  const { now } = Date;
+  try {
+    const store = require('../main/src/lootfilter/filter-store.cjs');
+    store.initStore(dir, () => {});
+    const local = path.join(dir, 'GuiaDoExilado.filter');
+    const backups = path.join(dir, 'lootfilter-backups');
+    const kept = () => fs.readdirSync(backups).sort().map((f) => fs.readFileSync(path.join(backups, f), 'utf8'));
+    for (let i = 1; i <= 7; i++) {
+      // From the sixth on, the clock is one year behind.
+      const at = Date.UTC(i > 5 ? 2025 : 2026, 11, 24, 12, i);
+      Date.now = () => at;
+      fs.writeFileSync(local, `filter ${i}`);
+      store.backupLocal(local);
+    }
+    assert.deepEqual(kept(), [3, 4, 5, 6, 7].map((i) => `filter ${i}`));
+  } finally {
+    Date.now = now;
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 const { mergeIntents, withoutLook } = require('../main/src/lootfilter/filter-changes.cjs');
 const look = await import('../renderer/src/web/lootfilter/lootfilter-look.ts');
 
