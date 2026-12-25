@@ -82,7 +82,7 @@ const questions = [];
 let answer = true;
 globalThis.confirm = (text) => (questions.push(text), answer);
 installTsHarness({
-  virtual: { '../background/bridge': { bridge: app }, '../background/config.service': { ConfigService }, '../background/data.service': { DataService } },
+  virtual: { '../background/bridge': { bridge: app }, '../background/config.service': { ConfigService }, '../background/data.service': { DataService }, '../ui/icon.component': { IconComponent: class {} }, '../ui/select.component': { SelectComponent: class {} } },
 });
 transpileTs();
 const core = globalThis.__harnessModules['@angular/core'];
@@ -258,6 +258,16 @@ ok(/não está mais na pasta/.test(s.toast()), 'som que sumiu da pasta avisa: ' 
 fs.writeFileSync(path.join(gameDir, 'sumiu.mp3'), Buffer.alloc(5));
 await s.preview({ kind: 'custom', file: 'sumiu.mp3' }, 100);
 same(played.at(-1), 'som:5', 'e toca quando o arquivo volta');
+{
+  const { LootfilterSoundComponent } = await import(web + 'lootfilter/lootfilter-sound.component.ts');
+  provide(LootfilterState, s);
+  const chosen = (file) => {
+    const c = new LootfilterSoundComponent();
+    c.tier.set({ ...tier(s, 't1'), style: { customSound: { file, volume: 300 } } });
+    return c.options().find((o) => o.value === c.value())?.label;
+  };
+  same([chosen('Moeda.MP3'), chosen('moeda.mp3'), chosen('Outro.mp3')], ['Seu som: moeda.mp3', 'Seu som: moeda.mp3', 'Outro.mp3 (arquivo não encontrado)'], 'o som do tier aparece escolhido na lista, mesmo com maiúsculas diferentes das do arquivo');
+}
 leave();
 
 done();
