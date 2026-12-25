@@ -145,7 +145,7 @@ async function clipboardTickInner() {
   // GGG policy: the clipboard is only read because of a player key press in the game; copies made by other programs are never read.
   const mayRead = () => {
     const fg = foregroundInfo();
-    return copyRequested(fg) || clipRestore.lateCopyExpected() || Date.now() < shared.forceShowUntil || (fg.poeFocused && ctrlPressedRecently()) || !!process.env.GDE_SNAPSHOT_DIR;
+    return copyRequested(fg) || clipRestore.lateCopyExpected() || (fg.poeFocused && (Date.now() < shared.forceShowUntil || ctrlPressedRecently())) || !!process.env.GDE_SNAPSHOT_DIR;
   };
   if (seq !== null) {
     if (seq !== lastSeq) {

@@ -242,6 +242,14 @@ const tapCtrlC = async (text) => {
     same(pc.popups.length, i + 1, `omnikey: o card abre logo depois da cópia (${i + 1})`);
     await pass(1025);
   }
+  keys.get('Capslock')();
+  await pass(100);
+  pc.front = 'browser';
+  Object.assign(pc, { reads: 0, popups: [] });
+  copy(item('Do Navegador'));
+  await pass(1000);
+  same([pc.reads, pc.popups], [0, []], 'omnikey: o que o jogador copia em outro programa logo depois não é lido nem abre o card');
+  await goTo('game');
   Object.assign(pc, { popups: [], held: true });
   for (let i = 0; i < 8; i++) {
     keys.get('Capslock')();
