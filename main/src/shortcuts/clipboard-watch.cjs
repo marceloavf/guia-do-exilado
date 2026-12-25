@@ -18,6 +18,9 @@ let lastClip = '';
 let lastSeq = null;
 // Counter of a copy that was read as empty.
 let emptySeq = null;
+let emptyAt = 0;
+// How long another program (a clipboard history) may hold a new copy.
+const HELD_MS = 60;
 
 // Only switches to Portuguese, and only if the player never picked the game language by hand.
 function detectGameLanguage(text) {
@@ -89,8 +92,6 @@ async function ctrlTick() {
   const seq = clipboardSequence();
   if (seq === null || seq === lastSeq || seq === emptySeq) return;
   await clipboardTick();
-  // So soon after the copy another program (a clipboard history) may still hold it: the 200 ms tick reads it again.
-  if (seq === emptySeq && seq === lastSeq) lastSeq = null;
 }
 
 // Only with the game in front: a timer this fast is the app's biggest cost while it waits in the tray.
@@ -149,10 +150,16 @@ async function clipboardTickInner() {
     if (seq !== lastSeq) {
       lastSeq = seq;
       if (mayRead()) {
-        changed = true;
-        emptySeq = seq;
         text = await readClipboardText();
-        if (text) emptySeq = null;
+        // So soon after the copy another program may still hold it: the next check reads it again.
+        // A copy that arrived during the reading is read on its own, or the same item would open twice.
+        const held = !text && (emptySeq !== seq || Date.now() - emptyAt < HELD_MS);
+        if (held || clipboardSequence() !== seq) {
+          if (held && emptySeq !== seq) [emptySeq, emptyAt] = [seq, Date.now()];
+          if (lastSeq === seq) lastSeq = null;
+          return;
+        }
+        changed = true;
       }
     }
   } else if (mayRead()) {
@@ -227,7 +234,7 @@ function expectCopy() {
   clearInterval(omnikeyPoll);
   const before = lastSeq;
   omnikeyPoll = setInterval(() => {
-    if (!clipTimer || lastSeq !== before || Date.now() >= shared.forceShowUntil) return clearInterval(omnikeyPoll);
+    if (!clipTimer || (lastSeq !== before && lastSeq !== null) || Date.now() >= shared.forceShowUntil) return clearInterval(omnikeyPoll);
     void clipboardTick();
   }, 40);
 }

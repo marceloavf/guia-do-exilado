@@ -25,7 +25,12 @@ class ClipboardItem {
 }
 const clipboard = {
   // Held by another program, it reads as empty.
-  readText: async () => (pc.reads++, Date.now() < pc.heldUntil ? '' : pc.clip),
+  readText: async () => {
+    pc.reads++;
+    pc.duringRead?.();
+    pc.duringRead = null;
+    return Date.now() < pc.heldUntil ? '' : pc.clip;
+  },
   writeText: async (text) => copy(text),
   read: async () => {
     const text = pc.clip;
@@ -75,7 +80,12 @@ const stubs = {
     gameWindowExists: () => true,
     isKeyDown: () => pc.ctrl,
     // The game answers the omnikey a moment later, or not at all.
-    sendItemCopy: () => pc.answer && setTimeout(() => copy(pc.answer), 30),
+    sendItemCopy: () =>
+      pc.answer &&
+      setTimeout(() => {
+        copy(pc.answer);
+        if (pc.held) pc.heldUntil = Date.now() + 26;
+      }, 30),
     vkOf: () => 0x14,
     keyRepeatDelayMs: () => 250,
     sendChatPaste: async () => !!pc.chat.push(pc.clip),
@@ -183,6 +193,25 @@ const tapCtrlC = async (text) => {
     await pass(400);
   }
   same(pc.popups.length, 4, 'dentro do jogo: com outro programa segurando a cópia por um instante, o card ainda abre, uma vez cada');
+  // The price check the player asked for waits for the same copy.
+  for (let i = 0; i < 8; i++) {
+    pc.price = { since: Date.now(), until: Date.now() + 1000, locked: true };
+    await pass(25 * i);
+    copy(item('Storm Loop'));
+    pc.heldUntil = Date.now() + 26;
+    await pass(1000 - 25 * i);
+  }
+  same([pc.prices.length, pc.popups.length], [8, 4], 'dentro do jogo: com outro programa segurando a cópia por um instante, o preço pedido também abre');
+  // The game's copy arrives while the app still reads the one before it.
+  pc.popups = [];
+  pc.ctrl = true;
+  await pass(50);
+  pc.duringRead = () => copy(item('Rune Loop'));
+  copy('texto');
+  await pass(100);
+  pc.ctrl = false;
+  await pass(1200);
+  same(pc.popups, [item('Rune Loop')], 'dentro do jogo: item copiado enquanto o app lê a cópia anterior abre uma vez só');
   pc.reads = 0;
   pc.ctrl = true;
   await pass(50);
@@ -213,6 +242,13 @@ const tapCtrlC = async (text) => {
     same(pc.popups.length, i + 1, `omnikey: o card abre logo depois da cópia (${i + 1})`);
     await pass(1025);
   }
+  Object.assign(pc, { popups: [], held: true });
+  for (let i = 0; i < 8; i++) {
+    keys.get('Capslock')();
+    await pass(1125);
+  }
+  same(pc.popups.length, 8, 'omnikey: com outro programa segurando a cópia por um instante, o card ainda abre');
+  pc.held = false;
   pc.answer = '';
   keys.get('Capslock')();
   await pass(2000);
