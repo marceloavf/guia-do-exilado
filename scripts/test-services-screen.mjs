@@ -145,6 +145,8 @@ const evaluate = (win, expression, $event) => new Function('win', '$event', '$an
   const SCREENS = { 'services-mine': 'svc.login.title', 'services-requests': 'svc.requests.login', 'services-create': 'svc.new.login' };
   // Regression: a signed-in player was told to sign in with Discord.
   for (const [name, signIn] of Object.entries(SCREENS)) {
+    const asking = shown(name, new ServicesState());
+    same([asking.includes(signIn), asking.includes("'svc.loading'")], [false, true], `${name}: enquanto a conta não chega, diz que está carregando`);
     const state = await open(false);
     const down = shown(name, state);
     same([down.includes(signIn), down.includes('state.meError()'), state.meError?.()], [false, true, errorText('offline')], `${name}: servidor fora do ar mostra o motivo, e não o convite para entrar`);
