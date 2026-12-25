@@ -99,6 +99,8 @@ const real = [
   'app/item-text.cjs',
   'shortcuts/clipboard-watch.cjs',
   'shortcuts/clip-content.cjs',
+  'shortcuts/clip-restore.cjs',
+  'shortcuts/chat.cjs',
   'shortcuts/hotkeys.cjs',
   'shortcuts/one-press.cjs',
   'windowing/whiteboard-window.cjs',
@@ -116,9 +118,10 @@ const pass = async (ms) => {
 };
 
 const { pollEnv } = load('shortcuts/game-focus.cjs');
-const { startClipboardWatch } = load('shortcuts/clipboard-watch.cjs');
+const { startClipboardWatch, copyWaitEnded } = load('shortcuts/clipboard-watch.cjs');
 const { registerHotkeys } = load('shortcuts/hotkeys.cjs');
 const { sendChatCommand } = load('shortcuts/chat.cjs');
+const { copySaved } = load('shortcuts/clip-restore.cjs');
 const { toggleWhiteboard } = load('windowing/whiteboard-window.cjs');
 // Counts how often the app's timers wake it up.
 const every = setInterval;
@@ -201,6 +204,45 @@ for (const counts of [true, false]) {
   await pass(3000);
   same(pc.clip, 'texto do jogador', `macro: o que o jogador copia logo depois não é trocado pelo antigo${how}`);
 }
+
+// ---------- Price check right after a chat macro, with the clipboard given back ----------
+for (const counts of [true, false]) {
+  const how = counts ? '' : ' (sem o contador do Windows)';
+  Object.assign(pc, { counts, chat: [], prices: [] });
+  shared.config = { price: { restoreClipboard: true } };
+  await goTo('game');
+  const checkPrice = (answer) => {
+    pc.price = { since: Date.now(), until: Date.now() + 1000, locked: true };
+    copySaved(
+      () => answer && setTimeout(() => copy(answer), 30),
+      () => true,
+    );
+  };
+  copy('texto do jogador');
+  await sendChatCommand('/hideout');
+  await pass(700);
+  checkPrice(item('Anel Novo'));
+  await pass(300);
+  same([pc.prices, pc.clip], [[item('Anel Novo')], 'texto do jogador'], `macro e preço em seguida: o que o jogador tinha copiado volta${how}`);
+  await pass(3000);
+  same(pc.clip, 'texto do jogador', `macro e preço em seguida: e continua lá${how}`);
+  copy('texto do jogador');
+  await sendChatCommand('/hideout');
+  await pass(700);
+  checkPrice(null);
+  await pass(500);
+  pc.price = null;
+  copyWaitEnded();
+  await pass(3000);
+  same(pc.clip, 'texto do jogador', `macro e preço sem item: o que o jogador tinha copiado volta${how}`);
+  await sendChatCommand('/hideout');
+  copy('cópia nova');
+  await pass(700);
+  checkPrice(item('Anel Novo'));
+  await pass(3000);
+  same(pc.clip, 'cópia nova', `macro, cópia do jogador e preço: volta a cópia mais nova${how}`);
+}
+shared.config = {};
 
 // ---------- One key, one chat line ----------
 {

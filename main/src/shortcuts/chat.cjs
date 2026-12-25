@@ -36,6 +36,11 @@ async function restoreClipboard(saved) {
   }
 }
 
+// What the player had copied, when `text` on the clipboard is a message of ours still waiting to be swapped back.
+function savedUnder(text) {
+  return clipRestore?.text === text ? clipRestore.saved : null;
+}
+
 let sending = Promise.resolve();
 
 function sendChatCommand(command, heldAccelerator = '') {
@@ -71,8 +76,8 @@ async function sendOne(command, heldAccelerator) {
     const changed = ourSeq !== null ? clipboardSequence() !== ourSeq : (await clipboardWatch.readClipboardText()) !== text;
     if (!changed) await restoreClipboard(saved);
   }, RESTORE_MS);
-  clipRestore = { saved, timer };
+  clipRestore = { saved, timer, text };
   return true;
 }
 
-Object.assign(exports, { sendChatCommand, cancelClipRestore });
+Object.assign(exports, { sendChatCommand, cancelClipRestore, savedUnder });
