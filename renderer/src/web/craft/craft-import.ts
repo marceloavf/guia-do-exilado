@@ -1,5 +1,5 @@
 import type { ItemMod, ModPart, ParsedItem } from '../../parser/item-parser';
-import { defaultSockets, essenceRow, newUid, rareCap, sideMax, tierMap, tierOf, unrevealedMod, variantOf } from './craft-engine';
+import { dataFor, defaultSockets, essenceRow, newUid, rareCap, sideMax, tierMap, tierOf, unrevealedMod, variantOf } from './craft-engine';
 import type { CraftBase, CraftClassData, CraftItem, CraftMod, CraftRow, Rarity } from './craft-types';
 
 const RANGE = /\(([+-]?\d+(?:\.\d+)?)[—–-]([+-]?\d+(?:\.\d+)?)\)/g;
@@ -86,10 +86,11 @@ function baseOff(p: ParsedItem, b: CraftBase): number {
 }
 
 // Builds the simulator item from a copied item: base, item level, rarity, sockets and every modifier found in the class data.
-export function importItem(p: ParsedItem, data: CraftClassData): ImportResult | null {
-  const [base] = data.bases.filter((b) => b.name === p.base).sort((a, b) => baseOff(p, a) - baseOff(p, b));
+export function importItem(p: ParsedItem, cls: CraftClassData): ImportResult | null {
+  const [base] = cls.bases.filter((b) => b.name === p.base).sort((a, b) => baseOff(p, a) - baseOff(p, b));
   const rarity = RARITY[p.rarity];
   if (!base || !rarity) return null;
+  const data = dataFor(cls, base);
   const ilvl = p.itemLevel ?? 82;
   const tm = tierMap(data);
   const cap = rareCap(data);

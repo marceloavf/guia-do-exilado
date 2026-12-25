@@ -88,7 +88,7 @@ const web = '../renderer/src/web/';
   const state = new CraftState();
   provide(CraftState, state);
   const card = new CraftCardComponent();
-  state.data.set(JSON.parse(fs.readFileSync(path.join(ROOT, 'renderer/public/data/craft/Bows.json'), 'utf8')));
+  state.classData.set(JSON.parse(fs.readFileSync(path.join(ROOT, 'renderer/public/data/craft/Bows.json'), 'utf8')));
   state.resetItem();
   const take = (id) => state.sel.set(state.allMats().find((m) => m.id === id));
   // What the browser does: the key goes up to the card, and on a socket (a real button) it then becomes a click, which goes up too.

@@ -4,7 +4,7 @@ import { I18n } from '../i18n/i18n';
 import { parseItem } from '../../parser/item-parser';
 import { CraftDataService } from './craft-data.service';
 import { canImport, importCandidates, importItem } from './craft-import';
-import { CURRENCIES, FLUXES, alloyMaterials, boneMaterials, defaultSockets, essenceMaterials, essenceType, modText, rareCap, sideMax, socketMaterials, tierMap, tierOf, whyNot } from './craft-engine';
+import { CURRENCIES, FLUXES, alloyMaterials, boneMaterials, dataFor, defaultSockets, essenceMaterials, essenceType, modText, rareCap, rollsRing, sideMax, socketMaterials, tierMap, tierOf, whyNot, withRingMods } from './craft-engine';
 import type { CraftClassData, CraftItem, CraftMod, CraftRow, Material, Omen } from './craft-types';
 
 export interface Step {
@@ -51,11 +51,16 @@ export class CraftState {
   private readonly game = inject(DataService);
 
   readonly slug = signal(DEFAULT_SLUG);
-  readonly data = signal<CraftClassData | null>(null);
+  readonly classData = signal<CraftClassData | null>(null);
   readonly loading = signal(true);
   readonly failed = signal(false);
   readonly ilvl = signal(82);
   readonly item = signal<CraftItem | null>(null);
+  // The class as the chosen base sees it.
+  readonly data = computed(() => {
+    const d = this.classData();
+    return d && dataFor(d, this.item()?.base);
+  });
   readonly matQuery = signal('');
 
   readonly matTab = signal<string>(CraftState.loadPref('gde.craft.tab', 'currencies'));
@@ -203,16 +208,21 @@ export class CraftState {
     this.loading.set(true);
     this.failed.set(false);
     try {
-      const d = await this.cd.loadClass(slug);
+      const d = await this.loadClass(slug);
       if (req !== this.classReq) return;
       this.slug.set(slug);
-      this.data.set(d);
+      this.classData.set(d);
       this.resetItem([...d.bases].sort((a, b) => b.lvl - a.lvl)[0]);
     } catch {
       if (req === this.classReq) this.failed.set(true);
     } finally {
       if (req === this.classReq) this.loading.set(false);
     }
+  }
+
+  async loadClass(slug: string): Promise<CraftClassData> {
+    const d = await this.cd.loadClass(slug);
+    return d.bases.some(rollsRing) ? withRingMods(d, await this.cd.loadClass('Rings')) : d;
   }
 
   async importText(raw: string): Promise<boolean> {
@@ -224,7 +234,7 @@ export class CraftState {
       return false;
     }
     // Classes of the same kind can share a base name too (the Grasping Mails): the closest one is the item.
-    const loaded = await Promise.all(importCandidates(p, classes).map((slug) => this.cd.loadClass(slug).catch(() => null)));
+    const loaded = await Promise.all(importCandidates(p, classes).map((slug) => this.loadClass(slug).catch(() => null)));
     const found = loaded.flatMap((d) => {
       const r = d && importItem(p, d);
       return d && r ? [{ d, r }] : [];
@@ -237,7 +247,7 @@ export class CraftState {
     const { d, r } = best;
     this.classReq++;
     this.slug.set(d.slug);
-    this.data.set(d);
+    this.classData.set(d);
     this.ilvl.set(r.item.ilvl);
     this.resetItem(r.item.base);
     this.item.set(r.item);

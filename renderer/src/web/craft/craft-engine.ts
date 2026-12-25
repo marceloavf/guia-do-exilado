@@ -223,6 +223,19 @@ export const variantOf = (row: CraftRow): string => row.en.replace(RANGE, '#').r
 // "Loads an additional bolt" and "Loads 2 additional bolts" are tiers of the same line.
 const variantKey = (r: CraftRow): string => r.fam + '|' + r.gen + '|' + variantOf(r).replace(/\ban additional (\w+)$/, '# additional $1s');
 
+export const rollsRing = (b?: CraftBase): boolean => !!b?.implicit.includes('Can roll Ring Modifiers');
+
+// The Grasping Mails have the modifiers of their class and of the rings, all but the flat evasion: a body armour never takes it (PoB2).
+export function withRingMods(data: CraftClassData, rings: CraftClassData): CraftClassData {
+  const join = (own: CraftRow[], more: CraftRow[]): CraftRow[] => {
+    const have = new Set(own.map(variantKey));
+    return [...own, ...more.filter((r) => !have.has(variantKey(r)) && r.fam !== 'IncreasedEvasionRating')];
+  };
+  return { ...data, ring: { ...data, mods: join(data.mods, rings.mods), desecrated: join(data.desecrated, rings.desecrated) } };
+}
+
+export const dataFor = (data: CraftClassData, base?: CraftBase): CraftClassData => (data.ring && rollsRing(base) ? data.ring : data);
+
 // T1 = the line's highest level (as in game). Each source ranks on its own, so essence levels don't shift the base tiers;
 // an essence that gives a modifier of the base pool keeps the tier it has there.
 export function tierMap(data: CraftClassData): TierMap {

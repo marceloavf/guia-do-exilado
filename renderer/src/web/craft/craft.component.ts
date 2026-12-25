@@ -66,9 +66,9 @@ export class CraftComponent implements OnInit {
     if (s?.item) {
       this.state.loading.set(true);
       try {
-        const d = await this.cd.loadClass(s.slug);
+        const d = await this.state.loadClass(s.slug);
         this.state.slug.set(s.slug);
-        this.state.data.set(d);
+        this.state.classData.set(d);
         this.state.ilvl.set(s.ilvl);
         this.state.item.set(s.item);
         this.state.history.set(s.history);

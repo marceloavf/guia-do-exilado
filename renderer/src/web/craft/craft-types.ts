@@ -54,6 +54,8 @@ export interface CraftClassData {
   alloys: CraftRow[];
   sockets: CraftSocket[];
   sources: CraftSource[];
+  /** The same class for its bases that "Can roll Ring Modifiers". */
+  ring?: CraftClassData;
 }
 
 export interface CraftSocket {
