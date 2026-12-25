@@ -178,6 +178,26 @@ for (const [line, want] of [
   ['{range:0}(0-20) to maximum Life', undefined],
   ['{range:0}Adds (0-5) to (10-20) Fire Damage', 'Adds 0 to 10 Fire Damage'],
 ]) same(rolled(line), want, line);
+// A catalyst's quality only counts when PoB reads the item: the line is saved with the roll before it, and the tags say which ones grow.
+const withCatalyst = (line, catalyst = 'Catalyst: Flesh\nCatalystQuality: 20') => pobData.parseItem(`Rarity: RARE\nGolem Finger\nSapphire Ring\n${catalyst}\nImplicits: 0\n${line}`).mods[0];
+for (const [line, want, catalyst] of [
+  ['{tags:life}{prefix}+75 to maximum Life', '+90 to maximum Life'],
+  ['{tags:life}{range:0.5}{prefix}+(70-79) to maximum Life', '+90 to maximum Life'],
+  ['{tags:life}{suffix}+55 to maximum Life', '+66 to maximum Life'],
+  ['{tags:life}{suffix}9.5 Life Regeneration per second', '11.4 Life Regeneration per second'],
+  ['{tags:life,mana}(10-20)% increased maximum Life', '(10-20)% increased maximum Life'],
+  ['{tags:elemental,fire,resistance}{suffix}+25% to Fire Resistance', '+25% to Fire Resistance'],
+  ['+75 to maximum Life', '+75 to maximum Life'],
+  ['{unscalable}{tags:life}+75 to maximum Life', '+75 to maximum Life'],
+  ['{tags:life}+75 to maximum Life', '+75 to maximum Life', 'Item Level: 80'],
+  ['{tags:life}+75 to maximum Life', '+90 to maximum Life', 'Catalyst: Flesh'],
+  ['{tags:damage,elemental,fire}Take 79 Fire Damage when you Ignite an Enemy', 'Take 94 Fire Damage when you Ignite an Enemy', "Catalyst: Xoph's\nCatalystQuality: 20"],
+  ['{tags:damage,cold,attack}Adds 6 to 11 Cold damage to Attacks per 20 Dexterity', 'Adds 7 to 13 Cold damage to Attacks per 20 Dexterity', "Catalyst: Tul's\nCatalystQuality: 20"],
+  ['{tags:mana,defences}Gain 5% of maximum Mana as Extra maximum Energy Shield', 'Gain 5% of maximum Mana as Extra maximum Energy Shield', 'Catalyst: Neural\nCatalystQuality: 20'],
+  ['{tags:elemental,fire,resistance}-10% to Fire Resistance', '-12% to Fire Resistance', "Catalyst: Xoph's\nCatalystQuality: 20"],
+  ['{tags:resource,life}{range:0.5}Recover (20-30)% of Missing Life before being Hit by an Enemy', 'Recover 30% of Missing Life before being Hit by an Enemy'],
+  ['{tags:caster,curse}Curses you inflict spread to enemies within 3 metres when Cursed enemy dies', 'Curses you inflict spread to enemies within 3 metres when Cursed enemy dies', 'Catalyst: Sibilant\nCatalystQuality: 40'],
+]) same(withCatalyst(line, catalyst), want, `com catalisador: ${line}`);
 const versions = pobData.parseItem([
   'Rarity: UNIQUE', 'Headhunter', 'Heavy Belt', 'Version: Pre 0.2', 'Version: Current', 'Selected Version: 2', 'Base Variant: Heavy Belt', 'Variant: Pre 0.4', 'Variant: Current',
   'Selected Variant: 2', 'Has Alt Variant: true', 'Selected Alt Variant: 3', '{variant:2}Heavy Belt', 'Implicits: 2', '{variant:1}Has (1-3) Charm Slots', '{variant:2}Has 2 Charm Slots',

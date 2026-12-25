@@ -196,13 +196,38 @@ function chosenLines(lines) {
 // PoB and the game leave out a mod that rolled zero.
 const rolledZero = (text) => /(?:^| )\+?0%? /.test(text) && !/0 to [1-9]|0% to \d+%/.test(text);
 
-function modText(line) {
+// The mods each catalyst makes grow, by PoB's tags.
+const CATALYST_TAGS = new Map([
+  ['Flesh', ['life']],
+  ['Neural', ['mana']],
+  ['Carapace', ['defences', 'armour', 'evasion', 'energy_shield']],
+  ["Uul-Netol's", ['physical']],
+  ["Xoph's", ['fire']],
+  ["Tul's", ['cold']],
+  ["Esh's", ['lightning']],
+  ["Chayula's", ['chaos']],
+  ['Reaver', ['attack']],
+  ['Sibilant', ['caster']],
+  ['Skittering', ['speed']],
+  ['Adaptive', ['attribute']],
+  ['Necrotic', ['minion']],
+]);
+
+// PoB saves each line without the bonus of the item's catalyst. Returns how much a line grows, from its tags.
+function catalystOf(lines) {
+  const field = (name) => lines.find((l) => l.startsWith(`${name}: `))?.slice(name.length + 2);
+  const grows = CATALYST_TAGS.get(field('Catalyst'));
+  if (!grows) return () => 1;
+  const scale = 1 + numberOr(field('CatalystQuality'), 20) / 100;
+  return (tags) => (!tags.includes('{unscalable}') && /\{tags:([^}]*)\}/.exec(tags)?.[1].split(',').some((t) => grows.includes(t)) ? scale : 1);
+}
+
+function modText(line, scaleOf) {
   const tags = TAGS.exec(line)?.[0] || '';
   const range = /\{range:([^}]*)\}/.exec(tags);
   const text = line.slice(tags.length).trim();
-  if (!range) return text;
-  const rolled = fillShares(text, range[1].split(',').map(Number));
-  return rolledZero(rolled) ? '' : rolled;
+  const shown = fillShares(text, range ? range[1].split(',').map(Number) : [], scaleOf(tags));
+  return range && rolledZero(shown) ? '' : shown;
 }
 
 function parseItem(body) {
@@ -219,7 +244,8 @@ function parseItem(body) {
   const count = at < 0 ? 0 : Number(/\d+/.exec(lines[at])[0]);
   const isMod = (l) => !ITEM_META.test(l) && !ITEM_FLAGS.test(l);
   const kept = new Set(chosenLines(lines));
-  const mods = (from, to) => lines.slice(from, to).filter((l) => kept.has(l) && isMod(l)).map(modText).filter(Boolean);
+  const scaleOf = catalystOf(lines);
+  const mods = (from, to) => lines.slice(from, to).filter((l) => kept.has(l) && isMod(l)).map((l) => modText(l, scaleOf)).filter(Boolean);
   const start = at < 0 ? i : at + 1;
   const implicits = mods(start, start + count);
   return { name, base, rarity, mods: [...implicits, ...mods(start + count)], implicitCount: implicits.length };
