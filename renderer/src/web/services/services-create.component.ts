@@ -6,7 +6,7 @@ import { SelectComponent, type SelectOption } from '../ui/select.component';
 import { IconComponent } from '../ui/icon.component';
 import { SvcPriceComponent } from './services-bits.component';
 import { ServicesState } from './services.state';
-import { CURRENCIES, CURRENCY_IMAGES, CURRENCY_NAMES, ETAS, MAX_ACTIVE, WEEK, dayOn, typeKey, typesOf } from './services-view';
+import { CURRENCIES, CURRENCY_IMAGES, CURRENCY_NAMES, ETAS, MAX_ACTIVE, WEEK, dayOn, typeKey, typesOf, wholeOf } from './services-view';
 
 const KINDS: readonly ServiceKind[] = ['service', 'sell'];
 const MAX_AMOUNT = 1e6;
@@ -22,8 +22,6 @@ const toMin = (hhmm: string): number => {
 };
 // "0,5" or "0.5", up to 2 places: "1.500" may mean a thousand, so it is refused instead of going out as 1.5.
 const priceOf = (text: string): number => (/^\d*[.,]?\d{0,2}$/.test(text.trim()) ? Number(text.trim().replace(',', '.')) : NaN);
-// "1500", "1.500" or "1,500".
-const wholeOf = (text: string): number => (/^(?:\d+|\d{1,3}(?:[.,]\d{3})+)$/.test(text.trim()) ? Number(text.replace(/[.,]/g, '')) : NaN);
 
 // The "new listing" window: service or bulk sale, always from a verified character.
 @Component({

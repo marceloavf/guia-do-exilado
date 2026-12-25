@@ -23,6 +23,7 @@ const bridge = {
     list: async () => ({ ok: true, data: { services: [{ id: 1 }] } }),
     requests: async () => ({ ok: true, data: [] }),
     renew: async () => ({ ok: true, data: ME }),
+    request: async (_id, _mode, qty) => (server.whispers.push(qty), { ok: true, data: { sent: true } }),
     create: async (draft) => {
       server.published.push(draft);
       await server.slow;
@@ -43,7 +44,7 @@ const bridge = {
 installTsHarness({ virtual: { '../background/config.service': { ConfigService }, '../background/bridge': { bridge }, '../i18n/i18n': { I18n, TPipe: null } } });
 const { flush, signal } = useAngularSignals();
 class ElementRef {}
-Object.assign(globalThis.__harnessModules['@angular/core'], { ElementRef, HostListener: null, Directive: null, Injector: null, afterNextRender: () => undefined });
+Object.assign(globalThis.__harnessModules['@angular/core'], { ElementRef, HostListener: null, Directive: null, Injector: null, afterNextRender: () => undefined, model: () => null });
 provide(ConfigService, { config: () => ({ price: { league: '' } }) });
 provide(I18n, { t: (k) => k });
 provide(ElementRef, {});
@@ -51,6 +52,7 @@ const { ServicesState } = await import('../renderer/src/web/services/services.st
 const { ServicesCreateComponent } = await import('../renderer/src/web/services/services-create.component.ts');
 const { PT_BR } = await import('../renderer/src/web/i18n/pt-BR.ts');
 const { EN } = await import('../renderer/src/web/i18n/en.ts');
+const { ServicesMarketComponent } = await import('../renderer/src/web/services/services-market.component.ts');
 const { ServicesRequestsComponent } = await import('../renderer/src/web/services/services-requests.component.ts');
 const { VouchRemindersService } = await import('../renderer/src/web/services/vouch-reminders.service.ts');
 
@@ -181,23 +183,24 @@ async function openCreate() {
   same(closed, [false], 'criar anúncio: clicar fora fecha a janela');
 }
 
+// Types letter by letter, as the browser in Portuguese does: a number field with "0." in it says it is empty, and a new bound value replaces the text.
+const numberField = (typed) => (/^\d+(,\d*|\.\d+)?$/.test(typed) ? typed.replace(/,$/, '').replace(',', '.') : '');
+function typeIn(run, label, text, source = page) {
+  const [field] = /<input [^>]*>/.exec(source.slice(source.indexOf(label)));
+  const number = attr(field, 'type') === 'number';
+  const bound = () => run(attr(field, '[value]'));
+  let shown = bound();
+  let typed = '';
+  for (const letter of text || ['']) {
+    typed += letter;
+    run(attr(field, '(input)'), { target: { value: number ? numberField(typed) : typed } });
+    if (Object.is(bound(), shown)) continue;
+    shown = bound();
+    typed = Number.isNaN(shown) ? '' : String(shown);
+  }
+}
+
 {
-  // Types letter by letter, as the browser in Portuguese does: a number field with "0." in it says it is empty, and a new bound value replaces the text.
-  const numberField = (typed) => (/^\d+(,\d*|\.\d+)?$/.test(typed) ? typed.replace(/,$/, '').replace(',', '.') : '');
-  const typeIn = (run, label, text) => {
-    const [field] = /<input [^>]*>/.exec(page.slice(page.indexOf(label)));
-    const number = attr(field, 'type') === 'number';
-    const bound = () => run(attr(field, '[value]'));
-    let shown = bound();
-    let typed = '';
-    for (const letter of text || ['']) {
-      typed += letter;
-      run(attr(field, '(input)'), { target: { value: number ? numberField(typed) : typed } });
-      if (Object.is(bound(), shown)) continue;
-      shown = bound();
-      typed = Number.isNaN(shown) ? '' : String(shown);
-    }
-  };
   const publish = async (kind, fields) => {
     const { win, run } = await openCreate();
     win.kind.set(kind);
@@ -219,6 +222,32 @@ async function openCreate() {
   same(await sale('1.500', '1,000'), [[0.05, 1500, 1000]], 'criar anúncio: quantidade com o separador de milhar');
   same(await sale('1500', '10'), [[0.05, 1500, 10]], 'criar anúncio: quantidade sem separador');
   for (const qty of ['1.5', '15.00', '0', 'mil']) same(await sale(qty, '1'), [], `criar anúncio: quantidade "${qty}" não é publicada como outro número`);
+}
+
+// --- Buying in bulk, through the ad's own detail
+{
+  const market = html('services-market');
+  const box = market.slice(market.indexOf('class="neg"'));
+  const ad = { id: 9, kind: 'sell', title: 'Waystone', amount: 2, currency: 'exalted', qty: 2000, minQty: 200 };
+  const [whisper] = /<button class="btn small buy" \[disabled\][^>]*>/.exec(box);
+  const [all] = /<button [^>]*>\{\{ 'svc\.deal\.all'/.exec(box);
+  const buy = async (act) => {
+    const state = await open();
+    state.lists.set({ service: [], sell: [ad] });
+    provide(ServicesState, state);
+    const win = new ServicesMarketComponent();
+    const run = (expression, $event) => evaluate(Object.assign(win, { s: ad }), expression, $event);
+    win.toggle(ad);
+    server.whispers = [];
+    act(run);
+    if (!run(attr(whisper, '[disabled]'))) run(attr(whisper, '(click)'), { stopPropagation() {} });
+    return server.whispers;
+  };
+  const type = (text) => buy((run) => typeIn(run, 'class="neg"', text, box));
+  // Regression: 1.500 whispered for 500.
+  for (const [text, want] of [['1.500', 1500], ['1,500', 1500], ['1500', 1500], ['250', 250]]) same(await type(text), [want], `comprar em quantidade: ${text}`);
+  for (const text of ['1.5', '2.001', '199', '0', '', 'mil', '1e3']) same(await type(text), [], `comprar em quantidade: "${text}" não vira outro número no sussurro`);
+  same([await buy(() => {}), await buy((run) => run(attr(all, '(click)')))], [[200], [2000]], 'comprar em quantidade: começa no mínimo do anúncio, e o botão leva tudo');
 }
 
 for (const up of [true, false]) {

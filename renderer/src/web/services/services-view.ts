@@ -90,6 +90,9 @@ export function fmtAmount(n: number, lang: string): string {
   return (Math.round(n * 100) / 100).toLocaleString(lang === 'en' ? 'en-US' : 'pt-BR', { maximumFractionDigits: 2 });
 }
 
+// "1500", "1.500" or "1,500".
+export const wholeOf = (text: string): number => (/^(?:\d+|\d{1,3}(?:[.,]\d{3})+)$/.test(text.trim()) ? Number(text.replace(/[.,]/g, '')) : NaN);
+
 const mod = (n: number, m: number) => ((n % m) + m) % m;
 export const dayOn = (mask: number, day: number): boolean => (mask & (1 << mod(day, 7))) !== 0;
 
