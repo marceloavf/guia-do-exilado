@@ -20,6 +20,7 @@ const withSkills = (...groups) => xml.replace(/<SkillSet id="1">[\s\S]*?<\/Skill
 const STAFF_ON_SWAP = '<Item id="90">\nRarity: RARE\nTest Staff\nAshen Staff\nItem Level: 82\nImplicits: 0\n120% increased Fire Damage\n</Item>';
 // What PoB saves in a build with thorns only in the shield of the first weapon set, and the thorns as the main skill.
 const SPIKED_SHIELD = '<Item id="91">\nRarity: RARE\nSpiked Wall\nBlacksteel Tower Shield\nItem Level: 82\nImplicits: 0\n60 to 90 Physical Thorns damage\n</Item>';
+const GREATCLUB_ON_SWAP = '<Item id="92">\nRarity: RARE\nTest Club\nFelled Greatclub\nItem Level: 82\nImplicits: 0\nAdds 50 to 90 Physical Damage\n</Item>';
 const RAISE_SHIELD = '<Skill enabled="true" mainActiveSkill="1" set1="true" set2="false" slot="Weapon 2" source="Default Attack"><Gem enabled="true" level="20" nameSpec="Raise Shield" quality="0" skillId="ShieldBlockPlayer"/></Skill>';
 const THORNS = '<Skill enabled="true" label="Thorns" mainActiveSkill="1" set1="true" set2="true" source="Thorns"><Gem enabled="true" level="1" nameSpec="" quality="0" skillId="ThornsPlayer"/></Skill>';
 const builds = {
@@ -72,6 +73,41 @@ try {
     assert.ok(full.load.metrics.CombinedDPS > 0 || full.load.metrics['Minion.CombinedDPS'] > 0, `${name}: a build de teste causa dano`);
     assert.deepEqual(lean, full, `${name}: mesmos números`);
     console.log(`${name}: igual em ${Math.round(performance.now() - at)} ms, antes ${Math.round(fullMs)} ms`);
+  }
+
+  // PoB takes the thorns of a weapon set out of its list while the main skill uses the other set: the player still sees and picks them.
+  const melee = (...skills) =>
+    withSkills(...skills).replace('<ItemSet ', () => `${GREATCLUB_ON_SWAP}${SPIKED_SHIELD}<ItemSet `)
+      .replace(/itemId="\d+"( itemPbURL="" name="Weapon 1 Swap")/, 'itemId="92"$1').replace(/itemId="\d+"( itemPbURL="" name="Weapon 1")/, 'itemId="0"$1').replace(/itemId="\d+"( itemPbURL="" name="Weapon 2")/, 'itemId="91"$1');
+  const [own, swap] = [group(['Raise Shield'], 'set1="true" set2="false"'), group(['Earthquake'], 'set1="false" set2="true"')];
+  for (const [set, skills] of Object.entries({ mesmo: [own, swap], outro: [swap, own] })) {
+    const file = path.join(dir, `espinhos ${set}.xml`);
+    fs.writeFileSync(file, melee(...skills));
+    for (const full of [true, false]) {
+      host.dispatchBridge('unload_build');
+      host.dispatchBridge('load_build', { path: file, context: 'MAP', revision: `thorns${set}${full}`, full_frames: full });
+      const thorns = host.dispatchBridge('measure_skills').skills.filter((s) => s.identity.skill_id === 'ThornsPlayer');
+      assert.deepEqual(thorns.map((s) => s.metrics.CombinedDPS > 0), [true], `espinhos na lista, com a habilidade do ${set} conjunto de armas em uso`);
+      assert.deepEqual(host.dispatchBridge('set_main_skill', { id: 'ThornsPlayer|item||' }), { id: 'ThornsPlayer|item||' }, `espinhos escolhidos, com a habilidade do ${set} conjunto de armas em uso`);
+    }
+  }
+  // The thorns saved before other skills: taking them out moves every later group, and none may enter the build twice.
+  {
+    const MACE_STRIKE = '<Skill enabled="true" mainActiveSkill="1" set1="false" set2="true" slot="Weapon 1 Swap" source="Default Attack"><Gem enabled="true" level="20" nameSpec="Mace Strike" quality="0" skillId="Melee2HMacePlayer"/></Skill>';
+    const file = path.join(dir, 'espinhos no meio.xml');
+    const saved = melee(group(['Ghost Dance']), RAISE_SHIELD, MACE_STRIKE, THORNS, group(['Skeletal Sniper']));
+    const load = (text, revision) => {
+      fs.writeFileSync(file, text);
+      host.dispatchBridge('unload_build');
+      host.dispatchBridge('load_build', { path: file, context: 'MAP', revision, full_frames: false });
+    };
+    const spirit = () => host.dispatchBridge('get_build_info').metrics.SpiritUnreserved;
+    load(saved.replace('mainSocketGroup="1"', 'mainSocketGroup="5"'), 'thorns-saved');
+    const want = spirit();
+    for (const id of ['SummonSkeletalSnipersPlayer|gem||Skeletal Sniper', 'ThornsPlayer|item||']) {
+      load(saved, `thorns-middle-${id}`);
+      assert.deepEqual([host.dispatchBridge('set_main_skill', { id }), spirit()], [{ id }, want], `escolhida uma vez só, com os espinhos no meio da lista: ${id}`);
+    }
   }
 
   // Every unique of PoB's data is found by its name, with the level it asks for.

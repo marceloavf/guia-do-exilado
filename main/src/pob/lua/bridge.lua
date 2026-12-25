@@ -2609,17 +2609,46 @@ local function choice_id(identity)
 end
 
 -- Every skill of the enabled groups. PoB2 0.27 leaves the list of a group empty until its weapon set is the one in use.
+-- Calculating with the other weapon set can take the thorns out of the list and put them back at its end: the others move.
 function M.each_skill(visit)
-	for index, group in ipairs(build.skillsTab.socketGroupList) do
-		if group.enabled and group.slotEnabled ~= false then
-			if #(group.displaySkillList or {}) == 0 and #(group.gemList or {}) > 0 then
-				build.mainSocketGroup = index
-				if not pcall(recalc) then STATE.healthy = true end
-			end
-			for selector, skill in ipairs(group.displaySkillList or {}) do
-				local identity = group_identity(index, group, nil, skill, selector)
-				if identity.skill_id ~= "" and visit(index, group, selector, identity) then return end
-			end
+	local tab, done, thorns = build.skillsTab, {}, false
+	local function place(group)
+		for i, other in ipairs(tab.socketGroupList) do
+			if other == group then return i end
+		end
+	end
+	local function use(group)
+		build.mainSocketGroup = place(group)
+		if not pcall(recalc) then STATE.healthy = true end
+	end
+	local function visit_group(group)
+		if done[group] or not place(group) or not group.enabled or group.slotEnabled == false then return end
+		done[group] = true
+		thorns = thorns or group.source == "Thorns"
+		if #(group.displaySkillList or {}) == 0 and #(group.gemList or {}) > 0 then use(group) end
+		for selector, skill in ipairs(group.displaySkillList or {}) do
+			local index = place(group)
+			if not index then return end
+			local identity = group_identity(index, group, nil, skill, selector)
+			if identity.skill_id ~= "" and visit(index, group, selector, identity) then return true end
+		end
+	end
+	local function visit_all()
+		local groups = {}
+		for i, group in ipairs(tab.socketGroupList) do groups[i] = group end
+		for _, group in ipairs(groups) do
+			if visit_group(group) then return true end
+		end
+	end
+	if visit_all() or visit_all() or thorns or not tab.GetSocketGroupWeaponSet then return end
+	-- No thorns so far: they can be of the active weapon set, with the skill in use of the other one.
+	local active = tab:GetSocketGroupWeaponSet()
+	if not active or tab:GetSocketGroupWeaponSet(tab.socketGroupList[build.mainSocketGroup]) == active then return end
+	for _, group in ipairs(tab.socketGroupList) do
+		if group.enabled and tab:GetSocketGroupWeaponSet(group) == active then
+			use(group)
+			visit_all()
+			return
 		end
 	end
 end
@@ -2630,14 +2659,14 @@ function M.find_choice(wanted)
 	local gems = {}
 	for gem in (wanted_gems or ""):gmatch("[^,]+") do gems[gem] = true end
 	local best, best_score
-	M.each_skill(function(index, _, selector, identity)
+	M.each_skill(function(_, group, selector, identity)
 		local exact = choice_id(identity) == wanted
 		local score = 0
 		for _, gem in ipairs(identity.gems) do
 			if gems[gem] then score = score + 1 end
 		end
 		if exact or (identity.skill_id == wanted_skill and score > (best_score or -1)) then
-			best, best_score = { index = index, selector = selector }, score
+			best, best_score = { group = group, selector = selector }, score
 		end
 		return exact
 	end)
@@ -2665,7 +2694,19 @@ function M.set_main_skill(wanted)
 		recalc()
 		return {}
 	end
-	select_skill(found.index, found.selector)
+	-- The list put back can have the group in another place, the one that PoB made it from, or none (thorns).
+	local list, group, at = build.skillsTab.socketGroupList, found.group, nil
+	local function first_skill(g) return g.gemList[1] and g.gemList[1].skillId end
+	for i, other in ipairs(list) do
+		local same = other.source and other.source == group.source
+			and (group.source == "Thorns" or (other.slot == group.slot and first_skill(other) == first_skill(group)))
+		if other == group or (same and not at) then at = i end
+	end
+	if not at then
+		at = #list + 1
+		list[at] = group
+	end
+	select_skill(at, found.selector)
 	STATE.weapon_set = nil
 	STATE.choice = { wanted = wanted, id = choice_id(main_skill_identity()) }
 	return { id = STATE.choice.id }
