@@ -79,11 +79,20 @@ function watchCtrl() {
   if (shared.hotkeysActive && isKeyDown(VK_CONTROL)) ctrlSeenAt = Date.now();
 }
 
+// The player's Ctrl+C opens the card right away instead of waiting for the 200 ms tick. Only the Windows copy counter is looked
+// at here: what may be read is still decided in clipboardTick. A price or compare wait looks for its own copy.
+function ctrlTick() {
+  watchCtrl();
+  if (Date.now() - ctrlSeenAt > CTRL_RECENT_MS || priceWindow.hasPendingPrice() || compareWindow.hasPendingCompare()) return;
+  const seq = clipboardSequence();
+  if (seq !== null && seq !== lastSeq) void clipboardTick();
+}
+
 // Only with the game in front: a timer this fast is the app's biggest cost while it waits in the tray.
 function syncCtrlPoll() {
   const want = !!clipTimer && shared.hotkeysActive;
   if (want === !!ctrlTimer) return;
-  if (want) ctrlTimer = setInterval(watchCtrl, CTRL_POLL_MS);
+  if (want) ctrlTimer = setInterval(ctrlTick, CTRL_POLL_MS);
   else {
     clearInterval(ctrlTimer);
     ctrlTimer = null;
