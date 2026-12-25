@@ -194,6 +194,7 @@ export function modText(m: CraftMod, lang: 'en' | 'pt'): string {
 
 export const genericText = (row: CraftRow, lang: 'en' | 'pt'): string => (lang === 'pt' && row.pt ? row.pt : row.en).replace(RANGE, '#');
 
+// By line and level: many essence rows have no id.
 export type TierMap = Map<string, number>;
 
 // One family can hold several lines (staff "+# to Level of all Spell Skills" and "... Fire Spell Skills"): each line has its own tiers.
@@ -201,7 +202,8 @@ export const variantOf = (row: CraftRow): string => row.en.replace(RANGE, '#').r
 // "Loads an additional bolt" and "Loads 2 additional bolts" are tiers of the same line.
 const variantKey = (r: CraftRow): string => r.fam + '|' + r.gen + '|' + variantOf(r).replace(/\ban additional (\w+)$/, '# additional $1s');
 
-// T1 = the line's highest level (as in game). Each source ranks on its own, so essence levels don't shift the base tiers.
+// T1 = the line's highest level (as in game). Each source ranks on its own, so essence levels don't shift the base tiers;
+// an essence that gives a modifier of the base pool keeps the tier it has there.
 export function tierMap(data: CraftClassData): TierMap {
   const out: TierMap = new Map();
   for (const list of [data.mods, data.essences, data.desecrated]) {
@@ -210,14 +212,15 @@ export function tierMap(data: CraftClassData): TierMap {
       const k = variantKey(r);
       (byLine.get(k) ?? byLine.set(k, new Set()).get(k)!).add(r.lvl);
     }
-    const rank = new Map<string, number>();
-    for (const [k, set] of byLine) [...set].sort((a, b) => b - a).forEach((lvl, i) => rank.set(k + '|' + lvl, i + 1));
-    for (const r of list) if (!out.has(r.id)) out.set(r.id, rank.get(variantKey(r) + '|' + r.lvl) ?? 1);
+    for (const [k, set] of byLine)
+      [...set].sort((a, b) => b - a).forEach((lvl, i) => {
+        if (!out.has(k + '|' + lvl)) out.set(k + '|' + lvl, i + 1);
+      });
   }
   return out;
 }
 
-export const tierOf = (tm: TierMap, r: CraftRow): number => tm.get(r.id) ?? 1;
+export const tierOf = (tm: TierMap, r: CraftRow): number => tm.get(variantKey(r) + '|' + r.lvl) ?? 1;
 
 let uidSeq = 1;
 export const newUid = (): number => uidSeq++;
