@@ -41,6 +41,8 @@ export class TempleRunStore {
   private ready = false;
   private readonly switchTiers = tierFourSwitch();
   private saveTimer: ReturnType<typeof setTimeout> | null = null;
+  // As in TempleStore: a run this version cannot read is not replaced by the empty one until the player changes something.
+  private unread = '';
 
   constructor() {
     effect(() => {
@@ -49,23 +51,30 @@ export class TempleRunStore {
       this.ready = true;
     });
     effect(() => {
-      const run: TempleRun = {
-        goal: this.goal(),
-        tier4: this.tier4(),
-        cells: packBoard(this.board()),
-        hand: this.hand().map(packCard),
-        inventory: [...this.inventory()],
-        turn: this.turn(),
-        after: this.phase() === 'after',
-        lost: [...this.lost()],
-      };
-      if (this.ready) this.saveSoon(run);
+      const run = this.run();
+      if (!this.ready || (this.unread && this.unread === JSON.stringify(run))) return;
+      this.unread = '';
+      this.saveSoon(run);
     });
+  }
+
+  private run(): TempleRun {
+    return {
+      goal: this.goal(),
+      tier4: this.tier4(),
+      cells: packBoard(this.board()),
+      hand: this.hand().map(packCard),
+      inventory: [...this.inventory()],
+      turn: this.turn(),
+      after: this.phase() === 'after',
+      lost: [...this.lost()],
+    };
   }
 
   private restore(): void {
     const r = this.cfg.config().temple.run;
     const board = r && readBoard(r.cells);
+    if (r && !board) this.unread = JSON.stringify(this.run());
     if (!r || !board) return;
     this.goal.set(readGoal(r.goal));
     this.tier4.set(r.tier4 !== false);

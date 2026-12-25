@@ -61,6 +61,8 @@ export class TempleStore {
   private doc = 0;
   private lastDoc = 0;
   private saveTimer: ReturnType<typeof setTimeout> | null = null;
+  // What is on screen in place of a saved temple with a room only another version knows: the saved one stays until the player changes something.
+  private unread = '';
   private toastTimer: ReturnType<typeof setTimeout> | null = null;
 
   constructor() {
@@ -71,18 +73,25 @@ export class TempleStore {
     });
     effect(() => {
       const current = { board: this.board(), goal: this.goal(), tier4: this.tier4(), openId: this.openId() };
-      if (this.ready) this.saveSoon(current);
+      if (!this.ready || (this.unread && this.unread === this.packed())) return;
+      this.unread = '';
+      this.saveSoon(current);
     });
   }
 
   private restore(): void {
     const c = this.cfg.config().temple.current;
     const board = c && readBoard(c.cells);
+    if (c && !board) this.unread = this.packed();
     if (!c || !board) return;
     this.board.set(board);
     this.goal.set(readGoal(c.goal));
     this.tier4.set(c.tier4 !== false);
     this.openId.set(typeof c.id === 'string' && c.id ? c.id : null);
+  }
+
+  private packed(): string {
+    return JSON.stringify([packBoard(this.board()), this.goal(), this.tier4()]);
   }
 
   private saveSoon(c: { board: Board; goal: Goal; tier4: boolean; openId: string | null }): void {

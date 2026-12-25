@@ -247,6 +247,16 @@ const seen = (run) => [run.phase() === 'plan' ? 'cards' : run.phase(), marked(ru
     const { build: b, run: r } = openApp();
     same([b.board().filter(Boolean).length, r.phase(), b.saved().length], [1, 'edit', 1], `templo aberto estragado (${JSON.stringify(bad)}): começa vazio e os salvos continuam`);
   }
+
+  // The last one has a room of a newer version of the app: that version still finds it later.
+  const newer = config().temple.run;
+  const { build: b, run: r } = openApp();
+  same([config().temple.current, config().temple.run], [newer, newer], 'templo com uma sala que esta versão não conhece continua guardado enquanto o jogador não mexe');
+  b.brush.set('garrison');
+  b.pickCell(at('E8'));
+  r.addCard('smithy');
+  wait(SAVED);
+  same([rooms(codec.readBoard(config().temple.current.cells)), config().temple.run.hand], [rooms(b.board()), ['smithy']], 'e a primeira mudança volta a ser salva');
 }
 
 // ---------- Sharing ----------
