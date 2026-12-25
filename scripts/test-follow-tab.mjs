@@ -138,6 +138,14 @@ mock.timers.tick(8_000);
   same([fs.readFileSync(file, 'utf8'), marks((await ask('follow:active')).data)], [pob(STAGES), marks(skipped)], 'mesmo link de novo: a build do site com as marcas do jogador');
   await ask('follow:import', LINK);
   same(files(pobDir).filter((f) => f.includes('.old-')).sort(), old, 'mesmo link sem mexer no PoB2: nada a guardar');
+
+  // The PC clock went back one day.
+  saveInPob(file, pob(STAGES, 9000));
+  const day = mock.method(Date, 'now', () => Number.parseInt(old[0].split('.old-')[1], 10) - 86_400_000);
+  await ask('follow:import', LINK);
+  day.mock.restore();
+  const newest = files(pobDir).filter((f) => f.includes('.old-')).sort().at(-1);
+  same(fs.readFileSync(path.join(pobDir, newest), 'utf8'), pob(STAGES, 9000), 'relógio do computador atrasado: a última versão do jogador é a que fica');
 }
 
 // ---------- Imports that fail, cross or are cancelled ----------
@@ -189,16 +197,16 @@ mock.timers.tick(8_000);
   const now = ['Campanha', 'Ramo de fogo', 'Mapas'];
 
   // Antivirus holding the PoB file while the app writes it.
-  const write = fs.writeFileSync;
+  const rename = fs.renameSync;
   const file = before.pob.xmlPath;
   const lock = () =>
-    mock.method(fs, 'writeFileSync', (to, ...rest) => {
+    mock.method(fs, 'renameSync', (from, to) => {
       if (to === file) throw Object.assign(new Error('busy'), { code: 'EBUSY' });
-      return write(to, ...rest);
+      return rename(from, to);
     });
   let locked = lock();
   await open(code(pob(now)));
-  same((await ask('follow:active')).data.pob?.xmlPath, file, 'arquivo do PoB ocupado na hora de atualizar: o Upgrader não perde a build');
+  same([(await ask('follow:active')).data.pob?.xmlPath, files(pobDir).filter((f) => f.endsWith('.tmp'))], [file, []], 'arquivo do PoB ocupado na hora de atualizar: o Upgrader não perde a build, e não sobra arquivo');
   locked.mock.restore();
   same(await open(code(pob(now))), [0, 1, [now]], 'a build mudou no site: atualiza sozinha');
   const { data } = await ask('follow:active');

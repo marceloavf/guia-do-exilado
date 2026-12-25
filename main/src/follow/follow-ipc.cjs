@@ -13,7 +13,7 @@ const followPob = require('./follow-pob.cjs');
 // Loaded on use: it needs a running Electron app, and this module also loads in plain Node checks.
 const overlays = () => require('../windowing/overlays.cjs');
 const store = require('./follow-store.cjs');
-const { writeOnDisk } = require('../host-files/store.cjs');
+const { replaceOnDisk } = require('../host-files/store.cjs');
 const { importBuild, silentDeps } = require('./follow-import.cjs');
 const { canRefresh, classifyInput } = require('./import-input.cjs');
 const { FollowError, fail, toReply } = require('./follow-errors.cjs');
@@ -92,8 +92,11 @@ function keepEdited(id, xmlPath) {
   const pob = store.loadBuild(id)?.pob;
   if (!pob || !fs.existsSync(xmlPath) || (!pob.edited && fs.statSync(xmlPath).mtimeMs === pob.mtimeMs)) return;
   const prefix = `follow-${id}.old-`;
-  fs.copyFileSync(xmlPath, path.join(pobDir, `${prefix}${Date.now()}.xml`));
-  const kept = fs.readdirSync(pobDir).filter((f) => f.startsWith(prefix)).sort();
+  const versions = () => fs.readdirSync(pobDir).filter((f) => f.startsWith(prefix)).sort();
+  // Always after the newest copy: with the PC clock set back, this one would sort as the oldest and be the one removed.
+  const newest = Number.parseInt(versions().at(-1)?.slice(prefix.length) ?? '', 10) || 0;
+  fs.copyFileSync(xmlPath, path.join(pobDir, `${prefix}${Math.max(Date.now(), newest + 1)}.xml`));
+  const kept = versions();
   for (const f of kept.slice(0, -MAX_EDITED)) fs.unlinkSync(path.join(pobDir, f));
 }
 
@@ -103,15 +106,17 @@ function withPobFile(build) {
   const xml = pobXmlOf(build);
   // Same cap as reading it back, so a written file is never refused later.
   if (!xml || !pobDir || Buffer.byteLength(xml, 'utf8') > MAX_POB_BYTES) return build;
+  const xmlPath = path.join(pobDir, pobFileName(build.id));
+  const tmp = `${xmlPath}.tmp`;
   try {
     fs.mkdirSync(pobDir, { recursive: true });
-    const xmlPath = path.join(pobDir, pobFileName(build.id));
     keepEdited(build.id, xmlPath);
     // On the disk before the build that points to it: the check on start never writes the file of an unchanged build again.
-    writeOnDisk(xmlPath, xml);
+    replaceOnDisk(xmlPath, tmp, xml);
     return { ...build, pob: { profileId: build.id, xmlPath, mtimeMs: fs.statSync(xmlPath).mtimeMs } };
   } catch (err) {
     dlog('seguir build: PoB não gravado', { code: err?.code || 'erro' });
+    fs.rmSync(tmp, { force: true });
     return null;
   }
 }
