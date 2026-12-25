@@ -10,17 +10,19 @@ const require = createRequire(import.meta.url);
 
 const ConfigToken = class ConfigService {};
 const I18nToken = class I18n {};
+const LogToken = class LogWatcherService {};
 // What the field tells main: true while it waits for a key (ESC must not hide the Guide then).
 const keyCaptures = [];
 installTsHarness({
   virtual: {
-    '../background/config.service': { ConfigService: ConfigToken },
+    '../background/config.service': { ConfigService: ConfigToken, defaultHotkeys: () => ({ ...DEFAULT_HOTKEYS }) },
+    '../background/log-watcher.service': { LogWatcherService: LogToken },
     '../i18n/i18n': { TPipe: class {}, I18n: I18nToken },
     '../background/bridge': { bridge: { env: { keyCapture: (on) => keyCaptures.push(on) } } },
   },
   only: {
-    '../background/config.service': ['ui/hotkey-field.component.ts'],
-    '../i18n/i18n': ['ui/hotkey-field.component.ts'],
+    '../background/config.service': ['ui/hotkey-field.component.ts', 'help/help-keys.service.ts'],
+    '../i18n/i18n': ['ui/hotkey-field.component.ts', 'help/help-keys.service.ts'],
     '../background/bridge': ['ui/hotkey-field.component.ts'],
   },
 });
@@ -213,6 +215,23 @@ for (const [label, e] of [
 same([keyLabel(undefined), keyLabel(''), keyLabel('  '), keyLabel('num7'), keyLabel('UP'), keyLabel('='), keyLabel('Alt+T')], ['—', '—', '—', 'Num 7', '↑', '+', 'Alt+T'], 'nomes das teclas');
 same(singleKeyName({ code: 'Numpad0', key: 'Insert' }), 'num0', 'numpad sem Num Lock');
 same(singleKeyName({ code: '', key: undefined }), '', 'evento sem tecla');
+
+// ---------- "Restore all" in Help ----------
+{
+  const { DestroyRef } = globalThis.__harnessModules['@angular/core'];
+  provide(DestroyRef, { onDestroy: () => undefined });
+  provide(LogToken, { env: () => ({ hotkeyConflicts: [] }) });
+  const { HelpKeysService } = await import(web + 'help/help-keys.service.ts');
+  const restored = (hotkeys) => {
+    const { cfg } = field('runeshape', { ...DEFAULT_HOTKEYS, ...hotkeys });
+    new HelpKeysService().restoreAll();
+    return cfg.config().hotkeys;
+  };
+  same(restored({ hideout: 'F1', priceCheck: '' }), DEFAULT_HOTKEYS, 'restaurar tudo: volta tudo ao padrão');
+  // The reading's key is only in Settings: it stays, and no other action may have the same one.
+  same(restored({ hideout: 'F1', rewardsScan: 'F10' }), { ...DEFAULT_HOTKEYS, rewardsScan: 'F10' }, 'restaurar tudo: a tecla da leitura de recompensas fica');
+  same(restored({ runeshape: '', rewardsScan: 'F9' }), { ...DEFAULT_HOTKEYS, runeshape: '', rewardsScan: 'F9' }, 'restaurar tudo: a tecla da leitura não vai também para outra ação');
+}
 
 // ---------- assignHotkey (beyond scripts/test-hotkey-swap.mjs) ----------
 same(assignHotkey({}, 'x', 'F5'), { x: 'F5' }, 'troca: mapa vazio');
