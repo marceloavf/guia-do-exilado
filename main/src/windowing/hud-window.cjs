@@ -57,7 +57,8 @@ function fitHud() {
   if (!win || win.isDestroyed() || shared.dragTimer || hudEmpty === null) return;
   const b = win.getBounds();
   const size = hudSize();
-  const empty = Math.floor(hudEmpty * kindZoom('hud'));
+  // Right after a change of layout the page has not told the new one yet.
+  const empty = Math.min(Math.floor(hudEmpty * kindZoom('hud')), shortestEmpty(size.height));
   const near = drawnPart(b, empty);
   const y = fitDrawn(hudHome, size.height, empty, screen.getDisplayMatching(near).bounds);
   const x = clampHudX(b.x, size.width, near);

@@ -288,6 +288,16 @@ ok(page(shared.hudWin)?.state === 'ready' && isInside(shared.hudWin.getBounds(),
   await resize(1, 'bar');
   same([off(BIG), await screen(SMALL)], [[0, 0], [0, 0]], 'HUD que o jogador não moveu: trocar para barra também deixa no meio, em qualquer resolução');
   await resize(1);
+  // A smaller monitor right below: the empty top of the window must not make the HUD count as being there.
+  desk.changeResolution([BIG, rect(0, BIG.height, 1536, 864)]);
+  await desk.wait(1000);
+  desk.say(shared.hudWin, 'hud:rects', [{ x: 10, y: 307, w: 100, h: 100 }]);
+  await resize(1, 'bar');
+  desk.say(shared.hudWin, 'hud:rects', [{ x: 10, y: 170, w: 88, h: 88 }]);
+  same(off(BIG), [0, 0], 'HUD que o jogador não moveu: trocar para barra deixa no meio também com um monitor menor embaixo');
+  await resize(1);
+  await screen(SMALL);
+  desk.say(shared.hudWin, 'hud:rects', [{ x: 10, y: 40, w: 30, h: 20 }]);
   await desk.drag(shared.hudWin, { x: 2, y: 1 }, ['hud:drag-start', 'hud:drag-end']);
   same([off(SMALL), await screen(BIG), await screen(SMALL)], [[0, 0], [0, 0], [0, 0]], 'HUD: um clique nele, com a mão tremendo um pouco, não conta como mover');
 
