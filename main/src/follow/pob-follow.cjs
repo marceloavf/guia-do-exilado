@@ -27,6 +27,16 @@ function groupsOf(skillSet) {
     .filter((g) => g.gems.length);
 }
 
+// Without the gems the author unticked in PoB2; with the skill itself unticked, the whole group is off.
+function followedGroupsOf(skillSet) {
+  const isSkill = (x) => !x.support;
+  const groups = (skillSet?.groups || []).map((g) => {
+    const on = g.gems.filter((x) => x.enabled);
+    return g.gems.some(isSkill) && !on.some(isSkill) ? { ...g, enabled: false } : { ...g, gems: on };
+  });
+  return groupsOf({ groups });
+}
+
 function treeOf(spec) {
   if (!spec) return null;
   return { version: spec.treeVersion, classId: spec.classId, ascendClassId: spec.ascendClassId, nodes: spec.nodes, ...model.treeSets(spec) };
@@ -119,7 +129,7 @@ function buildFromPobXml(xml, opts = {}) {
   const data = pobData.parseBuildData(xml);
   const items = pobData.parseItems(xml);
   const pairs = pairStages(data.skillSets, data.treeSpecs, items.sets);
-  const [groups, tree, gear] = [model.once(groupsOf), model.once(treeOf), model.once((set) => itemsOf(set, items.byId))];
+  const [groups, tree, gear] = [model.once(followedGroupsOf), model.once(treeOf), model.once((set) => itemsOf(set, items.byId))];
   const stages = pairs.map((p, i) =>
     model.makeStage({
       id: String(i + 1),

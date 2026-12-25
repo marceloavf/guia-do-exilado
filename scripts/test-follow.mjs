@@ -193,6 +193,17 @@ const belt = st.items.find((i) => i.slot === 'belt');
 same([belt?.name, belt?.base, belt?.rarity, belt?.implicitCount], ['Headhunter', 'Heavy Belt', 'unique', 2], 'cinto único');
 ok(st.items.every((i) => model.SLOT_ORDER.includes(i.slot) || /^(flask|charm)\d$/.test(i.slot)), 'todos os espaços conhecidos (troca de arma fica de fora)');
 
+// --- gems with the "Enabled" box unticked in PoB2 ---
+{
+  const gem = (name, on = true) => `<Gem nameSpec="${name}" gemId="Metadata/Items/Gems/${/^(Pierce|Chain)/.test(name) ? 'Support' : 'Skill'}Gem${name}" level="1" enabled="${on}"/>`;
+  const set = (id, ...groups) => `<SkillSet id="${id}" title="Level ${id}+">${groups.map((g) => `<Skill enabled="true">${g.join('')}</Skill>`).join('')}</SkillSet>`;
+  const offXml = `<PathOfBuilding2><Build className="Ranger" level="90"/><Skills activeSkillSet="2">${set(1, [gem('Spark'), gem('Pierce')])}${set(2, [gem('Spark'), gem('Pierce'), gem('Chain', false)], [gem('Comet', false), gem('Chain')])}</Skills></PathOfBuilding2>`;
+  const { stages } = pobFollow.buildFromPobXml(offXml, { id: 'off' });
+  same(stages[1].groups.map((g) => [g.enabled, g.gems.map((x) => x.name)]), [[true, ['Spark', 'Pierce']], [false, ['Comet', 'Chain']]], 'gema desmarcada no PoB fica fora; com a skill desmarcada o grupo todo fica desligado');
+  same([stage.noticeGroups(stages[0], stages[1]), stage.diffStages(stages[0], stages[1]).addedGems], [[], []], 'aviso: gema desmarcada no PoB não é para adicionar');
+  same(pobFollow.activeStageFromPobXml(offXml).groups.map((g) => g.gems.length), [3, 2], 'Meu personagem continua mostrando todas as gemas dele');
+}
+
 // --- stage pairing by title, by position and shared single sets ---
 const pairs = pobFollow.pairStages(
   [{ title: 'Act 1' }, { title: 'Act 2' }, { title: 'Endgame' }],
