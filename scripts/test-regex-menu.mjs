@@ -146,6 +146,15 @@ bridge.regex.pick = (id, variant) => desk.say(null, 'regex:pick', id, variant);
   setRegex({ quick: {} });
   shared.config = config();
 
+  const before = saved();
+  setRegex({ saved: [search('long', 'Longa', ['x'.repeat(251)]), search('half', 'Meia', ['x'.repeat(251), '"curta"'])] });
+  shared.config = config();
+  same([await press('1'), menu.rows().map((r) => r.long)], [[], [true, false]], 'busca com mais de 250 letras: aparece apagada e não cola, porque o jogo cortaria no meio');
+  same([await press('2', '1'), menu.rows().map((r) => r.long)], [[], [true, false]], 'e na lista dos textos dela também');
+  same(await press('2', '2'), [FIND, '"curta"'], 'o texto que cabe continua valendo');
+  setRegex({ saved: before });
+  shared.config = config();
+
   // A chat message puts the player's clipboard back a moment later: never between the copy and the Ctrl+V.
   chatRestore = setTimeout(() => (game.clipboard = 'do jogador'), 90);
   same(await press('2'), [FIND, '"s: boots"'], 'logo depois de uma mensagem no chat, cola a busca e não o que estava copiado');

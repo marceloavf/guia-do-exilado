@@ -84,6 +84,22 @@ same(await characterIpc.importCharacter('https://pobb.in/AbCdEf12', deps('not a 
 same(await characterIpc.importCharacter('https://pobb.in/AbCdEf12', deps('', new FollowError('network'))), { ok: false, code: 'fetch' }, 'sem internet');
 same(await characterIpc.importCharacter('https://pobb.in/AbCdEf12', deps('', new FollowError('not-found'))), { ok: false, code: 'fetch' }, 'link sumiu');
 same(await characterIpc.importCharacter('https://pobb.in/AbCdEf12', deps('', new Error('boom'))), { ok: false, code: 'fetch' }, 'erro qualquer da rede');
+const { writeFileSync } = fs;
+fs.writeFileSync = () => {
+  throw Object.assign(new Error('full'), { code: 'ENOSPC' });
+};
+const full = await characterIpc.importCharacter(code, deps());
+fs.writeFileSync = writeFileSync;
+same(full, { ok: false, code: 'disk' }, 'disco cheio não vira código inválido');
+const { renameSync } = fs;
+let held = 2;
+fs.renameSync = (...args) => {
+  if (held-- > 0) throw Object.assign(new Error('held'), { code: 'EPERM' });
+  return renameSync(...args);
+};
+same((await characterIpc.importCharacter(code, deps())).ok, true, 'antivírus que segura o arquivo por um instante não impede salvar');
+fs.renameSync = renameSync;
+same(fs.readdirSync(dir), [CHARACTER_FILE], 'e nenhum arquivo temporário sobra');
 ok(fs.readFileSync(path.join(dir, CHARACTER_FILE), 'utf8').startsWith('<?xml'), 'falhas não estragam o personagem salvo');
 
 // --- opened from a PoB2 file ---
