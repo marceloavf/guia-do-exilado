@@ -13,7 +13,7 @@ const EXTRA_MOD_POINTS = 0.25;
 // The last tier of a ladder this long is not worth a filter.
 const LONG_LADDER = 4;
 // Used when the Craft tables could not be read.
-const USUAL_TIERS = 8;
+export const USUAL_TIERS = 8;
 
 type Weights = Readonly<Record<string, number>>;
 
@@ -81,13 +81,16 @@ function tagPoints(tags: string | undefined, weights: Weights): number {
   return best.length === 1 && best[0] >= 2 ? points + LONE_TAG_POINTS : points;
 }
 
+// How well the kind of mod suits the item, without its tier and roll.
+export const kindPoints = ({ key, tags }: Pick<ScoredMod, 'key' | 'tags'>, weights: Weights): number =>
+  BONUS.reduce((sum, [re, points]) => (re.test(key) ? sum + points : sum), tagPoints(tags, weights));
+
 export function modScore(mod: ScoredMod, weights: Weights): number {
   const tiers = mod.tier ? Math.max(mod.tiers ?? USUAL_TIERS, mod.tier) : 1;
   if (mod.tier && mod.tiers && mod.tiers >= LONG_LADDER && mod.tier >= mod.tiers) return 0;
   const tier = mod.tier ? ((tiers - mod.tier + 1) / tiers) * TIER_POINTS : TIER_POINTS / 2;
   const roll = mod.roll === undefined ? ROLL_POINTS / 2 : ROLL_POINTS * mod.roll;
-  const bonus = BONUS.reduce((sum, [re, points]) => (re.test(mod.key) ? sum + points : sum), 0);
-  return tier + roll + bonus + tagPoints(mod.tags, weights);
+  return tier + roll + kindPoints(mod, weights);
 }
 
 // A total is worth its best mod plus a little for each other one.

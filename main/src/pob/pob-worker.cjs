@@ -244,6 +244,15 @@ class PobWorker {
     });
   }
 
+  // evaluateItem for what the player did not ask for: a folder not confirmed yet is refused, without the question.
+  async evaluateQuietly(opts = {}) {
+    if (!this.trust) return this.evaluateItem(opts);
+    const folder = await this._gateFolder(String(opts.pobPath || '').trim());
+    if (!folder) return { ok: false, error: 'Path of Building 2 installation folder was not found.', code: 'POB_PATH_INVALID', details: null };
+    if (!this.trust.isTrusted(folder)) return { ok: false, error: 'Path of Building folder not confirmed.', code: 'POB_PATH_UNTRUSTED', details: { pob_path: folder } };
+    return this.evaluateItem({ ...opts, pobPath: folder });
+  }
+
   // An empty pob_path is pinned here (last booted folder, else the discovery pick) so it goes through the same trust.
   async _gateFolder(folder) {
     if (folder) return folder;
@@ -365,6 +374,7 @@ class PobWorker {
       build_path: opts.buildPath || undefined,
       pob_path: opts.pobPath || undefined,
       context: opts.context || undefined,
+      match_worn: opts.quiet || undefined,
       item_set: opts.itemSet ?? undefined,
       tree_set: opts.treeSet ?? undefined,
       loadout: opts.loadout ?? undefined,

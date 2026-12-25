@@ -87,6 +87,47 @@ const real = ['app/shared.cjs'];
   shared.hotkeysActive = false;
 }
 
+// ---------- Item card (item-window.cjs) ----------
+{
+  const ipc = {};
+  class Win {
+    webContents = { on() {} };
+    __ready = true;
+    setAlwaysOnTop() {}
+    setIgnoreMouseEvents() {}
+    loadURL() {}
+    on() {}
+    showInactive() {}
+    setBounds(b) { this.b = b; }
+    getBounds() { return this.b; }
+  }
+  const cursor = { x: 1500, y: 500 };
+  const screen = { getPrimaryDisplay: () => ({ bounds: { x: 0, y: 0, width: 1920, height: 1080 } }), getDisplayNearestPoint: () => ({ bounds: { x: 0, y: 0, width: 1920, height: 1080 } }), getCursorScreenPoint: () => cursor };
+  const card = requireMain('windowing/item-window.cjs', { electron: { BrowserWindow: Win, screen, ipcMain: { on: (c, f) => (ipc[c] = f) } }, real: [...real, 'app/item-text.cjs', 'windowing/zoom.cjs'], calls: [] });
+  shared.config = {};
+  card.createItemWindow();
+  shared.itemWin.__ready = true;
+  card.registerItemIpc();
+  const realNow = Date.now;
+  let clock = realNow();
+  Date.now = () => clock;
+  card.showItem('x');
+  ipc['item:size'](null, 550);
+  const first = shared.itemWin.b;
+  same(first.y, cursor.y - Math.round(first.height / 3), 'card do item: a primeira altura depois da tecla põe o card pelo mouse');
+  clock += 350;
+  ipc['item:size'](null, 590);
+  same([shared.itemWin.b.y, shared.itemWin.b.height > first.height], [first.y, true], 'card do item: a resposta que chega depois não mexe no topo');
+  cursor.y = 1040;
+  card.showItem('y');
+  ipc['item:size'](null, 550);
+  clock += 350;
+  ipc['item:size'](null, 800);
+  same(shared.itemWin.b.y + shared.itemWin.b.height, 1070, 'card do item: perto da borda ele ainda cabe na tela');
+  shared.itemWin = null;
+  Date.now = realNow;
+}
+
 // ---------- Crashed page (crash-reload.cjs) ----------
 {
   const calls = [];

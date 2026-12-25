@@ -256,7 +256,7 @@ export const HELP_PT: HelpSection[] = [
         items: [
           'Instale o Path of Building 2. O Guia do Exilado encontra o programa sozinho; se não encontrar, indique a pasta em **Configurações → Integrações**.',
           'No Path of Building 2, importe o seu personagem e selecione a sua habilidade principal de dano. Depois cole o código no **Upgrader** (também vale link do pobb.in ou o arquivo).',
-          'No jogo, passe o mouse em cima de um item e aperte [[hk:pobCompare]]. Um card mostra uma nota e o que melhora ou piora.',
+          'No jogo, passe o mouse em cima de um item e aperte [[hk:pobCompare]]. Um card mostra uma nota e o que melhora ou piora. Com [[hk:omnikey]] você vê só a resposta: se é melhor que o seu ou não.',
         ],
       },
       { t: 'demo', demo: 'upgrader', caption: 'Card de um arco com a build "Pathfinder ice shot".' },
@@ -344,10 +344,26 @@ export const HELP_PT: HelpSection[] = [
       {
         t: 'list',
         items: [
-          '**Equipamentos e outros itens**: atalhos para a Wiki, o PoE2DB e o Craft of Exile. Com uma build no Upgrader, aparece também o botão para buscar um upgrade.',
+          '**Equipamentos e joias**: uma resposta logo no começo (é melhor que o seu, vale ver o preço ou não vale guardar) e o tier de cada modificador.',
+          '**Qualquer item**: atalhos para a Wiki, o PoE2DB e o Craft of Exile. Com uma build no Upgrader, aparece também o botão para buscar um upgrade.',
           '**Waystones**: a avaliação do mapa, explicada na seção Mapas.',
           '**Gemas**: os grupos de gemas da sua build, na etapa do seu nível. Use [[hk:gemSetPrev]] e [[hk:gemSetNext]] para trocar de grupo e clique numa gema para buscá-la no jogo.',
         ],
+      },
+      { t: 'h', text: 'Usar, vender ou deixar' },
+      {
+        t: 'list',
+        items: [
+          '**Melhor que o seu**: vale usar. Se faltar nível ou atributo, ou se ele ainda precisar da qualidade, das runas ou do modificador imbuído que o seu tem, o card diz **Guarde para depois**.',
+          '**Ganha e perde**: melhora de um lado e piora do outro. Aperte [[hk:pobCompare]] para ver os números.',
+          '**Vale ver o preço**: tem modificadores que vendem, marcados em dourado na lista. Aperte [[hk:priceCheck]] para ver os anúncios.',
+          '**Talvez alguém compre**: tem algo bom, mas pouco, ou algo que o app não consegue avaliar.',
+          '**Não vale guardar**: não melhora seu personagem e dificilmente vende.',
+        ],
+      },
+      {
+        t: 'p',
+        text: 'Para comparar com o seu, o app usa o **seu personagem** e o Path of Building 2, como no Upgrader. Sem eles, o card só diz se o item vende. Ele olha o texto do item e não busca nada no trade: o preço mesmo é na checagem de preço. O dos únicos vem da lista do poe.ninja, a mesma da aba Economia.',
       },
       { t: 'h', text: 'Outros painéis' },
       {

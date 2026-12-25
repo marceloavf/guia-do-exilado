@@ -2,6 +2,7 @@ import { AfterViewInit, ChangeDetectionStrategy, Component, ElementRef, OnDestro
 import { bridge } from '../background/bridge';
 import { ItemArtService } from './item-art.service';
 import { ItemInfoState } from './item-info.state';
+import { ItemAnswerState } from './item-answer.state';
 import { ItemLangService } from './item-lang.service';
 import { ItemTilesComponent } from './item-tiles.component';
 import { ItemVerdictComponent } from './item-verdict.component';
@@ -12,7 +13,7 @@ import { GameTextService } from '../price-check/game-text.service';
 @Component({
   selector: 'app-item-info',
   imports: [ItemVerdictComponent, ItemTilesComponent, TPipe],
-  providers: [ItemInfoState],
+  providers: [ItemInfoState, ItemAnswerState],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './item-info.component.html',
   styleUrls: ['./shared.scss', './item-info.component.scss'],

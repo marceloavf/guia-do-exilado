@@ -268,26 +268,38 @@ function attributeWarnings(rawCur, rawCand) {
 const shortBy = (need, have) => (need === null || have === null ? 0 : Math.max(0, need - have));
 
 // An item worn with the same shortage, or a worse one, shows that the numbers are off (a pasted character), not that the new item cannot be used.
-function equipWarnings(item, rawCur, rawCand, equipped) {
+function equipFailures(item, rawCur, rawCand, equipped) {
   const failed = [];
   const level = num(item, 'level_req');
   const charLevel = num(rawCur, 'CharacterLevel');
-  if (shortBy(level, charLevel) > shortBy(num(equipped, 'level_req'), charLevel)) failed.push({ metric: 'level', need: level, have: charLevel });
+  if (shortBy(level, charLevel) > shortBy(num(equipped, 'level_req'), charLevel)) failed.push({ metric: 'level', need: level, had: charLevel, have: charLevel });
   for (const [metric, key, field] of [['strength', 'req_str', 'Str'], ['dexterity', 'req_dex', 'Dex'], ['intelligence', 'req_int', 'Int']]) {
     const need = num(item, key);
     const have = num(rawCand, field);
-    if (shortBy(need, have) > shortBy(num(equipped, key), num(rawCur, field)) + ATTR_EPS) failed.push({ metric, need, have });
+    const had = num(rawCur, field);
+    if (shortBy(need, have) > shortBy(num(equipped, key), had) + ATTR_EPS) failed.push({ metric, need, had, have });
   }
-  if (!failed.length) return [];
-  const f = failed[0];
-  return [{ code: 'EQUIP_REQUIREMENT_NOT_MET', severity: 'critical', metric: f.metric, values: { cand: f.have, cap: f.need }, explains: failed.map((x) => x.metric) }];
+  return failed;
 }
 
+const equipWarning = (f) => ({ code: 'EQUIP_REQUIREMENT_NOT_MET', severity: 'critical', metric: f.metric, values: { cur: f.had, cand: f.have, cap: f.need } });
+
 // An attribute the item itself lacks is its own warning, not "other items" too.
+function othersWarnings(failed, rawCur, rawCand) {
+  const explained = new Set(failed.map((f) => f.metric));
+  return attributeWarnings(rawCur, rawCand).filter((w) => !explained.has(w.metric));
+}
+
 function wearWarnings(item, rawCur, rawCand, equipped) {
-  const equip = equipWarnings(item, rawCur, rawCand, equipped);
-  const explained = new Set(equip.flatMap((w) => w.explains));
-  return [...attributeWarnings(rawCur, rawCand).filter((w) => !explained.has(w.metric)), ...equip.map(({ explains, ...w }) => w)];
+  const failed = equipFailures(item, rawCur, rawCand, equipped);
+  return [...othersWarnings(failed, rawCur, rawCand), ...failed.slice(0, 1).map(equipWarning)];
+}
+
+// lost: every attribute the swap itself takes away. behind: something was already missing before the swap.
+function wearProblems(item, rawCur, rawCand, equipped) {
+  const failed = equipFailures(item, rawCur, rawCand, equipped);
+  const byTheSwap = (f) => f.have < f.had - ATTR_EPS;
+  return { lost: [...failed.filter(byTheSwap).map(equipWarning), ...othersWarnings(failed, rawCur, rawCand)], behind: !failed.every(byTheSwap) };
 }
 
 // PoB's cost is for using the skill without a break and its regeneration leaves out leech and flasks:
@@ -392,14 +404,14 @@ function resCapPart(resist) {
   return resist.reached.length ? 0.85 : 0;
 }
 
-function scoreProfile(profile, resist) {
+function scoreProfile(profile, resist, resPart = resCapPart(resist)) {
   const off = profile.primary_offense;
   const unit = (v, key) => clampUnit(v / SCALES[key]);
   const parts = [
     WEIGHTS.primary_offense * unit(off.kind === 'MEASURED' ? pctOf(off) : 0, 'primary_offense'),
     WEIGHTS.ehp * unit(pctOf(profile.ehp), 'ehp'),
     WEIGHTS.max_hit * unit(pctOf(profile.worst_max_hit), 'max_hit'),
-    WEIGHTS.res_cap * resCapPart(resist),
+    WEIGHTS.res_cap * resPart,
     WEIGHTS.res_flex * unit(resist.flex, 'res_flex'),
     WEIGHTS.movement * unit(movementPct(profile.movement_speed), 'movement'),
     WEIGHTS.chaos_res * unit(profile.chaos_res.absolute_delta ?? 0, 'chaos_res'),
@@ -519,24 +531,38 @@ function decideVerdict(rawScore, guardrails, partial, conflict) {
   return { verdict: bandOf(final), score: final };
 }
 
+const WEAR_CODES = new Set(['EQUIP_REQUIREMENT_NOT_MET', 'ATTRIBUTE_REQUIREMENT_LOST']);
+
+// The same numbers without what stops the character from wearing it now (level, attributes): is it worth keeping?
+function verdictOnceWorn(codes, resist, profile, rawScore, partial, conflict) {
+  if (![...WEAR_CODES].some((code) => codes.has(code))) return undefined;
+  const rest = new Set([...codes].filter((code) => !WEAR_CODES.has(code)));
+  return decideVerdict(rawScore, evaluateGuardrails(rest, resist, profile), partial, conflict);
+}
+
 /** 50 = same as equipped; guardrail-only warning codes stay internal. */
 function judgeSlot({ buildInfo, baselineRaw, candidateRaw, item, equipped }) {
   const primary = resolvePrimaryMetric(buildInfo, baselineRaw);
   const profile = buildMetricProfile(baselineRaw, candidateRaw, primary.field);
   const resist = analyzeResistances(baselineRaw, candidateRaw);
   const warnings = buildWarnings(profile, resist, baselineRaw, candidateRaw, item, equipped);
-  const guardrails = evaluateGuardrails(new Set(warnings.map((w) => w.code)), resist, profile);
+  const codes = new Set(warnings.map((w) => w.code));
+  const guardrails = evaluateGuardrails(codes, resist, profile);
   const rawScore = scoreProfile(profile, resist);
   const partial = isPartial(profile, primary, baselineRaw, candidateRaw);
   const conflict = materialConflict(profile, resist, baselineRaw, candidateRaw);
   const { verdict, score } = decideVerdict(rawScore, guardrails, partial, conflict);
+  const onceWorn = verdictOnceWorn(codes, resist, profile, rawScore, partial, conflict);
   return {
     verdict,
     score,
     rawScore,
+    // What the rest of the item is worth when the resistance it takes away is put back with a rune or another item.
+    gainScore: scoreProfile(profile, resist, Math.max(0, resCapPart(resist))),
     primaryField: primary.field,
     offenseNoise: profile.primary_offense.kind === 'MEASURED_ZERO',
     conflict,
+    onceWorn: onceWorn && { ...onceWorn, ...wearProblems(item, baselineRaw, candidateRaw, equipped) },
     warnings: warnings.filter((w) => !w.hidden),
     resists: Object.values(resist.elements).map((r) => ({ key: r.element, cur: r.cur, cand: r.cand, cap: r.cap, state: r.state })),
   };

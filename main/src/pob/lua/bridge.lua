@@ -550,6 +550,36 @@ local function item_requirements(item)
 end
 gde_item_requirements = item_requirements
 
+-- Lines that PoB does not read: they count as nothing in every number.
+local function unread_lines(item)
+	local list = {}
+	for _, kind in ipairs({ "enchantModLines", "runeModLines", "implicitModLines", "explicitModLines" }) do
+		for _, mod_line in ipairs(item[kind] or {}) do
+			-- A unique picked from PoB's list has the lines of its other versions too.
+			if mod_line.extra and item:CheckModLineVariant(mod_line) then list[#list + 1] = mod_line.line end
+		end
+	end
+	return #list > 0 and list or nil
+end
+
+-- What PoB does not read on a rare is of little use; on a unique it may be the reason to wear it. RELIC = a foil one.
+local function unique_unread(item)
+	return item and (item.rarity == "UNIQUE" or item.rarity == "RELIC") and unread_lines(item) or nil
+end
+
+-- Only the weapon set in use is compared, and the item may be for another one.
+local function same_type_in_other_weapon_set(item)
+	if not STATE.loaded then return nil end
+	for number, suffix in ipairs(WEAPON_SET_SUFFIX) do
+		for _, name in ipairs({ "Weapon 1", "Weapon 2" }) do
+			local slot = number ~= weapon_set_number() and build.itemsTab.slots[name .. suffix]
+			local held = slot and build.itemsTab.items[slot.selItemId]
+			if held and held.type == item.type then return true end
+		end
+	end
+	return nil
+end
+
 local function item_summary(item)
 	if not item or not item.base then
 		return nil
@@ -583,6 +613,8 @@ local function item_summary(item)
 		weapon = item.base.weapon and true or false,
 		one_hand = item.base.tags and item.base.tags.onehand or false,
 		two_hand = item.base.tags and item.base.tags.twohand or false,
+		unread = unread_lines(item),
+		other_weapon_set = same_type_in_other_weapon_set(item),
 	}
 end
 
@@ -676,6 +708,7 @@ local function slot_item_summary(slot_name)
 		type = item.type,
 		sub_type = item.base and item.base.subType or nil,
 		raw = item.raw,
+		unread = unique_unread(item),
 	}
 end
 
@@ -3879,6 +3912,51 @@ local function run_equipment_transaction(changes, params)
 	}
 end
 
+-- Sockets that any item of the base can get. PoB's own limit is the one after a corruption.
+local function usual_sockets(item)
+	local count = (item.type == "Body Armour" or item.base.tags.twohand) and 2 or 1
+	for _, mod_line in ipairs(item.implicitModLines) do
+		count = count + (tonumber(mod_line.line:match("^%+(%d+) to maximum Sockets$")) or 0)
+	end
+	return count
+end
+
+-- Puts on the item what the worn one has and a fresh drop doesn't, where the game allows it. Returns what was put.
+local MATCHED_QUALITY = 20
+local function match_worn(item, worn, slot_name)
+	local copied = {}
+	local quality = math.min(worn.quality or 0, MATCHED_QUALITY)
+	if item.base.quality and (item.quality or 0) < quality then
+		item.quality = quality
+		copied[#copied + 1] = "quality"
+	elseif (worn.catalyst or 0) > 0 and (item.catalyst or 0) == 0 then
+		-- Rings and amulets get it from a catalyst.
+		item.catalyst, item.catalystQuality = worn.catalyst, math.min(worn.catalystQuality or MATCHED_QUALITY, MATCHED_QUALITY)
+		copied[#copied + 1] = "quality"
+	end
+
+	local function rune_list() return (table.concat(item.runes, "\n"):gsub("None\n?", "")) end
+	local enchants, runes = #item.enchantModLines, rune_list()
+	local sockets = math.max(#item.sockets, usual_sockets(item))
+	build.itemsTab:CopyAnointsAndAugments(item, true, false, slot_name)
+	-- The rebuild below leaves out the sockets, and their runes, past this number.
+	item.itemSocketCount = math.min(item.itemSocketCount, sockets)
+	if rune_list() ~= runes then copied[#copied + 1] = "runes" end
+
+	-- PoB copies every enchantment, also what a corruption gave.
+	if enchants == 0 then
+		local limit = item.canHaveFourEnchants and 4 or item.canHaveThreeEnchants and 3 or item.canHaveTwoEnchants and 2 or 1
+		local anoints = {}
+		for _, mod_line in ipairs(item.enchantModLines) do
+			if #anoints < limit and mod_line.line:match("^Allocates ") then anoints[#anoints + 1] = mod_line end
+		end
+		item.enchantModLines = anoints
+		if #anoints > 0 then copied[#copied + 1] = "anoint" end
+	end
+	item:BuildAndParseRaw()
+	return copied
+end
+
 -- Every compatible slot in one transaction: one baseline, N candidate frames, one restore.
 local function run_item_slot_evaluation(slots, item_raw, params)
 	params = params or {}
@@ -3897,8 +3975,17 @@ local function run_item_slot_evaluation(slots, item_raw, params)
 
 	-- Baseline item summaries must be read before anything is mutated.
 	local slot_items = {}
+	local item = parse_item_object(item_raw)
 	for _, slot in ipairs(slots) do
 		slot_items[slot] = slot_item_summary(slot)
+		-- A two-hander takes the off hand out too.
+		local off_hand = pushed_off_hand(active_weapon_slot(slot), item)
+		local gone = off_hand and unique_unread(it.items[it.slots[off_hand].selItemId])
+		if gone then
+			local mine = slot_items[slot].unread or {}
+			for _, line in ipairs(gone) do mine[#mine + 1] = line end
+			slot_items[slot].unread = mine
+		end
 	end
 
 	-- Jewel batches need the recalculating inter-slot check; a batch is never mixed.
@@ -4604,6 +4691,17 @@ function M.dispatch(req)
 			},
 			restore_status = tx.restore,
 		}
+	end
+
+	-- The item as the player would wear it: with the quality, the runes and the anoint of the one in that slot, where the game allows it.
+	if method == "match_worn" then
+		local slot_name = active_weapon_slot(params.slot)
+		local slot = build.itemsTab.slots[slot_name]
+		local worn = slot and build.itemsTab.items[slot.selItemId]
+		local item = parse_item_object(params.item_raw)
+		if not worn or item.corrupted or item.mirrored or item.sanctified then return { copied = {} } end
+		local copied = match_worn(item, worn, slot_name)
+		return { item_raw = item:BuildRaw(), copied = copied }
 	end
 
 	if method == "evaluate_item_slots" then

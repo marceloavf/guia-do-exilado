@@ -59,14 +59,14 @@ export function rowTone(row: CompareMetricRow): Tone {
   return 'neu';
 }
 
-export function summaryText(i18n: I18n, rows: CompareMetricRow[]): string {
+export function summaryText(i18n: I18n, rows: CompareMetricRow[], bothKey = 'compare.sum.both'): string {
   const meaningful = rows.filter((r) => isChanged(r) && r.key !== 'worst_max_hit');
   const noun = (r: CompareMetricRow) => i18n.t('compare.noun.' + r.key);
   const gains = unique(meaningful.filter((r) => rowTone(r) === 'pos').map(noun)).slice(0, 3);
   const losses = unique(meaningful.filter((r) => rowTone(r) === 'neg').map(noun)).slice(0, 3);
   const gain = joinList(i18n, gains);
   const lose = joinList(i18n, losses);
-  if (gain && lose) return i18n.t('compare.sum.both', { gain, lose });
+  if (gain && lose) return i18n.t(bothKey, { gain, lose });
   if (gain) return i18n.t('compare.sum.gain', { gain });
   if (lose) return i18n.t('compare.sum.lose', { lose });
   return '';
@@ -76,7 +76,7 @@ function unique(list: string[]): string[] {
   return [...new Set(list)];
 }
 
-function joinList(i18n: I18n, list: string[]): string {
+export function joinList(i18n: I18n, list: string[]): string {
   if (list.length <= 1) return list[0] ?? '';
   return list.slice(0, -1).join(', ') + i18n.t('compare.sum.and') + list[list.length - 1];
 }

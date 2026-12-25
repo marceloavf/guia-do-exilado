@@ -20,6 +20,9 @@
   &:last-child {
     border-bottom: 0;
   }
+  &.sells {
+    background: linear-gradient(90deg, rgba(243, 199, 119, 0.3), rgba(243, 199, 119, 0.06));
+  }
 }
 
 .rx {

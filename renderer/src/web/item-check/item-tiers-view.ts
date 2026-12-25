@@ -3,6 +3,8 @@ import type { ItemMod, ModPart, ParsedItem } from '../../parser/item-parser';
 import { affixRoom, lookupLine, tierCount, type AffixRoom, type TierIndex } from './mod-tiers';
 
 export interface TierRow {
+  // Place in item.mods.
+  at: number;
   text: string;
   tier: number | null;
   tiers: number | null;
@@ -74,7 +76,7 @@ export function tierView(item: ParsedItem, raw: string, index: TierIndex | null)
     const block = sameOrder ? blocks[i - skip] : undefined;
     const text = (block?.length ? block : en).join('\n');
     const origin = m.origin ?? m.kind;
-    rows.push({ text, tier, tiers, roll, kind: KINDS.has(origin) ? (origin as TierRow['kind']) : 'explicit' });
+    rows.push({ at: i, text, tier, tiers, roll, kind: KINDS.has(origin) ? (origin as TierRow['kind']) : 'explicit' });
   });
   const room = item.advanced && item.maxAffixes ? { ...affixRoom(item.prefixes, item.suffixes, item.maxAffixes), max: item.maxAffixes } : null;
   return { rows, room };

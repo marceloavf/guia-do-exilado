@@ -115,6 +115,13 @@
         </div>
         <div class="set-ctrl"><input type="checkbox" class="toggle" [checked]="state.c().itemInfo.tiers !== false" (change)="state.patchBool('itemInfo', 'tiers', $event)" /></div>
       </label>
+      <label class="set-row">
+        <div class="set-label">
+          <span class="t">{{ 'answer.set.show' | t }}</span>
+          <span class="d">{{ 'answer.set.show.d' | t }}</span>
+        </div>
+        <div class="set-ctrl"><input type="checkbox" class="toggle" [checked]="state.c().itemInfo.answer !== false" (change)="state.patchBool('itemInfo', 'answer', $event)" /></div>
+      </label>
     </div>
   }
 </section>

@@ -90,6 +90,10 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
+## NeverSink-Filter-for-PoE2 (MIT)
+
+As bases que o card do item diz que costumam vender (`renderer/src/web/item-check/item-worth.ts`) vêm do [filtro do NeverSink](https://github.com/NeverSinkDev/NeverSink-Filter-for-PoE2), de NeverSink, sob a licença MIT.
+
 ## Path of Building Community (MIT)
 
 ```

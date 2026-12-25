@@ -20,6 +20,7 @@
       </div>
     }
   </app-item-head>
+  <app-item-answer />
   <app-item-tiers />
   <nav class="tiles" (mouseenter)="state.interactive(true)" (mouseleave)="state.interactive(false)">
     @for (t of tiles(); track t.id) {

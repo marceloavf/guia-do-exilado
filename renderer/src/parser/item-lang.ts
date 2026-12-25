@@ -252,6 +252,7 @@ export const LABELS: Record<string, string> = {
   'Dano Elétrico': 'Lightning Damage',
   'Dano de Frio': 'Cold Damage',
   'Dano de Fogo': 'Fire Damage',
+  'Dano de Caos': 'Chaos Damage',
   'Chance de Golpe Crítico': 'Critical Hit Chance',
   'Ataques por Segundo': 'Attacks per Second',
   Armadura: 'Armour',
@@ -278,7 +279,7 @@ export const LABELS: Record<string, string> = {
 };
 
 // Classes missing from names-pt.json.
-const CLASSES: Record<string, string> = { Moeda: 'Coin' };
+const CLASSES: Record<string, string> = { Moeda: 'Coin', 'Escudos Torreões': 'Tower Shields', 'Escudos-brasão': 'Crest Shields', Tarjas: 'Targes' };
 
 const RARITY: Record<string, string> = { Normal: 'Normal', Mágico: 'Magic', Raro: 'Rare', Único: 'Unique', Gema: 'Gem', Moeda: 'Currency' };
 
@@ -333,7 +334,7 @@ function translateHeader(raw: string): string {
   if (!line) return raw;
   // Without the word "Modificador" (Corruption Enhancement / Enhancement).
   const enh = /^\{\s*Melhoria(\s+de\s+Corrup[çc][ãa]o)?\s*(?:—\s*(.+?))?\s*\}$/i.exec(line);
-  if (enh) return `{ ${enh[1] ? 'Corruption Enhancement' : 'Enhancement'}${enh[2] ? ` — ${enh[2]}` : ''} }`;
+  if (enh) return `{ ${enh[1] ? 'Corruption Enhancement' : 'Enhancement'}${enh[2] ? ` — ${translateTags(enh[2])}` : ''} }`;
   const m = /^\{\s*(.*?)\s*(?:"([^"]+)")?\s*(?:\((?:Nível|Nivel|Categoria|Tier|Rank|Ranque)\s*:\s*(\d+)\))?\s*(?:—\s*(.+?))?\s*\}$/i.exec(line);
   if (!m) return line;
   const words = m[1].toLowerCase();
@@ -440,6 +441,8 @@ const exactName = (name: string, d: PtDicts): string => d.exact?.get(plain(name)
 const QUALITY_NAMES: [RegExp, string][] = [
   [/ Superior$/, 'Superior '],
   [/ Excepciona(l|is)$/, 'Exceptional '],
+  [/ Runimor$/, 'Runemastered '],
+  [/ Runiforjad[oa]s?$/, 'Runeforged '],
 ];
 
 function qualityName(line: string, d: PtDicts): string | undefined {

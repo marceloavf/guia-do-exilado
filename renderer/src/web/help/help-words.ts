@@ -12,6 +12,7 @@ export const SCREEN_WORDS: Readonly<Record<string, string>> = {
 
 export const KEY_WORDS: Readonly<Record<string, string>> = {
   whiteboard: 'lousa whiteboard desenhar draw',
+  omnikey: 'usar vender ou deixar, vale guardar, vale a pena, card do item, lixo, use sell or leave, worth keeping, item card, junk trash loot tier',
   pobCompare: 'comparador comparar compare comparator',
 };
 

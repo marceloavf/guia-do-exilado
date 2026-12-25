@@ -292,7 +292,10 @@ function registerPobIpc() {
   });
   ipcMain.handle('pob:load-build', (_e, opts) => shared.pobWorker.loadBuild(opts && typeof opts === 'object' ? opts : {}));
   ipcMain.handle('pob:set-preset', (_e, opts) => shared.pobWorker.setPreset(opts && typeof opts === 'object' ? opts : {}));
-  ipcMain.handle('pob:evaluate', (_e, opts) => shared.pobWorker.evaluateItem(opts && typeof opts === 'object' ? opts : {}));
+  ipcMain.handle('pob:evaluate', (_e, opts) => {
+    const o = opts && typeof opts === 'object' ? opts : {};
+    return o.quiet ? shared.pobWorker.evaluateQuietly(o) : shared.pobWorker.evaluateItem(o);
+  });
   ipcMain.handle('pob:damage-skills', (_e, opts) => shared.pobWorker.damageSkills(asObj(opts)));
   // Only the main window deletes builds (overlays only read).
   ipcMain.handle('pob:delete-xml', (e, filePath) =>

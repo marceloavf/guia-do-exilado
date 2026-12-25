@@ -1,0 +1,532 @@
+1 | # to accuracy rating / #% increased light radius | Claws, Daggers, Flails, One Hand Axes, One Hand Maces, One Hand Swords, Spears, Bows, Crossbows, Quarterstaves, Talismans, Traps, Two Hand Axes, Two Hand Maces, Two Hand Swords
+1 | # to accuracy rating | Claws, Daggers, Flails, One Hand Axes, One Hand Maces, One Hand Swords, Spears, Bows, Crossbows, Quarterstaves, Talismans, Traps, Two Hand Axes, Two Hand Maces, Two Hand Swords, Quivers, Gloves
+1 | # to all attributes | Rings, Amulets
+1 | # to armour | Belts
+1 | #% faster curse activation | Sapphire, Diamond
+1 | #% increased chance to shock | Wands, Staves
+1 | #% increased flammability magnitude | Wands, Staves
+1 | #% increased flask life recovery rate | Belts
+1 | #% increased freeze buildup | Wands, Staves
+1 | #% increased presence area of effect | Sceptres
+1 | #% increased projectile speed | Quivers
+1 | abyss: #% faster curse activation | Foci
+1 | abyss: gain # rage on melee hit | Talismans
+1 | alloy: # to maximum mana / # to level of all spell skills | Wands, Staves
+1 | alloy: # to maximum number of elemental infusions | Wands, Staves
+1 | alloy: #% increased physical damage / # to all attributes | Daggers, Flails, One Hand Axes, One Hand Maces, One Hand Swords, Spears, Bows, Crossbows, Quarterstaves, Talismans, Two Hand Axes, Two Hand Maces, Two Hand Swords
+1 | corrupted: # to spirit | Helmets
+1 | corrupted: #% increased spirit | Sceptres
+1 | corrupted: #% to all maximum elemental resistances | Body Armours, Amulets
+1 | corrupted: #% to maximum cold resistance | Helmets
+1 | corrupted: #% to maximum fire resistance | Belts
+1 | corrupted: #% to maximum lightning resistance | Boots
+1 | essence: # to accuracy rating | Quivers, Gloves
+1 | essence: # to level of all attack skills | Daggers, Flails, One Hand Axes, One Hand Maces, One Hand Swords, Spears, Bows
+1 | essence: # to level of all minion skills | Helmets
+1 | gain # rage on melee hit | Ruby, Diamond
+1 | genesis_minion: # to level of all minion skills | Belts
+1 | leech #% of physical attack damage as life | Gloves, Rings
+1 | leeches #% of physical damage as life | Claws, Daggers, Flails, One Hand Axes, One Hand Maces, One Hand Swords, Spears, Bows, Crossbows, Quarterstaves, Talismans, Traps, Two Hand Axes, Two Hand Maces, Two Hand Swords
+1 | loads an additional bolt | Crossbows
+1 | marksman: # to level of all mark skills | Gloves
+1 | marksman: # to level of all projectile skills | Gloves
+1 | marksman: #% increased critical hit chance | Gloves
+1 | recover #% of maximum mana on kill | Sapphire, Diamond
+1 | upgrades radius to medium | Time-Lost_Ruby, Time-Lost_Emerald, Time-Lost_Sapphire, Time-Lost_Diamond
+2 | # to armour / # to evasion rating / #% increased armour and evasion | Body_Armours_str_dex
+2 | # to armour / # to evasion rating | Targes, Helmets_str_dex, Body_Armours_str_dex, Body_Armours_str_dex_int, Gloves_str_dex, Boots_str_dex
+2 | # to armour / # to maximum energy shield / #% increased armour and energy shield | Body_Armours_str_int
+2 | # to armour / # to maximum energy shield | Crest Shields, Helmets_str_int, Body_Armours_str_int, Body_Armours_str_dex_int, Gloves_str_int, Boots_str_int
+2 | # to armour / #% increased armour | Body_Armours_str
+2 | # to armour | Tower Shields, Helmets_str, Body_Armours_str, Body_Armours_str_dex_int, Gloves_str, Boots_str
+2 | # to evasion rating / # to maximum energy shield / #% increased evasion and energy shield | Body_Armours_dex_int
+2 | # to evasion rating / # to maximum energy shield | Helmets_dex_int, Body_Armours_dex_int, Body_Armours_str_dex_int, Gloves_dex_int, Boots_dex_int
+2 | # to evasion rating / #% increased evasion rating | Body_Armours_dex
+2 | # to evasion rating | Bucklers, Helmets_dex, Body_Armours_dex, Body_Armours_str_dex_int, Gloves_dex, Boots_dex
+2 | # to maximum energy shield / #% increased energy shield | Body_Armours_int
+2 | # to maximum energy shield | Foci, Helmets_int, Body_Armours_int, Body_Armours_str_dex_int, Gloves_int, Boots_int, Amulets
+2 | # to maximum life | Tower Shields, Targes, Crest Shields, Bucklers, Helmets, Body Armours, Gloves, Boots, Rings, Amulets, Belts
+2 | # to maximum number of elemental infusions | Wands, Staves
+2 | # to maximum rage | Ruby, Diamond
+2 | #% additional physical damage reduction | Tower Shields
+2 | #% chance for spell skills to fire # additional projectiles | Wands, Staves
+2 | #% faster start of energy shield recharge | Sapphire, Diamond
+2 | #% increased amount of life leeched | Ruby, Diamond
+2 | #% increased armour / # to maximum life | Helmets_str, Body_Armours_str, Gloves_str
+2 | #% increased armour and energy shield / # to maximum life | Helmets_str_int, Body_Armours_str_int, Gloves_str_int
+2 | #% increased armour and energy shield | Crest Shields, Helmets_str_int, Body_Armours_str_int, Gloves_str_int, Boots_str_int
+2 | #% increased armour and evasion / # to maximum life | Helmets_str_dex, Body_Armours_str_dex, Gloves_str_dex
+2 | #% increased armour and evasion | Targes, Helmets_str_dex, Body_Armours_str_dex, Gloves_str_dex, Boots_str_dex
+2 | #% increased armour | Tower Shields, Helmets_str, Body_Armours_str, Gloves_str, Boots_str, Amulets
+2 | #% increased armour, evasion and energy shield | Body_Armours_str_dex_int
+2 | #% increased attack damage | Ruby, Emerald, Diamond
+2 | #% increased attack speed | Claws, Daggers, Flails, One Hand Axes, One Hand Maces, One Hand Swords, Spears, Bows, Crossbows, Quarterstaves, Talismans, Traps, Two Hand Axes, Two Hand Maces, Two Hand Swords, Quivers, Gloves, Emerald, Diamond
+2 | #% increased block chance | Tower Shields, Targes, Crest Shields, Bucklers
+2 | #% increased cast speed | Wands, Staves, Foci, Rings, Amulets, Sapphire, Diamond
+2 | #% increased chaos damage | Rings, Sapphire, Diamond
+2 | #% increased cold damage | Rings, Sapphire, Diamond
+2 | #% increased critical damage bonus for attack damage | Quivers
+2 | #% increased critical damage bonus | Amulets, Ruby, Emerald, Sapphire, Diamond
+2 | #% increased critical hit chance for attacks | Quivers
+2 | #% increased critical hit chance for spells | Wands, Staves, Foci
+2 | #% increased critical hit chance | Claws, Daggers, Flails, One Hand Axes, One Hand Maces, One Hand Swords, Spears, Bows, Crossbows, Quarterstaves, Talismans, Traps, Two Hand Axes, Two Hand Maces, Two Hand Swords, Helmets, Gloves, Amulets
+2 | #% increased critical spell damage bonus | Wands, Staves, Foci
+2 | #% increased curse magnitudes | Wands, Staves
+2 | #% increased damage against enemies with fully broken armour | Ruby, Diamond
+2 | #% increased damage if you have consumed a corpse recently | Sapphire, Diamond
+2 | #% increased damage while shapeshifted | Ruby, Sapphire, Diamond
+2 | #% increased damage while you have an active charm | Emerald, Diamond
+2 | #% increased damage with ambushing skills | Emerald, Diamond
+2 | #% increased damage with bow skills | Quivers
+2 | #% increased damage with bows | Emerald, Diamond
+2 | #% increased damage with crossbows | Emerald, Diamond
+2 | #% increased damage with daggers | Sapphire, Diamond
+2 | #% increased damage with hits against rare and unique enemies | Emerald, Diamond
+2 | #% increased damage with maces | Ruby, Diamond
+2 | #% increased damage with plant skills | Ruby, Emerald, Sapphire, Diamond
+2 | #% increased damage with quarterstaves | Emerald, Diamond
+2 | #% increased damage with spears | Emerald, Diamond
+2 | #% increased damage with swords | Ruby, Diamond
+2 | #% increased damage with warcries | Ruby, Diamond
+2 | #% increased effect of notable passive skills in radius | Time-Lost_Ruby, Time-Lost_Emerald, Time-Lost_Sapphire, Time-Lost_Diamond
+2 | #% increased effect of small passive skills in radius | Time-Lost_Ruby, Time-Lost_Emerald, Time-Lost_Sapphire, Time-Lost_Diamond
+2 | #% increased elemental damage with attacks | Claws, Daggers, Flails, One Hand Axes, One Hand Maces, One Hand Swords, Spears, Bows, Crossbows, Quarterstaves, Talismans, Traps, Two Hand Axes, Two Hand Maces, Two Hand Swords
+2 | #% increased elemental damage | Ruby, Emerald, Sapphire, Diamond
+2 | #% increased energy shield / # to maximum life | Helmets_int, Body_Armours_int, Gloves_int
+2 | #% increased energy shield / # to maximum mana | Foci
+2 | #% increased energy shield recharge rate | Crest Shields, Helmets_int, Helmets_str_int, Helmets_dex_int, Body_Armours_int, Body_Armours_str_int, Body_Armours_dex_int, Body_Armours_str_dex_int, Boots_int, Boots_str_int, Boots_dex_int
+2 | #% increased energy shield | Foci, Helmets_int, Body_Armours_int, Gloves_int, Boots_int
+2 | #% increased evasion and energy shield / # to maximum life | Helmets_dex_int, Body_Armours_dex_int, Gloves_dex_int
+2 | #% increased evasion and energy shield | Helmets_dex_int, Body_Armours_dex_int, Gloves_dex_int, Boots_dex_int
+2 | #% increased evasion rating / # to maximum life | Helmets_dex, Body_Armours_dex, Gloves_dex
+2 | #% increased evasion rating | Bucklers, Helmets_dex, Body_Armours_dex, Gloves_dex, Boots_dex, Amulets
+2 | #% increased exposure effect | Wands, Staves
+2 | #% increased fire damage | Rings, Ruby, Diamond
+2 | #% increased global physical damage | Ruby, Diamond
+2 | #% increased hazard damage | Emerald, Diamond
+2 | #% increased ignite magnitude | Ruby, Sapphire, Diamond
+2 | #% increased life recovery from flasks | Emerald, Diamond
+2 | #% increased life regeneration rate | Ruby, Diamond
+2 | #% increased lightning damage | Rings, Emerald, Diamond
+2 | #% increased magnitude of ailments you inflict | Emerald, Sapphire, Diamond
+2 | #% increased magnitude of bleeding you inflict | Ruby, Diamond
+2 | #% increased magnitude of damaging ailments you inflict with critical hits | Ruby, Emerald, Sapphire, Diamond
+2 | #% increased magnitude of poison you inflict | Emerald, Diamond
+2 | #% increased maximum energy shield | Amulets, Sapphire, Diamond
+2 | #% increased maximum life | Amulets
+2 | #% increased melee damage if you've dealt a projectile attack hit in the past eight seconds | Emerald, Diamond
+2 | #% increased melee damage | Ruby, Diamond
+2 | #% increased movement speed | Boots, Emerald, Diamond
+2 | #% increased parry damage | Emerald, Diamond
+2 | #% increased physical damage / # to accuracy rating | Claws, Daggers, Flails, One Hand Axes, One Hand Maces, One Hand Swords, Spears, Bows, Crossbows, Quarterstaves, Talismans, Traps, Two Hand Axes, Two Hand Maces, Two Hand Swords
+2 | #% increased physical damage | Claws, Daggers, Flails, One Hand Axes, One Hand Maces, One Hand Swords, Spears, Bows, Crossbows, Quarterstaves, Talismans, Traps, Two Hand Axes, Two Hand Maces, Two Hand Swords
+2 | #% increased projectile damage if you've dealt a melee hit in the past eight seconds | Emerald, Diamond
+2 | #% increased projectile damage | Emerald, Diamond
+2 | #% increased rarity of items found | Helmets, Gloves, Boots, Rings, Amulets
+2 | #% increased spell damage | Amulets, Sapphire, Diamond
+2 | #% increased spirit / # to maximum mana | Sceptres
+2 | #% increased thorns damage | Ruby, Diamond
+2 | #% increased totem damage | Ruby, Diamond
+2 | #% increased totem life | Ruby, Diamond
+2 | #% increased trap damage | Sapphire, Diamond
+2 | #% more spell damage / # to maximum mana | Wands, Staves
+2 | #% more spell damage | Wands, Staves, Foci
+2 | #% of armour also applies to elemental damage | Tower Shields, Targes, Crest Shields, Helmets_str, Helmets_str_dex, Helmets_str_int, Body_Armours_str, Body_Armours_str_dex, Body_Armours_str_int, Body_Armours_str_dex_int, Gloves_str, Gloves_str_dex, Gloves_str_int, Boots_str, Boots_str_dex, Boots_str_int
+2 | #% of damage taken recouped as life | Amulets, Sapphire, Diamond
+2 | #% of skill mana costs converted to life costs | Ruby, Diamond
+2 | #% reduced movement speed penalty from using skills while moving | Spears, Bows, Crossbows
+2 | #% surpassing chance to extract an additional impale | Emerald, Diamond
+2 | #% surpassing chance to gain a puppet master stack whenever you use a command skill | Sceptres
+2 | #% to all elemental resistances | Crest Shields, Rings, Amulets
+2 | #% to all maximum elemental resistances | Tower Shields, Targes, Crest Shields, Bucklers
+2 | #% to chaos resistance | Tower Shields, Targes, Crest Shields, Bucklers, Foci, Helmets, Body Armours, Gloves, Boots, Rings, Amulets, Belts
+2 | #% to cold resistance | Tower Shields, Targes, Crest Shields, Bucklers, Foci, Helmets, Body Armours, Gloves, Boots, Rings, Amulets, Belts
+2 | #% to critical damage bonus | Claws, Daggers, Flails, One Hand Axes, One Hand Maces, One Hand Swords, Spears, Bows, Crossbows, Quarterstaves, Talismans, Traps, Two Hand Axes, Two Hand Maces, Two Hand Swords
+2 | #% to fire resistance | Tower Shields, Targes, Crest Shields, Bucklers, Foci, Helmets, Body Armours, Gloves, Boots, Rings, Amulets, Belts
+2 | #% to lightning resistance | Tower Shields, Targes, Crest Shields, Bucklers, Foci, Helmets, Body Armours, Gloves, Boots, Rings, Amulets, Belts
+2 | #% to maximum chaos resistance | Tower Shields, Targes, Crest Shields, Bucklers
+2 | #% to maximum cold resistance | Tower Shields, Targes, Crest Shields, Bucklers, Sapphire, Diamond
+2 | #% to maximum fire resistance | Tower Shields, Targes, Crest Shields, Bucklers, Ruby, Diamond
+2 | #% to maximum lightning resistance | Tower Shields, Targes, Crest Shields, Bucklers, Emerald, Diamond
+2 | abyss: # metres to melee strike range with daggers | Daggers
+2 | abyss: # to maximum number of elemental infusions | Staves
+2 | abyss: # to maximum number of summoned totems which cast spells | Foci
+2 | abyss: #% chance for spell skills to fire # additional projectiles | Staves, Foci
+2 | abyss: #% chance to gain arcane surge when you deal a critical hit | Gloves_int, Gloves_str_int, Gloves_dex_int
+2 | abyss: #% increased amount of life leeched | Rings
+2 | abyss: #% increased area of effect for attacks | Spears, Bows
+2 | abyss: #% increased armour / #% increased attack damage | Ruby, Emerald, Sapphire, Diamond
+2 | abyss: #% increased armour / #% increased thorns damage | Ruby, Emerald, Sapphire, Diamond
+2 | abyss: #% increased armour / #% increased totem damage | Ruby, Emerald, Sapphire, Diamond
+2 | abyss: #% increased armour / minions deal #% increased damage | Ruby, Emerald, Sapphire, Diamond
+2 | abyss: #% increased armour from equipped body armour | Amulets
+2 | abyss: #% increased attack damage while on low life | Rings, Amulets
+2 | abyss: #% increased attack damage while surrounded | One Hand Swords, Two Hand Swords
+2 | abyss: #% increased cast speed when on full life | Gloves_int, Gloves_str_int, Gloves_dex_int
+2 | abyss: #% increased cast speed when on low life | Staves
+2 | abyss: #% increased cast speed while on full mana | Wands
+2 | abyss: #% increased chaos damage / #% increased withered magnitude | Ruby, Emerald, Sapphire, Diamond
+2 | abyss: #% increased cold damage / #% increased freeze buildup | Quarterstaves
+2 | abyss: #% increased cold damage / damage penetrates #% cold resistance | Ruby, Emerald, Sapphire, Diamond
+2 | abyss: #% increased cost efficiency / #% of spell mana cost converted to life cost | Wands
+2 | abyss: #% increased cost efficiency of attacks | Claws, Daggers, Flails, One Hand Axes, One Hand Maces, One Hand Swords, Spears, Bows, Crossbows, Quarterstaves, Talismans, Traps, Two Hand Axes, Two Hand Maces, Two Hand Swords
+2 | abyss: #% increased critical damage bonus | Helmets_dex, Helmets_str_dex, Helmets_dex_int
+2 | abyss: #% increased critical hit chance against marked enemies | Talismans
+2 | abyss: #% increased critical hit chance with ambushing skills | Traps
+2 | abyss: #% increased curse magnitudes | Foci
+2 | abyss: #% increased damage against enemies with fully broken armour | One Hand Maces, Two Hand Maces
+2 | abyss: #% increased damage if you have used a skill from ready stance recently | One Hand Swords, Two Hand Swords
+2 | abyss: #% increased damage over time | Wands
+2 | abyss: #% increased damage while at least # buried blades are in your presence | One Hand Swords, Two Hand Swords
+2 | abyss: #% increased damage while you have a totem | One Hand Maces, Talismans, Two Hand Maces
+2 | abyss: #% increased damage with ambushing skills | Daggers
+2 | abyss: #% increased damage with shades | Daggers
+2 | abyss: #% increased deflection rating | Amulets
+2 | abyss: #% increased elemental damage / #% increased magnitude of ailments you inflict | Ruby, Emerald, Sapphire, Diamond
+2 | abyss: #% increased elemental damage | Wands
+2 | abyss: #% increased energy shield from equipped body armour | Amulets
+2 | abyss: #% increased energy shield recharge rate if you've blocked recently | Crest Shields
+2 | abyss: #% increased evasion rating / #% increased attack damage | Ruby, Emerald, Sapphire, Diamond
+2 | abyss: #% increased evasion rating / #% increased thorns damage | Ruby, Emerald, Sapphire, Diamond
+2 | abyss: #% increased evasion rating / #% increased totem damage | Ruby, Emerald, Sapphire, Diamond
+2 | abyss: #% increased evasion rating / minions deal #% increased damage | Ruby, Emerald, Sapphire, Diamond
+2 | abyss: #% increased evasion rating from equipped body armour | Amulets
+2 | abyss: #% increased fire damage / #% increased ignite magnitude | Quarterstaves
+2 | abyss: #% increased fire damage / damage penetrates #% fire resistance | Ruby, Emerald, Sapphire, Diamond
+2 | abyss: #% increased global armour, evasion and energy shield | Amulets
+2 | abyss: #% increased global physical damage / break #% increased armour | Ruby, Emerald, Sapphire, Diamond
+2 | abyss: #% increased grenade damage / #% increased skill effect duration for grenade skills | Crossbows
+2 | abyss: #% increased impale magnitude | Daggers, Traps
+2 | abyss: #% increased life cost efficiency | Helmets
+2 | abyss: #% increased life regeneration rate while moving | Boots
+2 | abyss: #% increased lightning damage / #% increased magnitude of shock you inflict | Quarterstaves
+2 | abyss: #% increased lightning damage / damage penetrates #% lightning resistance | Ruby, Emerald, Sapphire, Diamond
+2 | abyss: #% increased magnitude of ailments you inflict | Gloves
+2 | abyss: #% increased maximum energy shield / #% increased attack damage | Ruby, Emerald, Sapphire, Diamond
+2 | abyss: #% increased maximum energy shield / #% increased thorns damage | Ruby, Emerald, Sapphire, Diamond
+2 | abyss: #% increased maximum energy shield / #% increased totem damage | Ruby, Emerald, Sapphire, Diamond
+2 | abyss: #% increased maximum energy shield / minions deal #% increased damage | Ruby, Emerald, Sapphire, Diamond
+2 | abyss: #% increased movement speed penalty while readied | One Hand Swords, Two Hand Swords
+2 | abyss: #% increased physical damage / #% reduced attack speed | One Hand Maces, Two Hand Maces
+2 | abyss: #% increased reload speed | Crossbows
+2 | abyss: #% increased skill speed if you've consumed a frenzy charge recently | Gloves_int, Gloves_str_int, Gloves_dex_int
+2 | abyss: #% increased skill speed | Rings, Amulets
+2 | abyss: #% increased spell damage / #% increased armour | Ruby, Emerald, Sapphire, Diamond
+2 | abyss: #% increased spell damage / #% increased evasion rating | Ruby, Emerald, Sapphire, Diamond
+2 | abyss: #% increased spell damage / #% increased maximum energy shield | Ruby, Emerald, Sapphire, Diamond
+2 | abyss: #% increased spell damage per # maximum life | Staves
+2 | abyss: #% increased spell damage per # maximum mana | Staves
+2 | abyss: #% increased spell damage while on full energy shield | Rings, Amulets
+2 | abyss: #% increased spirit reservation efficiency of skills | Claws, Daggers, Flails, One Hand Axes, One Hand Maces, One Hand Swords, Spears, Bows, Crossbows, Quarterstaves, Talismans, Traps, Two Hand Axes, Two Hand Maces, Two Hand Swords, Helmets, Body Armours
+2 | abyss: #% increased totem placement speed | One Hand Maces, Talismans, Two Hand Maces
+2 | abyss: #% increased warcry buff effect / #% increased damage with warcries | Ruby, Emerald, Sapphire, Diamond
+2 | abyss: #% more spell damage / minions deal #% increased damage | Wands
+2 | abyss: #% of damage taken recouped as life | Tower Shields, Targes, Crest Shields, Helmets_str, Helmets_str_dex, Helmets_str_int
+2 | abyss: #% of damage taken recouped as mana | Tower Shields, Targes, Crest Shields, Bucklers
+2 | abyss: #% of skill mana costs converted to life costs | Quivers
+2 | abyss: #% of spell mana cost converted to life cost | Staves, Foci
+2 | abyss: #% surpassing chance for mace slam skills you use yourself to cause an aftershock | One Hand Maces, Two Hand Maces
+2 | abyss: #% surpassing chance to extract an additional impale | Traps
+2 | abyss: #% to all maximum resistances | Tower Shields, Targes, Crest Shields, Bucklers
+2 | abyss: #% to cold and chaos resistances | Tower Shields, Targes, Crest Shields, Bucklers, Foci, Helmets, Body Armours, Gloves, Boots, Rings, Amulets, Belts
+2 | abyss: #% to fire and chaos resistances | Tower Shields, Targes, Crest Shields, Bucklers, Foci, Helmets, Body Armours, Gloves, Boots, Rings, Amulets, Belts
+2 | abyss: #% to lightning and chaos resistances | Tower Shields, Targes, Crest Shields, Bucklers, Foci, Helmets, Body Armours, Gloves, Boots, Rings, Amulets, Belts
+2 | abyss: #% to quality of all skills | Amulets
+2 | abyss: break armour equal to #% of physical damage dealt | One Hand Maces, Two Hand Maces
+2 | abyss: break armour on critical hit with spells equal to #% of physical damage dealt | Wands
+2 | abyss: channelling skills deal #% increased damage | One Hand Swords, Two Hand Swords
+2 | abyss: companions deal #% increased damage / companions have #% increased maximum life | Ruby, Emerald, Sapphire, Diamond
+2 | abyss: empowered attacks deal #% increased damage | One Hand Maces, Talismans, Two Hand Maces
+2 | abyss: gain #% of damage as extra chaos damage | Staves
+2 | abyss: gain #% of damage as extra physical damage | Wands
+2 | abyss: hits with this weapon penetrate #% cold resistance | Claws, Daggers, Flails, One Hand Axes, One Hand Maces, One Hand Swords, Spears, Bows, Crossbows, Quarterstaves, Talismans, Traps, Two Hand Axes, Two Hand Maces, Two Hand Swords
+2 | abyss: hits with this weapon penetrate #% fire resistance | Claws, Daggers, Flails, One Hand Axes, One Hand Maces, One Hand Swords, Spears, Bows, Crossbows, Quarterstaves, Talismans, Traps, Two Hand Axes, Two Hand Maces, Two Hand Swords
+2 | abyss: hits with this weapon penetrate #% lightning resistance | Claws, Daggers, Flails, One Hand Axes, One Hand Maces, One Hand Swords, Spears, Bows, Crossbows, Quarterstaves, Talismans, Traps, Two Hand Axes, Two Hand Maces, Two Hand Swords
+2 | abyss: minions deal #% increased damage if you've hit recently | Rings, Amulets
+2 | abyss: notable passive skills in radius also grant #% increased maximum life | Time-Lost_Ruby, Time-Lost_Emerald, Time-Lost_Sapphire, Time-Lost_Diamond
+2 | abyss: notable passive skills in radius also grant #% of damage taken recouped as life | Time-Lost_Ruby, Time-Lost_Emerald, Time-Lost_Sapphire, Time-Lost_Diamond
+2 | abyss: notable passive skills in radius also grant hits have #% reduced critical hit chance against you | Time-Lost_Ruby, Time-Lost_Emerald, Time-Lost_Sapphire, Time-Lost_Diamond
+2 | abyss: notable passive skills in radius also grant regenerate #% of maximum life per second | Time-Lost_Ruby, Time-Lost_Emerald, Time-Lost_Sapphire, Time-Lost_Diamond
+2 | abyss: projectiles deal #% increased damage with hits against enemies within #m | Crossbows, Quivers
+2 | abyss: recover #% of maximum life on kill | Rings, Amulets
+2 | abyss: skills which create fissures have a #% chance to create an additional fissure | One Hand Maces, Talismans, Two Hand Maces
+2 | abyss: spell skills have #% increased area of effect | Wands, Foci
+2 | abyss: sword skills used from ready stance have #% chance to be echoed | One Hand Swords, Two Hand Swords
+2 | abyss: warcries empower # additional attacks | Talismans
+2 | abyss: you can apply # maximum impales on targets | Traps
+2 | adds # to # cold damage to attacks | Quivers, Gloves, Rings
+2 | adds # to # cold damage | Claws, Daggers, Flails, One Hand Axes, One Hand Maces, One Hand Swords, Spears, Bows, Crossbows, Quarterstaves, Talismans, Traps, Two Hand Axes, Two Hand Maces, Two Hand Swords
+2 | adds # to # fire damage to attacks | Quivers, Gloves, Rings
+2 | adds # to # fire damage | Claws, Daggers, Flails, One Hand Axes, One Hand Maces, One Hand Swords, Spears, Bows, Crossbows, Quarterstaves, Talismans, Traps, Two Hand Axes, Two Hand Maces, Two Hand Swords
+2 | adds # to # lightning damage to attacks | Quivers, Gloves, Rings
+2 | adds # to # lightning damage | Claws, Daggers, Flails, One Hand Axes, One Hand Maces, One Hand Swords, Spears, Bows, Crossbows, Quarterstaves, Talismans, Traps, Two Hand Axes, Two Hand Maces, Two Hand Swords
+2 | adds # to # physical damage to attacks | Quivers, Gloves, Rings
+2 | adds # to # physical damage | Claws, Daggers, Flails, One Hand Axes, One Hand Maces, One Hand Swords, Spears, Bows, Crossbows, Quarterstaves, Talismans, Traps, Two Hand Axes, Two Hand Maces, Two Hand Swords
+2 | allies in your presence deal # to # added attack cold damage | Sceptres
+2 | allies in your presence deal # to # added attack fire damage | Sceptres
+2 | allies in your presence deal # to # added attack lightning damage | Sceptres
+2 | allies in your presence deal # to # added attack physical damage | Sceptres
+2 | allies in your presence deal #% increased damage | Sceptres
+2 | allies in your presence have #% increased attack speed | Sceptres
+2 | allies in your presence have #% increased cast speed | Sceptres
+2 | allies in your presence have #% increased critical damage bonus | Sceptres
+2 | allies in your presence have #% increased critical hit chance | Sceptres
+2 | allies in your presence have #% to all elemental resistances | Sceptres
+2 | alloy: # maximum stacks of puppet master | Sceptres
+2 | alloy: # to limit for elemental skills | Wands
+2 | alloy: # to weapon range | Spears
+2 | alloy: #% increased area of effect for attacks | Gloves
+2 | alloy: #% increased attack speed while missing runic ward | Gloves
+2 | alloy: #% increased cast speed / gain #% of elemental damage as extra cold damage | Wands, Staves, Foci
+2 | alloy: #% increased cast speed | Gloves
+2 | alloy: #% increased exposure effect | Wands, Staves, Foci
+2 | alloy: #% increased magnitude of ailments you inflict | Daggers, Flails, One Hand Axes, One Hand Maces, One Hand Swords, Spears, Bows, Crossbows, Quarterstaves, Talismans, Two Hand Axes, Two Hand Maces, Two Hand Swords
+2 | alloy: #% increased totem placement speed | Foci
+2 | alloy: #% surpassing chance to gain a puppet master stack whenever you use a command skill | Sceptres
+2 | alloy: damage penetrates #% elemental resistances | Gloves
+2 | alloy: gain #% of damage as extra fire damage while you are missing runic ward | Wands, Staves
+2 | alloy: minions have #% increased magnitude of damaging ailments | Sceptres
+2 | alloy: tempest bells are destroyed after an additional # hits | Quarterstaves
+2 | bloodmark: #% surpassing chance to extract an additional impale | Traps
+2 | bloodmark: curse skills have #% reduced skill effect duration | Helmets
+2 | bloodmark: enemies in your storms have #% to all elemental resistances | Rings
+2 | bloodmark: gain #% of maximum life as extra maximum energy shield | Body Armours
+2 | bow attacks have #% surpassing chance to fire an additional projectile | Bows, Quivers
+2 | chronomancy: #% increased movement speed / #% reduced slowing potency of debuffs on you | Boots
+2 | companions deal #% increased damage | Emerald, Diamond
+2 | corrupted: # to level of all chaos spell skills | Wands, Staves
+2 | corrupted: # to level of all cold spell skills | Wands, Staves
+2 | corrupted: # to level of all fire spell skills | Wands, Staves
+2 | corrupted: # to level of all lightning spell skills | Wands, Staves
+2 | corrupted: # to level of all melee skills | Gloves
+2 | corrupted: # to level of all minion skills | Helmets
+2 | corrupted: # to level of all physical spell skills | Wands, Staves
+2 | corrupted: # to level of all skills | Amulets
+2 | corrupted: # to maximum endurance charges | Belts
+2 | corrupted: # to maximum frenzy charges | Gloves
+2 | corrupted: # to maximum power charges | Helmets
+2 | corrupted: #% increased melee strike range with this weapon | Daggers, Flails, One Hand Axes, One Hand Maces, One Hand Swords, Spears, Quarterstaves, Two Hand Axes, Two Hand Maces, Two Hand Swords
+2 | corrupted: bow attacks fire # additional arrows | Bows
+2 | corrupted: loads an additional bolt | Crossbows
+2 | damage penetrates #% cold resistance | Sapphire, Diamond
+2 | damage penetrates #% fire resistance | Ruby, Diamond
+2 | damage penetrates #% lightning resistance | Emerald, Diamond
+2 | damaging ailments deal damage #% faster | Emerald, Sapphire, Diamond
+2 | decay: #% increased amount of life leeched | Gloves
+2 | decay: leech #% of physical attack damage as life / leech life #% faster | Gloves
+2 | decay: leech #% of physical attack damage as life / leech life #% slower | Gloves
+2 | destruction: #% increased explicit cold modifier magnitudes | Claws, Daggers, Flails, One Hand Axes, One Hand Maces, One Hand Swords, Spears, Wands, Bows, Crossbows, Quarterstaves, Staves, Talismans, Traps, Two Hand Axes, Two Hand Maces, Two Hand Swords
+2 | destruction: #% increased explicit critical modifier magnitudes | Claws, Daggers, Flails, One Hand Axes, One Hand Maces, One Hand Swords, Spears, Wands, Bows, Crossbows, Quarterstaves, Staves, Talismans, Traps, Two Hand Axes, Two Hand Maces, Two Hand Swords
+2 | destruction: #% increased explicit elemental damage modifier magnitudes | Claws, Daggers, Flails, One Hand Axes, One Hand Maces, One Hand Swords, Spears, Wands, Bows, Crossbows, Quarterstaves, Staves, Talismans, Traps, Two Hand Axes, Two Hand Maces, Two Hand Swords
+2 | destruction: #% increased explicit fire modifier magnitudes | Claws, Daggers, Flails, One Hand Axes, One Hand Maces, One Hand Swords, Spears, Wands, Bows, Crossbows, Quarterstaves, Staves, Talismans, Traps, Two Hand Axes, Two Hand Maces, Two Hand Swords
+2 | destruction: #% increased explicit lightning modifier magnitudes | Claws, Daggers, Flails, One Hand Axes, One Hand Maces, One Hand Swords, Spears, Wands, Bows, Crossbows, Quarterstaves, Staves, Talismans, Traps, Two Hand Axes, Two Hand Maces, Two Hand Swords
+2 | destruction: #% increased explicit physical modifier magnitudes | Claws, Daggers, Flails, One Hand Axes, One Hand Maces, One Hand Swords, Spears, Bows, Crossbows, Quarterstaves, Talismans, Traps, Two Hand Axes, Two Hand Maces, Two Hand Swords
+2 | destruction: #% increased explicit speed modifier magnitudes | Claws, Daggers, Flails, One Hand Axes, One Hand Maces, One Hand Swords, Spears, Wands, Bows, Crossbows, Quarterstaves, Staves, Talismans, Traps, Two Hand Axes, Two Hand Maces, Two Hand Swords
+2 | empowered attacks deal #% increased damage | Ruby, Diamond
+2 | essence: #% increased block chance | Tower Shields, Targes, Crest Shields, Bucklers
+2 | essence: #% increased damage with bow skills | Quivers
+2 | essence: #% increased mana cost efficiency | Foci
+2 | essence: #% increased maximum life | Body Armours
+2 | essence: #% increased movement speed | Boots
+2 | essence: #% of damage taken recouped as life | Amulets
+2 | fragment skills deal #% increased damage | Emerald, Sapphire, Diamond
+2 | gain #% of damage as extra cold damage | Wands, Staves
+2 | gain #% of damage as extra fire damage | Wands, Staves
+2 | gain #% of damage as extra lightning damage | Wands, Staves
+2 | gain deflection rating equal to #% of evasion rating | Targes, Bucklers, Helmets_dex, Helmets_str_dex, Helmets_dex_int, Body_Armours_dex, Body_Armours_str_dex, Body_Armours_dex_int, Body_Armours_str_dex_int, Boots_dex, Boots_str_dex, Boots_dex_int
+2 | herald skills deal #% increased damage | Emerald, Diamond
+2 | loads # additional bolts | Crossbows
+2 | minions deal #% increased damage | Sapphire, Diamond
+2 | minions have #% increased attack and cast speed | Sapphire, Diamond
+2 | minions have #% increased critical damage bonus | Sapphire, Diamond
+2 | minions have #% increased maximum life | Sceptres
+2 | minions have #% to all elemental resistances | Sapphire, Diamond
+2 | notable passive skills in radius also grant # to maximum rage | Time-Lost_Ruby, Time-Lost_Diamond
+2 | notable passive skills in radius also grant #% faster start of energy shield recharge | Time-Lost_Sapphire, Time-Lost_Diamond
+2 | notable passive skills in radius also grant #% increased attack speed | Time-Lost_Emerald, Time-Lost_Diamond
+2 | notable passive skills in radius also grant #% increased cast speed | Time-Lost_Sapphire, Time-Lost_Diamond
+2 | notable passive skills in radius also grant #% increased critical damage bonus | Time-Lost_Ruby, Time-Lost_Emerald, Time-Lost_Sapphire, Time-Lost_Diamond
+2 | notable passive skills in radius also grant #% increased ignite magnitude | Time-Lost_Ruby, Time-Lost_Sapphire, Time-Lost_Diamond
+2 | notable passive skills in radius also grant #% increased life regeneration rate | Time-Lost_Ruby, Time-Lost_Diamond
+2 | notable passive skills in radius also grant #% increased magnitude of ailments you inflict | Time-Lost_Emerald, Time-Lost_Sapphire, Time-Lost_Diamond
+2 | notable passive skills in radius also grant #% increased magnitude of bleeding you inflict | Time-Lost_Ruby, Time-Lost_Diamond
+2 | notable passive skills in radius also grant #% increased magnitude of damaging ailments you inflict with critical hits | Time-Lost_Ruby, Time-Lost_Emerald, Time-Lost_Sapphire, Time-Lost_Diamond
+2 | notable passive skills in radius also grant #% increased magnitude of poison you inflict | Time-Lost_Emerald, Time-Lost_Diamond
+2 | notable passive skills in radius also grant #% increased movement speed | Time-Lost_Emerald, Time-Lost_Diamond
+2 | notable passive skills in radius also grant #% of damage taken recouped as life | Time-Lost_Sapphire, Time-Lost_Diamond
+2 | notable passive skills in radius also grant #% of skill mana costs converted to life costs | Time-Lost_Ruby, Time-Lost_Diamond
+2 | notable passive skills in radius also grant #% surpassing chance to extract an additional impale | Time-Lost_Emerald, Time-Lost_Diamond
+2 | notable passive skills in radius also grant damaging ailments deal damage #% faster | Time-Lost_Emerald, Time-Lost_Sapphire, Time-Lost_Diamond
+2 | notable passive skills in radius also grant gain # rage on melee hit | Time-Lost_Ruby, Time-Lost_Diamond
+2 | notable passive skills in radius also grant minions have #% increased attack and cast speed | Time-Lost_Sapphire, Time-Lost_Diamond
+2 | notable passive skills in radius also grant minions have #% increased critical damage bonus | Time-Lost_Sapphire, Time-Lost_Diamond
+2 | notable passive skills in radius also grant minions have #% increased critical hit chance | Time-Lost_Sapphire, Time-Lost_Diamond
+2 | notable passive skills in radius also grant recover #% of maximum life on kill | Time-Lost_Sapphire, Time-Lost_Diamond
+2 | notable passive skills in radius also grant recover #% of maximum mana on kill | Time-Lost_Sapphire, Time-Lost_Diamond
+2 | otherworldly: #% of damage is taken from mana before life | Rings
+2 | otherworldly: #% to fire spell critical hit chance | Amulets
+2 | otherworldly: gain #% of damage as extra cold damage with spells | Rings
+2 | otherworldly: gain #% of damage as extra fire damage with spells | Rings
+2 | otherworldly: gain #% of damage as extra lightning damage with spells | Rings
+2 | otherworldly: gain #% of physical damage as extra cold damage | Amulets
+2 | otherworldly: minions have #% increased cooldown recovery rate | Rings
+2 | otherworldly: minions have #% increased magnitude of damaging ailments | Rings
+2 | otherworldly: minions have #% increased skill speed with command skills | Rings
+2 | otherworldly: minions have #% surpassing chance to fire an additional projectile | Belts
+2 | otherworldly: spells gain #% of damage as extra chaos damage | Rings
+2 | recover #% of maximum life on kill | Sapphire, Diamond
+2 | sacrifice: # life gained when you block | Tower Shields, Targes, Crest Shields, Bucklers
+2 | sacrifice: # to accuracy rating | Quivers
+2 | sacrifice: # to maximum endurance charges | Belts
+2 | sacrifice: # to maximum frenzy charges | Gloves
+2 | sacrifice: # to maximum life | Body Armours, Belts
+2 | sacrifice: # to maximum power charges | Helmets
+2 | sacrifice: # to spirit | Helmets
+2 | sacrifice: #% chance to maim on hit | Bows, Crossbows
+2 | sacrifice: #% increased armour and energy shield | Crest Shields, Helmets_str_int, Body_Armours_str_int, Gloves_str_int, Boots_str_int
+2 | sacrifice: #% increased armour and evasion | Targes, Helmets_str_dex, Body_Armours_str_dex, Gloves_str_dex, Boots_str_dex
+2 | sacrifice: #% increased armour | Tower Shields, Helmets_str, Body_Armours_str, Gloves_str, Boots_str, Belts
+2 | sacrifice: #% increased attack speed | Claws, Daggers, Flails, One Hand Axes, One Hand Maces, One Hand Swords, Spears, Bows, Crossbows, Quarterstaves, Talismans, Traps, Two Hand Axes, Two Hand Maces, Two Hand Swords
+2 | sacrifice: #% increased block chance | Tower Shields, Targes, Crest Shields, Bucklers
+2 | sacrifice: #% increased cast speed | Wands, Staves
+2 | sacrifice: #% increased critical damage bonus | Quivers, Rings
+2 | sacrifice: #% increased critical hit chance for spells | Wands, Staves
+2 | sacrifice: #% increased damage | Quivers, Rings
+2 | sacrifice: #% increased elemental damage with attacks | Claws, Daggers, Flails, One Hand Axes, One Hand Maces, One Hand Swords, Spears, Bows, Crossbows, Quarterstaves, Talismans, Traps, Two Hand Axes, Two Hand Maces, Two Hand Swords
+2 | sacrifice: #% increased energy shield | Foci, Helmets_int, Body_Armours_int, Gloves_int, Boots_int
+2 | sacrifice: #% increased evasion and energy shield | Helmets_dex_int, Body_Armours_dex_int, Gloves_dex_int, Boots_dex_int
+2 | sacrifice: #% increased evasion rating | Bucklers, Helmets_dex, Body_Armours_dex, Gloves_dex, Boots_dex, Belts
+2 | sacrifice: #% increased freeze buildup | Wands, Staves
+2 | sacrifice: #% increased ignite magnitude | Wands, Staves
+2 | sacrifice: #% increased life regeneration rate | Helmets, Rings
+2 | sacrifice: #% increased magnitude of shock you inflict | Wands, Staves
+2 | sacrifice: #% increased maximum energy shield | Belts
+2 | sacrifice: #% increased melee strike range with this weapon | Daggers, Flails, One Hand Axes, One Hand Maces, One Hand Swords, Spears, Quarterstaves, Two Hand Axes, Two Hand Maces, Two Hand Swords
+2 | sacrifice: #% increased movement speed | Boots
+2 | sacrifice: #% increased physical damage | Claws, Daggers, Flails, One Hand Axes, One Hand Maces, One Hand Swords, Spears, Bows, Crossbows, Quarterstaves, Talismans, Traps, Two Hand Axes, Two Hand Maces, Two Hand Swords
+2 | sacrifice: #% increased rarity of items found | Rings, Amulets
+2 | sacrifice: #% increased skill speed | Quivers, Rings
+2 | sacrifice: #% increased spell damage | Wands, Staves, Foci
+2 | sacrifice: #% increased spirit | Sceptres
+2 | sacrifice: #% of damage taken recouped as life | Body Armours
+2 | sacrifice: #% to all elemental resistances | Rings, Amulets
+2 | sacrifice: #% to all maximum elemental resistances | Body Armours, Amulets
+2 | sacrifice: #% to chaos resistance | Body Armours, Rings, Jewels
+2 | sacrifice: #% to cold resistance | Boots, Belts, Jewels
+2 | sacrifice: #% to critical damage bonus | Claws, Daggers, Flails, One Hand Axes, One Hand Maces, One Hand Swords, Spears, Bows, Crossbows, Quarterstaves, Talismans, Traps, Two Hand Axes, Two Hand Maces, Two Hand Swords
+2 | sacrifice: #% to fire resistance | Boots, Belts, Jewels
+2 | sacrifice: #% to lightning resistance | Boots, Belts, Jewels
+2 | sacrifice: #% to maximum cold resistance | Helmets
+2 | sacrifice: #% to maximum fire resistance | Belts
+2 | sacrifice: #% to maximum lightning resistance | Boots
+2 | sacrifice: adds # to # chaos damage | Claws, Daggers, Flails, One Hand Axes, One Hand Maces, One Hand Swords, Spears, Bows, Crossbows, Quarterstaves, Talismans, Traps, Two Hand Axes, Two Hand Maces, Two Hand Swords
+2 | sacrifice: adds # to # cold damage | Claws, Daggers, Flails, One Hand Axes, One Hand Maces, One Hand Swords, Spears, Bows, Crossbows, Quarterstaves, Talismans, Traps, Two Hand Axes, Two Hand Maces, Two Hand Swords
+2 | sacrifice: adds # to # fire damage | Claws, Daggers, Flails, One Hand Axes, One Hand Maces, One Hand Swords, Spears, Bows, Crossbows, Quarterstaves, Talismans, Traps, Two Hand Axes, Two Hand Maces, Two Hand Swords
+2 | sacrifice: adds # to # lightning damage | Claws, Daggers, Flails, One Hand Axes, One Hand Maces, One Hand Swords, Spears, Bows, Crossbows, Quarterstaves, Talismans, Traps, Two Hand Axes, Two Hand Maces, Two Hand Swords
+2 | sacrifice: allies in your presence deal #% increased damage | Sceptres
+2 | sacrifice: allies in your presence have #% increased attack speed | Sceptres
+2 | sacrifice: allies in your presence have #% increased cast speed | Sceptres
+2 | sacrifice: allies in your presence have #% increased critical damage bonus | Sceptres
+2 | sacrifice: bow attacks fire # additional arrows | Bows
+2 | sacrifice: damage penetrates #% cold resistance | Gloves
+2 | sacrifice: damage penetrates #% fire resistance | Gloves
+2 | sacrifice: damage penetrates #% lightning resistance | Gloves
+2 | sacrifice: leech #% of physical attack damage as life | Amulets
+2 | sacrifice: loads # additional bolts | Crossbows
+2 | shades have #% increased maximum life | Emerald, Sapphire, Diamond
+2 | skills which create fissures have a #% chance to create an additional fissure | One Hand Maces, Two Hand Maces
+2 | small passive skills in radius also grant #% increased amount of life leeched | Time-Lost_Ruby, Time-Lost_Diamond
+2 | small passive skills in radius also grant #% increased attack damage | Time-Lost_Ruby, Time-Lost_Emerald, Time-Lost_Diamond
+2 | small passive skills in radius also grant #% increased chaos damage | Time-Lost_Sapphire, Time-Lost_Diamond
+2 | small passive skills in radius also grant #% increased cold damage | Time-Lost_Sapphire, Time-Lost_Diamond
+2 | small passive skills in radius also grant #% increased damage against enemies with fully broken armour | Time-Lost_Ruby, Time-Lost_Diamond
+2 | small passive skills in radius also grant #% increased damage if you have consumed a corpse recently | Time-Lost_Sapphire, Time-Lost_Diamond
+2 | small passive skills in radius also grant #% increased damage while shapeshifted | Time-Lost_Ruby, Time-Lost_Sapphire, Time-Lost_Diamond
+2 | small passive skills in radius also grant #% increased damage while you have an active charm | Time-Lost_Emerald, Time-Lost_Diamond
+2 | small passive skills in radius also grant #% increased damage with ambushing skills | Time-Lost_Emerald, Time-Lost_Diamond
+2 | small passive skills in radius also grant #% increased damage with bows | Time-Lost_Emerald, Time-Lost_Diamond
+2 | small passive skills in radius also grant #% increased damage with crossbows | Time-Lost_Emerald, Time-Lost_Diamond
+2 | small passive skills in radius also grant #% increased damage with daggers | Time-Lost_Sapphire, Time-Lost_Diamond
+2 | small passive skills in radius also grant #% increased damage with hits against rare and unique enemies | Time-Lost_Emerald, Time-Lost_Diamond
+2 | small passive skills in radius also grant #% increased damage with maces | Time-Lost_Ruby, Time-Lost_Diamond
+2 | small passive skills in radius also grant #% increased damage with plant skills | Time-Lost_Ruby, Time-Lost_Emerald, Time-Lost_Sapphire, Time-Lost_Diamond
+2 | small passive skills in radius also grant #% increased damage with quarterstaves | Time-Lost_Emerald, Time-Lost_Diamond
+2 | small passive skills in radius also grant #% increased damage with spears | Time-Lost_Emerald, Time-Lost_Diamond
+2 | small passive skills in radius also grant #% increased damage with swords | Time-Lost_Ruby, Time-Lost_Diamond
+2 | small passive skills in radius also grant #% increased damage with warcries | Time-Lost_Ruby, Time-Lost_Diamond
+2 | small passive skills in radius also grant #% increased elemental damage | Time-Lost_Ruby, Time-Lost_Emerald, Time-Lost_Sapphire, Time-Lost_Diamond
+2 | small passive skills in radius also grant #% increased fire damage | Time-Lost_Ruby, Time-Lost_Diamond
+2 | small passive skills in radius also grant #% increased global physical damage | Time-Lost_Ruby, Time-Lost_Diamond
+2 | small passive skills in radius also grant #% increased hazard damage | Time-Lost_Emerald, Time-Lost_Diamond
+2 | small passive skills in radius also grant #% increased life recovery from flasks | Time-Lost_Emerald, Time-Lost_Diamond
+2 | small passive skills in radius also grant #% increased lightning damage | Time-Lost_Emerald, Time-Lost_Diamond
+2 | small passive skills in radius also grant #% increased maximum energy shield | Time-Lost_Sapphire, Time-Lost_Diamond
+2 | small passive skills in radius also grant #% increased melee damage if you've dealt a projectile attack hit in the past eight seconds | Time-Lost_Emerald, Time-Lost_Diamond
+2 | small passive skills in radius also grant #% increased melee damage | Time-Lost_Ruby, Time-Lost_Diamond
+2 | small passive skills in radius also grant #% increased parry damage | Time-Lost_Emerald, Time-Lost_Diamond
+2 | small passive skills in radius also grant #% increased projectile damage if you've dealt a melee hit in the past eight seconds | Time-Lost_Emerald, Time-Lost_Diamond
+2 | small passive skills in radius also grant #% increased projectile damage | Time-Lost_Emerald, Time-Lost_Diamond
+2 | small passive skills in radius also grant #% increased spell damage | Time-Lost_Sapphire, Time-Lost_Diamond
+2 | small passive skills in radius also grant #% increased thorns damage | Time-Lost_Ruby, Time-Lost_Diamond
+2 | small passive skills in radius also grant #% increased totem damage | Time-Lost_Ruby, Time-Lost_Diamond
+2 | small passive skills in radius also grant #% increased totem life | Time-Lost_Ruby, Time-Lost_Diamond
+2 | small passive skills in radius also grant #% increased trap damage | Time-Lost_Sapphire, Time-Lost_Diamond
+2 | small passive skills in radius also grant companions deal #% increased damage | Time-Lost_Emerald, Time-Lost_Diamond
+2 | small passive skills in radius also grant damage penetrates #% cold resistance | Time-Lost_Sapphire, Time-Lost_Diamond
+2 | small passive skills in radius also grant damage penetrates #% fire resistance | Time-Lost_Ruby, Time-Lost_Diamond
+2 | small passive skills in radius also grant damage penetrates #% lightning resistance | Time-Lost_Emerald, Time-Lost_Diamond
+2 | small passive skills in radius also grant empowered attacks deal #% increased damage | Time-Lost_Ruby, Time-Lost_Diamond
+2 | small passive skills in radius also grant fragment skills deal #% increased damage | Time-Lost_Emerald, Time-Lost_Sapphire, Time-Lost_Diamond
+2 | small passive skills in radius also grant herald skills deal #% increased damage | Time-Lost_Emerald, Time-Lost_Diamond
+2 | small passive skills in radius also grant minions deal #% increased damage | Time-Lost_Sapphire, Time-Lost_Diamond
+2 | small passive skills in radius also grant minions have #% to all elemental resistances | Time-Lost_Sapphire, Time-Lost_Diamond
+2 | small passive skills in radius also grant shades have #% increased maximum life | Time-Lost_Emerald, Time-Lost_Sapphire, Time-Lost_Diamond
+2 | small passive skills in radius also grant triggered spells deal #% increased spell damage | Time-Lost_Sapphire, Time-Lost_Diamond
+2 | soul: #% increased armour / # to spirit | Body Armours
+2 | soul: #% increased armour and energy shield / # to spirit | Body Armours
+2 | soul: #% increased armour and evasion / # to spirit | Body Armours
+2 | soul: #% increased energy shield / # to spirit | Body Armours
+2 | soul: #% increased evasion and energy shield / # to spirit | Body Armours
+2 | soul: #% increased evasion rating / # to spirit | Body Armours
+2 | soul: #% increased maximum life | Body Armours
+2 | soul: #% to cold and chaos resistances | Body Armours
+2 | soul: #% to fire and chaos resistances | Body Armours
+2 | soul: #% to lightning and chaos resistances | Body Armours
+2 | triggered spells deal #% increased spell damage | Sapphire, Diamond
+2 | upgrades radius to large / #% reduced effect of small passive skills in radius | Time-Lost_Ruby, Time-Lost_Emerald, Time-Lost_Sapphire, Time-Lost_Diamond
+2 | warcries empower # additional attacks | One Hand Maces, Talismans, Two Hand Maces
+2 | you can apply # maximum impales on targets | Emerald, Diamond
+3 | # to level of all chaos spell skills | Wands, Staves
+3 | # to level of all cold spell skills | Wands, Staves
+3 | # to level of all fire spell skills | Wands, Staves
+3 | # to level of all lightning spell skills | Wands, Staves
+3 | # to level of all melee skills | Claws, Daggers, Flails, One Hand Axes, One Hand Maces, One Hand Swords, Spears, Quarterstaves, Talismans, Two Hand Axes, Two Hand Maces, Two Hand Swords, Gloves, Amulets
+3 | # to level of all minion skills | Sceptres, Helmets, Amulets
+3 | # to level of all physical spell skills | Wands, Staves
+3 | # to level of all projectile skills | Spears, Bows, Crossbows, Quivers, Amulets
+3 | # to level of all spell skills | Wands, Staves, Foci, Amulets
+3 | # to level of all trap skills | Traps, Amulets
+3 | # to spirit | Body Armours, Amulets
+3 | #% increased spirit | Sceptres
+3 | abyss: # to level of all minion skills | Foci
+3 | abyss: # to level of all skills | Amulets
+3 | abyss: # to spirit | Staves
+3 | alloy: # to spirit | Boots
+3 | bloodmark: # to level of all warcry skill gems | Amulets
+3 | bloodmark: # to level of all wind skill gems | Rings
+3 | essence: # to level of all attack skills | Crossbows, Quarterstaves, Talismans, Traps, Two Hand Axes, Two Hand Maces, Two Hand Swords
+3 | essence: # to level of all spell skills | Wands, Staves
+3 | essence: #% increased global armour, evasion and energy shield | Amulets
+3 | genesis_caster: # to level of all spell skills | Rings
+3 | sacrifice: # to level of all chaos spell skills | Wands, Staves
+3 | sacrifice: # to level of all cold spell skills | Wands, Staves
+3 | sacrifice: # to level of all fire spell skills | Wands, Staves
+3 | sacrifice: # to level of all lightning spell skills | Wands, Staves
+3 | sacrifice: # to level of all melee skills | Gloves
+3 | sacrifice: # to level of all minion skills | Helmets
+3 | sacrifice: # to level of all physical spell skills | Wands, Staves
+3 | sacrifice: # to level of all skills | Amulets
+3 | soul: #% increased spirit | Body Armours
+4 | bloodmark: cannot be frozen | Boots
+4 | bloodmark: immune to chill | Boots
+4 | essence: #% to maximum quality | Rings, Amulets

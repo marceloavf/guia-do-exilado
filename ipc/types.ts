@@ -172,6 +172,8 @@ export interface ComparePresentation {
     name?: string;
     base_type?: string;
     slot?: string;
+    // Lines of a unique that PoB does not read.
+    unread?: string[];
   };
   rows: CompareMetricRow[];
   // 0-100 score: 50 = same as the equipped item.
@@ -181,6 +183,13 @@ export interface ComparePresentation {
   warnings?: CompareWarning[];
   verdict: string;
   verdict_label: string;
+  // A real gain and a real loss at the same time.
+  conflict?: boolean;
+  // Score without what a lost resistance, mana or Spirit takes off the verdict.
+  gain_score?: number;
+  // Verdict without the level and attributes that are missing now; only when something is missing.
+  // lost = attributes the swap itself takes away; behind = something was already missing before it.
+  once_worn?: { verdict: string; score: number; lost?: CompareWarning[]; behind?: boolean };
 }
 
 export interface CompareSlotEntry {
@@ -189,12 +198,18 @@ export interface CompareSlotEntry {
   label: string;
   is_recommended: boolean;
   presentation: ComparePresentation;
+  // The same slot with the quality, runes and anoint of the item worn there; only for the item card, when nothing gains.
+  matched?: (ComparePresentation & { copied: ('quality' | 'runes' | 'anoint')[] }) | null;
 }
 
 export interface PobEvaluateData {
   presentation: ComparePresentation;
   recommended_slot: string;
   slots: CompareSlotEntry[];
+  // Lines of the item that PoB does not read.
+  unread?: string[];
+  // The weapon set not in use holds an item of this kind.
+  other_weapon_set?: boolean;
   timings: Record<string, unknown>;
   build: {
     path: string;
@@ -228,7 +243,7 @@ export interface ExiladoPobApi {
   pickXml(): Promise<string | null>;
   loadBuild(opts: { pobPath?: string; buildPath: string; context?: PobContext; itemSet?: string; treeSet?: string; loadout?: string; skill?: string }): Promise<PobReply<PobLoadBuildData>>;
   setPreset(opts: { context?: PobContext; itemSet?: string; treeSet?: string; loadout?: string; skill?: string }): Promise<PobReply<PobLoadBuildData>>;
-  evaluate(opts: { itemRaw: string; buildPath?: string; pobPath?: string; context?: PobContext; itemSet?: string; treeSet?: string; loadout?: string; skill?: string; valueProfile?: string }): Promise<PobReply<PobEvaluateData>>;
+  evaluate(opts: { itemRaw: string; buildPath?: string; pobPath?: string; context?: PobContext; itemSet?: string; treeSet?: string; loadout?: string; skill?: string; valueProfile?: string; quiet?: boolean }): Promise<PobReply<PobEvaluateData>>;
   // Skills of the build that deal damage, best first.
   damageSkills(opts: { pobPath?: string; buildPath: string; context?: PobContext; itemSet?: string; treeSet?: string; loadout?: string; skill?: string }): Promise<PobReply<PobDamageSkill[]>>;
   deleteXml(filePath: string): Promise<boolean>;

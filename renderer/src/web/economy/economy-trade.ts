@@ -70,7 +70,7 @@ export function gambleRows(catalog: { name: string; base: string }[], price: (na
 }
 
 // Chance on a white base never gives the Runemastered/Runeforged version, so those prices do not count.
-const SPECIAL_BASE = /^(Runemastered|Runeforged) /i;
+export const SPECIAL_BASE = /^(Runemastered|Runeforged) /i;
 
 // Price of a unique for one base: that exact base, else the cheapest ordinary one (null when only special versions are priced).
 export function uniquePrice<T extends { div: number; base: string }>(list: T[], base: string): T | null {
