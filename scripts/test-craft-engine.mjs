@@ -206,6 +206,25 @@ console.log('motor OK');
   assert.equal(E.sideMax(rare(sr), 2), 4, 'Serle dá +1 sufixo');
   assert.equal(E.sideMax(rare(sr), 1), 3, 'Serle não mexe nos prefixos');
 }
+{
+  // The game's own "Limited to: 1" and "Socket Bound", on any augment and not only on Serle and Astrid.
+  const body = JSON.parse(fs.readFileSync(path.join(root, 'renderer/public/data/craft/Body_Armours_str.json'), 'utf8'));
+  const mat = (name) => E.socketMaterials(body).find((m) => m.name === name) ?? assert.fail(name);
+  const both = (first, second) => {
+    const it = { slug: body.slug, base: body.bases.at(-1), ilvl: 82, rarity: 'normal', mods: [], sockets: 2, socketed: [] };
+    const one = E.apply(it, body, mat(first), [], rnd);
+    assert.ok(one.ok, first);
+    const two = E.apply(one.item, body, mat(second), [], rnd);
+    return two.ok || two.key;
+  };
+  assert.equal(both('Desert Rune', 'Desert Rune'), true, 'runa comum repete');
+  assert.equal(both('Soul Core of Jiquani', 'Soul Core of Jiquani'), 'craft.err.limited', 'núcleo limitado a 1');
+  assert.equal(both('Soul Core of Jiquani', 'Soul Core of Ticaba'), true, 'dois núcleos diferentes');
+  assert.equal(both('Legacy of Bramblejack', 'Legacy of Blackbraid'), 'craft.err.limited', 'os legados contam juntos');
+  const bound = (name) => E.isBound(mat(name).socket);
+  assert.deepEqual(['Desert Rune', 'Soul Core of Jiquani', "Medved's Tending", 'Legacy of Bramblejack', "Serle's Triumph", "Astrid's Creativity"].map(bound), [false, false, true, true, true, true]);
+  assert.ok(E.isBound(socks.find((s) => s.name === 'Passion of Aldur').socket), 'presa sem limite');
+}
 console.log('ok (runas presas)');
 
 {

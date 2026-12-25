@@ -61,6 +61,10 @@ export interface CraftSocket {
   fam: string;
   en: string;
   pt: string;
+  /** "Limited to: 1": an item holds one augment with the same value. */
+  limit?: string;
+  /** Socket-bound: it cannot be taken out. */
+  bound?: boolean;
 }
 
 interface CraftSource {

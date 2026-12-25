@@ -1955,7 +1955,7 @@ export const EN: Record<string, string> = {
   'craft.repeatHint': 'times per click',
   'craft.appliedN': '{name} ×{n}',
   'craft.stoppedAt': 'stopped after {n}: {why}',
-  'craft.err.limited': 'this rune is limited to 1 (Limited to: 1)',
+  'craft.err.limited': 'the item already has one of these (Limited to: 1)',
   'craft.err.bound': 'this rune is socket-bound: it cannot be removed',
   'craft.err.essenceLimit': 'this item already has its crafted (essence) modifier; socket Astrid\'s Creativity to allow 1 more',
   'craft.err.essenceLimitMax': 'this item already has the maximum of crafted (essence) modifiers (2, with Astrid\'s Creativity)',

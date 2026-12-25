@@ -8,11 +8,11 @@ const JEWEL_RARE_PER_SIDE = 2;
 
 export const rareCap = (data: CraftClassData): number => (data.group === 'jewel' ? JEWEL_RARE_PER_SIDE : MAX_PER_SIDE.rare);
 
-// +1 suffix allowed; Limited to 1, cannot leave the socket.
+// +1 suffix allowed.
 export const SERLE_FAM = 'SerlesTriumph';
-// +1 crafted modifier allowed; Limited to 1, socket-bound.
+// +1 crafted modifier allowed.
 export const ASTRID_FAM = 'AstridsCreativity';
-export const isBound = (s: { fam: string }): boolean => s.fam === SERLE_FAM || s.fam === ASTRID_FAM;
+export const isBound = (s: { bound?: boolean }): boolean => !!s.bound;
 
 export const essenceMax = (item: CraftItem): number => 1 + ((item.socketed ?? []).some((s) => s.fam === ASTRID_FAM) ? 1 : 0);
 
@@ -495,7 +495,7 @@ export function apply(src: CraftItem, data: CraftClassData, mat: Material, omens
       if (src.sockets <= 0) return fail('craft.err.noSockets');
       if (src.socketed.length >= src.sockets) return fail('craft.err.socketsFull');
       if (!mat.socket) return fail('craft.err.noPool');
-      if (isBound(mat.socket) && src.socketed.some((s) => s.fam === mat.socket!.fam)) return fail('craft.err.limited');
+      if (mat.socket.limit && src.socketed.some((s) => s.limit === mat.socket!.limit)) return fail('craft.err.limited');
       item.socketed = [...item.socketed, mat.socket];
       return { ok: true, item, added, removed, rerolled: false };
     }

@@ -423,6 +423,21 @@ async function missingAugments(kind, have) {
   return out;
 }
 
+// PoE2DB does not say which augments are "Limited to: 1" or socket-bound; PoB2 does. `limit` is what counts together: every "Legacy of ..."
+// is one, the others count by name.
+const augmentKey = (name) => name.normalize('NFD').replace(/[^A-Za-z]/g, '');
+export function addAugmentRules(data, lua = fs.readFileSync(path.join(pobData(), 'ModRunes.lua'), 'utf8')) {
+  const rules = new Map([...lua.replace(/\r/g, '').matchAll(/^\t\["([^"]+)"\] = \{\n([\s\S]*?)^\t\},/gm)].map(([, name, body]) => [augmentKey(name), { name, body }]));
+  for (const s of data.sockets) {
+    const rule = rules.get(augmentKey(s.name.en));
+    if (!rule) console.warn(`${data.slug}: ${s.name.en} não está no PoB2 (sem limite por item)`);
+    else {
+      if (/\blimit = 1,/.test(rule.body)) s.limit = /\blimitId = "([^"]+)"/.exec(rule.body)?.[1] ?? rule.name;
+      if (/\bisSocketBound = true,/.test(rule.body)) s.bound = true;
+    }
+  }
+}
+
 const SOURCES = [
   ['soul', 'soul'],
   ['destruction', 'destruction'],
@@ -582,6 +597,7 @@ async function build(cls) {
   data.essences = ess.filter((r) => !r.alloy);
   data.alloys = ess.filter((r) => r.alloy);
   data.sockets = [...data.sockets, ...(await missingAugments(cls.kind, data.sockets))];
+  addAugmentRules(data);
   if (cls.kind === 'wand' || cls.kind === 'staff') addSkillTags(data);
   for (const b of data.bases) b.img = await localImage(b.img);
   checkCraftData(data);

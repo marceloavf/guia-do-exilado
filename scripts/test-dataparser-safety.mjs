@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { checkHost, isImage, downloadImage } from '../dataParser/lib/safe-download.mjs';
 import { checkRegexData } from '../dataParser/import-poe2db-regex.mjs';
-import { addSkillTags, bases, checkCraftData, implicitPt, withPobLevel } from '../dataParser/import-poe2db-craft.mjs';
+import { addAugmentRules, addSkillTags, bases, checkCraftData, implicitPt, withPobLevel } from '../dataParser/import-poe2db-craft.mjs';
 
 const WEBP = Buffer.concat([Buffer.from('RIFF'), Buffer.alloc(4), Buffer.from('WEBPVP8 ')]);
 const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]);
@@ -110,6 +110,35 @@ await test('craft importer reads from PoB2 which modifiers a wand cannot get', (
   assert.deepEqual(data.mods.map((m) => m.no), [['no_fire_spell_mods'], undefined], 'só as etiquetas antes da classe valem');
   assert.deepEqual(data.mods.map((m) => m.adds), [['no_cold_spell_mods'], undefined]);
   assert.throws(() => addSkillTags(wand(), reqs, mods.slice(1)), /of Coals \(nível 5\) aparece 0 vezes/);
+});
+await test('craft importer reads from PoB2 which augments are limited or socket-bound', () => {
+  const rune = (en) => ({ name: { en }, fam: 'x' });
+  const data = { slug: 'Rings', sockets: ['Desert Rune', 'Soul Core of Tzamoto', 'Legacy of Mjölner', 'Passion of Aldur'].map(rune) };
+  addAugmentRules(data, `return {
+\t["Desert Rune"] = {
+\t\t["armour"] = {
+\t\t\t\ttype = "Rune",
+\t\t},
+\t},
+\t["Soul Core of Tzamoto"] = {
+\t\t["armour"] = {
+\t\t\t\tlimit = 1,
+\t\t},
+\t},
+\t["Legacy of Mjolner"] = {
+\t\t["one hand mace"] = {
+\t\t\t\tlimit = 1,
+\t\t\t\tlimitId = "AldursLegacyLimit1",
+\t\t\t\tisSocketBound = true,
+\t\t},
+\t},
+\t["Passion of Aldur"] = {
+\t\t["armour"] = {
+\t\t\t\tisSocketBound = true,
+\t\t},
+\t},
+}`);
+  assert.deepEqual(data.sockets.map((s) => [s.limit, s.bound]), [[undefined, undefined], ['Soul Core of Tzamoto', undefined], ['AldursLegacyLimit1', true], [undefined, true]]);
 });
 await test('import scripts check every picture before saving it', () => {
   const dir = new URL('../dataParser/', import.meta.url);

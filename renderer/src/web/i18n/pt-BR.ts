@@ -1949,7 +1949,7 @@ export const PT_BR: Record<string, string> = {
   'craft.repeatHint': 'vezes por clique',
   'craft.appliedN': '{name} ×{n}',
   'craft.stoppedAt': 'parou após {n}: {why}',
-  'craft.err.limited': 'esta runa é limitada a 1 (Limited to: 1)',
+  'craft.err.limited': 'o item já tem uma destas, limitada a 1 (Limited to: 1)',
   'craft.err.bound': 'esta runa fica presa ao soquete: não dá para tirar',
   'craft.err.essenceLimit': 'o item já tem o modificador criado (essência); encaixe a Criatividade de Astrid para permitir mais 1',
   'craft.err.essenceLimitMax': 'o item já tem o máximo de modificadores criados (essência): 2, com a Criatividade de Astrid',
