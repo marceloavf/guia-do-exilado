@@ -168,13 +168,13 @@ function LEAN.install()
 	LEAN.tab = tab
 	local build_output, build_skill, full_dps, misc = calcs.buildOutput, calcs.buildActiveSkill, calcs.calcFullDPS, calcs.getMiscCalculator
 	local get_misc = tab.GetMiscCalculator
-	local main_env, other_skills, skipped, other_set
+	local main_env, other_skills, skipped, other_set, last_group
 
 	LEAN.build_output = function(target, mode)
 		if not LEAN.on or target ~= build then return build_output(target, mode) end
 		-- Only what the Calcs tab shows comes from this pass.
 		if mode == "CALCS" and main_env then return main_env end
-		other_skills, skipped, other_set = false, false, false
+		other_skills, skipped, other_set, last_group = false, false, false, nil
 		main_env = build_output(target, mode)
 		other_skills = false
 		-- The passes left out also make the skill groups again for the weapon set in use, after a pass for the other set
@@ -182,6 +182,9 @@ function LEAN.install()
 		if skipped or other_set then
 			calcs.initEnv(target, skipped and mode or "CALCULATOR", { mainSocketGroup = target.mainSocketGroup, weaponSet = main_env.weaponSet })
 		end
+		-- With the main skill switched off in PoB, the pass of any other skill leaves it without a name.
+		local main_group = target.skillsTab.socketGroupList[target.mainSocketGroup]
+		if last_group and main_group and not main_group.enabled and last_group ~= main_group then main_group.displaySkillList = {} end
 		return main_env
 	end
 	calcs.buildOutput = LEAN.build_output
@@ -195,6 +198,7 @@ function LEAN.install()
 	calcs.buildActiveSkill = function(env, mode, skill, ...)
 		if not (LEAN.on and other_skills) then return build_skill(env, mode, skill, ...) end
 		local group = skill and skill.socketGroup
+		last_group = group or last_group
 		-- The groups of the other weapon set stay: their list of skills only comes from their own pass.
 		if group and group.usingSkillSet == env.weaponSet and group ~= build.skillsTab.socketGroupList[build.mainSocketGroup] then
 			skipped = true
