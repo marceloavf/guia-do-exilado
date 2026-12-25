@@ -112,6 +112,7 @@
     "test:dataparser-safety": "node --no-warnings scripts/test-dataparser-safety.mjs",
     "test:twitch-worker": "node --no-warnings scripts/test-twitch-worker.mjs",
     "test:economy": "node --no-warnings scripts/test-economy.mjs",
+    "test:search-accents": "node --no-warnings scripts/test-search-accents.mjs",
     "test:economy-screen": "node --no-warnings scripts/test-economy-screen.mjs",
     "test:lootfilter-screen": "node --no-warnings scripts/test-lootfilter-screen.mjs",
     "test:map-trade-screen": "node --no-warnings scripts/test-map-trade-screen.mjs",

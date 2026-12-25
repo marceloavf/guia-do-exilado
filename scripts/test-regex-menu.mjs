@@ -33,6 +33,12 @@ setRegex({ saved: listed });
   same([clipboard.text, lib.copied()], ['"s: boots"', 'boots'], 'copiar: marca a linha copiada');
   lib.query.set('S: GEM');
   same(shown().map((r) => r.name), ['Gemas'], 'procurar também acha pelo texto da busca');
+  setRegex({ saved: [...listed, search('mace', 'Maças da campanha', ['"dano fís"'])] });
+  for (const typed of ['macas', 'MAÇAS', 'dano fis']) {
+    lib.query.set(typed);
+    same(shown().map((r) => [r.name, r.variants]), [['Maças da campanha', ['"dano fís"']]], `procurar com ou sem acento: "${typed}"`);
+  }
+  setRegex({ saved: listed });
   lib.query.set('');
 
   lib.startRename('boots');
