@@ -101,15 +101,7 @@ export class RegexState {
   }
 
   private openVendor(sel: SavedVendorSel, from: SavedString | null): void {
-    this.classes.set(new Set(sel.classes));
-    this.options.set(new Set(sel.options));
-    this.modMode.set(sel.modMode);
-    this.moveSpeed.set(sel.moveSpeed);
-    this.minItemLevel.set(sel.minItemLevel);
-    this.maxReqLevel.set(sel.maxReqLevel);
-    this.saveName.set(from?.name ?? '');
-    this.fromSaved.set(from?.id ?? null);
-    this.justSavedId = null;
+    this.vendor.open(sel, from);
     this.modStore.category.set('vendor');
     this.view.set('create');
   }

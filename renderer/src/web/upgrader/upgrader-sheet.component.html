@@ -30,6 +30,9 @@
       </div>
     }
   </dl>
+  @if (checkups.lent()) {
+    <small>{{ 'upg.sheet.quests' | t }}</small>
+  }
 } @else if (pob.busy()) {
   <p class="wait"><span class="spin"></span> {{ 'upg.loading' | t }}</p>
 } @else {

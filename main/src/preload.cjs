@@ -107,6 +107,7 @@ contextBridge.exposeInMainWorld('exilado', {
     setPreset: (opts) => ipcRenderer.invoke('pob:set-preset', opts),
     evaluate: (opts) => ipcRenderer.invoke('pob:evaluate', opts),
     damageSkills: (opts) => ipcRenderer.invoke('pob:damage-skills', opts),
+    characterFacts: (opts) => ipcRenderer.invoke('pob:character-facts', opts),
     deleteXml: (filePath) => ipcRenderer.invoke('pob:delete-xml', filePath),
     buildData: (profileId) => ipcRenderer.invoke('pob:build-data', profileId),
   },
@@ -214,6 +215,9 @@ contextBridge.exposeInMainWorld('exilado', {
   character: {
     import: (input) => ipcRenderer.invoke('character:import', String(input ?? '')),
     openFile: () => ipcRenderer.invoke('character:open-file'),
+    refresh: () => ipcRenderer.invoke('character:refresh'),
+    source: () => ipcRenderer.invoke('character:source'),
+    forget: () => ipcRenderer.invoke('character:forget'),
     stage: (itemSetId, treeSetId) => ipcRenderer.invoke('character:stage', String(itemSetId ?? ''), String(treeSetId ?? '')),
   },
 

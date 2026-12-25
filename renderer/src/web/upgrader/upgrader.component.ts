@@ -6,6 +6,9 @@ import { PobService } from '../background/pob.service';
 import { TPipe } from '../i18n/i18n';
 import { WaystoneTradeService } from '../map-check/waystone-trade.service';
 import { CharacterPasteComponent } from '../my-character/character-paste.component';
+import { CharacterUpdateService } from '../my-character/character-update.service';
+import { CheckupErrandComponent } from '../my-character/checkup-errand.component';
+import { CheckupService } from '../my-character/checkup.service';
 import { BusyDirective } from '../ui/busy.directive';
 import { IconComponent } from '../ui/icon.component';
 import { ModalComponent } from '../ui/modal.component';
@@ -34,6 +37,7 @@ import { UpgraderSkillService } from './upgrader-skill.service';
     ModalComponent,
     SlideIndicatorDirective,
     CharacterPasteComponent,
+    CheckupErrandComponent,
     CompareTabComponent,
     GearDollComponent,
     GearPanelComponent,
@@ -53,6 +57,8 @@ export class UpgraderComponent implements OnInit {
   protected readonly gear = inject(UpgraderGearService);
   protected readonly search = inject(UpgradeSearchService);
   protected readonly skill = inject(UpgraderSkillService);
+  protected readonly updates = inject(CharacterUpdateService);
+  protected readonly checkups = inject(CheckupService);
   private readonly trade = inject(WaystoneTradeService);
   private readonly compare = viewChild(CompareTabComponent);
 
@@ -100,6 +106,11 @@ export class UpgraderComponent implements OnInit {
     this.tab.set(tab);
     // The slots failed to load before: opening a tab tries again.
     if (!this.search.meta() && !this.search.loadingMeta()) this.search.syncMeta();
+  }
+
+  protected saved(): void {
+    this.popup.set(null);
+    void this.updates.changed();
   }
 
   protected find(): void {

@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { PobService } from '../background/pob.service';
 import { I18n, TPipe } from '../i18n/i18n';
+import { CheckupService } from '../my-character/checkup.service';
 import { SelectComponent, type SelectOption } from '../ui/select.component';
 import { sheetResists, sheetStats } from './pob-sheet';
 import { SkillChoiceComponent } from './skill-choice.component';
@@ -21,6 +22,7 @@ export class UpgraderSheetComponent {
   protected readonly pob = inject(PobService);
   protected readonly gear = inject(UpgraderGearService);
   protected readonly skill = inject(UpgraderSkillService);
+  protected readonly checkups = inject(CheckupService);
   private readonly i18n = inject(I18n);
 
   private readonly stats = computed(() => {

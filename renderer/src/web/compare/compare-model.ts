@@ -5,6 +5,8 @@ import type { ChangeRow } from './change-rows.component';
 import { rowDelta, rowLabel, rowValues, warningText } from './compare-text';
 import { type RowGroup, type Tone, isResLow, rowGroup, rowTone } from './compare-view';
 
+export const RES_ICON: Record<string, string> = { fire: 'flame', cold: 'snowflake', lightning: 'bolt', chaos: 'skull' };
+
 export type VerdictTone = 'good' | 'mid' | 'bad';
 
 export interface ResView {

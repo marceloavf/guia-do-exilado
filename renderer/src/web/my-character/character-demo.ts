@@ -1,6 +1,6 @@
 // Browser test only: #/meu-personagem?demo=1. Items and gems read from scripts/fixtures/follow/pob-zahduk.xml (active sets);
 // the tree uses ids of passive-tree/tree-demo.ts, since the browser has no PoB2 tree.
-import type { PobBuildData } from '../background/bridge';
+import type { CharacterFacts, CheckupSlot, PobBuildData } from '../background/bridge';
 import type { FollowGem, FollowGroup, CharacterStage, FollowItem } from '../../../../ipc/models';
 
 const gem = (name: string, support = false, level: number | null = support ? 1 : 20): FollowGem => ({ name, support, level, gameId: '' });
@@ -8,7 +8,7 @@ const group = (...gems: FollowGem[]): FollowGroup => ({ label: '', enabled: true
 const sup = (name: string) => gem(name, true);
 
 const GROUPS: FollowGroup[] = [
-  group(gem('Elemental Storm'), sup('Blind II'), sup('Cooldown Recovery II'), sup('Magnified Area II'), sup('Slow Potency'), sup('Execute III')),
+  group(gem('Elemental Storm', false, 14), sup('Blind II'), sup('Cooldown Recovery II'), sup('Magnified Area II'), sup('Slow Potency'), sup('Execute III')),
   group(gem('Pinnacle of Power'), sup('Heightened Charges'), sup('Prolonged Duration II')),
   group(gem('Power Siphon', false, 18)),
   group(gem('Purity of Lightning', false, 17)),
@@ -267,5 +267,35 @@ export function demoCharacterData(): PobBuildData {
       },
     ],
     treeSpecs: [{ id: 1, title: '', active: true, treeVersion: 'demo', classId: t.classId ?? 2, ascendClassId: t.ascendClassId ?? 1, nodes: t.nodes }],
+  };
+}
+
+// Its check-up, with one line of each colour and a fourth waiting its turn.
+export function demoFacts(): CharacterFacts {
+  const slot = (name: string, fire: number, cold: number, rarity = 'RARE'): CheckupSlot => ({ slot: name, equipped: true, rarity, level: 65, from_game: true, resists: { fire, cold } });
+  const resist = (total: number) => ({ total, cap: 75, chosen: 0, fixed: false });
+  return {
+    level: DEMO_CHARACTER.level,
+    level_known: true,
+    quests: 'lent',
+    quests_taken: [],
+    unread: [],
+    resists: { fire: resist(41), cold: resist(62), lightning: resist(78), chaos: resist(-12) },
+    chaos_immune: false,
+    hits: { physical: 4200, fire: 5100, cold: 7900, lightning: 12000, chaos: 3000 },
+    attributes: {
+      str: { have: 61, need: 79, source: 'Item', slot: 'Body Armour', name: 'Demo Plate' },
+      dex: { have: 40, need: 0 },
+      int: { have: 260, need: 157, source: 'Gem', name: 'Elemental Storm' },
+    },
+    points: 118,
+    points_lost: 0,
+    extra_points: 0,
+    open_attributes: 0,
+    passives: [],
+    spirit: { total: 160, free: 12, sure: true },
+    slots: [slot('Helmet', 22, 14), slot('Body Armour', 30, 0, 'UNIQUE'), slot('Gloves', 18, 25), slot('Boots', 0, 11), slot('Ring 1', 12, 30), slot('Ring 2', 24, 0), slot('Belt', 21, 0), slot('Amulet', 0, 16)],
+    gem: { name: 'Elemental Storm', level: 14, allowed: 20, top: 15, corrupted: false },
+    damage: true,
   };
 }

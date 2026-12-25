@@ -248,7 +248,7 @@ export const HELP_EN: HelpSection[] = [
     blocks: [
       {
         t: 'p',
-        text: 'To work, it uses Path of Building 2 installed on your computer. Paste your character code once and update it when it changes.',
+        text: 'To work, it uses Path of Building 2, a free program, installed on your computer. Open your character file once and update it when it changes.',
       },
       { t: 'h', text: 'How to use it' },
       {
@@ -277,7 +277,11 @@ export const HELP_EN: HelpSection[] = [
       { t: 'h', text: 'My character' },
       {
         t: 'p',
-        text: 'The Upgrader always compares with **your character**. Import it in Path of Building 2, copy the code and paste it in the **Upgrader** or in **My character**: it is the same in both. Paste it again when you level up or change an item.',
+        text: 'The Upgrader always compares with **your character**, the same one of the **My character** screen. New level or item? Import again in Path of Building 2, save with Ctrl+S and click **Update**. If you pasted a code, open the file or paste a new one.',
+      },
+      {
+        t: 'p',
+        text: '**What to fix first**, in **My character**, shows up to three things to improve: a missing piece, low resistance, an attribute, passive points or a gem left behind. Each one has a button that takes you to the right place in the app. If one does not fit your build, click **Not for me**.',
       },
       { t: 'tip', text: '**Tip:** the **My character** screen also shows what is missing to reach the current stage of the build you follow. In the Upgrader top bar you choose whether to rate the item for **Map** or **Boss**.' },
       { t: 'goto', label: 'Open the Upgrader', route: '/upgrader' },

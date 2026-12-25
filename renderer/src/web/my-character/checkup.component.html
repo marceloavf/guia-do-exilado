@@ -1,0 +1,163 @@
+<!-- One line; the buttons of `first` are the only copper ones. -->
+<ng-template #rowTpl let-r let-i="index" let-first="first">
+  <li [class.now]="r.line.now" [class.gone]="r.gone" tabindex="-1" [attr.data-row]="i">
+    <span class="pic" [class]="'pic ' + r.pic.tone" aria-hidden="true">
+      @if (r.pic.img) {
+        <img [src]="r.pic.img" alt="" />
+      } @else {
+        <app-icon [name]="r.pic.icon" [size]="24" />
+      }
+    </span>
+    @if (r.gone) {
+      <p class="tx">
+        {{ 'checkup.gone' | t: { title: r.title } }}
+        <button type="button" class="link-btn" (click)="undo(r, i)">{{ 'checkup.undo' | t }}</button>
+      </p>
+    } @else {
+      <div class="tx">
+        <div class="hd">
+          <b>{{ r.head }}</b>
+          @for (c of r.chips; track c.text) {
+            <span class="el" [class]="c.element ? 'el res-' + c.element : 'el'">
+              @if (c.element) {
+                <app-icon [name]="resIcon[c.element]" [size]="14" />
+              }
+              {{ c.text }}
+              @if (c.value) {
+                <b>{{ c.value }}</b>
+              }
+            </span>
+          }
+          <em>{{ (r.line.now ? 'checkup.now' : 'checkup.next') | t }}</em>
+        </div>
+        <p>{{ r.detail }}</p>
+      </div>
+      <div class="do">
+        <button type="button" class="btn" [class.primary]="first" (click)="go(r.line)">{{ r.button }}</button>
+        <button type="button" class="link-btn" [attr.aria-label]="('checkup.dismiss' | t) + ': ' + r.title" (click)="dismiss(r, i)">{{ 'checkup.dismiss' | t }}</button>
+      </div>
+    }
+  </li>
+</ng-template>
+
+<div class="bx-h">
+  <h3 tabindex="-1">{{ 'checkup.title' | t }}</h3>
+  @if (waiting()) {
+    <span class="wait-line">{{ 'checkup.loading' | t }}</span>
+  } @else if (level()) {
+    @if (character.stale(); as st) {
+      <span class="old">{{ 'checkup.stale' | t: { now: st.now, code: st.code } }}</span>
+    } @else {
+      <span>{{ 'checkup.from' | t: { n: level() } }}</span>
+    }
+  }
+</div>
+<p class="sr-only" role="status">{{ status() }}</p>
+
+@if (loading() && !waiting()) {
+  <div class="first">
+    <p class="wait-line">{{ 'checkup.loading' | t }}</p>
+    <small>{{ 'checkup.loading.d' | t }}</small>
+  </div>
+} @else {
+  <div class="body" [class.wait]="waiting()" [attr.inert]="waiting() ? '' : null">
+    @if (failure(); as f) {
+      <div class="row">
+        <span class="pic warn" aria-hidden="true"><app-icon [name]="f === 'read' ? 'info' : 'folder'" [size]="24" /></span>
+        <div class="tx">
+          <div class="hd">
+            <b>{{ 'checkup.fail.' + f | t }}</b>
+          </div>
+          <p>{{ 'checkup.fail.' + f + '.d' | t }}</p>
+          @if (f === 'folder' && wrongFolder()) {
+            <p class="bad" role="alert">{{ wrongFolder() }}</p>
+          }
+        </div>
+        <div class="do">
+          @if (f === 'folder') {
+            <button type="button" class="btn" (click)="download()"><app-icon name="external" [size]="15" /> {{ 'checkup.download' | t }}</button>
+            <button type="button" class="link-btn" [attr.aria-disabled]="pob.picking()" [appBusy]="pob.picking()" (click)="pickFolder()">{{ 'pob.install.pick' | t }}</button>
+            <button type="button" class="link-btn" (click)="retry()">{{ 'checkup.again' | t }}</button>
+          } @else {
+            <button type="button" class="btn" (click)="retry()">{{ (f === 'confirm' ? 'checkup.run' : 'checkup.again') | t }}</button>
+            @if (f === 'read') {
+              <a class="link-btn" routerLink="/configuracoes" [queryParams]="{ s: 'game' }">{{ 'nav.settings' | t }}</a>
+            }
+          }
+        </div>
+      </div>
+    } @else if (result(); as r) {
+      @if (r.notice; as n) {
+        <div class="row">
+          <span class="pic warn" aria-hidden="true"><app-icon [name]="n.kind === 'plan' ? 'scroll' : n.kind.endsWith('tree') ? 'branch' : 'bag'" [size]="24" /></span>
+          <div class="tx">
+            <div class="hd">
+              <b>{{ 'checkup.notice.' + n.kind | t: { n: n.n, level: level() } }}</b>
+            </div>
+            <p>{{ 'checkup.notice.' + n.kind + '.d' | t }}</p>
+            @if (updates.note(); as u) {
+              @if (!u.good) {
+                <p class="bad note">{{ u.text }}</p>
+              }
+            }
+          </div>
+          <div class="do">
+            @let again = n.kind !== 'plan' && !!updates.source() && !updates.note()?.reopen;
+            <button type="button" class="btn renew" [attr.aria-disabled]="updates.busy()" [appBusy]="updates.busy()" (click)="again ? update.emit() : openFile.emit()">
+              <app-icon [name]="again ? 'reset' : 'folder'" [size]="15" /> {{ (again ? 'character.update' : 'character.file') | t }}
+            </button>
+          </div>
+        </div>
+      } @else {
+        @if (better(); as list) {
+          <p class="better"><app-icon name="circleCheck" [size]="16" /> {{ 'checkup.better' | t: { list: list } }}</p>
+        }
+        @if (rows().length) {
+          <ol>
+            @for (l of rows(); track l.id; let i = $index) {
+              <ng-container *ngTemplateOutlet="rowTpl; context: { $implicit: l, index: i, first: i === 0 }" />
+            }
+          </ol>
+        } @else {
+          <div class="row">
+            <span class="pic" [class.ok]="!unsure().length" aria-hidden="true"><app-icon [name]="unsure().length ? 'info' : 'circleCheck'" [size]="24" /></span>
+            <div class="tx">
+              <div class="hd">
+                <b>{{ none() | t }}</b>
+              </div>
+              <ul class="topics">
+                @for (topic of r.checked; track topic) {
+                  <li><app-icon name="check" [size]="13" /> {{ 'checkup.topic.' + topic | t }}</li>
+                }
+              </ul>
+            </div>
+          </div>
+        }
+        @if (rest().length && open()) {
+          <ol id="checkup-rest" class="rest">
+            @for (l of rest(); track l.id; let i = $index) {
+              <ng-container *ngTemplateOutlet="rowTpl; context: { $implicit: l, index: maxLines + i, first: false }" />
+            }
+          </ol>
+        }
+        <div class="foot">
+          @for (text of unsure(); track text) {
+            <span class="wide">{{ text }}</span>
+          }
+          <span>{{ 'checkup.imported' | t }}</span>
+          @if (r.hidden) {
+            <span>
+              {{ 'checkup.hidden' | t: { n: r.hidden } }}
+              <button type="button" class="link-btn" (click)="restore()">{{ 'checkup.restore' | t }}</button>
+            </span>
+          }
+          @if (rest().length) {
+            <button type="button" class="link-btn more" [attr.aria-expanded]="open()" [attr.aria-controls]="open() ? 'checkup-rest' : null" (click)="toggleOpen()">
+              {{ open() ? ('checkup.showLess' | t: { n: maxLines }) : ('checkup.showMore' | t: { n: rest().length }) }}
+            </button>
+          }
+        </div>
+      }
+    }
+  </div>
+}

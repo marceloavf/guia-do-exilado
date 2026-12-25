@@ -3,10 +3,9 @@ import type { ComparePresentation, PobEvaluateData } from '../background/bridge'
 import { I18n, TPipe } from '../i18n/i18n';
 import { IconComponent } from '../ui/icon.component';
 import { ChangeRowsComponent, type ChangeRow } from './change-rows.component';
-import { pickSlot, resistViews, rowView, scoreOf, sortRows, verdictTitle, verdictTone, warningViews } from './compare-model';
+import { RES_ICON, pickSlot, resistViews, rowView, scoreOf, sortRows, verdictTitle, verdictTone, warningViews } from './compare-model';
 import { isChanged, pobLines, summaryText } from './compare-view';
 
-const RES_ICON: Record<string, string> = { fire: 'flame', cold: 'snowflake', lightning: 'bolt', chaos: 'skull' };
 const KEY_METRICS = ['primary_offense', 'ehp'];
 
 // Comparison inside the Upgrader (the overlay has its own card: compare-card.component).

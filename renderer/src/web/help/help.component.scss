@@ -49,16 +49,6 @@ header {
   margin-bottom: 12px;
 }
 
-// The top bar already names the page; the heading stays for screen readers only.
-.sr-only {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
-
 .hits {
   margin: 0;
   padding: 0.5rem;

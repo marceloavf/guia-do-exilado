@@ -197,6 +197,11 @@ export interface CharacterConfig {
   sourceUrl: string;
 }
 
+// Lines of the check-up the player said do not apply to this character (keys of checkup.ts).
+interface CheckupConfig {
+  dismissed: string[];
+}
+
 // cells: '<tile>:<room>:<tier>:<exits>:<flags>', see vaal-temple/temple-codec.ts.
 export interface SavedTemple {
   id: string;
@@ -346,6 +351,7 @@ export interface AppConfig {
   pob: PobConfig;
   // Set: Upgrader and the comparator use this character instead of the followed build.
   character?: CharacterConfig;
+  checkup?: CheckupConfig;
   macros: { items: ChatMacro[] };
   updates: { autoCheck: boolean };
   ui: { lang: UiLang; gameNames: GameNamesMode; /** Set by hand: automatic detection no longer changes it. */ gameNamesManual?: boolean; /** 1 = original; default 1.1. */ appScale?: number; /** The first-run welcome on the Help page was closed. */ welcomed?: boolean; /** Main-window animations; default full. */ motion?: MotionLevel; /** Side menu shows icons only. */ sideMini?: boolean; /** Side menu kept open where it would shrink by itself (narrow window, Economy, Filter). */ sidePinned?: boolean; };

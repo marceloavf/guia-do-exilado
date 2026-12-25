@@ -20,6 +20,8 @@ de terceiros: cada tecla ou clique seu faz no máximo uma ação no jogo, e nada
 - **A posição e os cliques do mouse**: só com a árvore de passivas aberta (Alt+T), para o desenho acompanhar quando você
   arrasta a árvore do jogo, e com o F7 segurado, para os preços seguirem a aba do baú que você clicou.
 - **Seu filtro de itens**: o filtro que o jogo baixou, para a aba Filtro.
+- **O arquivo do Path of Building 2 que você abriu em Meu personagem**: o app olha se ele foi salvo de novo e só lê o
+  conteúdo quando você clica em Atualizar. O endereço dele fica no seu computador, e "Remover" faz o app esquecer.
 
 ## O que o app envia ao jogo
 
@@ -71,6 +73,8 @@ each key press or click of yours does at most one action in the game, and nothin
 - **The mouse position and clicks**: only with the passive tree open (Alt+T), so the drawing follows when you drag the
   game's tree, and while F7 is held, so the prices follow the stash tab you clicked.
 - **Your item filter**: the filter the game downloaded, for the Filter tab.
+- **The Path of Building 2 file you opened in My character**: the app looks at whether it was saved again and only reads
+  what is inside when you click Update. Its address stays on your computer, and "Remove" makes the app forget it.
 
 ## What the app sends to the game
 

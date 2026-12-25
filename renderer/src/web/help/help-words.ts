@@ -5,7 +5,7 @@ export const SCREEN_WORDS: Readonly<Record<string, string>> = {
   '/servicos?tab=services': 'serviços services boost carry mercado market vouch',
   '/economia': 'cotações rates flip gamble conversor converter ritual omen presságio',
   '/patrimonio': 'stash tracker baú patrimônio profit lucro',
-  '/meu-personagem': 'pob path of building character',
+  '/meu-personagem': 'pob path of building character arrumar melhorar morrendo morro importar atualizar resistência baixa fix improve dying import update low resistance check-up checkup',
   '/ferramentas?tab=anoints': 'instill imbuir emoção emoções emotion emotions anoint unção',
   '/ferramentas?tab=craft': 'simulador simulator crafting',
 };

@@ -4,6 +4,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { ConfigService } from '../background/config.service';
 import { TPipe } from '../i18n/i18n';
 import { MapsComponent } from '../map-check/maps.component';
+import { CheckupErrandComponent } from '../my-character/checkup-errand.component';
 import { IconComponent } from '../ui/icon.component';
 import { SlideIndicatorDirective } from '../ui/slide-indicator.directive';
 import { ModRegexComponent } from './mod-regex.component';
@@ -29,7 +30,7 @@ const CATEGORIES: readonly CategoryTab[] = [
 // Only copies to the clipboard: the player pastes in game, no key is sent to the game.
 @Component({
   selector: 'app-regex',
-  imports: [TPipe, IconComponent, SlideIndicatorDirective, MapsComponent, ModRegexComponent, RegexVendorCreateComponent, RegexLibraryComponent],
+  imports: [TPipe, IconComponent, SlideIndicatorDirective, CheckupErrandComponent, MapsComponent, ModRegexComponent, RegexVendorCreateComponent, RegexLibraryComponent],
   providers: [RegexState],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './regex.component.html',

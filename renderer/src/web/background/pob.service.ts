@@ -13,11 +13,14 @@ import {
   type PobReply,
   type PobValidationData,
   type PobWorkerStatus,
+  type CharacterFacts,
   type CharacterImportResult,
+  type CharacterRefreshResult,
 } from './bridge';
 import { ConfigService } from './config.service';
 import { I18n } from '../i18n/i18n';
 import { ItemLangService } from '../item-check/item-lang.service';
+import { keepsDismissed } from '../my-character/checkup';
 import { CHARACTER_PROFILE_ID, type PobBuildProfile, type PobContext } from './models';
 
 export { CHARACTER_PROFILE_ID };
@@ -41,6 +44,9 @@ export class PobService implements OnDestroy {
   readonly validation = signal<PobValidationData | null>(null);
   readonly loadedBuild = signal<PobLoadBuildData | null>(null);
   readonly presets = signal<PobPresetsData | null>(null);
+  // When the file of the character was opened, for as long as the app is open: Update reads that same file again, and another
+  // one is another character. 0 = it came as a code, or before the app opened.
+  readonly characterFile = signal(0);
   readonly busy = signal(false);
   // The folder dialog is open: only its button waits.
   readonly picking = signal(false);
@@ -220,27 +226,42 @@ export class PobService implements OnDestroy {
   async setCharacter(input: string): Promise<CharacterImportResult> {
     const clean = input.trim();
     if (!clean) return { ok: false, code: 'empty' };
-    return this.saveCharacter(() => bridge.character.import(clean), /^https?:\/\//i.test(clean) ? clean : '');
+    const url = /^https?:\/\//i.test(clean) ? clean : '';
+    return this.saveCharacter(() => this.from(0, bridge.character.import(clean)), url);
   }
 
   openCharacterFile(): Promise<CharacterImportResult> {
-    return this.saveCharacter(() => bridge.character.openFile(), '');
+    return this.saveCharacter(() => this.from(Date.now(), bridge.character.openFile()), '');
   }
 
-  private async saveCharacter(read: () => Promise<CharacterImportResult>, sourceUrl: string): Promise<CharacterImportResult> {
+  private async from(file: number, read: Promise<CharacterImportResult>): Promise<CharacterImportResult> {
+    const res = await read;
+    if (res.ok) this.characterFile.set(file);
+    return res;
+  }
+
+  // Reads again the file picked in openCharacterFile.
+  refreshCharacter(): Promise<CharacterRefreshResult> {
+    return this.saveCharacter(() => bridge.character.refresh(), '');
+  }
+
+  private async saveCharacter<T extends CharacterImportResult | CharacterRefreshResult>(read: () => Promise<T>, sourceUrl: string): Promise<T> {
     this.busy.set(true);
-    let res: CharacterImportResult;
+    let res: T;
     try {
       res = await read();
       if (!res.ok) return res;
       const { level, className, ascendancy } = res.meta;
+      const before = this.characterProfile();
       const profile: PobBuildProfile = {
         id: CHARACTER_PROFILE_ID,
         name: this.defaultName({ className, ascendClassName: ascendancy, level: level ? String(level) : '' }) || 'PoB2',
         sourceKind: 'code',
         xmlPath: res.xmlPath,
-        context: this.characterProfile()?.context ?? 'MAP',
-        skillId: this.characterProfile()?.skillId,
+        context: before?.context ?? 'MAP',
+        skillId: before?.skillId,
+        // The same file again keeps the sets picked in the Upgrader; another character has its own.
+        ...('sets' in res ? { ...res.sets, loadoutId: before?.loadoutId } : {}),
         meta: { className, ascendClassName: ascendancy, level: level ? String(level) : '' },
         updatedAt: Date.now(),
       };
@@ -249,6 +270,7 @@ export class PobService implements OnDestroy {
         // The first paste turns the comparison on (Ctrl+Shift+C, upgrade tile); a later turn-off in Settings is kept.
         pob: { ...c.pob, enabled: c.character?.profileId ? c.pob.enabled : true, profiles: [...(c.pob.profiles ?? []).filter((p) => p.id !== CHARACTER_PROFILE_ID), profile] },
         character: { profileId: CHARACTER_PROFILE_ID, pastedAt: Date.now(), level, className, ascendancy, sourceUrl },
+        checkup: c.character && keepsDismissed(c.character, { className, ascendancy, level }) ? c.checkup : { dismissed: [] },
       }));
     } finally {
       this.busy.set(false);
@@ -263,10 +285,12 @@ export class PobService implements OnDestroy {
   async clearCharacter(): Promise<void> {
     const prof = this.allProfiles().find((p) => p.id === CHARACTER_PROFILE_ID);
     if (prof?.xmlPath && bridge.isElectron) await bridge.pob.deleteXml(prof.xmlPath);
+    await bridge.character.forget();
     this.cfg.update((c) => ({
       ...c,
       pob: { ...c.pob, profiles: (c.pob.profiles ?? []).filter((p) => p.id !== CHARACTER_PROFILE_ID) },
       character: { profileId: '', pastedAt: 0, level: null, className: '', ascendancy: '', sourceUrl: '' },
+      checkup: { dismissed: [] },
     }));
     await this.loadActiveProfile();
   }
@@ -358,15 +382,7 @@ export class PobService implements OnDestroy {
     this.busy.set(true);
     this.clearError();
     try {
-      const res = await bridge.pob.loadBuild({
-        pobPath: this.pobConfig().pobPath || undefined,
-        buildPath: prof.xmlPath,
-        context: prof.context || 'MAP',
-        itemSet: prof.itemSetId || '',
-        treeSet: prof.treeSetId || '',
-        loadout: prof.loadoutId || '',
-        skill: prof.skillId || '',
-      });
+      const res = await bridge.pob.loadBuild(this.characterOpts());
       // A build chosen meanwhile has its own load: this older answer is dropped.
       if (seq !== this.loadSeq) return false;
       // The build was updated without the chosen loadout: it opens as it was saved, and the message says so.
@@ -473,16 +489,26 @@ export class PobService implements OnDestroy {
   // These calls do not touch the Upgrader's busy/error signals: each feature shows its own message.
 
   damageSkills(): Promise<PobReply<PobDamageSkill[]>> {
+    return bridge.pob.damageSkills(this.characterOpts());
+  }
+
+  // The numbers of the character for its check-up. quiet = never opens the question about the PoB2 folder.
+  characterFacts(quiet: boolean): Promise<PobReply<CharacterFacts>> {
+    return bridge.pob.characterFacts({ ...this.characterOpts(), quiet });
+  }
+
+  // The same choices for every call, or PoB2 would load the character again each time.
+  private characterOpts() {
     const prof = this.activeProfile();
-    return bridge.pob.damageSkills({
+    return {
       pobPath: this.pobConfig().pobPath || undefined,
       buildPath: prof?.xmlPath || '',
-      context: prof?.context || 'MAP',
+      context: prof?.context || ('MAP' as const),
       itemSet: prof?.itemSetId || '',
       treeSet: prof?.treeSetId || '',
       loadout: prof?.loadoutId || '',
       skill: prof?.skillId || '',
-    });
+    };
   }
 
   // Missing id = active build.

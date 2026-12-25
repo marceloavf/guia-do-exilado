@@ -18,6 +18,12 @@ dd {
   margin: 0;
 }
 
+small {
+  color: var(--muted);
+  font-size: var(--fs-xs);
+  line-height: 1.35;
+}
+
 .big {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -61,7 +67,7 @@ dd {
   gap: 6px;
 
   div {
-    --c: #e8875a;
+    --c: var(--res-fire);
     padding: 5px 2px;
     border: 1px solid var(--line);
     border-top: 2px solid var(--c);
@@ -72,15 +78,15 @@ dd {
   }
 
   .cold {
-    --c: #74b9e8;
+    --c: var(--res-cold);
   }
 
   .lightning {
-    --c: #e8cf62;
+    --c: var(--res-lightning);
   }
 
   .chaos {
-    --c: #c08ae0;
+    --c: var(--res-chaos);
   }
 
   dt {

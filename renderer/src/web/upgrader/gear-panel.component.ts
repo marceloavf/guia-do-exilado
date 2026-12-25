@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, output, signal } from '@angular/core';
 import { TPipe } from '../i18n/i18n';
 import { IconComponent } from '../ui/icon.component';
+import { AskedModsComponent } from './asked-mods.component';
 import { EMPTY_CARD, cardOfEquipped } from './item-card';
 import { ItemCardComponent } from './item-card.component';
 import { SearchFiltersComponent } from './search-filters.component';
@@ -11,7 +12,7 @@ import { UpgraderGearService } from './upgrader-gear.service';
 // The item clicked in the equipment, with what can be done to it.
 @Component({
   selector: 'app-gear-panel',
-  imports: [TPipe, IconComponent, ItemCardComponent, SearchFiltersComponent, SearchOptionsComponent],
+  imports: [TPipe, IconComponent, AskedModsComponent, ItemCardComponent, SearchFiltersComponent, SearchOptionsComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (gear.selected(); as s) {
@@ -22,6 +23,7 @@ import { UpgraderGearService } from './upgrader-gear.service';
       @if (s.kind === 'flask' || s.kind === 'charm') {
         <p class="note">{{ 'upg.noFlask' | t }}</p>
       } @else {
+        <app-asked-mods />
         <app-search-filters />
         <button type="button" class="btn buy big" [disabled]="!search.canSearch()" (click)="find.emit()">
           <app-icon name="cart" [size]="16" /> {{ 'upg.find' | t }}
@@ -48,8 +50,13 @@ import { UpgraderGearService } from './upgrader-gear.service';
       scrollbar-color: #4a3f33 transparent;
       scrollbar-width: thin;
     }
+    /* At least one mod in view. */
+    app-item-card {
+      min-height: 8.5rem;
+    }
     app-item-card:has(+ app-search-options) {
       flex: none;
+      min-height: 0;
     }
     app-search-options {
       min-height: 8rem;
@@ -59,6 +66,7 @@ import { UpgraderGearService } from './upgrader-gear.service';
       app-item-card,
       app-search-options {
         flex: none;
+        min-height: 0;
       }
     }
     .big {

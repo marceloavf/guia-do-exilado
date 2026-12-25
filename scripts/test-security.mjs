@@ -308,6 +308,29 @@ test('PoB: an unknown folder needs the player to confirm, once', async () => {
   assert.equal(asked, 2);
   assert.ok(new PobTrust(store, async () => false).isTrusted('E:\\PoB'), 'saved for the next start');
 });
+test('PoB: the check-up that opens with the page never asks about the folder; the button does', async () => {
+  const asked = [];
+  const sent = [];
+  const w = new PobWorker();
+  w.trust = new PobTrust(memStore(), async (f) => (asked.push(f), true));
+  w._enqueue = async (method, params) => (sent.push([method, params.pob_path]), { ok: true, data: { selected: null } });
+  const build = { buildPath: 'C:\\x\\character.xml', pobPath: 'D:\\Portable' };
+  assert.equal((await w.characterFacts({ ...build, quiet: true })).code, 'POB_PATH_UNTRUSTED');
+  assert.equal((await w.characterFacts({ buildPath: build.buildPath, quiet: true })).code, 'POB_PATH_INVALID', 'no PoB on the computer');
+  assert.deepEqual([asked, sent.map(([m]) => m)], [[], ['discover_pob']], 'nothing asked, nothing run');
+  assert.equal((await w.characterFacts(build)).ok, true);
+  assert.deepEqual([asked.length, sent.at(-1)], [1, ['character_facts', 'D:\\Portable']], 'the click asks once');
+  assert.equal((await w.characterFacts({ ...build, quiet: true })).ok, true);
+  assert.equal(asked.length, 1);
+  // A slow disk: the first search finds nothing and a second one would find a folder nobody confirmed.
+  const slow = new PobWorker();
+  slow.trust = new PobTrust(memStore(), async (f) => (asked.push(f), true));
+  let searches = 0;
+  slow._enqueue = async () => ({ ok: true, data: { selected: searches++ ? { path: 'D:\\Portable', source: 'scan' } : null } });
+  assert.equal((await slow.characterFacts({ buildPath: build.buildPath, quiet: true })).code, 'POB_PATH_INVALID');
+  assert.deepEqual([asked.length, searches], [1, 1], 'one search decides, and nothing is asked');
+});
+
 test('links opened in the browser: only plain https', () => {
   assert.equal(externalHttpsUrl('https://www.pathofexile.com/trade2'), 'https://www.pathofexile.com/trade2');
   assert.equal(externalHttpsUrl('HTTPS://Example.com/a b'), 'https://example.com/a%20b');

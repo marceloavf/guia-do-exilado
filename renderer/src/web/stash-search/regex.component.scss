@@ -90,6 +90,11 @@
   font-size: var(--fs-xs);
 }
 
+app-checkup-errand {
+  flex: none;
+  padding: var(--space-sm) var(--page-x) 0;
+}
+
 .rx-body {
   flex: 1;
   min-height: 0;

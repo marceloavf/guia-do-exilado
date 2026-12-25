@@ -7,6 +7,7 @@ import { diffStages } from './follow-stage';
 
 interface GemView {
   key: string;
+  en: string;
   name: string;
   level: number | null;
   color: GemColor;
@@ -47,7 +48,7 @@ interface SkillRow {
             }
           </span>
           <span class="nm" [class]="'nm c-' + (r.head?.color ?? 'white')">
-            <span class="tx">{{ r.head?.name || r.label }}</span>
+            <span class="tx" [class.mark]="!!mark() && r.head?.en === mark()">{{ r.head?.name || r.label }}</span>
             @if (r.head?.isNew) {
               <span class="new">{{ 'follow.gems.new' | t }}</span>
             }
@@ -84,6 +85,8 @@ export class FollowGemsComponent {
   private readonly i18n = inject(I18n);
   readonly stage = input.required<FollowStage>();
   readonly prev = input<FollowStage | null>(null);
+  // Skill gem to point at, in English.
+  readonly mark = input('');
 
   private readonly diff = computed(() => diffStages(this.prev(), this.stage()));
   protected readonly removed = computed(() => this.diff().removedGems.map((n) => this.gems.name(n)).join(', '));
@@ -92,6 +95,7 @@ export class FollowGemsComponent {
     const added = new Set(this.diff().addedGems);
     const view = (g: FollowGem, i: number): GemView => ({
       key: `${i}:${g.name}`,
+      en: g.name,
       name: this.gems.name(g.name),
       level: g.level,
       color: this.gems.color(g.name),

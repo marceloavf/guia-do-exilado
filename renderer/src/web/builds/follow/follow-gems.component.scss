@@ -28,6 +28,10 @@
   &.off {
     opacity: 0.55;
   }
+  &:has(.mark) {
+    border-color: var(--copper);
+    box-shadow: 0 0 0 1px var(--copper), 0 0 16px rgba(201, 138, 82, 0.35);
+  }
 }
 
 .pic {
