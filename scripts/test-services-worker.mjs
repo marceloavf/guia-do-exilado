@@ -787,7 +787,7 @@ await test('pedidos: não no próprio serviço; repetido devolve o mesmo', async
   assert.equal((await call('POST', '/v1/requests', { token: tokens.bruno, body: { serviceId: 999999 } })).status, 404);
   const r = await call('POST', '/v1/requests', { token: tokens.bruno, body: { serviceId: anaService.id } });
   assert.equal(r.status, 200, r.text);
-  assert.deepEqual(r.data.request, { id: r.data.request.id, serviceId: anaService.id, kind: 'service', character: 'Ançelote_1', title: 'Carrego Arbiter', qty: null, createdAt: clock, canVouch: false, vouched: false });
+  assert.deepEqual(r.data.request, { id: r.data.request.id, serviceId: anaService.id, kind: 'service', character: 'Ançelote_1', title: 'Carrego Arbiter', qty: null, createdAt: clock, canVouch: false, vouched: false, ratedSeller: false });
   reqId = r.data.request.id;
   const again = await call('POST', '/v1/requests', { token: tokens.bruno, body: { serviceId: anaService.id } });
   assert.equal(again.data.request.id, reqId);
@@ -860,7 +860,15 @@ await test('vouch: a mesma pessoa conta uma vez; outra avaliação só depois de
   advance(HOUR);
   const again = await vouch(r1);
   assert.deepEqual([again.status, again.data], [409, { error: 'already' }], 'second vouch inside 30 days');
-  assert.equal((await call('GET', '/v1/requests', { token: tokens.bruno })).data.requests.find((r) => r.id === r1).vouched, false);
+  // The app must not offer the stars that the server just refused.
+  const rating = async (id) => {
+    const r = (await call('GET', '/v1/requests', { token: tokens.bruno })).data.requests.find((x) => x.id === id);
+    return [r.vouched, r.canVouch, r.ratedSeller];
+  };
+  assert.deepEqual(await rating(r1), [false, false, true], 'another purchase from someone already rated');
+  const { serviceId } = (await call('GET', '/v1/requests', { token: tokens.bruno })).data.requests.find((r) => r.id === r1);
+  const asked = (await call('POST', '/v1/requests', { token: tokens.bruno, body: { serviceId } })).data.request;
+  assert.deepEqual([asked.id, asked.canVouch, asked.ratedSeller], [r1, false, true], 'the same in the reply to the request');
 
   advance(16 * DAY);
   // Sessions last 30 days: sign in again.
@@ -869,6 +877,7 @@ await test('vouch: a mesma pessoa conta uma vez; outra avaliação só depois de
   advance(HOUR);
   DB.raw.prepare("UPDATE users SET status = 'banned' WHERE discord_id = ?").run(users.ana.id);
   assert.equal((await vouch(r2)).status, 404, 'banned provider');
+  assert.deepEqual(await rating(r2), [false, true, false], '30 days later the seller can be rated again');
   DB.raw.prepare("UPDATE users SET status = 'ok' WHERE discord_id = ?").run(users.ana.id);
   const ok = await vouch(r2, 5);
   assert.equal(ok.status, 200, ok.text);

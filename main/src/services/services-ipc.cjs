@@ -129,8 +129,8 @@ async function request(serviceId, mode, qty) {
 async function myRequests() {
   const requests = m.cleanRequests(await client.call('GET', '/v1/requests', { auth: true }));
   updateReminders((s, now) => reminders.sync(s, requests, now));
-  const { skew } = reminderState();
-  return requests.map((r) => ({ ...r, createdAt: r.createdAt - skew }));
+  const state = reminderState();
+  return requests.map((r) => ({ ...r, createdAt: r.createdAt - state.skew, ratedSeller: r.ratedSeller ?? reminders.wasRated(state, r.character) }));
 }
 
 async function vouch(requestId, stars, text) {
@@ -206,9 +206,11 @@ function registerServicesIpc() {
   }));
   ipcMain.handle('services:reminders', () => reminders.forPc(reminderState(), Date.now()));
   ipcMain.handle('services:reminder-dismiss', (_e, id) => updateReminders((s) => reminders.dismiss(s, m.cleanId(id))));
-  // From the reminder card: the rating is the only call, the history is not read again.
+  // From the reminder card: the rating is the only call, unless another card waits. That one may be from the same seller,
+  // with another character, and only the history tells.
   ipcMain.handle('services:reminder-rate', call(async (requestId, stars, text) => {
     await vouch(requestId, stars, text);
+    if (reminders.forPc(reminderState(), Date.now()).length) void myRequests().catch(() => {});
     return true;
   }));
 }

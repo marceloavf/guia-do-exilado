@@ -323,6 +323,8 @@ function cleanRequest(r) {
     createdAt: time(r.createdAt),
     canVouch: bool(r.canVouch),
     vouched: bool(r.vouched),
+    // Missing on an older Worker: null, not false.
+    ratedSeller: typeof r.ratedSeller === 'boolean' ? r.ratedSeller : null,
   };
 }
 

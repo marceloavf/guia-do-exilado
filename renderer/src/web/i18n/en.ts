@@ -3628,6 +3628,7 @@ export const EN: Record<string, string> = {
   'svc.vouch.btn': 'Rate',
   'svc.vouch.done': 'Rated',
   'svc.vouch.wait': 'Rate in {t}',
+  'svc.vouch.repeat': 'You already rated this player in the last 30 days',
   'svc.vouched': 'Thanks for rating!',
   'svc.remind.q': 'How was it with {who}?',
   'svc.remind.later': 'Later',

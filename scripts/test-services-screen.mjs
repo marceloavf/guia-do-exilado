@@ -41,7 +41,7 @@ const bridge = {
   },
 };
 installTsHarness({ virtual: { '../background/config.service': { ConfigService }, '../background/bridge': { bridge }, '../i18n/i18n': { I18n, TPipe: null } } });
-const { flush } = useAngularSignals();
+const { flush, signal } = useAngularSignals();
 class ElementRef {}
 Object.assign(globalThis.__harnessModules['@angular/core'], { ElementRef, HostListener: null, Directive: null, Injector: null, afterNextRender: () => undefined });
 provide(ConfigService, { config: () => ({ price: { league: '' } }) });
@@ -51,6 +51,8 @@ const { ServicesState } = await import('../renderer/src/web/services/services.st
 const { ServicesCreateComponent } = await import('../renderer/src/web/services/services-create.component.ts');
 const { PT_BR } = await import('../renderer/src/web/i18n/pt-BR.ts');
 const { EN } = await import('../renderer/src/web/i18n/en.ts');
+const { ServicesRequestsComponent } = await import('../renderer/src/web/services/services-requests.component.ts');
+const { VouchRemindersService } = await import('../renderer/src/web/services/vouch-reminders.service.ts');
 
 // A clock the test moves by hand.
 mock.timers.enable({ apis: ['setTimeout'] });
@@ -246,6 +248,29 @@ for (const up of [true, false]) {
     win.close();
     same(closed, [false], 'criar anúncio: e volta a fechar no Cancelar');
   }
+}
+
+// --- History
+{
+  // Regression: a rating sent from the card left the open history asking to rate the same seller again.
+  const state = await open();
+  const cards = { rated: signal(new Set()) };
+  provide(ServicesState, state);
+  provide(VouchRemindersService, cards);
+  let asked = 0;
+  const { requests } = bridge.services;
+  bridge.services.requests = async () => (asked++, requests());
+  new ServicesRequestsComponent();
+  flush();
+  same(asked, 1, 'histórico: busca os pedidos ao abrir');
+  cards.rated.set(new Set([1]));
+  flush();
+  same(asked, 2, 'histórico: nota enviada pelo cartão de lembrete busca de novo');
+  await state.logout();
+  cards.rated.set(new Set([1, 2]));
+  flush();
+  same(asked, 2, 'histórico: sem conta não busca');
+  bridge.services.requests = requests;
 }
 
 done();

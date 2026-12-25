@@ -263,7 +263,7 @@ await test('resposta: me, pedidos e claim', () => {
   assert.deepEqual(me.rep, { count: 0, average: null, tier: 'none' });
   assert.throws(() => m.cleanMe({ user: { id: 'abc' } }), (e) => e.code === 'server');
   const reqs = m.cleanRequests({ requests: [{ id: 3, serviceId: null, character: 'Brasa', title: 't', createdAt: 9, canVouch: 1, vouched: true }, { id: 0 }] });
-  assert.deepEqual(reqs, [{ id: 3, serviceId: null, character: 'Brasa', title: 't', qty: null, kind: null, createdAt: 9, canVouch: false, vouched: true }]);
+  assert.deepEqual(reqs, [{ id: 3, serviceId: null, character: 'Brasa', title: 't', qty: null, kind: null, createdAt: 9, canVouch: false, vouched: true, ratedSeller: null }]);
   assert.equal(m.cleanRequests({ requests: [{ id: 4, qty: 20 }] })[0].qty, 20);
   assert.equal(m.cleanRequests({ requests: [{ id: 5, kind: 'sale' }] })[0].kind, 'sale');
   assert.equal(m.cleanRequests({ requests: [{ id: 6, kind: 'service' }] })[0].kind, 'service');
@@ -321,6 +321,7 @@ await test('histórico: as estrelas aparecem aos 15 minutos sem ler a lista de n
   assert.equal(at(15, { vouched: true }), false);
   assert.equal(at(14 * 24 * 60 + 1), false);
   assert.equal(at(1, { canVouch: true }), true);
+  assert.equal(at(15, { ratedSeller: true }), false, 'já avaliou esse vendedor em outro pedido');
 });
 
 await test('menos de um minuto: o tempo combina com a frase em volta', async () => {
@@ -527,17 +528,17 @@ await test('entrar sem internet: a janela fecha e avisa, em vez de ficar vazia',
   assert.equal(await openAndHear([-3, true], [-106, false]), undefined, 'página trocada por outra, ou só uma imagem que faltou');
 });
 
-// The Services handlers as the app opens them, with a folder of its own and a server that never answers.
-function openServices(userData, account) {
+const offline = async () => {
+  throw new m.ServiceError('offline');
+};
+// The Services handlers as the app opens them, with a folder of its own and a server that never answers (or answers with `call`).
+function openServices(userData, account, call = offline) {
   const handlers = {};
   const electron = {
     app: { getPath: () => userData },
     BrowserWindow: class {},
     session: { fromPartition: () => ({ setPermissionRequestHandler() {}, clearStorageData: async () => {} }) },
     ipcMain: { handle: (channel, fn) => (handlers[channel] = fn) },
-  };
-  const offline = async () => {
-    throw new m.ServiceError('offline');
   };
   loadFresh('services/services-ipc.cjs', {
     electron,
@@ -549,7 +550,7 @@ function openServices(userData, account) {
         clockSkew: () => 0,
         getToken: async () => account.token,
         clearToken: async () => (account.token = ''),
-        call: offline,
+        call,
       },
     },
   }).registerServicesIpc();
@@ -577,6 +578,44 @@ await test('botão Sair sem servidor: o primeiro clique avisa, o segundo sai nes
   assert.deepEqual([first.ok, first.error, account.token], [false, m.errorText('logout'), 'T']);
   const second = await handlers['services:logout']({}, true);
   assert.deepEqual([second.ok, second.data?.loggedIn, account.token], [true, false, '']);
+});
+
+await test('já avaliou o vendedor: o histórico e os lembretes não pedem outra nota que o servidor recusaria', async () => {
+  const HOUR = 60 * 60 * 1000;
+  const createdAt = Date.now() - 2 * HOUR;
+  // Brasa and Martelo are characters of the same seller: only the newer server says so.
+  const answers = async ({ tells, rate, rated = true }) => {
+    const sent = [];
+    const requests = [[1, 'Brasa'], [2, 'Brasa'], [3, 'Martelo'], [4, 'Noturno']].map(([id, character]) => ({ id, character, title: 't', createdAt, canVouch: true, vouched: false }));
+    const server = async (method, route, { body } = {}) => {
+      sent.push(`${method} ${route}`);
+      if (route === '/v1/me') return { user: { id: '1', name: 'Ana' } };
+      if (method === 'POST') {
+        requests.find((r) => r.id === body.requestId).vouched = true;
+        if (tells) for (const r of requests.slice(0, 3)) Object.assign(r, { ratedSeller: rated, canVouch: !rated && !r.vouched });
+      }
+      return { requests: structuredClone(requests) };
+    };
+    const handlers = openServices(fs.mkdtempSync(path.join(userData, 'conta-')), { token: 'T' }, server);
+    await handlers['services:me']({});
+    await handlers['services:requests']({});
+    const waiting = () => handlers['services:reminders']({}).map((r) => r.id).sort();
+    assert.deepEqual(waiting(), [1, 2, 3, 4]);
+    sent.length = 0;
+    const reply = await handlers[rate]({}, 1, 5, '');
+    await new Promise(setImmediate);
+    return { waiting: waiting(), history: Array.isArray(reply.data) && reply.data.filter((r) => ratable(r, Date.now())).map((r) => r.id), sent };
+  };
+  const { ratable } = await import('../renderer/src/web/services/services-view.ts');
+  const history = { rate: 'services:vouch' };
+  const card = { rate: 'services:reminder-rate' };
+  const both = ['POST /v1/vouches', 'GET /v1/requests'];
+  assert.deepEqual(await answers({ tells: true, ...history }), { waiting: [4], history: [4], sent: both });
+  assert.deepEqual(await answers({ tells: true, ...card }), { waiting: [4], history: false, sent: both });
+  // The staff erased that rating: the server takes another one, and its answer wins over what this PC remembers.
+  assert.deepEqual((await answers({ tells: true, rated: false, ...history })).history, [2, 3, 4]);
+  // The server before this change: at least the same character is not asked about twice.
+  assert.deepEqual(await answers({ tells: false, ...history }), { waiting: [3, 4], history: [3, 4], sent: both });
 });
 
 await test('conta no computador: vale depois de reabrir, some quando o servidor recusa e fica quando ele só não responde', async () => {

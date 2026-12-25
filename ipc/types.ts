@@ -1575,6 +1575,8 @@ export interface ServiceRequest {
   createdAt: number;
   canVouch: boolean;
   vouched: boolean;
+  // Rated in the last 30 days, on this or another request: the server refuses another rating.
+  ratedSeller: boolean;
 }
 
 // A purchase not rated yet, kept on this computer.

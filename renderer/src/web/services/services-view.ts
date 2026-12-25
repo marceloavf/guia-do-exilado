@@ -162,12 +162,12 @@ export function repCompare(a: ServiceItem, b: ServiceItem): number {
   return TIER_RANK[b.rep.tier] - TIER_RANK[a.rep.tier] || b.rep.count - a.rep.count || (b.rep.average ?? 0) - (a.rep.average ?? 0);
 }
 
-type RequestAge = Pick<ServiceRequest, 'createdAt' | 'canVouch' | 'vouched'>;
+type RequestAge = Pick<ServiceRequest, 'createdAt' | 'canVouch' | 'vouched' | 'ratedSeller'>;
 
 export const tooSoon = (r: RequestAge, now: number): boolean => now - r.createdAt < VOUCH_WAIT_MS;
 
 // canVouch is from when the list was read; the 15 minutes may end with it open.
-export const ratable = (r: RequestAge, now: number): boolean => r.canVouch || (!r.vouched && !tooSoon(r, now) && now - r.createdAt < VOUCH_END_MS);
+export const ratable = (r: RequestAge, now: number): boolean => !r.ratedSeller && (r.canVouch || (!r.vouched && !tooSoon(r, now) && now - r.createdAt < VOUCH_END_MS));
 
 export interface ListFilter {
   type: string;

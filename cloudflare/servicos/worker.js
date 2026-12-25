@@ -390,6 +390,8 @@ const requestKind = (r) => ((r.svc_kind ?? (r.qty == null ? 'service' : 'sell'))
 function requestOut(r, now) {
   const age = now - r.created_at;
   const vouched = !!r.vouched;
+  // On any request, in the last VOUCH_REPEAT: another rating would be refused.
+  const ratedSeller = !!r.rated_seller;
   return {
     id: r.id,
     serviceId: r.service_id,
@@ -398,10 +400,14 @@ function requestOut(r, now) {
     title: r.title,
     qty: r.qty ?? null,
     createdAt: r.created_at,
-    canVouch: !vouched && age >= VOUCH_MIN && age <= VOUCH_MAX,
+    canVouch: !vouched && !ratedSeller && age >= VOUCH_MIN && age <= VOUCH_MAX,
     vouched,
+    ratedSeller,
   };
 }
+
+const recentVouch = (c, providerId, voterId) =>
+  c.env.DB.prepare('SELECT 1 AS x FROM vouches WHERE provider_id = ? AND voter_id = ? AND created_at > ? LIMIT 1').bind(providerId, voterId, c.now - VOUCH_REPEAT);
 
 // ---------- limits and auth ----------
 
@@ -898,13 +904,14 @@ async function createRequest(c, user, serviceId, qtyIn) {
   } else {
     qty = intIn(qtyIn, s.min_qty ?? 1, s.qty ?? MAX_QTY);
   }
+  const extra = { svc_kind: s.kind, rated_seller: (await recentVouch(c, s.owner_id, user.id).first()) != null };
   // One request per service and requester keeps vouches from being farmed on a single ad.
   const prev = await DB.prepare(
     'SELECT id, service_id, character, title, qty, created_at, vouched FROM requests WHERE requester_id = ? AND created_at > ? AND service_id = ? ORDER BY created_at DESC LIMIT 1',
   )
     .bind(user.id, c.now - VOUCH_MAX, serviceId)
     .first();
-  if (prev) return { request: requestOut({ ...prev, svc_kind: s.kind }, c.now), service: s };
+  if (prev) return { request: requestOut({ ...prev, ...extra }, c.now), service: s };
   await useLimit(c, user.id, 'request');
   const row = await DB.prepare(
     'INSERT INTO requests (service_id, provider_id, requester_id, character, title, qty, created_at) VALUES (?, ?, ?, ?, ?, ?, ?) ' +
@@ -912,7 +919,7 @@ async function createRequest(c, user, serviceId, qtyIn) {
   )
     .bind(s.id, s.owner_id, user.id, s.character, s.title, qty, c.now)
     .first();
-  return { request: requestOut({ ...row, svc_kind: s.kind }, c.now), service: s };
+  return { request: requestOut({ ...row, ...extra }, c.now), service: s };
 }
 
 // Vouches a provider got from voters with no verified character, since a time.
@@ -934,7 +941,7 @@ async function vouchFor(c, user, requestId, starsIn, textIn, source) {
   if (c.now - r.created_at > VOUCH_MAX) fail('not_found');
   const [providers, recent, verified, weakToday] = await DB.batch([
     DB.prepare('SELECT status, rep_total, rep_good, rep_sum FROM users WHERE discord_id = ?').bind(r.provider_id),
-    DB.prepare('SELECT 1 AS x FROM vouches WHERE provider_id = ? AND voter_id = ? AND created_at > ? LIMIT 1').bind(r.provider_id, user.id, c.now - VOUCH_REPEAT),
+    recentVouch(c, r.provider_id, user.id),
     DB.prepare('SELECT 1 AS x FROM links WHERE discord_id = ? AND verified_at IS NOT NULL LIMIT 1').bind(user.id),
     DB.prepare(`SELECT ${WEAK_TODAY} AS n`).bind(r.provider_id, c.now - DAY),
   ]);
@@ -1184,10 +1191,11 @@ async function getMe(c, request, user) {
 
 async function getRequests(c, request, user) {
   const rows = await c.env.DB.prepare(
-    'SELECT r.id, r.service_id, r.character, r.title, r.qty, r.created_at, r.vouched, s.kind AS svc_kind FROM requests r ' +
+    'SELECT r.id, r.service_id, r.character, r.title, r.qty, r.created_at, r.vouched, s.kind AS svc_kind, ' +
+      'EXISTS (SELECT 1 FROM vouches v WHERE v.provider_id = r.provider_id AND v.voter_id = r.requester_id AND v.created_at > ?) AS rated_seller FROM requests r ' +
       'LEFT JOIN services s ON s.id = r.service_id WHERE r.requester_id = ? AND r.created_at > ? ORDER BY r.created_at DESC LIMIT 100',
   )
-    .bind(user.id, c.now - VOUCH_MAX)
+    .bind(c.now - VOUCH_REPEAT, user.id, c.now - VOUCH_MAX)
     .all();
   return json({ requests: rows.results.map((r) => requestOut(r, c.now)) });
 }
