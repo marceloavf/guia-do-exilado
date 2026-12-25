@@ -54,6 +54,7 @@ const parts = {
   './trade/exchange-header.component': 'ExchangeHeaderComponent',
   './trade/trade-bulk.component': 'TradeBulkComponent',
   './trade/trade-listing.component': 'TradeListingComponent',
+  './item-answer.state': 'ItemAnswerState', // comes with "Usar, vender ou deixar?" (#53)
   './item-tiles.component': 'ItemTilesComponent',
   './item-verdict.component': 'ItemVerdictComponent',
 };
