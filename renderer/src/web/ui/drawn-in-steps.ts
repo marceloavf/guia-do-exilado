@@ -2,7 +2,8 @@ import { type Signal, computed, effect, linkedSignal } from '@angular/core';
 
 // More than any window shows.
 const FIRST = 40;
-const STEP = 30;
+// Each step checks and lays out the whole list again: with equal steps a thousand rows took eight times longer to be complete.
+const GROWTH = 1.5;
 // Comes even when an animation leaves no idle moment.
 const LATEST_MS = 100;
 
@@ -12,7 +13,7 @@ export function drawnInSteps<T>(rows: Signal<readonly T[]>, restart: () => strin
   const count = linkedSignal({ source: restart, computation: () => FIRST });
   effect((onCleanup) => {
     if (count() >= rows().length) return;
-    const next = requestIdleCallback(() => count.update((n) => n + STEP), { timeout: LATEST_MS });
+    const next = requestIdleCallback(() => count.update((n) => Math.ceil(n * GROWTH)), { timeout: LATEST_MS });
     onCleanup(() => cancelIdleCallback(next));
   });
   return computed(() => (count() >= rows().length ? rows() : rows().slice(0, count())));
