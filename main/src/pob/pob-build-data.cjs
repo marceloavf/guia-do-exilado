@@ -204,7 +204,8 @@ function parseItem(body) {
   const lines = itemLines(body);
   const rarityLine = /^Rarity:\s*(\w+)/i.exec(lines[0] || '');
   if (!rarityLine) return null;
-  const rarity = rarityLine[1].toLowerCase();
+  // PoB calls the foil version of a unique RELIC.
+  const rarity = rarityLine[1].toLowerCase().replace('relic', 'unique');
   let i = 1;
   const name = lines[i++] || '';
   const twoLines = (rarity === 'rare' || rarity === 'unique') && lines[i] && !ITEM_META.test(lines[i]) && !ITEM_FLAGS.test(lines[i]);

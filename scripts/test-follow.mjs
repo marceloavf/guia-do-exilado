@@ -177,6 +177,8 @@ const grouped = pobData.parseItem('Rarity: UNIQUE\nMageblood\nUtility Belt\nSele
 same(grouped.mods, ['+2 to Strength'], 'só a variante escolhida do grupo');
 const magic = pobData.parseItem('Rarity: MAGIC\nClinician&apos;s Silver Charm\nImplicits: 0\n35% increased Duration');
 same([magic.name, magic.base, magic.mods], ["Clinician's Silver Charm", "Clinician's Silver Charm", ['35% increased Duration']], 'item mágico: base = nome');
+const foil = pobData.parseItem('Rarity: RELIC\nHeadhunter\nHeavy Belt\n+40 to maximum Life');
+same(foil, { name: 'Headhunter', base: 'Heavy Belt', rarity: 'unique', mods: ['+40 to maximum Life'], implicitCount: 0 }, 'único foil (RELIC no PoB): lido como o único que é');
 same(pobData.parseNotes('<PathOfBuilding2><Notes>^xFF0000Fogo^7 acima de 30%\n\n\n\nfim</Notes></PathOfBuilding2>'), 'Fogo acima de 30%\n\nfim', 'notas sem cores do PoB');
 same(pobData.parseNotes('<Notes>\n\t\t\n\t</Notes>'), '', 'notas vazias');
 
