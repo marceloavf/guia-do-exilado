@@ -277,6 +277,13 @@ for (const counts of [true, false]) {
   copy('texto do jogador');
   await pass(3000);
   same(pc.clip, 'texto do jogador', `macro: o que o jogador copia logo depois não é trocado pelo antigo${how}`);
+  pc.popups = [];
+  await sendChatCommand('/hideout');
+  await pass(700);
+  await tapCtrlC(item('Gale Loop'));
+  await pass(3000);
+  same([pc.popups, pc.clip], [[item('Gale Loop')], item('Gale Loop')], `macro: Ctrl+C num item logo depois abre o card dele, uma vez só${how}`);
+  copy('texto do jogador');
   await sendChatCommand('/hideout');
   await pass(700);
   await sendChatCommand('/kills');

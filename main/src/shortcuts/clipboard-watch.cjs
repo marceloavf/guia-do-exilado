@@ -137,7 +137,8 @@ async function clipboardTickInner() {
   let text = null;
   // Right after the app pasted a search or a macro, only a copy the player asked for counts.
   const ownUse = Date.now() < shared.suppressClipUntil;
-  if (ownUse && Date.now() >= shared.forceShowUntil && !copyRequested(foregroundInfo())) {
+  const askedByPlayer = (fg) => Date.now() < shared.forceShowUntil || copyRequested(fg) || (fg.poeFocused && ctrlPressedRecently());
+  if (ownUse && !askedByPlayer(foregroundInfo())) {
     lastSeq = seq;
     return;
   }
