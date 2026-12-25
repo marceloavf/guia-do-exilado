@@ -55,6 +55,10 @@ class FakePage extends EventEmitter {
     return this.state === 'loading';
   }
 
+  isDestroyed() {
+    return this.state === 'gone';
+  }
+
   getURL() {
     return this.url;
   }
