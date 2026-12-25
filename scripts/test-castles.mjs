@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import { createRequire, registerHooks } from 'node:module';
+import { installTsHarness, provide } from './fixtures/test-harness.mjs';
 
 const require = createRequire(import.meta.url);
 const castles = require('../main/src/castles/castles.cjs');
@@ -565,6 +566,34 @@ await test('mapa pintado: voltar à tela não pinta de novo, e uma leitura nova 
   assert.equal(painted.length, 6, 'uma facção perdeu um castelo para outra');
   assert.equal(await paint.paintMap(paint.paintGeo([C(0, 'Ezomyte', { x: 9, y: 9 })]), () => false), null, 'o jogador saiu da tela');
   assert.equal(painted.length, 6);
+});
+
+class CastlesService {}
+class I18n {}
+installTsHarness({ virtual: { './castles.service': { CastlesService }, '../i18n/i18n': { I18n, TPipe: class {} } } });
+const { CastlesConquestsComponent } = await import('../renderer/src/web/castles/castles-conquests.component.ts');
+
+await test('diário: castelo retomado com o app fechado aparece, e a mesma conquista não aparece duas vezes', () => {
+  const now = Date.UTC(2026, 11, 17, 18);
+  const ago = (min) => new Date(now - min * 60_000).toISOString();
+  const read = (faction, captured, extra) => parseReply(reply([row(1, { faction, account: `${faction}#1234`, captured, ...extra })])).castles;
+  const karui = read('Karui', ago(120));
+  const events = diffCastles(read('Ezomyte', ago(900)), karui, '', now - 100 * 60_000);
+  const journal = (list, saved = events) => {
+    provide(I18n, {});
+    provide(CastlesService, { state: () => ({ events: saved }), castles: () => list, now: () => now });
+    return new CastlesConquestsComponent().items().map((e) => [e.kind, e.faction, e.at]);
+  };
+  const saw = ['captured', 'Karui', now - 120 * 60_000];
+  assert.deepEqual(journal(karui), [saw]);
+  const maraketh = read('Maraketh', ago(30), { flags: ['UnderAttack'] });
+  const back = ['captured', 'Maraketh', now - 30 * 60_000];
+  assert.deepEqual(journal(maraketh), [back, saw]);
+  const attacked = { at: now, kind: 'attacked', index: 1, faction: 'Maraketh', account: 'Maraketh#1234', mine: false };
+  assert.deepEqual(journal(maraketh, [attacked, ...events]), [['attacked', 'Maraketh', now], back, saw]);
+  // An owner who only changed name has a newer event than the capture.
+  const renamed = maraketh.map((c) => ({ ...c, account: 'Novo#1234' }));
+  assert.equal(journal(renamed, diffCastles(maraketh, renamed, '', now)).length, 1);
 });
 
 console.log(errors ? `\n${errors} de ${checked} teste(s) falharam.` : `castelos: ${checked} testes OK`);
