@@ -17,7 +17,7 @@ const { EN } = await import('../renderer/src/web/i18n/en.ts');
 const { PT_BR } = await import('../renderer/src/web/i18n/pt-BR.ts');
 
 const require = createRequire(import.meta.url);
-const { looksLikeItem, isPtItem, withoutWarning } = require('../main/src/app/item-text.cjs');
+const { looksLikeItem, isPtItem, withoutWarning, withoutRanges } = require('../main/src/app/item-text.cjs');
 const { normalizeMetrics, evaluateItem } = require('../main/src/pob/pob-evaluator.cjs');
 
 let errors = 0;
@@ -202,6 +202,11 @@ test('PoB2 gets the item without the "cannot use" warning, which it takes for th
   assert.equal(withoutWarning(EN_ITEMS['breach-ring']), EN_ITEMS['breach-ring']);
 });
 
+test('PoB2 gets each roll without its range, and its own ranges stay', () => {
+  assert.equal(withoutRanges('-26(-40-+40)% to Fire Resistance\nAdds 10(5–12) to 20.5(15.5-25) Fire Damage\nTake 79(100) Fire Damage'), '-26% to Fire Resistance\nAdds 10 to 20.5 Fire Damage\nTake 79 Fire Damage');
+  assert.equal(withoutRanges('{range:0.5}+(10-15) to Spirit\nGrants Skill: Level (1-20) Malice'), '{range:0.5}+(10-15) to Spirit\nGrants Skill: Level (1-20) Malice');
+});
+
 test('PoB2 text (an item for sale) shows its mods, properties and flags', () => {
   const sold = readItemText(`Rarity: RARE
 Test Thing
@@ -338,6 +343,7 @@ test('warnings: every code is a full sentence in both languages', () => {
     { code: 'RES_CAP_LOST', metric: 'fire_res', values: { cur: 75, cand: 70, cap: 75 } },
     { code: 'RES_DEFICIT_WORSENED', metric: 'chaos_res', values: { cur: -10, cand: -30, cap: 75 } },
     { code: 'RESOURCE_FAILURE', metric: 'mana', values: { cand: 30.4, cap: 20.6 } },
+    { code: 'RESOURCE_SHORT', metric: 'mana', values: { cand: 60.14, cap: 60 } },
     { code: 'MAIN_SKILL_INVALID', metric: 'primary_offense' },
     { code: 'ATTRIBUTE_REQUIREMENT_LOST', metric: 'strength', values: { cand: 60, cap: 90 } },
     { code: 'EQUIP_REQUIREMENT_NOT_MET', metric: 'intelligence', values: { cand: 10, cap: 114 } },
@@ -354,7 +360,9 @@ test('warnings: every code is a full sentence in both languages', () => {
   }
   assert.equal(ct.warningText(en, warnings[0]), '{g:res.fire} drops below the cap: 75% → 70% (cap 75%)');
   assert.equal(ct.warningText(en, warnings[2]), 'Mana spent goes over regeneration: 30/s vs 21/s');
-  assert.equal(ct.warningText(en, warnings[6]), "You can't use this item: it needs level 65 and you are 40");
+  assert.equal(ct.warningText(en, warnings[3]), 'Mana spent goes a little over regeneration: 60.1/s vs 60.0/s');
+  assert.match(ct.warningText(I18N.find((i) => i.locale() === 'pt-BR'), warnings[3]), /60,1\/s .*60,0\/s/);
+  assert.equal(ct.warningText(en, warnings[7]), "You can't use this item: it needs level 65 and you are 40");
 });
 
 test('warnings: unknown codes fall back to their text, then detail, then nothing', () => {

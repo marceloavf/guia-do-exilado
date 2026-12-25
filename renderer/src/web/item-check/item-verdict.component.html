@@ -29,14 +29,8 @@
     <section class="sec avoid">
       <h5>{{ 'map.v.danger' | t }}</h5>
       @for (m of v.key; track m.id) {
-        @let sk = skulls(m.rank);
         <div class="row">
           <span class="lb"><ng-container [ngTemplateOutlet]="label" [ngTemplateOutletContext]="{ $implicit: m }" /></span>
-          <span class="meter" role="img" [attr.aria-label]="'map.skull.' + sk | t">
-            @for (i of meterSlots; track i) {
-              <i [class.on]="i <= sk + 1"></i>
-            }
-          </span>
         </div>
       }
     </section>

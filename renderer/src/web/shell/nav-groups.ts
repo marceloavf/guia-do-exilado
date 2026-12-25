@@ -1,7 +1,7 @@
 // Side menu: every screen is always visible, under its group's caption.
 type NavGroupId = 'featured' | 'progress' | 'items' | 'general' | 'tools';
 // Featured entries carry their own colour.
-type NavTone = 'war' | 'market' | 'help' | 'gear';
+type NavTone = 'war' | 'market' | 'help' | 'gear' | 'temple';
 
 export interface NavLink {
   readonly path: string;
@@ -33,6 +33,7 @@ export const NAV_GROUPS: readonly NavGroup[] = [
     links: [
       { path: '/ajuda', icon: 'help', label: 'nav.help', tone: 'help' },
       { path: CASTLES, icon: 'castle', label: 'nav.castles', tone: 'war' },
+      { path: '/templo', icon: 'diamond', label: 'nav.vaalTemple', tone: 'temple' },
       { path: '/upgrader', icon: 'gem', label: 'nav.upgrader', tone: 'gear' },
       { path: SERVICES, tab: 'services', alsoTabs: ['market', 'mine', 'history'], icon: 'scale', label: 'nav.group.services', tone: 'market' },
       { path: '/economia', icon: 'coins', label: 'nav.economy', tone: 'market' },
@@ -99,6 +100,11 @@ export function findNav(path: string, tab: string | null): NavMatch | null {
     if (link) return { group, link };
   }
   return null;
+}
+
+// Same page and same menu entry: only a tab inside the screen changed.
+export function sameScreen(a: { route: unknown; path: string; tab: string | null }, b: { route: unknown; path: string; tab: string | null }): boolean {
+  return a.route === b.route && findNav(a.path, a.tab)?.link === findNav(b.path, b.tab)?.link;
 }
 
 export const linkKey = (l: NavLink): string => (l.tab ? `${l.path}?tab=${l.tab}` : l.path);

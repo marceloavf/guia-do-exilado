@@ -5,6 +5,7 @@ const { createPressGuard } = require('./one-press.cjs');
 const shared = require('../app/shared.cjs');
 const { dlog } = require('../app/debug-log.cjs');
 const chat = require('./chat.cjs');
+const clipboardWatch = require('./clipboard-watch.cjs');
 const escapeKey = require('./escape-key.cjs');
 const gameFocus = require('./game-focus.cjs');
 const { guideHoldKey, openGuideKey } = require('./guide-keys.cjs');
@@ -102,6 +103,12 @@ function registerHotkeys() {
   // --- slot: follow ---
   if (!followWindow.isFollowPinned() || shared.config?.follow?.enabled === false) followWindow.closeFollow();
 
+  // --- slot: rewards ---
+  if (!rewardsScan.rewardsScanOn() || !shared.config?.hotkeys?.rewardsScan) {
+    rewardsScan.stopRewardsScan();
+    rewardsWindow.freeRewards();
+  }
+
   globalShortcut.unregisterAll();
   pressGuard.reset();
   if (!shared.hotkeysActive) return;
@@ -160,13 +167,10 @@ function registerHotkeys() {
   bindFn(hk.lastWhisperHideout, () => tradeRequestsIpc.lastWhisperAction('hideout', hk.lastWhisperHideout));
   bindFn(hk.lastWhisperThanks, () => tradeRequestsIpc.lastWhisperAction('thanks', hk.lastWhisperThanks));
 
-  // --- slot: rewards --- (experimental.json only; empty by default; one press = one capture)
+  // --- slot: rewards --- (off and without a key by default; one press = one capture)
   if (rewardsScan.rewardsScanOn() && hk.rewardsScan) {
     bindFn(hk.rewardsScan, () => rewardsScan.scanOnce());
     rewardsScan.prepareRewardsScan();
-  } else {
-    rewardsScan.stopRewardsScan();
-    rewardsWindow.freeRewards();
   }
 
   if (shared.config?.price?.enabled !== false) {
@@ -189,6 +193,7 @@ function registerHotkeys() {
       if (!fg.poeFocused) return;
       shared.forceShowUntil = Date.now() + 1500;
       sendItemCopy();
+      clipboardWatch.expectCopy();
     });
     dlog('omnikey registrada', { key: omnikey, ok });
   }

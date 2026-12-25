@@ -25,7 +25,8 @@ export class ItemMapModsComponent {
     return '★'.repeat(Math.max(0, Math.min(3, n)));
   }
 
-  protected cycle(id: string): void {
-    this.maps.cycleRank(id);
+  // A property is judged by its minimum, so it cannot be avoided.
+  protected avoid(id: string): void {
+    if (!id.startsWith('p-')) this.maps.setMark(id, 'avoid');
   }
 }

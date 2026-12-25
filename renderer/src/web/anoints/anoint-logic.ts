@@ -71,9 +71,12 @@ function treeOrder(version: string): number {
   return (major || 0) * 1000 + (minor || 0);
 }
 
-// The app's own list, unless the player's PoB2 already has a newer tree.
+// The app's own list, unless the player's PoB2 has a newer tree or the same one: a game patch changes passives without
+// a new tree version, and PoB2 gets it first.
 export function newestList(own: AnointList, pob: AnointList | null | undefined): AnointList {
-  return pob?.recipes.length && treeOrder(pob.version) > treeOrder(own.version) ? pob : own;
+  if (!pob?.recipes.length) return own;
+  const newer = treeOrder(pob.version) - treeOrder(own.version);
+  return newer > 0 || (newer === 0 && pob.recipes.length >= own.recipes.length) ? pob : own;
 }
 
 // "Diluted Liquid Ire" -> "Ire", "Ira Líquida Diluída" -> "Ira".
@@ -106,18 +109,10 @@ function countIn(text: string, needle: string): number {
 export function buildDictionary(anoints: readonly AnointData[]): Map<string, number> {
   const words = new Set<string>();
   for (const a of anoints) for (const s of a.stats) for (const w of statWords(s)) words.add(w);
-  const keys = new Set(words);
-  for (const longer of words) {
-    if (longer.includes('-')) continue;
-    for (const shorter of words) if (shorter !== longer && startsWithCi(longer, shorter)) keys.delete(longer);
-  }
-  const dict = new Map<string, number>();
-  for (const key of keys) {
-    let count = 0;
-    for (const a of anoints) for (const s of a.stats) count += countIn(s, key);
-    dict.set(key, count);
-  }
-  return dict;
+  const low = [...words].map((word) => ({ word, lower: word.toLowerCase() }));
+  const keys = low.filter((l) => l.word.includes('-') || !low.some((s) => s !== l && l.lower.startsWith(s.lower)));
+  const text = anoints.flatMap((a) => a.stats).join('\n');
+  return new Map(keys.map(({ word }) => [word, countIn(text, word)]));
 }
 
 export function keywordOf(word: string, dict: ReadonlyMap<string, number>): string {

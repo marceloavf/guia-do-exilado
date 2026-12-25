@@ -6,7 +6,7 @@ import { GuidesState, type View } from './guides.state';
 
 const CATEGORY_IMAGE: Readonly<Record<GuideCategory, string>> = {
   campanha: 'icons/game/waypoint.png',
-  endgame: 'icons/misc/Waystone_Tier_15.webp',
+  endgame: 'icons/misc/Waystone_Tier_15.png',
   farm: 'icons/ninja/currency-divine.png',
   crafting: 'icons/quest/Smithing_Tools.webp',
   economia: 'icons/ninja/currency-exalted.png',

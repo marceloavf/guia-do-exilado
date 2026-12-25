@@ -22,6 +22,7 @@ const { GAME_TERMS } = await import('../renderer/src/web/background/game-terms.t
 const { lowerIsBetter } = await import('../renderer/src/web/price-check/trade/stat-extra.ts');
 const { emptySockets } = await import('../renderer/src/web/price-check/item-editor/empty-sockets.ts');
 const { augCategoryOf, AUG_CLASSES } = await import('../renderer/src/web/price-check/filters/item-classes.ts');
+const { numChipsOf } = await import('../renderer/src/web/price-check/filters/num-chips.ts');
 const { buildSearchQuery } = await import('../renderer/src/web/price-check/trade/pathofexile-trade.ts');
 
 const { test, note, done } = runner('filtros do price check');
@@ -247,8 +248,21 @@ test('createBasePlan: raridade, ilvl, qualidade e encaixes do anel e do arco', (
   assert.deepEqual([r.mode, r.category, r.baseType, r.title, r.subtitle, r.filters.ilvl.min, r.filters.rarity.value], ['search', 'accessory.ring', 'Breach Ring', 'Golem Finger', 'Breach Ring', 79, 'rare']);
   const b = createBasePlan(bow);
   assert.deepEqual([b.sockets.total, b.filters.sockets.enabled, b.filters.quality.min], [2, false, 20]);
+  const jewelled = createBasePlan(parseItem(['Item Class: Two Hand Swords', 'Rarity: Rare', 'Test Edge', 'Ornate Longsword', '--------', 'Sockets: J ', '--------', 'Item Level: 80', '--------', 'Corrupted'].join('\n')));
+  assert.deepEqual([jewelled.sockets.total, jewelled.filters.sockets], [0, { enabled: false, min: null, max: null }], 'encaixe de joia não conta como encaixe de runa');
   const normal = createBasePlan(parseItem(byName('EXEMPLOS_ITENS#1')));
   assert.deepEqual([normal.rarity, normal.subtitle, normal.filters.rarity.value], ['Normal', '', 'normal']);
+});
+
+test('números do cabeçalho: ficam na tela com 0 ou vazios, e o máximo escrito não some', () => {
+  const plan = createBasePlan(parseItem(fs.readFileSync(new URL('./fixtures/items/obliterator-bow.txt', import.meta.url), 'utf8')));
+  const start = plan.filters;
+  const keys = (filters) => numChipsOf({ ...plan, filters }, start).map((c) => c.key);
+  const all = keys(start);
+  assert.deepEqual(all, ['ilvl', 'quality', 'sockets']);
+  const cleared = Object.fromEntries(Object.entries(start).map(([k, v]) => [k, typeof v === 'object' && v && 'min' in v ? { ...v, min: 0, max: null } : v]));
+  assert.deepEqual(keys(cleared), all);
+  assert.deepEqual(numChipsOf({ ...plan, unique: { name: 'x', type: 'y' } }, start).map((c) => c.key), ['quality', 'sockets'], 'único escolhido');
 });
 
 test('encaixes vazios: runas iguais ou somadas numa linha contam uma a uma, e uma runa de vários efeitos conta uma vez', () => {
@@ -875,6 +889,11 @@ if (!trade) {
     assert.deepEqual([applyRange(plan('items/warmonger-bow-reduced-attr.txt'), EXACT).stats.find((s) => s === attr || s.key === attr.key).max], [-35]);
     const q = buildSearchQuery(plan('items/ritual-tablet-reduced-tribute.txt'), 'online').query;
     assert.deepEqual(q.stats[0].filters.find((f) => f.id === 'explicit.stat_1345835998').value, { max: -30 });
+    // The site writes "#% reduced Flask Charges used": more is better there.
+    const belt = (line) => buildPlan(parseItem(['Item Class: Belts', 'Rarity: Rare', 'Test Knot', 'Ornate Belt', '--------', 'Item Level: 80', '--------', '{ Suffix Modifier "Test" (Tier: 1) }', line].join('\n')), data, EXACT).stats[0];
+    const charges = belt('17(16-18)% reduced Flask Charges used');
+    assert.deepEqual([charges.tradeId, charges.value, charges.min, charges.max], ['explicit.stat_644456512', 17, 17, null]);
+    assert.equal(lowerIsBetter('explicit.stat_1570770415'), false);
     // "+# to maximum Life" stays a minimum.
     assert.equal(statOf('behemoth-suit-rune-res.txt', /maximum Life/).lowerBetter, undefined);
   });
@@ -937,6 +956,14 @@ if (!trade) {
     assert.equal(buildPlan(parseItem(text), data, EXACT).stats.find((s) => s.propKey === 'ar').value, 360);
     const unique = buildPlan(parseItem(text.replace('Rarity: Rare', 'Rarity: Unique')), data, EXACT).stats.find((s) => s.propKey === 'ar');
     assert.deepEqual([unique.value, Math.round(unique.lo), Math.round(unique.hi)], [360, 342, 360]);
+  });
+
+  test('corrupção que só existe no site como (Local): velocidade de ataque da arma e bloqueio do escudo', () => {
+    const plan = (cls, base, line) => buildPlan(parseItem([`Item Class: ${cls}`, 'Rarity: Rare', 'Test Name', base, '--------', 'Item Level: 80', '--------', line + ' (enchant)', '--------', 'Corrupted'].join('\n')), data, EXACT);
+    const mace = plan('Two Hand Maces', 'Ironwood Greathammer', '7% increased Attack Speed');
+    assert.deepEqual([mace.stats.find((s) => s.tag === 'enchant')?.tradeId, mace.unmatched], ['enchant.stat_210067635', []]);
+    const shield = plan('Shields', 'Splintered Tower Shield', '12% increased Block chance');
+    assert.deepEqual([shield.stats.find((s) => s.tag === 'enchant')?.tradeId, shield.unmatched], ['enchant.stat_2481353198', []]);
   });
 
   test('joia mágica corrompida só compara com corrompidas; Waystone normal só com normais', () => {

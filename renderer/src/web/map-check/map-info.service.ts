@@ -39,11 +39,6 @@ export class MapInfoService {
     return !!this.cfg.config().mapInfo.hidden[id];
   }
 
-  cycleRank(id: string): void {
-    const rank = (this.rank(id) + 1) % RANK_COUNT;
-    this.cfg.update((c) => ({ ...c, mapInfo: { ...c.mapInfo, ranks: { ...c.mapInfo.ranks, [id]: rank } } }));
-  }
-
   markOf(id: string): MapMark {
     return markOf(this, id);
   }

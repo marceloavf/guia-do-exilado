@@ -9,7 +9,7 @@ const { sanitizeConfig, openExternalHttps } = require('./security.cjs');
 const { tr } = require('./lang.cjs');
 const { itemLogFile } = require('./item-log.cjs');
 const { revealDebugLog } = require('./support-log.cjs');
-const { applyZoom, hudSize, appZoom } = require('../windowing/zoom.cjs');
+const { hudSize, appZoom } = require('../windowing/zoom.cjs');
 const logSession = require('../host-files/log-session.cjs');
 const obsMirror = require('../server/obs-mirror.cjs');
 const clipboardWatch = require('../shortcuts/clipboard-watch.cjs');
@@ -19,32 +19,12 @@ const hudWindow = require('../windowing/hud-window.cjs');
 const overlays = require('../windowing/overlays.cjs');
 const mainWindow = require('../windowing/main-window.cjs');
 const trayMenu = require('../windowing/tray.cjs');
-const widgets = require('../windowing/widgets.cjs');
-const layoutWindow = require('../windowing/layout-window.cjs');
-// --- slot: gems ---
-const gemsWindow = require('../windowing/gems-window.cjs');
-
-// --- slot: tree ---
-const treeWindow = require('../windowing/tree-window.cjs');
-
-// --- slot: stash ---
-const stashWindow = require('../windowing/stash-window.cjs');
-
-// --- slot: runes ---
-const runesWindow = require('../windowing/runes-window.cjs');
-
-// --- slot: follow ---
-const followWindow = require('../windowing/follow-window.cjs');
-
-// --- slot: live ---
-const liveWindow = require('../windowing/live-window.cjs');
+const { refitOverlays } = require('../windowing/refit.cjs');
 
 // --- slot: castles ---
-const castlesWindow = require('../windowing/castles-window.cjs');
 const castlesIpc = require('../castles/castles-ipc.cjs');
 
 // --- slot: treq ---
-const requestsWindow = require('../windowing/requests-window.cjs');
 const tradeRequestsIpc = require('../trade/trade-requests-ipc.cjs');
 
 // --- slot: whiteboard ---
@@ -81,8 +61,8 @@ function registerAppIpc() {
     const next = sanitizeConfig(merged, prev);
     if (!next) return false;
     // The HUD position is saved by the main process on drag end; the UI's copy must not restore the old one.
-    if (prev?.hud?.pos && next.hud && typeof next.hud === 'object') {
-      next.hud = { ...next.hud, pos: prev.hud.pos, posH: prev.hud.posH, posW: prev.hud.posW, posV: prev.hud.posV };
+    if (next.hud && typeof next.hud === 'object') {
+      next.hud = { ...next.hud, pos: prev?.hud?.pos ?? null, posH: prev?.hud?.posH, posW: prev?.hud?.posW, posV: prev?.hud?.posV };
     }
     if (next.layouts && typeof next.layouts === 'object') next.layouts = { ...next.layouts, pos: prev?.layouts?.pos ?? null, pinned: prev?.layouts?.pinned === true };
     // --- slot: gems ---
@@ -116,40 +96,17 @@ function registerAppIpc() {
     shared.configStore.write(shared.config);
     if (prev?.ui?.lang !== shared.config?.ui?.lang) trayMenu.applyLang();
     if (prev?.log?.file !== shared.config?.log?.file || prev?.log?.character !== shared.config?.log?.character) void logSession.startWatcher();
-    const switched = ['price', 'pob', 'layouts', 'gems', 'tree', 'stash', 'runes', 'follow', 'whiteboard'].some((k) => prev?.[k]?.enabled !== shared.config?.[k]?.enabled);
+    const switched = ['price', 'pob', 'layouts', 'gems', 'tree', 'stash', 'runes', 'follow', 'whiteboard', 'rewardsScan'].some((k) => prev?.[k]?.enabled !== shared.config?.[k]?.enabled);
     if (switched || JSON.stringify(prev?.hotkeys) !== JSON.stringify(shared.config?.hotkeys) || prev?.itemInfo?.omnikey !== shared.config?.itemInfo?.omnikey) guarded('atalhos', () => hotkeys.registerHotkeys());
     guarded('área de transferência', () => clipboardWatch.startClipboardWatch());
     const layoutChanged = (prev?.hud?.layout || 'panel') !== (shared.config?.hud?.layout || 'panel');
     if (layoutChanged || prev?.hud?.scale !== shared.config?.hud?.scale || JSON.stringify(prev?.hud?.sizes) !== JSON.stringify(shared.config?.hud?.sizes)) {
-      for (const w of overlays.overlayWindows()) applyZoom(w);
-      widgets.resizeWidgets();
-      layoutWindow.resizeLayoutWindow();
-      // --- slot: gems ---
-      gemsWindow.resizeGemsWindow();
-
-      // --- slot: tree ---
-      treeWindow.resizeTreeWindow();
-
-      // --- slot: stash ---
-      stashWindow.resizeStashWindow();
-
-      // --- slot: runes ---
-      runesWindow.resizeRunesWindow();
-
-      // --- slot: follow ---
-      followWindow.resizeFollowWindow();
-
-      // --- slot: live ---
-      liveWindow.resizeLiveWindow();
-
-      // --- slot: castles ---
-      castlesWindow.resizeCastlesWindow();
-
-      // --- slot: treq ---
-      requestsWindow.resizeRequestsWindow();
-
+      refitOverlays();
       const size = hudSize();
-      if (shared.hudWin && (layoutChanged || size.width !== oldHud.width || size.height !== oldHud.height)) {
+      const resized = !!shared.hudWin && (layoutChanged || size.width !== oldHud.width || size.height !== oldHud.height);
+      // Never moved: it goes to the default place of the new size, and none is saved.
+      if (resized && !hudWindow.hudPlaced()) hudWindow.refitHud();
+      else if (resized) {
         const b = shared.hudWin.getBounds();
         // Keep the HUD centered on a layout change and inside the screen. The size asked before, since scaled screens give 1 px more.
         const x = hudWindow.clampHudX(layoutChanged ? b.x + Math.round((oldHud.width - size.width) / 2) : b.x, size.width, b);
@@ -176,7 +133,8 @@ function registerAppIpc() {
   ipcMain.handle('state:set', (_e, data) => {
     // Same cap as config:set, so a page bug cannot grow state.json without limit.
     if (!data || typeof data !== 'object' || JSON.stringify(data).length > 2 * 1024 * 1024) return false;
-    return shared.stateStore.write(data);
+    // The page's last save comes while the app closes: nothing may be left for later then.
+    return shared.quitting ? shared.stateStore.write(data) : shared.stateStore.save(data);
   });
   ipcMain.on('env:key-capture', (e, on) => {
     if (e.sender === shared.mainWin?.webContents) shared.keyCapture = on === true;

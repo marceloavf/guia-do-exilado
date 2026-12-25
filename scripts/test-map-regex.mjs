@@ -75,6 +75,8 @@ const fill = (p, n) => p.replace(/#%?/g, (m) => (m.endsWith('%') ? '23%' : Strin
 
 const PROPS_EN = { rarity: 'Item Rarity', pack: 'Pack Size', monsterRarity: 'Monster Rarity', waystones: 'Waystone Drop Chance', effectiveness: 'Monster Effectiveness' };
 const PROPS_PT = { rarity: 'Raridade de Itens', pack: 'Tamanho de Grupos de Monstros', monsterRarity: 'Raridade de Monstros', waystones: 'Chance de Obtenção de Pedra-guia', effectiveness: 'Efetividade do Monstro' };
+// The price note of a waystone for sale is one more line the search sees.
+const NOTE_CURRENCIES = ['divine', 'exalted', 'chaos', 'vaal', 'transmute', 'artificers', 'whetstone', 'scrap', 'greater-exalted-orb', 'lesser-jewellers-orb'];
 const DESC_EN = 'Can be used in a Map Device, allowing you to enter a Map. Waystones can only be used once.';
 const DESC_PT = 'Pode ser usada em um Dispositivo de Mapas para entrar em um Mapa. Pedras-guia só podem ser usadas uma vez.';
 
@@ -117,6 +119,7 @@ for (const lang of ['en', 'pt']) {
           ...v.map((p) => fill(p, n)),
           lang === 'pt' ? 'Corrompido' : 'Corrupted',
           lang === 'pt' ? DESC_PT : DESC_EN,
+          `${lang === 'pt' ? 'Nota' : 'Note'}: ${n % 2 ? '~b/o' : '~price'} ${1 + (n % 9)} ${NOTE_CURRENCIES[n % NOTE_CURRENCIES.length]}`,
         ],
       });
     }
@@ -165,6 +168,30 @@ for (const lang of ['en', 'pt']) {
     const rx = new RegExp(tok, 'i');
     const hit = names.find((n) => rx.test(n));
     check(!hit, `${lang}: "${tok}" (mod ${id}) acha o nome "${hit}"`);
+  }
+
+  // The ready-made search of the regex guide hides exactly the waystones with the mods its note promises.
+  const guide = JSON.parse(fs.readFileSync(path.join(root, 'content/guides/regex-no-poe2/pt.json'), 'utf8'));
+  const ready = guide.chapters.flatMap((c) => c.blocks).find((b) => b.t === 'code' && b.label.startsWith('Waystones'))[lang === 'pt' ? 'patternPt' : 'pattern'];
+  const promised = ['048', '053', '054', '056'];
+  check(ready.length > 0 && ready.length <= SEARCH_LIMIT, `${lang}: busca pronta do guia vazia ou grande demais (${ready})`);
+  for (const it of items) {
+    const bad = promised.some((id) => hasMod(it, id));
+    check(gameShows(ready, it.lines) === !bad, `${lang}: busca pronta do guia (${ready}) erra em "${it.name}" (${bad ? 'tem mod perigoso' : 'não tem'})`);
+  }
+  const hiddenName = names.find((n) => !gameShows(ready, [n]));
+  check(!hiddenName, `${lang}: busca pronta do guia (${ready}) esconde o nome "${hiddenName}"`);
+
+  // The price of a waystone for sale never decides, not even for the mods of older leagues ("vaal" and "transmute" are currencies too).
+  // The mod is tried without the price: a search that hit the price would hide the waystone for the wrong reason.
+  const notes = ['~b/o', '~price'].flatMap((kind) => NOTE_CURRENCIES.map((c) => `${lang === 'pt' ? 'Nota' : 'Note'}: ${kind} 1 ${c}`));
+  for (const d of defs) {
+    if (!tokens.get(d.id)) continue;
+    const avoid = search({ avoid: [d.id], useFind: false });
+    const hidden = notes.find((note) => !gameShows(avoid, [note]));
+    check(!hidden, `${lang}: evitar ${d.id} (${avoid}) apaga uma pedra só pelo preço "${hidden}"`);
+    const kept = pat(d).find((v) => gameShows(avoid, v.map((p) => fill(p, 0))));
+    check(!kept, `${lang}: evitar ${d.id} (${avoid}) deixa acesa a pedra que tem "${kept}"`);
   }
 
   // 4. Property minimums, rounded or not, alone and together ("any" merges the ones with the same number).
@@ -301,7 +328,7 @@ for (const round of [false, true])
     };
     const only = { '000': 0, ...Object.fromEntries(current.map((d) => [d.id, 0])) };
     const is = (got, want, what) => check(got === want, `${what}: devia ser "${want}" e é "${got}"`);
-    is(see(profile({ ranks: { ...only, '048': 4 } })), 'high 1 0', 'mod evitado à vista');
+    is(see(profile({ ranks: { ...only, '048': 4 } })), 'low 1 0', 'mod evitado à vista');
     is(see(profile({ ranks: { ...only, '048': 4 }, hidden: { '048': true } })), 'hid 0 1', 'mod evitado e escondido');
     is(see(profile({ ranks: only, hidden: { '048': true } })), 'good 0 0', 'mod escondido que não é evitado');
     is(see(profile({ ranks: { ...only, '048': 1 }, hidden: { '048': true } })), 'good 0 0', 'mod fácil e escondido');
@@ -309,6 +336,19 @@ for (const round of [false, true])
     const other = card(chains, none, D).mp.ids.find((id) => id !== '048');
     check(!!other, 'a pedra devia ter um segundo mod');
     is(see(profile({ ranks: { ...only, '048': 4, [other]: 2 }, hidden: { '048': true } })), 'low 1 1', 'outro perigo à vista mantém o risco e conta o escondido');
+    // The risk is how many mods to avoid it has, whatever rating an older version stored: 1 low, 2 medium, 3 or more high.
+    const many = copied.find((b) => new Set(card(b, none, D).mp.ids).size >= 4);
+    check(!!many, 'falta pedra com quatro mods nas cópias');
+    const ids = [...new Set(card(many, none, D).mp.ids)];
+    ['good', 'low', 'mid', 'high', 'high'].forEach((kind, n) => {
+      for (const rank of [2, 3, 4]) {
+        const ranks = { ...only, ...Object.fromEntries(ids.slice(0, n).map((id) => [id, rank])) };
+        is(see(profile({ ranks }), many), `${kind} ${n} 0`, `${n} mods evitados com nota ${rank}`);
+      }
+    });
+    const odd = chains.replace(/Players are periodically Cursed with Temporal Chains/, 'Players juggle while running');
+    is(see(profile({ ranks: { ...only, '000': 3 } }), odd), 'low 1 0', 'modificador desconhecido conta como um');
+    is(see(profile({ ranks: { ...only, '000': 3 }, hidden: { '000': true } }), odd), 'hid 0 1', 'modificador desconhecido e escondido');
     const unid = ['Item Class: Waystones', 'Rarity: Rare', 'Waystone (Tier 15)', '--------', 'Item Level: 81', '--------', 'Unidentified'].join('\n');
     is(see(none, unid), 'unid 0 0', 'não identificada');
     is(see(profile({ interest: { '058': 3, 'p-pack': 2 } }), unid), 'unid 0 0', 'não identificada não diz que falta algo');

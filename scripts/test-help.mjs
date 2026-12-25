@@ -12,7 +12,7 @@ const tx = await import(web + 'help/help-text.ts');
 const hk = await import(web + 'ui/hotkey-state.ts');
 const { HELP_PT } = await import(web + 'help/help-content.pt.ts');
 const { HELP_EN } = await import(web + 'help/help-content.en.ts');
-const { HOTKEY_COLUMNS, GAME_HOTKEYS, LISTED_HOTKEYS, TOP_HOTKEYS, hasConflict, hotkeyColumns } = await import(web + 'help/help-hotkeys.ts');
+const { HOTKEY_COLUMNS, GAME_HOTKEYS, LISTED_HOTKEYS, TOP_HOTKEYS, hasConflict, refusedKey, SETTINGS_KEY_ROUTE } = await import(web + 'help/help-hotkeys.ts');
 const { FIX_FLOWS, FIX_NODES, flowTextKeys } = await import(web + 'help/help-fix.ts');
 const swap = await import(web + 'ui/hotkey-swap.ts');
 
@@ -50,6 +50,11 @@ same(hk.hotkeyState(cfg, 'priceCheck').state, 'off', 'preço desligado');
 same(hk.hotkeyState(cfg, 'zoneLayouts').state, 'unset', 'tecla vazia');
 same(hk.hotkeyState(cfg, 'next'), { keys: 'F2', state: 'on' }, 'tecla comum');
 same(hk.hotkeyState({ ...cfg, itemInfo: { enabled: true, omnikey: false } }, 'omnikey').state, 'off', 'omnikey desligada');
+{
+  const guide = (escMenu) => ({ hotkeys: { guideHold: 'Escape', openGuide: '' }, window: { escMenu } });
+  same(hk.hotkeyState(guide(true), 'guideHold'), { keys: 'Escape', state: 'on' }, 'segurar para abrir o Guia: ligado');
+  same(['guideHold', 'openGuide'].map((id) => hk.hotkeyState(guide(false), id).state), ['off', 'off'], 'abrir o Guia pelas teclas desligado: a Ajuda diz que está desligado');
+}
 
 // Content: both languages match and every reference exists.
 const cfgSrc = fs.readFileSync(path.join(root, 'renderer/src/web/background/config.service.ts'), 'utf8');
@@ -87,7 +92,10 @@ const en = dict('en.ts');
 const both = (k, msg) => ok(pt.has(k) && en.has(k), `${msg}: falta ${k} em ${pt.has(k) ? 'inglês' : 'português'}`);
 const groups = HOTKEY_COLUMNS.flat();
 const listed = [...TOP_HOTKEYS, ...groups.flatMap((g) => g.rows.flatMap((r) => r.keys))];
-same([...listed].sort(), [...hotkeyIds].sort(), 'todos os atalhos aparecem em Todos os atalhos');
+// The rewards reading is chosen in Settings only.
+same([...listed, 'rewardsScan'].sort(), [...hotkeyIds].sort(), 'todos os atalhos aparecem em Todos os atalhos');
+both('help.hk.rewardsScan', 'nome do atalho no aviso de tecla trocada');
+ok(/name="rewardsScan"/.test(fs.readFileSync(path.join(root, 'renderer/src/web/rewards-scan/rewards-scan-settings.component.html'), 'utf8')), 'a tecla do F9 se escolhe em Configurações');
 ok(new Set(listed).size === listed.length, 'atalho repetido em Todos os atalhos');
 for (const id of listed) both('help.hk.' + id, 'nome do atalho');
 for (const id of TOP_HOTKEYS) both('help.top.' + id, 'frase do cartão');
@@ -101,12 +109,13 @@ for (const g of groups) {
     for (const id of row.keys) ok((swap.hotkeyGroup(id) !== 'global') === !!g.single, `${id}: grupo de tecla única diferente do da troca`);
   }
 }
-const shownKeys = (experimental) => hotkeyColumns(experimental).flat().flatMap((g) => g.rows.flatMap((r) => r.keys));
-ok(!shownKeys(false).includes('rewardsScan') && shownKeys(true).includes('rewardsScan'), 'atalho experimental só aparece com a função ligada');
-ok(!LISTED_HOTKEYS.includes('rewardsScan'), 'pesquisa não acha atalho experimental');
+ok(!LISTED_HOTKEYS.includes('rewardsScan') && !GAME_HOTKEYS.includes('rewardsScan'), 'a leitura do F9 não aparece na Ajuda nem na pesquisa');
 ok(!GAME_HOTKEYS.some((id) => swap.hotkeyGroup(id) !== 'global'), '"Qual atalho?" não lista tecla de painel aberto');
 ok(hasConflict('ctrl+f8', ['Ctrl+F8']), 'conflito sem diferença de maiúsculas');
 ok(!hasConflict('', ['']), 'tecla vazia nunca é conflito');
+same(refusedKey({ rewardsScan: 'F9', priceCheck: 'Ctrl+D' }, ['F9']), { route: SETTINGS_KEY_ROUTE }, 'tecla recusada que só existe em Configurações leva para lá');
+same(refusedKey({ rewardsScan: 'F9', priceCheck: 'Ctrl+D' }, ['F9', 'Ctrl+D']), { id: 'priceCheck' }, 'a recusada que está na Ajuda vem primeiro');
+same(refusedKey({ rewardsScan: '', priceCheck: 'Ctrl+D' }, []), {}, 'nada recusado');
 
 // "Not working": every node is reachable, every text exists in both languages.
 const reach = new Set();

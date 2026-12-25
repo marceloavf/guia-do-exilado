@@ -1,3 +1,4 @@
+import { plainText } from '../background/plain-text';
 import { TPipe } from '../i18n/i18n';
 import { IconComponent } from './icon.component';
 import { ChangeDetectionStrategy, Component, ElementRef, HostListener, Injector, afterNextRender, computed, inject, input, output, signal } from '@angular/core';
@@ -110,6 +111,11 @@ const collator = new Intl.Collator('pt-BR', { sensitivity: 'base', numeric: true
       border-radius: 8px;
       background: rgba(255, 255, 255, 0.02);
       color: var(--text-2);
+      &:focus-visible,
+      &.open {
+        border-color: var(--copper);
+        background: var(--panel-2);
+      }
     }
     .pre {
       flex: none;
@@ -281,8 +287,8 @@ export class SelectComponent {
   protected readonly query = signal('');
   protected readonly searchable = computed(() => this.sorted().length > 4);
   protected readonly shown = computed(() => {
-    const q = this.query().trim().toLowerCase();
-    return q ? this.sorted().filter((o) => o.label.toLowerCase().includes(q)) : this.sorted();
+    const q = plainText(this.query().trim());
+    return q ? this.sorted().filter((o) => plainText(o.label).includes(q)) : this.sorted();
   });
   protected readonly current = computed(() => this.options().find((o) => o.value === this.value()) ?? null);
   // A filter button is read with its choice.
@@ -379,6 +385,11 @@ export class SelectComponent {
       }
     } else if (ev.key === 'Tab') {
       this.close();
+      // The search box goes away with the list, and the focus would go with it.
+      if (this.searchable()) {
+        ev.preventDefault();
+        this.focusButton();
+      }
     }
   }
 

@@ -48,7 +48,7 @@ export function clock(secs: number): string {
 }
 
 export function waystoneIcon(areaLevel: number): string {
-  return `icons/misc/Waystone_Tier_${Math.max(1, Math.min(MAX_TIER, areaLevel - TIER_BASE))}.webp`;
+  return `icons/misc/Waystone_Tier_${Math.max(1, Math.min(MAX_TIER, areaLevel - TIER_BASE))}.png`;
 }
 
 export function finishedRuns(maps: readonly AtlasMap[], runs: readonly MapRun[]): MapRun[] {

@@ -104,21 +104,6 @@
   }
 }
 
-.meter {
-  display: flex;
-  gap: 3px;
-  flex: none;
-  i {
-    width: 7px;
-    height: 15px;
-    border-radius: 2px;
-    background: #33281e;
-    &.on {
-      background: #e8695a;
-    }
-  }
-}
-
 .stars {
   flex: none;
   color: #e9b765;
