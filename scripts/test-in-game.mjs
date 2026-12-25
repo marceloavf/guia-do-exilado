@@ -13,7 +13,7 @@ delete process.env.GDE_SNAPSHOT_DIR;
 const item = (name) => `Item Class: Rings\r\nRarity: Rare\r\n${name}\r\nRuby Ring\r\n`;
 
 // ---------- The computer ----------
-const pc = { front: 'browser', ctrl: false, wakeUps: 0, clip: '', seq: 1, counts: true, chat: [], popups: [], prices: [], price: null };
+const pc = { front: 'browser', ctrl: false, wakeUps: 0, clip: '', seq: 1, counts: true, reads: 0, heldUntil: 0, chat: [], popups: [], prices: [], price: null };
 const copy = (text) => {
   pc.clip = text;
   pc.seq++;
@@ -24,7 +24,8 @@ class ClipboardItem {
   }
 }
 const clipboard = {
-  readText: async () => pc.clip,
+  // Held by another program, it reads as empty.
+  readText: async () => (pc.reads++, Date.now() < pc.heldUntil ? '' : pc.clip),
   writeText: async (text) => copy(text),
   read: async () => {
     const text = pc.clip;
@@ -125,6 +126,7 @@ const every = setInterval;
 globalThis.setInterval = (fn, ms) => every(() => (pc.wakeUps++, fn()), ms);
 // As main.cjs starts them, with the game still closed.
 startClipboardWatch();
+const watchedFrom = Date.now();
 setInterval(pollEnv, 1000);
 // Leaving the game only counts after a moment, so two checks go by.
 const goTo = async (where) => {
@@ -165,6 +167,27 @@ const tapCtrlC = async (text) => {
   copy(item('De Outro Programa'));
   await pass(500);
   same(pc.popups.length, 8, 'dentro do jogo: um segundo depois do Ctrl, a cópia de outro programa segue sem ser lida');
+  // A clipboard history that reads each copy holds it for a moment; the card comes with the next normal check, wherever that one is.
+  pc.popups = [];
+  for (const sinceCheck of [0, 50, 100, 150]) {
+    pc.ctrl = true;
+    await pass(50);
+    while ((Date.now() - watchedFrom) % 200 !== sinceCheck) await pass(25);
+    copy(item('Storm Loop'));
+    pc.heldUntil = Date.now() + 26;
+    await pass(50);
+    pc.ctrl = false;
+    await pass(400);
+  }
+  same(pc.popups.length, 4, 'dentro do jogo: com outro programa segurando a cópia por um instante, o card ainda abre, uma vez cada');
+  pc.reads = 0;
+  pc.ctrl = true;
+  await pass(50);
+  copy('');
+  await pass(900);
+  pc.ctrl = false;
+  same(pc.reads, 2, 'dentro do jogo: uma cópia vazia não é lida sem parar');
+  await pass(1200);
   pc.popups = [item('Gale Loop')];
   await goTo('browser');
   await tapCtrlC(item('Do Navegador'));
