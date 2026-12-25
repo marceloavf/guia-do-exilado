@@ -19,7 +19,7 @@ export function applyAnointRules(item: ParsedItem, stats: StatFilter[], oilsOf: 
 
 const isCostly = (oils: number[] | undefined): boolean => !!oils?.some((i) => HIGH_VALUE_OILS.has(i));
 
-// Item copied in Portuguese: a passive with the name of another one is searched together with it, and counts when either is costly.
+// A passive with the name of another one (most of them only in Portuguese) is searched together with it, and counts when either is costly.
 export function addNamesakes(stats: StatFilter[], namesakes: (tradeId: string) => StatName[], oilsOf: (text: string) => number[] | undefined): StatFilter[] {
   return stats.map((s) => {
     const others = s.kind === 'stat' ? namesakes(s.tradeId) : [];

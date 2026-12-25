@@ -159,6 +159,11 @@ const check = (text) => {
   }
   await new ItemFiltersComponent().togglePreset();
   same([state.plan()?.preset, anoint(), searched()], ['base', [['Allocates Devastation', false, true]], []], 'e também fora da busca pela base');
+  await check(`${english('Devastation')}\n--------\nCorrupted`);
+  for (const s of state.plan()?.stats ?? []) s.enabled = true;
+  state.touch();
+  await state.search();
+  same([anoint(), searched()], [[['Allocates Devastation', true, false]], ['enchant.stat_2954116742|1155', 'enchant.stat_2954116742|48006']], 'amuleto corrompido em inglês, marcado: o nome é de duas passivas, e a busca aceita as duas');
 }
 
 // --- Number fields of the card (item level, quality, sockets, required level)

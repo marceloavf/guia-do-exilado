@@ -256,7 +256,8 @@ export class PriceCheckState {
 
   private planFor(item: ParsedItem, preset: 'pseudo' | 'base'): PricePlan {
     const plan = buildPlan(item, this.data, this.rangePct(), preset, this.tiersOf);
-    if (this.itemLang.isPt(this.lastText)) plan.stats = addNamesakes(plan.stats, (id) => this.itemLang.namesakes(id), (t) => this.data.oilsOf(t));
+    const names = this.itemLang.isPt(this.lastText) ? this.itemLang : this.data;
+    plan.stats = addNamesakes(plan.stats, (id) => names.namesakes(id), (t) => this.data.oilsOf(t));
     return this.withDefaults(plan);
   }
 
