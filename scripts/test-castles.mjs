@@ -412,7 +412,7 @@ await test('leitura nova manda os vizinhos e amigos para os avisos', async () =>
 
 // Pure helpers of the tab (TypeScript, loaded straight from the renderer).
 registerHooks({
-  resolve: (spec, ctx, next) => (/^\.\.?\//.test(spec) && !path.extname(spec) && ctx.parentURL?.endsWith('.ts') ? next(spec + '.ts', ctx) : next(spec, ctx)),
+  resolve: (spec, ctx, next) => (/^\.\.?\//.test(spec) && !path.extname(spec) && /\.ts(\?|$)/.test(ctx.parentURL ?? '') ? next(spec + '.ts', ctx) : next(spec, ctx)),
 });
 const data = await import('../renderer/src/web/castles/castles-data.ts');
 
@@ -631,6 +631,36 @@ await test('diário: castelo retomado com o app fechado aparece, e a mesma conqu
   // An owner who only changed name has a newer event than the capture.
   const renamed = maraketh.map((c) => ({ ...c, account: 'Novo#1234' }));
   assert.equal(journal(renamed, diffCastles(maraketh, renamed, '', now)).length, 1);
+});
+
+await test('mapa pintado sem placa de vídeo: cada camada sai em faixas que cobrem tudo, e sair da tela para no meio', async () => {
+  const cpu = await import('../renderer/src/web/castles/castles-paint.ts?cpu');
+  let rows = [];
+  let made = 0;
+  globalThis.document = {
+    createElement: () => {
+      const canvas = { toDataURL: (type) => `data:${type},${++made}` };
+      canvas.getContext = (kind) => (kind === 'webgl' ? null : { drawImage: (_img, ...at) => rows.push(at), getImageData: () => null });
+      return canvas;
+    },
+  };
+  const geo = cpu.paintGeo([C(0, 'Ezomyte', { x: 0, y: 0 }), C(1, 'Karui', { x: 9, y: 7 })]);
+  assert.equal((await cpu.paintMap(geo, () => true)).layers.length, 3);
+  assert.equal(made, 4);
+  const paper = rows.slice(0, rows.length / 4);
+  assert.ok(paper.length > 1);
+  let y = 0;
+  for (const [sx, sy, sw, sh, dx, dy, dw, dh] of paper) {
+    assert.deepEqual([sx, dx, sw, dw], [0, 0, geo.w, geo.w * 2], 'a largura toda: cortada em colunas a pintura muda');
+    assert.deepEqual([dy, sy * 2, sh * 2], [y, dy, dh], 'sem falha nem sobra entre as faixas, na mesma escala');
+    y += dh;
+  }
+  assert.equal(y, geo.h * 2);
+  rows = [];
+  made = 0;
+  const other = cpu.paintGeo([C(0, 'Ezomyte', { x: 0, y: 0 }), C(1, 'Karui', { x: 11, y: 7 })]);
+  assert.equal(await cpu.paintMap(other, () => rows.length < 2), null);
+  assert.deepEqual([rows.length, made], [2, 0]);
 });
 
 console.log(errors ? `\n${errors} de ${checked} teste(s) falharam.` : `castelos: ${checked} testes OK`);
