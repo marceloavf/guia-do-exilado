@@ -8,6 +8,9 @@ const prettyKey = (k: string): string => (k.toLowerCase() === 'capslock' ? 'Caps
 // A key only works while its feature is on (Help page).
 function hotkeyEnabled(c: AppConfig, id: HotkeyId): boolean {
   switch (id) {
+    case 'guideHold':
+    case 'openGuide':
+      return c.window?.escMenu !== false;
     case 'zoneLayouts':
       return c.layouts?.enabled !== false;
     case 'passiveTree':
