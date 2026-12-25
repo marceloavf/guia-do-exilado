@@ -3,7 +3,7 @@
 const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
-const { withoutWarning } = require('../app/item-text.cjs');
+const { withoutWarning, withoutRanges } = require('../app/item-text.cjs');
 const { LuaHost, PobError } = require('./lua-host.cjs');
 const {
   detectCommonPobInstallation,
@@ -273,7 +273,7 @@ class HostState {
 
 function withCleanItems(params) {
   const out = { ...params };
-  for (const key of ['item_raw', 'baseline_item_raw']) if (out[key]) out[key] = withoutWarning(out[key]);
+  for (const key of ['item_raw', 'baseline_item_raw']) if (out[key]) out[key] = withoutRanges(withoutWarning(out[key]));
   return out;
 }
 

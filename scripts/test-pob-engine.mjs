@@ -101,6 +101,10 @@ try {
   const life = async (itemRaw) => percent(must(await worker.evaluateItem({ ...build, itemRaw })).slots[0], 'ehp');
   assert.equal(await life(QUALITY_COPIED), await life(QUALITY_FINAL), 'mod aumentado pela qualidade vale o número do jogo');
 
+  // The game copies the roll with its range, and writes a "+" in one that crosses zero.
+  const fireWith = async (mod) => must(await worker.evaluateItem({ ...build, itemRaw: text('Rings', 'Gold Ring', '{ Unique Modifier — Elemental, Fire, Resistance }', mod) })).slots[0].presentation.resists.find((r) => r.key === 'fire').cand;
+  assert.equal(await fireWith('+38(-40-+40)% to Fire Resistance'), await fireWith('+38% to Fire Resistance'), 'resistência com a faixa que passa pelo zero');
+
   // The third ring only counts for a character that has the slot, from Unfurled Finger in the Ritualist tree.
   const ring3 = path.join(dir, 'ring3.xml');
   fs.writeFileSync(ring3, fs.readFileSync(buildPath, 'utf8').replace(/<Spec ascendClassId="1" ascendancyInternalId="Sorceress1" classId="7" classInternalId="7"([^>]*nodes=")/, '<Spec ascendClassId="3" ascendancyInternalId="Huntress3" classId="8" classInternalId="8"$136365,17058,34785,').replace('<Slot itemId="0" itemPbURL="" name="Ring 3"/>', '<Slot itemId="8" itemPbURL="" name="Ring 3"/>'));
