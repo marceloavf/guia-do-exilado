@@ -256,7 +256,7 @@ export const HELP_EN: HelpSection[] = [
         items: [
           'Install Path of Building 2. Guia do Exilado finds it on its own; if it does not, point to the folder in **Settings → Integrations**.',
           'In Path of Building 2, import your character and select your main damage skill. Then paste the code in the **Upgrader** (a pobb.in link or the file also works).',
-          'In the game, hover over an item and press [[hk:pobCompare]]. A card shows a score and what gets better or worse.',
+          'In the game, hover over an item and press [[hk:pobCompare]]. A card shows a score and what gets better or worse. With [[hk:omnikey]] you get just the answer: better than yours or not.',
         ],
       },
       { t: 'demo', demo: 'upgrader', caption: 'Card for a bow with the "Pathfinder ice shot" build.' },
@@ -344,10 +344,26 @@ export const HELP_EN: HelpSection[] = [
       {
         t: 'list',
         items: [
-          '**Gear and other items**: shortcuts to the Wiki, PoE2DB and Craft of Exile. With a build in the Upgrader, there is also a button to look for an upgrade.',
+          '**Gear and jewels**: one answer right at the top (better than yours, worth pricing or leave it) and the tier of each modifier.',
+          '**Any item**: shortcuts to the Wiki, PoE2DB and Craft of Exile. With a build in the Upgrader, there is also a button to look for an upgrade.',
           '**Waystones**: the map rating, explained in the Maps section.',
           '**Gems**: the gem groups of your build, at the stage of your level. Use [[hk:gemSetPrev]] and [[hk:gemSetNext]] to switch groups and click a gem to search for it in the game.',
         ],
+      },
+      { t: 'h', text: 'Use, sell or leave' },
+      {
+        t: 'list',
+        items: [
+          '**Better than yours**: worth wearing. If you lack the level or an attribute, the card says **Keep it for later**.',
+          '**Gains and loses**: better on one side, worse on the other. Press [[hk:pobCompare]] to see the numbers.',
+          '**Worth pricing**: it has modifiers that sell, marked in gold on the list. Press [[hk:priceCheck]] to see the listings.',
+          '**Someone might buy it**: something good on it, but not much, or something the app cannot judge.',
+          '**Leave it**: not better for your character and unlikely to sell.',
+        ],
+      },
+      {
+        t: 'p',
+        text: 'To compare it with yours, the app uses **your character** and Path of Building 2, like the Upgrader. Without them, the card only says if the item sells. It reads the item text and searches nothing on trade: the actual price is in the price check.',
       },
       { t: 'h', text: 'Other panels' },
       {

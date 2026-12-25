@@ -71,14 +71,17 @@ function openCraftOfExile(text) {
   }
 }
 
-function placeItemWindow() {
+// The first sizes after a press place the card by the mouse; a later one (the comparison ended) keeps its top where the player is reading.
+const SETTLE_MS = 300;
+
+function placeItemWindow(top = null) {
   if (!shared.itemWin) return;
   const c = itemState.anchor;
   const { bounds } = screen.getDisplayNearestPoint(c);
   const h = Math.min(itemState.height, bounds.height - 20);
   let x = c.x + 28;
   if (x + itemWidth() > bounds.x + bounds.width) x = c.x - itemWidth() - 28;
-  let y = c.y - Math.round(h / 3);
+  let y = top ?? c.y - Math.round(h / 3);
   y = Math.max(bounds.y + 10, Math.min(y, bounds.y + bounds.height - h - 10));
   shared.itemWin.setBounds({ x: Math.round(x), y: Math.round(y), width: itemWidth(), height: h });
 }
@@ -126,7 +129,7 @@ function hideItem() {
 function registerItemIpc() {
   ipcMain.on('item:size', (_e, height) => {
     itemState.height = Math.max(60, Math.min(1600, Math.round((Number(height) || 300) * itemZoom())));
-    if (itemState.visible) placeItemWindow();
+    if (itemState.visible) placeItemWindow(Date.now() - itemState.shownAt > SETTLE_MS ? shared.itemWin.getBounds().y : null);
   });
   ipcMain.on('item:hide', () => hideItem());
   // Only on a player click; the item text goes to the browser.
