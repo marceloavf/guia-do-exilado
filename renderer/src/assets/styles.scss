@@ -83,13 +83,18 @@ img.no-pic {
   &:not([alt='']) {
     position: relative;
     width: auto !important;
+    // Room for the usual currency names; a longer one is cut instead of covering the button beside it.
+    max-width: 7em;
+    white-space: nowrap;
     &::after {
       content: attr(alt);
       position: absolute;
       top: 0;
       left: 0;
+      max-width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
       visibility: visible;
-      white-space: nowrap;
     }
   }
 }

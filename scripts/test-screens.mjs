@@ -81,6 +81,9 @@ same(
   tell('error', { tagName: 'SCRIPT' });
   const [style] = /^img\.no-pic \{[\s\S]*?^\}/m.exec(fs.readFileSync(path.join(ROOT, 'renderer/src/assets/styles.scss'), 'utf8')) ?? [''];
   same([style.includes('visibility: hidden'), style.includes('content: attr(alt)')], [true, true], 'imagem que não chegou: o ícone rasgado some, e o nome da moeda ao lado do preço aparece no lugar');
+  // A long name ("Perfect Orb of Transmutation") must not cover the button beside it nor push away the value in divines.
+  const table = fs.readFileSync(path.join(ROOT, 'renderer/src/web/price-check/trade/table.scss'), 'utf8');
+  same([/max-width: \d+em/.test(style), style.includes('text-overflow: ellipsis'), /\.c-price > img\.no-pic \{\s*flex: 0 1 auto;\s*min-width: 0;/.test(table)], [true, true, true], 'imagem que não chegou: nome comprido é cortado e não tira o valor em div da linha do anúncio');
   // These say which currency it is, so they cannot just disappear: they come with the app.
   const { CURRENCY_IMAGES } = await import('../renderer/src/web/services/services-view.ts');
   same(Object.values(CURRENCY_IMAGES).filter((file) => !fs.existsSync(path.join(ROOT, 'renderer', 'public', file))), [], 'Serviços: a imagem das moedas vem com o app');
