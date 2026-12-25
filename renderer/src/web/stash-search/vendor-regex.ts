@@ -43,6 +43,13 @@ export const LEGACY_CLASS_PATTERNS: Record<string, string> = {
   // Hit "Critical Spell Damage Bonus" and "taken from Mana before Life".
   'ell da': '(d|e) spell da',
   'm mana': 'm mana$',
+  // Missed one of the two elements of a Two-Stone Ring ("+14% to Fire and Cold Resistances").
+  're res': 're (and .*)?res',
+  'ld res': 'ld (and .*)?res',
+  'ng res': 'ng (and .*)?res',
+  'ia a dano de fogo': 'ia a dano.*fogo',
+  'ia a dano de frio': 'ia a dano.*frio',
+  'ia a dano el.trico': 'ia a dano.*el.trico',
   // Hit "Bônus de dano mágico crítico" and "Dano mágico ignora".
   'dano m.gico': 'dano m.gico( a|$)',
 };
@@ -159,9 +166,9 @@ export const VENDOR_GROUPS: VendorGroup[] = [
     en: 'Resistances',
     pt: 'Resistências',
     options: [
-      o('fire', 'Fire Resistance', 'Resist. a fogo', 're res', 'ia a dano de fogo'),
-      o('cold', 'Cold Resistance', 'Resist. a gelo', 'ld res', 'ia a dano de frio'),
-      o('light', 'Lightning Resistance', 'Resist. a raio', 'ng res', 'ia a dano el.trico'),
+      o('fire', 'Fire Resistance', 'Resist. a fogo', 're (and .*)?res', 'ia a dano.*fogo'),
+      o('cold', 'Cold Resistance', 'Resist. a gelo', 'ld (and .*)?res', 'ia a dano.*frio'),
+      o('light', 'Lightning Resistance', 'Resist. a raio', 'ng (and .*)?res', 'ia a dano.*el.trico'),
       o('chaos', 'Chaos Resistance', 'Resist. a caos', 'os res', 'ia a dano de caos'),
       o('allres', 'All Elemental Resistances', 'Todas as resist. elementais', 'l ele', 'todas as resist.*elementais$'),
     ],
