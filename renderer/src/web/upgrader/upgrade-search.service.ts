@@ -298,7 +298,8 @@ export class UpgradeSearchService {
     const slot = this.activeSlot();
     if (!this.pob.activeProfile()?.xmlPath || !slot) return;
     const baseline = this.tempBaselineRaw();
-    const key = `${slot.slot_name}|${slot.node_id ?? ''}|${this.jewelType()}|${baseline.length}`;
+    const jewelType = slot.is_jewel ? this.jewelType() : 'Base';
+    const key = `${slot.slot_name}|${slot.node_id ?? ''}|${jewelType}|${baseline.length}`;
     if (key === this.store.lastModsKey) return;
     this.store.lastModsKey = key;
     const o = this.buildOpts();
@@ -307,7 +308,7 @@ export class UpgradeSearchService {
         ...o,
         slotName: slot.slot_name,
         nodeId: slot.node_id ?? undefined,
-        jewelType: this.jewelType(),
+        jewelType,
         baselineItemRaw: baseline || undefined,
       })
       .catch((err: unknown) => ({ ok: false as const, error: String(err) }));
@@ -485,7 +486,9 @@ export class UpgradeSearchService {
       ...this.buildOpts(),
       slotName: slot.slot_name,
       nodeId: slot.node_id ?? undefined,
-      jewelType: this.jewelType(),
+      // Only jewels and amulets show these two fields, but what was picked there stays for the other slots.
+      jewelType: slot.is_jewel ? this.jewelType() : 'Base',
+      anointBehaviour: slot.is_amulet ? this.anointBehaviour() : 'Keep',
       tradeType: this.tradeType(),
       fetchPages: this.fetchPages(),
       adjustWeight: true,
@@ -494,7 +497,6 @@ export class UpgradeSearchService {
       includeMirrored: this.includeMirrored(),
       includeRunes: this.augmentBehaviour() === 'Keep',
       augmentBehaviour: this.augmentBehaviour(),
-      anointBehaviour: this.anointBehaviour(),
       maxPrice: positive(this.maxPrice()),
       maxPriceType: this.maxPriceType() || null,
       maxLevel: positive(this.maxLevel()),
@@ -536,7 +538,7 @@ export class UpgradeSearchService {
         nodeId: slot.node_id ?? undefined,
         statWeights: this.statWeights(),
         augmentBehaviour: this.augmentBehaviour(),
-        anointBehaviour: this.anointBehaviour(),
+        anointBehaviour: slot.is_amulet ? this.anointBehaviour() : 'Keep',
         baselineItemRaw: this.tempBaselineRaw() || undefined,
       }),
     );

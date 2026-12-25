@@ -9,7 +9,7 @@ globalThis.document = { documentElement: {} };
 globalThis.localStorage = { getItem: () => null, setItem: () => undefined };
 
 const slot = (slot_name, extra = {}) => ({ slot_name, label: slot_name, node_id: null, is_jewel: false, supported: true, equipped: { rarity: 'RARE', name: 'Usado' }, ...extra });
-const SLOTS = [slot('Weapon 1'), slot('Helmet'), slot('Ring 1', { equipped: { rarity: 'UNIQUE', name: 'Kalandra’s Touch' } }), slot('Jewel 11', { label: 'Socket 1', node_id: 11, is_jewel: true }), slot('Flask 1', { supported: false })];
+const SLOTS = [slot('Weapon 1'), slot('Helmet'), slot('Ring 1', { equipped: { rarity: 'UNIQUE', name: 'Kalandra’s Touch' } }), slot('Jewel 11', { label: 'Socket 1', node_id: 11, is_jewel: true }), slot('Flask 1', { supported: false }), slot('Amulet', { is_amulet: true })];
 const metaOf = (level, slots = SLOTS) => ({ slots, power_stats: [{ stat: 'FullDPS', label: 'Full DPS' }, { stat: 'Life', label: 'Total Life' }], default_weights: [], build_meta: { level } });
 const found = (name) => ({ items: [{ id: name }], total: 1 });
 const good = (data) => ({ ok: true, data });
@@ -157,6 +157,35 @@ const onScreen = (s) => s.result()?.items[0].id ?? null;
   await s.runSearch();
   s.pickSlot('Weapon 1', null);
   same([calls('searchUpgrades')[2].onlyUnique, s.onlyUnique()], [true, false], '"Buscar só este único" vale para o anel escolhido e desliga em outro espaço');
+}
+
+// ---------- Options that only one kind of slot has ----------
+{
+  const s = await open();
+  s.openOptions();
+  s.pickSlot('Jewel 11', 11);
+  s.setJewelType('Radius');
+  await s.runSearch();
+  s.pickSlot('Helmet', null);
+  await s.runSearch();
+  await settle();
+  const types = (name) => calls(name).map((o) => [o.slotName, o.jewelType]);
+  same(types('searchUpgrades'), [['Jewel 11', 'Radius'], ['Helmet', 'Base']], 'o tipo de joia escolhido não vai na busca do elmo');
+  same([types('listSlotMods').at(-1), s.slotMods()[0]?.id], [['Helmet', 'Base'], 'Helmet-1'], 'nem na lista de mods dele');
+  s.pickSlot('Jewel 11', 11);
+  same(s.jewelType(), 'Radius', 'e continua escolhido ao voltar para a joia');
+}
+{
+  const s = await open();
+  s.anointBehaviour.set('Remove');
+  for (const name of ['Amulet', 'Helmet']) {
+    s.pickSlot(name, null);
+    await s.runSearch();
+    s.pasteUrl.set('https://www.pathofexile.com/trade2/search/poe2/Dawn/abc');
+    await s.runUrlSearch();
+  }
+  const anoints = (name) => calls(name).map((o) => [o.slotName, o.anointBehaviour]);
+  same([anoints('searchUpgrades'), anoints('evaluateUrl')], [[['Amulet', 'Remove'], ['Helmet', 'Keep']], [['Amulet', 'Remove'], ['Helmet', 'Keep']]], 'tirar a unção do amuleto não tira o encantamento dos outros itens');
 }
 
 // ---------- League ----------
