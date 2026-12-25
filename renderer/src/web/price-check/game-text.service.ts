@@ -24,8 +24,9 @@ export class GameTextService {
   private readonly cache = new Map<string, string>();
   private cacheOf: GameDicts | null = null;
 
+  // The index of the lists is made here too, in the hidden window, and not while the first card is being drawn.
   prepare(): void {
-    if (this.pt()) void this.lang.load();
+    if (this.pt()) void this.lang.load().then(() => this.dicts());
   }
 
   filter(s: StatFilter): string {

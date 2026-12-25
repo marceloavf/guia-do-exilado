@@ -1,12 +1,12 @@
 import { AfterViewInit, ChangeDetectionStrategy, Component, ElementRef, OnDestroy, inject } from '@angular/core';
 import { bridge } from '../background/bridge';
-import { DataService } from '../background/data.service';
 import { ItemArtService } from './item-art.service';
 import { ItemInfoState } from './item-info.state';
 import { ItemLangService } from './item-lang.service';
 import { ItemTilesComponent } from './item-tiles.component';
 import { ItemVerdictComponent } from './item-verdict.component';
 import { TPipe } from '../i18n/i18n';
+import { GameTextService } from '../price-check/game-text.service';
 
 // Only reads the clipboard.
 @Component({
@@ -26,7 +26,7 @@ export class ItemInfoComponent implements AfterViewInit, OnDestroy {
     document.body.classList.add('hud-mode');
     inject(ItemArtService).load();
     // Read while the window is still hidden, so the first Portuguese item doesn't wait for the lists.
-    if (inject(DataService).namesMode() === 'pt') void this.lang.load();
+    inject(GameTextService).prepare();
     this.state.unsub = bridge.item.onShow((text) => {
       this.state.expanded.set(false);
       this.state.raw.set(text);

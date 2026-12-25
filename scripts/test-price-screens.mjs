@@ -18,6 +18,8 @@ globalThis.fetch = async (url) => {
 const LIFE = 'explicit.stat_3299347043';
 const lists = (text) => ({ ok: true, data: { items: [], static: [], stats: [{ entries: [{ id: LIFE, text }] }] } });
 let downloads = 0;
+// Times the index of the Portuguese lists was asked for.
+let indexes = 0;
 let showItem = null;
 const bridge = {
   price: {
@@ -86,7 +88,7 @@ provide(ConfigService, { config: () => ({ price: { listing: 'securable', bestMod
 provide(DataService, { namesMode: () => names });
 for (const service of [FollowArtService, FollowGemData, IconsService, ItemArtService]) provide(service, { load: async () => undefined });
 provide(MapInfoService, {});
-provide(I18n, { t: (k) => k });
+provide(I18n, { t: (k) => k, locale: () => 'pt-BR' });
 provide(PriceDataService, { ...EMPTY_DATA, augments: async () => [] });
 const none = () => undefined;
 provide(PriceService, {
@@ -113,7 +115,11 @@ const settle = () => new Promise((r) => setImmediate(r));
 const start = (language) => {
   names = language;
   downloads = 0;
-  provide(ItemLangService, new ItemLangService());
+  indexes = 0;
+  const lang = new ItemLangService();
+  const { gameDicts } = lang;
+  lang.gameDicts = () => (indexes++, gameDicts.call(lang));
+  provide(ItemLangService, lang);
   provide(GameTextService, new GameTextService());
   provide(PriceCheckState, new PriceCheckState());
 };
@@ -149,7 +155,9 @@ const openItemWindow = async (language) => {
   start('pt');
   new PriceCheckComponent();
   await settle();
+  t.same(indexes, 1, 'preço: o índice das listas é feito com a janela escondida, e não na primeira consulta');
   t.same(inject(GameTextService).stat('+50 to maximum Life', LIFE), '+50 de vida máxima', 'preço: as linhas já saem em português na primeira consulta');
+  t.same(indexes, 1, 'preço: e é feito uma vez só');
   start('en');
   new PriceCheckComponent();
   await settle();
@@ -157,7 +165,7 @@ const openItemWindow = async (language) => {
   t.same([downloads, line], [0, '+50 to maximum Life'], 'preço: com os nomes em inglês nada é baixado à toa');
 
   await openItemWindow('pt');
-  t.same(inject(ItemLangService).ready(), true, 'item: as listas em português estão prontas antes do primeiro item');
+  t.same([inject(ItemLangService).ready(), indexes], [true, 1], 'item: as listas em português e o índice delas estão prontos antes do primeiro item');
   await openItemWindow('en');
   const en = inject(ItemLangService);
   t.same([en.ready(), downloads], [false, 0], 'item: com os nomes em inglês nada é baixado à toa');
