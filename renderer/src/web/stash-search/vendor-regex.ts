@@ -43,6 +43,8 @@ export const LEGACY_CLASS_PATTERNS: Record<string, string> = {
   // Hit "Critical Spell Damage Bonus" and "taken from Mana before Life".
   'ell da': '(d|e) spell da',
   'm mana': 'm mana$',
+  // Hit "Bônus de dano mágico crítico" and "Dano mágico ignora".
+  'dano m.gico': 'dano m.gico( a|$)',
 };
 
 // Bases de itens keeps one shield file (regex/shields.json, split by attribute), so its class matches every shield class.
@@ -192,7 +194,7 @@ export const VENDOR_GROUPS: VendorGroup[] = [
       o('flatcold', 'Adds Cold Damage', 'Dano de gelo adicional', 'adds.*cold', 'adiciona.*frio'),
       o('flatlight', 'Adds Lightning Damage', 'Dano de raio adicional', 'adds.*lig', 'adiciona.*el.tric'),
       o('incphys', 'Increased Physical Damage', 'Dano físico aumentado', 'd phy', 'dano f.sico aumentado'),
-      o('spelldmg', 'Spell Damage', 'Dano de feitiço', '(d|e) spell da', 'dano m.gico'),
+      o('spelldmg', 'Spell Damage', 'Dano de feitiço', '(d|e) spell da', 'dano m.gico( a|$)'),
     ],
   },
   {
