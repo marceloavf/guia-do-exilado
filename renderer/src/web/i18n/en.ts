@@ -3580,7 +3580,7 @@ export const EN: Record<string, string> = {
   'svc.sent': 'Whisper sent.',
   'svc.copied': 'Whisper copied. Paste it in the game chat.',
   'svc.loading': 'Loading…',
-  'svc.time.now': 'now',
+  'svc.time.now': 'moments',
   'svc.time.min': '{n} min',
   'svc.time.h': '{n} h',
   'svc.time.d': '{n} d',

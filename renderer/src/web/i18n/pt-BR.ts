@@ -3574,7 +3574,7 @@ export const PT_BR: Record<string, string> = {
   'svc.sent': 'Sussurro enviado.',
   'svc.copied': 'Sussurro copiado. Cole no chat do jogo.',
   'svc.loading': 'Carregando…',
-  'svc.time.now': 'agora',
+  'svc.time.now': 'instantes',
   'svc.time.min': '{n} min',
   'svc.time.h': '{n} h',
   'svc.time.d': '{n} d',

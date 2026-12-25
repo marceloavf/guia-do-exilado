@@ -323,6 +323,20 @@ await test('histórico: as estrelas aparecem aos 15 minutos sem ler a lista de n
   assert.equal(at(1, { canVouch: true }), true);
 });
 
+await test('menos de um minuto: o tempo combina com a frase em volta', async () => {
+  const { span } = await import('../renderer/src/web/services/services-view.ts');
+  const { PT_BR } = await import('../renderer/src/web/i18n/pt-BR.ts');
+  const { EN } = await import('../renderer/src/web/i18n/en.ts');
+  const say = (dict, ms) => {
+    const t = (key, params = {}) => dict[key].replace(/\{(\w+)\}/g, (_, name) => params[name]);
+    return ['svc.ago', 'svc.expires', 'svc.vouch.wait'].map((key) => t(key, { t: span({ t }, ms) }));
+  };
+  // It used to read "há agora" and "now ago".
+  assert.deepEqual(say(PT_BR, 59_000), ['há instantes', 'expira em instantes', 'Avalie daqui a instantes']);
+  assert.deepEqual(say(EN, 59_000), ['moments ago', 'expires in moments', 'Rate in moments']);
+  assert.deepEqual(say(PT_BR, 60_000), ['há 1 min', 'expira em 1 min', 'Avalie daqui a 1 min']);
+});
+
 await test('lista grande do servidor cabe, e resposta sem fim continua recusada', async () => {
   let body = '';
   const headers = { date: 'Thu, 24 Dec 2026 12:00:00 GMT' };
