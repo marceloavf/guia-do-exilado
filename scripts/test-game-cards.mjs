@@ -28,8 +28,9 @@ globalThis.fetch = async (url) => ({ ok: true, json: async () => localFile(url) 
 const market = {
   Aldur: { exalted: 300, vaal: 0.5, 'Adaptive Alloy': 2, "Arcanist's Etcher": 0.01, "Armourer's Scrap": 0.02 },
   Standard: { exalted: 1000, vaal: 1.5, 'Adaptive Alloy': 0.001, "Arcanist's Etcher": 3 },
+  'Minha Liga (PL123)': { exalted: 100, vaal: 7 },
 };
-const net = { online: true, broken: [], waiting: [], hold: false };
+const net = { online: true, list: true, broken: [], waiting: [], hold: false };
 const page = (league, cat) => {
   if (!net.online || net.broken.includes(cat)) return { ok: false, error: 'sem internet' };
   const { exalted, ...lines } = market[league];
@@ -42,7 +43,7 @@ const listen = (name) => (fn) => ((on[name] = fn), () => delete on[name]);
 const tell = (name, value) => (...args) => (calls.push([name, ...args]), value);
 const bridge = {
   price: {
-    leagues: async () => (net.online ? { ok: true, data: { suggested: net.suggested ?? 'Aldur', list: [{ id: 'Aldur', text: 'Runes of Aldur' }, { id: 'Standard', text: 'Standard' }] } } : { ok: false, error: 'sem internet' }),
+    leagues: async () => (net.online && net.list ? { ok: true, data: { suggested: net.suggested ?? 'Aldur', list: [{ id: 'Aldur', text: 'Runes of Aldur' }, { id: 'Standard', text: 'Standard' }] } } : { ok: false, error: 'sem internet' }),
     ninja: async (league, cat) => {
       if (net.hold) await new Promise((r) => net.waiting.push(r));
       return page(league, cat);
@@ -257,6 +258,17 @@ const release = async (list) => {
   await open();
   same(shown(), ['vaal orb 1.5 div'], 'baú: a liga automática mudou com o app aberto, e os preços são os da nova');
   delete net.suggested;
+  setLeague('Liga que acabou');
+  await open();
+  same([shown(), c.message()], [['vaal orb 150 ex'], ''], 'baú: liga escolhida que acabou, usa a atual');
+  setLeague('Minha Liga (PL123)');
+  await open();
+  same(shown(), ['vaal orb 7 div'], 'baú: liga privada fica, mesmo fora da lista do site');
+  net.list = false;
+  setLeague('Standard');
+  await open();
+  same(shown(), ['vaal orb 1.5 div'], 'baú: sem a lista de ligas, fica a escolhida');
+  net.list = true;
   c.ngOnDestroy();
 }
 

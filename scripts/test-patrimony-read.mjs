@@ -23,13 +23,18 @@ const settle = () => new Promise((r) => setImmediate(r));
 // `stash`: account -> [item, stack, tab]. `asked`: every request to the trade site. `before`: runs as each request leaves,
 // `onPrice` as each page of prices does.
 const ME = 'Eu#1234';
-const site = { stash: {}, prices: true, asked: [], before: () => {}, onPrice: () => {} };
+const site = { stash: {}, prices: true, leagues: { suggested: 'Standard', list: [] }, asked: [], before: () => {}, onPrice: () => {} };
 const fail = (extra) => Object.assign(new Error('site'), extra);
 async function request(kind) {
   await site.before(kind, site.asked.push(kind));
 }
 const trade = {
-  leagues: async () => ({ suggested: 'Standard', list: [] }),
+  leagueList: null,
+  leagues: async () => {
+    if (!site.leagues) throw fail({ network: true });
+    trade.leagueList = { value: site.leagues };
+    return site.leagues;
+  },
   ninja: async (_league, type) => {
     site.onPrice();
     if (!site.prices) throw fail({ network: true });
@@ -180,5 +185,26 @@ site.stash[ME].push(...Array.from({ length: 27 }, (_, i) => ['Divine Orb', 1, `A
   const unsaved = await update(31);
   fs.renameSync = rename;
   same([unsaved.ok, told], [true, ['write']], 'disco cheio: a leitura aparece e o jogador é avisado de que ela não foi salva');
+}
+
+// ---------- The league chosen in Settings ----------
+{
+  const read = async (league) => {
+    shared.config.price.league = league;
+    const r = await update(31);
+    return [r.ok, site.league, r.data.saved?.league];
+  };
+  site.leagues = { suggested: 'Nova Liga', list: [{ id: 'Nova Liga' }, { id: 'Standard' }] };
+  same(await read('Liga que acabou'), [true, 'Nova Liga', 'Nova Liga'], 'liga escolhida que acabou: lê na liga atual');
+  same(await read('Standard'), [true, 'Standard', 'Standard'], 'liga escolhida que ainda existe: lê nela');
+  same(await read('Minha Liga (PL123)'), [true, 'Minha Liga (PL123)', 'Minha Liga (PL123)'], 'liga privada: fica, mesmo fora da lista do site');
+  const shown = async (league) => ((shared.config.price.league = league), (await ask('state')).league);
+  shared.config.price.accountName = 'Nova#1111';
+  same([await shown('Liga que acabou'), await shown('Minha Liga (PL123)')], ['Nova Liga', 'Minha Liga (PL123)'], 'sem leitura ainda: a tela mostra a liga em que vai ler');
+  shared.config.price.accountName = ME;
+  site.leagues = null;
+  same(await read('Standard'), [true, 'Standard', 'Standard'], 'sem a lista de ligas do site: lê na liga escolhida');
+  shared.config.price.league = '';
+  same([(await update(31)).ok, site.asked], [false, []], 'sem liga escolhida e sem a lista do site: não pede nada ao trade');
 }
 done();

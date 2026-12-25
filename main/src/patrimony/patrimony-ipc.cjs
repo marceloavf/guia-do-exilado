@@ -42,9 +42,17 @@ function current() {
   return saved?.account && saved.account === account() ? saved : null;
 }
 
+// The league chosen in Settings. Same rule as the price check: one that ended gives way to the current one; offline, or a
+// private league "(PL12345)" the public list never shows, the chosen one stays.
+function chosenLeague(leagues) {
+  const chosen = String(shared.config?.price?.league || '').trim();
+  const ended = chosen && leagues?.list.length && !/\(PL\d+\)$/.test(chosen) && !leagues.list.some((l) => l.id === chosen);
+  return ended ? leagues.suggested : chosen;
+}
+
 function state() {
   const mine = current();
-  return { account: account(), league: String(shared.config?.price?.league || '').trim() || mine?.league || '', reading: !!reading, progress, saved: mine, noTabs: !!saved?.noTabs && saved.noTabs === account(), readyAt: readyAt(saved?.lockAt || 0) };
+  return { account: account(), league: chosenLeague(shared.trade?.leagueList?.value) || mine?.league || '', reading: !!reading, progress, saved: mine, noTabs: !!saved?.noTabs && saved.noTabs === account(), readyAt: readyAt(saved?.lockAt || 0) };
 }
 
 function sendProgress(p) {
@@ -53,9 +61,11 @@ function sendProgress(p) {
 }
 
 async function currentLeague() {
-  const chosen = String(shared.config?.price?.league || '').trim();
-  if (chosen) return chosen;
-  return (await shared.trade.leagues()).suggested;
+  const leagues = await shared.trade.leagues().catch((err) => {
+    if (chosenLeague()) return null;
+    throw err;
+  });
+  return chosenLeague(leagues) || leagues.suggested;
 }
 
 async function loadPrices(league, signal) {
