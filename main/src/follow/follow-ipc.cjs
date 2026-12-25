@@ -156,7 +156,8 @@ function asLinkedProfile(build) {
 }
 
 function keepPlayerChanges(build, known) {
-  const stages = followPob.keepMarks(build.stages, known.stages, build.source.kind);
+  // Read from the build's PoB: its stage ids are positions there too.
+  const stages = followPob.keepMarks(build.stages, known.stages, build.stages.some((s) => s.tree?.version) ? 'pob' : build.source.kind);
   return withPobXml({ ...build, id: known.id, name: known.name || build.name, stages }, pobXmlOf(build));
 }
 

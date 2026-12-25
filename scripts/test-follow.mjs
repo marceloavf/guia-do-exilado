@@ -506,6 +506,18 @@ ok(again.stages[0].groups[0].gems[0].name === 'Spark', 'PoB editado: etapas lida
 const mobLinked = { ...mobWithPob, pob: { profileId: 'm1', xmlPath: 'C:/x/m.xml', mtimeMs: 1 } };
 const mobAgain = followPob.refreshFromXml(mobLinked, xml, 9);
 same([mobAgain.stages.length, mobAgain.pob.mtimeMs], [mobWithPob.stages.length, 9], 'Mobalytics com PoB: PoB editado não troca as etapas do site');
+{
+  const onlyPob = mobalytics.buildFromMobalyticsDoc({ id: 'z', data: { name: 'Só PoB', pobCode: code, buildVariants: { values: {} } }, content: [] }, { id: 'm3' });
+  const edited = followPob.refreshFromXml({ ...onlyPob, pob: { profileId: 'm3', xmlPath: 'C:/x/z.xml', mtimeMs: 1 } }, xml.replace('Elemental Storm', 'Spark'), 9);
+  same([edited.name, edited.source.kind, edited.stages[0].groups[0].gems[0].name], ['Só PoB', 'mobalytics', 'Spark'], 'Mobalytics só com o PoB: PoB editado troca as etapas');
+  // The ids of these stages are only positions: a stage added in front must not hand the marks to its neighbour.
+  const sets = (...titles) => `<PathOfBuilding2><Build className="Sorceress" level="90"/><Skills activeSkillSet="1">${titles.map((t, i) => `<SkillSet id="${i + 1}" title="${t}"><Skill enabled="true"><Gem nameSpec="Spark" gemId="Metadata/Items/Gems/SkillGemSpark" level="1" enabled="true"/></Skill></SkillSet>`).join('')}</Skills><Tree activeSpec="1"><Spec title="x" treeVersion="0_5" classId="1" ascendClassId="0" nodes="1,2"/></Tree></PathOfBuilding2>`;
+  const before = followPob.refreshFromXml({ ...onlyPob, pob: { profileId: 'm3', xmlPath: 'C:/x/z.xml', mtimeMs: 1 } }, sets('Campanha', 'Ramo de gelo', 'Mapas'), 9);
+  before.stages[1].skipped = true;
+  before.stages[2].userLevel = 70;
+  const after = followPob.refreshFromXml(before, sets('Nova primeira', 'Campanha', 'Ramo de gelo', 'Mapas'), 10);
+  same(after.stages.map((s) => [s.title, s.skipped === true, s.userLevel ?? null]), [['Nova primeira', false, null], ['Campanha', false, null], ['Ramo de gelo', true, null], ['Mapas', false, 70]], 'Mobalytics só com o PoB: etapa nova no começo não troca as marcas do jogador');
+}
 
 const prof = followPob.fromProfile({ id: 'pob-9', name: 'Do Upgrader', xmlPath: 'C:/x/u.xml' }, xml, { id: 'f9', importedAt: 5, mtimeMs: 7 });
 same([prof.id, prof.name, prof.source.kind, prof.pob], ['f9', 'Do Upgrader', 'pob', { profileId: 'pob-9', xmlPath: 'C:/x/u.xml', mtimeMs: 7 }], 'escolher no Upgrader segue a build');

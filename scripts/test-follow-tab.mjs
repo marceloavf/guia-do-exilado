@@ -308,4 +308,14 @@ mock.timers.tick(8_000);
   same([spec.treeVersion, spec.classId, spec.ascendClassId], ['0_5', 4, 2], 'Alt+T com build do Maxroll: a árvore da classe certa, que o site não diz');
 }
 
+// ---------- A PoB kept on Maxroll, edited in PoB2 ----------
+{
+  sites['https://maxroll.gg/poe2/api/pob/abcDEF123'] = code(pob(STAGES));
+  const { data } = await ask('follow:import', 'https://maxroll.gg/poe2/pob/abcDEF123');
+  await ask('follow:stage-skip', '2', true);
+  saveInPob(data.pob.xmlPath, pob([...STAGES, 'Chefes'], 500));
+  const { data: after } = await ask('follow:active');
+  same([marks(after).map(([title, , skipped]) => [title, skipped]), after.stages[2].tree.nodes, after.source.kind], [[['Campanha', false], ['Ramo de gelo', true], ['Mapas', false], ['Chefes', false]], [502], 'maxroll'], 'PoB hospedado no Maxroll: o que o jogador salva no PoB2 aparece nas etapas');
+}
+
 done();
