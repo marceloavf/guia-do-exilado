@@ -54,9 +54,11 @@ async function sendOne(command, heldAccelerator) {
   const text = String(command || '').split(/[\r\n\v\f\u0085\u2028\u2029]/)[0].trim().slice(0, 256);
   if (!text || !foregroundInfo().poeFocused) return false;
   shared.suppressClipUntil = Date.now() + RESTORE_MS + 1000;
-  // A second message right after another: the clipboard still holds the first one, so keep what was saved before it.
-  const saved = clipRestore ? clipRestore.saved : await saveClipboard();
+  // A second message right after another: while the clipboard still holds the first one, keep what was saved before it.
+  const last = clipRestore;
   cancelClipRestore();
+  const copied = last && (await clipboardWatch.readClipboardText().catch(() => last.text)) !== last.text;
+  const saved = last && !copied ? last.saved : await saveClipboard();
   await clipboard.writeText(text);
   const ourSeq = clipboardSequence();
   // The clipboard calls above can take a moment: if the game lost focus meanwhile, nothing is typed elsewhere.

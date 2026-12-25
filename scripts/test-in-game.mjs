@@ -203,6 +203,17 @@ for (const counts of [true, false]) {
   copy('texto do jogador');
   await pass(3000);
   same(pc.clip, 'texto do jogador', `macro: o que o jogador copia logo depois não é trocado pelo antigo${how}`);
+  await sendChatCommand('/hideout');
+  await pass(700);
+  await sendChatCommand('/kills');
+  await pass(3000);
+  same(pc.clip, 'texto do jogador', `duas macros seguidas: volta o que estava copiado antes da primeira${how}`);
+  await sendChatCommand('/hideout');
+  copy('copiado entre as duas');
+  await pass(700);
+  await sendChatCommand('/kills');
+  await pass(3000);
+  same(pc.clip, 'copiado entre as duas', `duas macros seguidas: o que o jogador copia entre elas não se perde${how}`);
 }
 
 // ---------- Price check right after a chat macro, with the clipboard given back ----------
