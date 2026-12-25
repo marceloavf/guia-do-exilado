@@ -519,18 +519,19 @@ test('cache: errors are not cached', () => {
 // --- the item with what the worn one has (item card only) ---
 
 // `fair` = numbers with the quality, runes and anoint of the worn item; null = nothing to copy.
-function matchingHost(slots, { fails = false } = {}) {
+function matchingHost(slots, { fails = false, nothing = {}, item = {}, now = {} } = {}) {
   const asked = [];
   const bySlot = (name) => slots.find((s) => s.slot === name);
   const dispatchBridge = (cmd, args) => {
     asked.push(cmd);
-    if (cmd === 'parse_item') return { item: { name: 'Doom Bow', base_name: 'Warmonger Bow', rarity: 'RARE', type: 'Bow' }, compatible_slots: slots.map((s) => s.slot), category: 'Bow' };
+    if (cmd === 'parse_item') return { item: { name: 'Doom Bow', base_name: 'Warmonger Bow', rarity: 'RARE', type: 'Bow', ...item }, compatible_slots: slots.map((s) => s.slot), category: 'Bow' };
     if (cmd === 'match_worn') {
       if (fails) throw new PobError('CALC_FAILED', 'x');
-      return bySlot(args.slot).fair ? { item_raw: 'fair', copied: ['quality'] } : { copied: {} };
+      return bySlot(args.slot).fair ? { item_raw: 'fair', copied: ['quality'] } : { item_raw: args.item_raw, copied: nothing };
     }
     const candidate = (s) => ({ metrics: base(args.item_raw === 'fair' ? s.fair : s.candidate) });
-    return { baseline: { metrics: base() }, slots: args.slots.map(bySlot).map((s) => ({ slot: s.slot, error: s.error, candidate: s.error ? undefined : candidate(s) })) };
+    const result = (s) => (s.error || (args.item_raw === 'fair' && s.fair === 'error') ? { slot: s.slot, error: 'x' } : { slot: s.slot, candidate: candidate(s) });
+    return { baseline: { metrics: base(now) }, slots: args.slots.map(bySlot).map(result) };
   };
   return { asked, dispatchBridge };
 }
@@ -546,18 +547,29 @@ test('matched: only when asked for, one slot at a time, and the plain numbers st
   assert.deepEqual([card.recommended_slot, card.presentation.verdict], [window.recommended_slot, window.presentation.verdict]);
   const { matched } = card.slots[0];
   assert.deepEqual([matched.verdict, matched.copied, matched.rows[0].cand, matched.compared_against.slot], ['MEANINGFUL_UPGRADE', ['quality'], 1300, 'Weapon 1']);
-  assert.equal(card.slots[1].matched, null, 'nothing to copy');
+  // Lua has no empty list: it may come as either of the two.
+  for (const nothing of [{}, []]) {
+    const host = matchingHost(FRESH, { nothing });
+    assert.equal(evaluate(host, { match_worn: true }).slots[1].matched, null, 'nothing to copy');
+    assert.deepEqual(host.asked.slice(-3), ['parse_item', 'evaluate_item_slots', 'match_worn'], 'and nothing to measure again');
+  }
 });
 
 test('matched: an item that already gains in some slot is not measured twice', () => {
   const host = matchingHost([FRESH[0], { slot: 'Weapon 2', candidate: dps(1200), fair: dps(1500) }]);
   assert.equal(evaluate(host, { match_worn: true }).slots.some((s) => s.matched), false);
   assert.equal(host.asked.includes('match_worn'), false);
+  // Better once the character has the level: the same.
+  const early = matchingHost([{ slot: 'Weapon 1', candidate: { ...dps(1300), CharacterLevel: 60 }, fair: dps(1500) }], { item: { level_req: 99 }, now: { CharacterLevel: 60 } });
+  assert.equal(evaluate(early, { match_worn: true }).presentation.once_worn?.verdict, 'MEANINGFUL_UPGRADE');
+  assert.equal(early.asked.includes('match_worn'), false);
 });
 
 test('matched: a failure or a slot without an answer never spoils the comparison', () => {
   const failed = evaluate(matchingHost(FRESH, { fails: true }), { match_worn: true });
   assert.deepEqual([failed.slots.length, failed.slots.some((s) => s.matched)], [2, false]);
+  const half = evaluate(matchingHost([{ slot: 'Weapon 1', candidate: dps(880), fair: 'error' }, { slot: 'Weapon 2', candidate: dps(700), fair: dps(1300) }]), { match_worn: true });
+  assert.deepEqual(half.slots.map((s) => s.matched?.verdict ?? null), [null, 'MEANINGFUL_UPGRADE'], 'one slot without an answer does not stop the other');
   const host = matchingHost([{ slot: 'Weapon 1', error: 'x', fair: dps(1300) }]);
   assert.equal(evaluate(host, { match_worn: true }).presentation.verdict, 'NOT_EVALUATED');
   assert.equal(host.asked.includes('match_worn'), false);

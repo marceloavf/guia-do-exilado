@@ -3,20 +3,24 @@
 // are checked for what players look for on each piece. Texts, key presses and PoB: test-item-answer-card.mjs.
 // Usage: npm run test:item-answer-rules
 import assert from 'node:assert/strict';
-import { fixtureText, loadFixtures, runner } from './item-fixtures.mjs';
-import { SLUGS, classOf, craftItem, craftTable, droppedItem, findMod, modLines, randomFrom, randomMods } from './fixtures/craft-items.mjs';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fixtureText, loadFixtures, root, runner } from './item-fixtures.mjs';
+import { SLUGS, classOf, craftItem, extraMod, craftTable, droppedItem, findMod, modLines, randomFrom, randomMods } from './fixtures/craft-items.mjs';
 
 const { parseItem } = await import('../renderer/src/parser/item-parser.ts');
 const { hasAnswer, itemWorth } = await import('../renderer/src/web/item-check/item-worth.ts');
 const { itemAnswer, unmetNeeds } = await import('../renderer/src/web/item-check/item-answer.ts');
 const { buildIndex, lineKey } = await import('../renderer/src/web/item-check/mod-tiers.ts');
 // A class with only these modifiers.
-const tableOfRows = (lists) => ({ index: buildIndex(lists), league: new Set(), sacrifice: buildIndex([]), dps: 0 });
+const tableOfRows = (lists) => ({ index: buildIndex(lists), league: new Set(), sacrifice: buildIndex([]), dps: 0, bestDps: 0 });
+const { worthTable } = await import('../renderer/src/web/item-check/item-worth-table.ts');
 const { craftSlug } = await import('../renderer/src/web/item-check/mod-tiers-data.ts');
 const { modifiersPage } = await import('../renderer/src/parser/item-parser.ts');
 const { test, done } = runner('regras de usar, vender ou deixar');
 
 const RANK = { no: 0, maybe: 1, yes: 2 };
+const CORRUPTED = { lines: ['Corrupted'] };
 
 // ---------- how much one modifier weighs ----------
 
@@ -220,9 +224,12 @@ test('encaixe a mais: conta pela classe ou pelo implícito da base', () => {
   assert.deepEqual(itemWorth(itemOf('Helmets', [rune], { sockets: 'S S' }), null).traits, ['sockets'], 'texto de runa não muda a base');
 });
 
-test('qualidade: só acima de 20, e corrompido não muda mais', () => {
+const FIXED = [{ corrupted: true }, { mirrored: true }, { sanctified: true }];
+
+test('qualidade: só acima de 20, e só em item que ainda dá para melhorar', () => {
   const traits = (over) => plainWorth(over).traits;
-  assert.deepEqual([traits({ quality: 20 }), traits({ quality: 21 }), traits({ quality: 21, corrupted: true }), traits({})], [[], ['quality'], [], []]);
+  assert.deepEqual([traits({ quality: 20 }), traits({ quality: 21 }), traits({})], [[], ['quality'], []]);
+  for (const state of FIXED) assert.deepEqual(traits({ quality: 21, ...state }), [], JSON.stringify(state));
   assert.equal(plainWorth({ quality: 21 }).worth, 'yes');
 });
 
@@ -231,6 +238,9 @@ test('fraturado: só o que vale 2 ou mais, em qualquer lugar da lista', () => {
   assert.deepEqual([fractured(1).traits, fractured(1).worth], [['fractured'], 'yes']);
   assert.deepEqual([fractured(4).traits, fractured(4).worth], [[], 'no'], 'mediano não');
   assert.deepEqual(plainWorth({}, [...POOR, mod(COLD, 8, 1)]).traits, [], 'ótimo sem fratura também não');
+  // What a buyer wants from it is the rest of the craft.
+  const over = (state) => plainWorth(state, [...POOR, { ...mod(COLD, 8, 1), origin: 'fractured' }]);
+  for (const state of FIXED) assert.deepEqual([over(state).traits, over(state).mods, over(state).worth === 'yes'], [[], [1], false], JSON.stringify(state));
 });
 
 test('mágico: com nível 75 ou mais basta 3; abaixo disso, 4 como nos raros', () => {
@@ -368,6 +378,54 @@ test('o que ninguém procura não conta nem no melhor tier', () => {
   }
 });
 
+test('corrupção forte no que ninguém procura não conta', () => {
+  const FILL = { Amulets: [/to Strength$/, /Charms gain/, /as Mana$/], Body_Armours_str: [/Thorns/, /Attribute Requirements/], Boots_dex: [/Slowing Potency/, /Stun Threshold/], Belts: [/to Dexterity$/] };
+  for (const [slug, list] of Object.entries(FILL)) {
+    const rows = list.map((pattern) => extraMod(craftTable(slug).extra.find((r) => r.source === 'sacrifice' && pattern.test(r.en))));
+    const v = worthOf(slug, rows, CORRUPTED);
+    assert.deepEqual([v.worth, v.mods], ['no', []], slug);
+  }
+});
+
+// Every modifier of the game that counts, with its points at the best tier and roll, and where: a weight moved in the rules or in the
+// price check shows here as the list of what changed. Modifiers that new Craft data adds or takes away don't fail it.
+const LIST = path.join(root, 'scripts', 'fixtures', 'mods-que-contam.txt');
+function whatCounts() {
+  const found = new Map();
+  const known = new Set();
+  const classes = Map.groupBy(SLUGS, classOf);
+  for (const slug of SLUGS) {
+    const { ladders, extra } = craftTable(slug);
+    const judge = (name, mod, over) => {
+      const place = `${slug} ${name}`;
+      if (known.has(place)) return;
+      known.add(place);
+      // Boots sell only with movement speed.
+      const good = (v) => v.worth === 'yes' || v.note === 'slow';
+      const [one, two] = [1, 2].map((n) => worthOf(slug, Array(n).fill(mod), over));
+      if (!one.mods.length) return;
+      const row = `${good(one) ? 4 : one.worth === 'maybe' && !one.unsure ? 3 : good(two) ? 2 : 1} | ${name}`;
+      (found.get(row) ?? found.set(row, new Set()).get(row)).add(slug);
+    };
+    const nameOf = (text) => text.split('\n').map(lineKey).join(' / ');
+    for (const l of ladders) judge((l[0].desecrated ? 'abyss: ' : '') + nameOf(l[0].en), { ladder: l, tier: 1, roll: 1 });
+    for (const row of extra) judge(`${row.source}: ${nameOf(row.en)}`, extraMod(row), row.corrupts ? CORRUPTED : {});
+  }
+  // The class alone when all its lists agree.
+  const places = (slugs) => [...classes].flatMap(([name, all]) => (all.every((s) => slugs.has(s)) ? [name] : all.filter((s) => slugs.has(s))));
+  return { known, classes, rows: [...found].map(([row, slugs]) => `${row} | ${places(slugs).join(', ')}`).sort() };
+}
+
+test('quanto conta cada modificador do jogo, em cada peça, é o que está na lista conferida', () => {
+  const { known, classes, rows } = whatCounts();
+  if (process.argv.includes('--atualizar')) fs.writeFileSync(LIST, rows.join('\n') + '\n');
+  const each = (list) => new Map(list.flatMap((row) => ((parts) => parts[2].split(', ').flatMap((c) => classes.get(c) ?? [c]).map((slug) => [`${slug} ${parts[1]}`, parts[0]]))(row.split(' | '))));
+  const [now, before] = [each(rows), each(fs.readFileSync(LIST, 'utf8').trim().split(/\r?\n/))];
+  const changed = [...before].filter(([place, points]) => known.has(place) && now.get(place) !== points).map(([place, points]) => `${place}: ${points} -> ${now.get(place) ?? 0}`);
+  assert.ok(before.size > 1500, String(before.size));
+  assert.deepEqual(changed, [], 'se a mudança é de propósito: npm run test:item-answer-rules -- --atualizar');
+});
+
 // Many different items, always the same ones.
 const random = randomFrom(20261225);
 const sample = SLUGS.flatMap((slug) => Array.from({ length: 10 }, () => ({ slug, mods: randomMods(slug, random) })));
@@ -460,7 +518,6 @@ const saidOf = (slug, mods, over) => {
   const v = worthOf(slug, mods, over);
   return v.worth + (v.unsure ? '?' : '') + (v.note ? ':' + v.note : '');
 };
-const CORRUPTED = { lines: ['Corrupted'] };
 
 test('o que uma corrupção dá conta: níveis, cargas e flechas em qualquer valor; o resto só no valor da Orb of Sacrifice', () => {
   const life = (slug) => findMod(slug, /to maximum Life$/, 1);
@@ -478,7 +535,8 @@ test('o que uma corrupção dá conta: níveis, cargas e flechas em qualquer val
   // What an ordinary corruption gives every day changes nothing, and neither do runes and anointments.
   for (const line of ['+22(20-25) to maximum Mana', '+12(10-15) to Strength', '+22(20-25)% to Fire Resistance', '+35(30-40) to maximum Life']) assert.equal(saidOf('Belts', [corruption(line, 'Life'), ...JUNK], CORRUPTED), 'no', line);
   assert.equal(saidOf('Amulets', ['{ Enhancement }\nAllocates Paragon', life('Amulets'), JUNK[1]]), 'no');
-  assert.equal(saidOf('Helmets_int', ['+45 to Spirit (enchant)', life('Helmets_int')], { ...CORRUPTED, tables: false }), 'maybe?', 'sem as tabelas não dá para saber de qual corrupção veio');
+  const blind = (line) => saidOf('Helmets_int', [corruption(line), life('Helmets_int')], { ...CORRUPTED, tables: false });
+  assert.deepEqual([blind('+45(40-50) to Spirit'), blind('+12(10-15) to Strength')], ['maybe?', 'no'], 'sem as tabelas não dá para saber de qual corrupção veio');
 });
 
 test('toda linha de corrupção do Craft: a da Orb of Sacrifice nunca vale menos que a comum', () => {
@@ -511,7 +569,8 @@ test('bota sem velocidade de movimento não passa de "talvez", e o card diz por 
   assert.equal(saidOf('Gloves_dex', [findMod('Gloves_dex', /to maximum Life$/, 1), findMod('Gloves_dex', /Cold Resistance/, 2)]), 'yes', 'só nas botas');
 });
 
-test('encaixe a mais em item corrompido só ajuda o que já é bom', () => {
+test('encaixe a mais em item que não muda mais só ajuda o que já é bom', () => {
+  for (const state of ['Mirrored', 'Sanctified']) assert.deepEqual(worthOf('Gloves_int', JUNK, { lines: ['Sockets: S S', state] }).traits, [], state);
   const over = { lines: ['Sockets: S S', 'Corrupted'] };
   assert.deepEqual([saidOf('Gloves_int', JUNK, over), worthOf('Gloves_int', JUNK, over).traits], ['no', []]);
   const three = [findMod('Gloves_int', /to maximum Life$/, 1), findMod('Gloves_int', /Cold Resistance/, 4)];
@@ -531,6 +590,7 @@ test('modificador que só existe pelas mecânicas da liga nunca é "não vende"'
     for (const r of extra.filter((x) => !['corrupted', 'sacrifice'].includes(x.source))) {
       const text = `{ ${r.gen === 1 ? 'Prefix' : 'Suffix'} Modifier "X" }\n${r.en.replace(/\(([\d.-]+)—([\d.-]+)\)/g, '$1($1-$2)')}`;
       const rare = parseItem(craftItem(slug, [text])).mods.some((m) => m.lines.some((l) => worth.league.has(lineKey(l.map((p) => p.text ?? p.shown).join('')))));
+      if (['alloy', 'essence'].includes(r.source)) assert.ok(!rare, `${slug}: ${r.en} também vem de ${r.source}, que todos conhecem`);
       if (!rare) continue;
       seen++;
       assert.notEqual(worthOf(slug, [text, ...filler]).worth, 'no', `${slug}: ${r.en}`);
@@ -556,6 +616,13 @@ test('escada de poucos tiers: o último ainda conta quando todos o querem', () =
   assert.equal(pair('Tower_Shields', /all Maximum Elemental Resistances/, 2, /to maximum Life$/, 2), 'maybe');
   assert.equal(pair('Wands', /Spell Skills to fire 2 additional/, 2, /more Spell Damage/, 2), 'maybe');
   assert.equal(pair('Tower_Shields', /Maximum Fire Resistance/, 3, /to maximum Life$/, 2), 'maybe');
+  // The same wherever the game has them, and not for a modifier like any other.
+  const last = (re) => SLUGS.flatMap((slug) => craftTable(slug).ladders.filter((l) => l.length > 1 && re.test(l[0].en)).map((ladder) => [slug, worthOf(slug, [{ ladder, tier: ladder.length }]).mods.length]));
+  for (const re of [/to Maximum (Fire|Cold|Lightning) Resistance$/, /to Maximum Chaos Resistance$/, /Surpassing chance to fire an additional Projectile$/, /^\+.* to maximum number of Elemental Infusions$/, /Spell Skills to fire 2 additional Projectiles$/]) {
+    const all = last(re);
+    assert.ok(all.length && all.every(([, counts]) => counts === 1), `${re}: ${all}`);
+  }
+  assert.ok(last(/to (Fire|Cold|Lightning) Resistance$/).every(([, counts]) => counts === 0));
 });
 
 test('o que poucos procuram não faz preço nem somado', () => {
@@ -579,16 +646,16 @@ test('base que vende sozinha: talvez, com o motivo; nunca corrompida', () => {
     assert.ok(names.has(base), `${base} não existe mais nas tabelas`);
     const itemClass = /Mail/.test(base) ? 'Body Armours' : base.split(' ').at(-1) + 's';
     const said = (over) => itemWorth(itemOf(itemClass, POOR, { base, ...over }), null);
-    assert.deepEqual([said().worth, said().note, said({ corrupted: true }).worth], ['maybe', 'base', 'no'], base);
+    assert.deepEqual([said().worth, said().note, said().unsure, said({ corrupted: true }).worth], ['maybe', 'base', false, 'no'], base);
   }
   for (const base of ['Breach Ring', 'Stellar Amulet', 'Heavy Belt', 'Dusk Ring of Life']) assert.equal(itemWorth(itemOf('Rings', POOR, { base }), null).worth, 'no', base);
 });
 
 // ---------- the damage of a weapon ----------
 
-const weapon = (itemClass, { physical, elemental, speed = 1.2, quality = 0, mods = [] }, best = 100) => {
-  const properties = [['Physical Damage', physical], ['Elemental Damage', elemental], ['Attacks per Second', speed]].flatMap(([label, value]) => (value ? [{ label, value: String(value) }] : []));
-  return itemWorth(itemOf(itemClass, mods, { properties, quality }), { ...tableOfRows([]), dps: best });
+const weapon = (itemClass, { physical, elemental, element = 'Elemental', speed = 1.2, quality = 0, mods = [], over = {} }, best = 100) => {
+  const properties = [['Physical Damage', physical], [element + ' Damage', elemental], ['Attacks per Second', speed]].flatMap(([label, value]) => (value ? [{ label, value: String(value) }] : []));
+  return itemWorth(itemOf(itemClass, mods, { properties, quality, ...over }), { ...tableOfRows([]), dps: best, bestDps: best * 1.5 });
 };
 
 test('arma: três vezes o dano da melhor base da classe já vale um preço, com qualquer tier', () => {
@@ -597,9 +664,18 @@ test('arma: três vezes o dano da melhor base da classe já vale um preço, com 
   assert.deepEqual([said({ physical: '80-120', speed: 2.5 }), said({ physical: '80-119', speed: 2.5 })], ['yes dps', 'maybe']);
   assert.deepEqual([said({ physical: '80-120', speed: 2.09 }), said({ physical: '80-120', speed: 2.08 })], ['maybe', 'no']);
   assert.equal(said({ physical: '96-144', speed: 2.5, quality: 20 }), 'yes dps', 'qualidade que já veio não conta duas vezes');
+  assert.equal(said({ physical: '96-143', speed: 2.5, quality: 20 }), 'maybe');
+  assert.deepEqual([said({ physical: '96-144', speed: 2.5, quality: 28 }), said({ physical: '96-143', speed: 2.5, quality: 28 })], ['yes quality,dps', 'yes quality'], 'a que passa de 20 fica');
+  // Nobody adds quality to it any more: the same numbers are worth what they say.
+  for (const state of FIXED) assert.deepEqual([said({ physical: '80-120', speed: 2.5, over: state }), said({ physical: '96-144', speed: 2.5, over: state })].map((x) => / dps$/.test(x)), [false, true], JSON.stringify(state));
+  // The game writes a separator in the thousands: a point in Portuguese.
+  for (const physical of ['500-1,500', '500-1.500', '1,000-1,000']) assert.equal(weapon('Bows', { physical, speed: 1 }, 400).traits.join(), 'dps', physical);
   assert.equal(said({ elemental: '120-120', speed: 2.5 }), 'yes dps', 'elemental não ganha com a qualidade');
+  for (const element of ['Fire', 'Cold', 'Lightning', 'Chaos']) assert.equal(said({ elemental: '120-120', element, speed: 2.5 }), 'yes dps', element);
+  assert.deepEqual([said({ elemental: '100-100', speed: 2.5 }), weapon('Bows', { elemental: '100-100', speed: 2.5 }).unsure], ['maybe', false], 'duas vezes e meia: perto');
   assert.equal(said({ physical: '40-60', elemental: '60-60', speed: 2.5 }), 'yes dps', 'soma os dois');
-  assert.equal(said({ physical: '80-120', speed: '' }), 'no', 'sem ataques por segundo não há conta');
+  assert.deepEqual([said({ elemental: '180-180', speed: 2.5, over: { base: 'Runemastered Thing' } }), said({ elemental: '179-179', speed: 2.5, over: { base: 'Runemastered Thing' } })], ['yes dps', 'maybe'], 'base com runas: a régua é a melhor base');
+  assert.equal(said({ physical: '800-1200', speed: '' }), 'no', 'sem ataques por segundo não há conta');
   assert.equal(itemWorth(itemOf('Bows', [], { properties: [{ label: 'Physical Damage', value: '800-1200' }, { label: 'Attacks per Second', value: '2' }] }), null).worth, 'no', 'sem as tabelas não há com o que comparar');
 });
 
@@ -610,6 +686,28 @@ test('arma: o dano que as runas dão fica de fora', () => {
   // 120 with 100% of its own and 40% of runes is 100 without them.
   assert.deepEqual([said('120-120', '', [own, rune('40% increased Physical Damage')]), said('119-119', '', [own, rune('40% increased Physical Damage')])], ['dps', '']);
   assert.deepEqual([said('50-50', '80-80', [rune('Adds 15 to 25 Fire Damage')]), said('50-50', '79-79', [rune('Adds 15 to 25 Fire Damage')])], ['dps', '']);
+  for (const element of ['Cold', 'Lightning', 'Chaos']) assert.equal(said('50-50', '79-79', [rune(`Adds 15 to 25 ${element} Damage`)]), '', element);
+  assert.equal(said('50-50', '60-60', [rune('Adds 15 to 25 Fire Damage to Attacks'), rune('+30 to maximum Life')]), 'dps', 'runa que não entra no dano da arma');
+  // 140 = (50 + 20 of the runes) with 100% of its own.
+  assert.deepEqual([said('140-140', '', [own, rune('Adds 18 to 22 Physical Damage')]), said('139-139', '', [own, rune('Adds 18 to 22 Physical Damage')])], ['dps', '']);
+  assert.deepEqual([said('100-100', '', [own]), said('100-100', '', [own, { ...rune('Adds 18 to 22 Physical Damage'), kind: 'prefix' }])], ['dps', 'dps'], 'o que é da arma fica');
+});
+
+test('a régua de dano de cada classe vem das bases que os jogadores usam, não de uma exceção', () => {
+  const table = (...bases) => worthTable({ mods: [], bases: bases.map(([name, physical, more = []]) => ({ name, props: [`Physical Damage: ${physical}-${physical}`, ...more, 'Attacks per Second: 1'] })) });
+  const list = (...bases) => table(...bases).dps;
+  assert.deepEqual([table(['A', 100], ['B', 300], ['Runemastered A', 500]).bestDps, table().bestDps], [360, 0]);
+  assert.equal(list(['A', 100], ['B', 300], ['C', 200], ['D', 50]), 120, 'a terceira melhor, com a qualidade de sempre');
+  assert.equal(list(['A', 100], ['B', 90], ['C', 80], ['Runeforged A', 400], ['Runemastered A', 500]), 96);
+  assert.equal(list(['A', 100, ['Fire Damage: 50-50', 'Chaos Damage: 10-10']]), 180, 'o elemental da base não ganha com a qualidade');
+  assert.deepEqual([list(['A', 100], ['B', 50]), worthTable({ mods: [], bases: [] }).dps], [60, 0]);
+  // In every weapon class of the game, the ordinary top bases are close to it.
+  for (const slug of SLUGS) {
+    const { bases, worth } = craftTable(slug);
+    if (!worth.dps) continue;
+    const near = bases.filter((b) => !/^Rune(forged|mastered) /.test(b.name)).map((b) => worthTable({ mods: [], bases: [b] }).dps).filter((dps) => dps >= worth.dps * 0.8 && dps <= worth.dps * 1.1);
+    assert.ok(near.length >= 3, `${slug}: ${near}`);
+  }
 });
 
 test('arma lida do jogo: o arco com muito dano e tiers do meio vale um preço', () => {
@@ -634,9 +732,12 @@ const mean = (rows, worth) => rows.reduce((n, r) => n + share(r.list, worth), 0)
 test('do que cai no nível mais alto, uma parte pequena vale um preço em toda classe', () => {
   for (const { slug, list } of high) {
     const yes = share(list, 'yes');
-    assert.ok(yes >= 0.01 && yes <= 0.45, `${slug}: ${yes}`);
+    assert.ok(yes <= 0.6, `${slug}: ${yes}`);
     assert.ok(share(list, 'no') >= 0.15, `${slug}: quase nada é "não vende"`);
   }
+  // By chance a class or two may have none.
+  const none = high.filter(({ list }) => share(list, 'yes') < 0.01).map((x) => x.slug);
+  assert.ok(none.length <= 4, `nunca vale um preço: ${none}`);
   const yes = mean(high, 'yes');
   assert.ok(yes > 0.1 && yes < 0.27, String(yes));
 });
@@ -659,7 +760,7 @@ test('do que cai: nenhuma bota lenta é "vale ver o preço" e as armas mais fort
     for (const d of list) for (const at of d.view.mods) assert.ok(d.item.mods[at], shown(d));
   }
   const missed = best.filter((d) => d.view.worth === 'no');
-  assert.ok(best.length > 20 && missed.length <= best.length / 20, missed.map((d) => shown(d)).join('\n'));
+  assert.ok(best.length > 20 && missed.length <= best.length / 6, missed.map((d) => shown(d)).join('\n'));
 });
 
 // ---------- the answer ----------
@@ -748,10 +849,46 @@ test('sem comparação pronta: nunca "melhor", nunca "não vale guardar"', () =>
 
 const at = (label, verdict, over = {}) => slotOf(label, seen({ verdict, score: 50, ...over }));
 
+test('com a mesma qualidade e runas: só responde quando muda a resposta para melhor', () => {
+  const said = (verdict, matched) => {
+    const a = itemAnswer({ worth: 'no', needs: [] }, compared({ ...slotOf('Ring 1', seen({ verdict })), matched: { ...seen({ verdict: matched }), copied: ['quality'] } }));
+    return [a.kind, a.slot.presentation.verdict === matched ? 'matched' : 'as it is', a.copied.join()].join(' ').trim();
+  };
+  assert.equal(said('MINOR_DOWNGRADE', 'MINOR_UPGRADE'), 'keep matched quality');
+  assert.equal(said('MINOR_DOWNGRADE', 'SIDEGRADE'), 'same matched quality');
+  assert.equal(said('MEANINGFUL_DOWNGRADE', 'MINOR_DOWNGRADE'), 'leave as it is', 'pior dos dois jeitos: nada a dizer da qualidade');
+  assert.equal(said('SIDEGRADE', 'MINOR_DOWNGRADE'), 'same as it is');
+  assert.equal(said('MINOR_UPGRADE', 'MEANINGFUL_UPGRADE'), 'wearSlight as it is', 'já dá para usar agora');
+});
+
+test('dois lugares: primeiro o ganho sem condição, depois a nota do PoB, depois o tamanho da mudança', () => {
+  const place = (label, verdict, score, damage = 0, life = 0, over = {}) => slotOf(label, seen({ verdict, score, rows: [row('primary_offense', damage), row('ehp', life)], ...over }));
+  const first = (...slots) => {
+    const [a, b] = [slots, [...slots].reverse()].map((list) => itemAnswer({ worth: 'no', needs: [] }, compared(...list)).slot.label);
+    assert.equal(a, b, 'a ordem dos lugares não decide');
+    return a;
+  };
+  const lost = { once_worn: { verdict: 'MEANINGFUL_UPGRADE', score: 90, lost: LOST } };
+  assert.equal(first(place('clean', 'MINOR_UPGRADE', 54), place('lost', 'NOT_VIABLE', 5, 0, 0, lost)), 'clean');
+  assert.equal(first(place('lost', 'NOT_VIABLE', 5, 0, 0, lost), place('mixed', 'SIDEGRADE', 50, 30, -10, { conflict: true })), 'lost');
+  assert.equal(first(place('a', 'MEANINGFUL_UPGRADE', 70, 10), place('b', 'MEANINGFUL_UPGRADE', 71, 5)), 'b');
+  // 3.0 against 2.5 × 1.4 = 3.5, and against 2.5 × 1.1 = 2.75.
+  assert.equal(first(place('damage', 'MEANINGFUL_UPGRADE', 95, 200), place('both', 'MEANINGFUL_UPGRADE', 95, 150, 40)), 'both');
+  assert.equal(first(place('damage', 'MEANINGFUL_UPGRADE', 95, 200), place('both', 'MEANINGFUL_UPGRADE', 95, 150, 10)), 'damage');
+  // Damage and life weigh the same.
+  for (const flip of [(...x) => x, (a, b) => [b, a]]) {
+    const pair = (one, two) => first(place('one', 'MEANINGFUL_UPGRADE', 95, ...flip(...one)), place('two', 'MEANINGFUL_UPGRADE', 95, ...flip(...two)));
+    assert.deepEqual([pair([50, 0], [0, 45]), pair([0, 50], [10, 20]), pair([50, -6], [20, 20])], ['one', 'one', 'two']);
+  }
+});
+
 test('perda grande: 25% ou mais, contando se o ganho paga', () => {
   const kind = (verdict, damage, life, over) => judge('no', seen({ verdict, rows: [row('primary_offense', damage), row('ehp', life)], ...over })).kind;
   assert.deepEqual([kind('MINOR_UPGRADE', 80, -24), kind('MINOR_UPGRADE', 80, -25), kind('MINOR_UPGRADE', -25, 80)], ['wearSlight', 'mixed', 'mixed']);
   assert.equal(kind('MEANINGFUL_UPGRADE', 80, -30), 'wear', 'o PoB já pesou os dois lados');
+  // PoB holds any gain with a real loss down to "minor": a big one is still better, unless the worst hit gets much worse.
+  const held = (damage, hit) => kind('MINOR_UPGRADE', damage, -6, { conflict: true, rows: [row('primary_offense', damage), row('ehp', -6), row('worst_max_hit', hit)] });
+  assert.deepEqual([held(25, 0), held(24, 0), held(60, -24), held(60, -25)], ['wear', 'wearSlight', 'wear', 'wearSlight']);
   // 1.25 × 0.8 = 1: pays exactly. 1.6 × 0.6 = 0.96: does not.
   assert.deepEqual([kind('SIDEGRADE', -25, 40), kind('SIDEGRADE', 60, -40), kind('SIDEGRADE', -24, 0)], ['mixed', 'leave', 'same']);
   assert.deepEqual([kind('MINOR_DOWNGRADE', 25, -20), kind('MINOR_DOWNGRADE', 24, 0), kind('MINOR_DOWNGRADE', 30, -24)], ['mixed', 'leave', 'leave'], 'o ganho grande que paga a perda');

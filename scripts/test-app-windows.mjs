@@ -109,6 +109,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   card.showItem('x');
   ipc['item:size'](null, 550);
   const first = shared.itemWin.b;
+  same(first.y, cursor.y - Math.round(first.height / 3), 'card do item: a primeira altura depois da tecla põe o card pelo mouse');
   clock += 350;
   ipc['item:size'](null, 590);
   same([shared.itemWin.b.y, shared.itemWin.b.height > first.height], [first.y, true], 'card do item: a resposta que chega depois não mexe no topo');

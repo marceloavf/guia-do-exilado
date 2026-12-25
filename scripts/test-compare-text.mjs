@@ -486,6 +486,17 @@ test('a percentage that says nothing becomes the plain difference', () => {
   assert.equal(ct.rowDelta(row('life', 100, 110), 'pt-BR'), '+10,0%');
 });
 
+test('the sentence of the comparison says both sides, or only the one there is', () => {
+  const [up, down] = [row('primary_offense', 100, 120), row('ehp', 60, 50)];
+  const said = (...rows) => view.summaryText(en, rows);
+  const [gain, lose] = [en.t('compare.noun.primary_offense'), en.t('compare.noun.ehp')];
+  assert.equal(said(up, down), en.t('compare.sum.both', { gain, lose }));
+  assert.equal(said(up), en.t('compare.sum.gain', { gain }));
+  assert.equal(said(down), en.t('compare.sum.lose', { lose }));
+  assert.equal(said(row('worst_max_hit', 9, 8), row('life', 5, 5)), '', 'the biggest hit has no name to say');
+  assert.ok(![said(up, down), said(up), said(down)].some((text) => /compare\.|\{/.test(text)));
+});
+
 test('slot, score and resistances of an answer', () => {
   const pres = { verdict: 'MINOR_UPGRADE', score: 58.6, rows: [], resists: [{ key: 'fire', cur: 7, cand: 52, cap: 75 }, { key: 'cold', cur: 14.2, cand: 14, cap: 75 }] };
   const data = { slots: [{ pob_slot: 'Ring 1', is_recommended: false }, { pob_slot: 'Ring 2', is_recommended: true }] };
