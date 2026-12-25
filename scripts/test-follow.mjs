@@ -166,6 +166,17 @@ for (const [line, want] of [
   ['{range:0}+(-15-10)% to Fire Resistance', '-15% to Fire Resistance'],
   ['{range:0.25}(-20-20)% increased Rarity of Items found', '10% reduced Rarity of Items found'],
   ['(10-20)% increased Mana', '(10-20)% increased Mana'],
+  // Stats that PoB rolls in smaller steps than the range is written with.
+  ['{range:0.75}+(3-5)% to Critical Hit Chance', '+4.5% to Critical Hit Chance'],
+  ['{range:0.8}Leeches (5-10)% of Physical Damage as Life', 'Leeches 9% of Physical Damage as Life'],
+  ['{range:0.45}Leeches (5-10)% of Physical Damage as Life', 'Leeches 7.25% of Physical Damage as Life'],
+  ['{range:0.5}(10-15) Life Regeneration per second', '12.5 Life Regeneration per second'],
+  ['{range:0.83}Mana Flasks gain (1-2) charges per Second', 'Mana Flasks gain 1.83 charges per Second'],
+  ['{range:0.5}Skills have -(2-1) seconds to Cooldown', 'Skills have -1.5 seconds to Cooldown'],
+  ['{range:0.45}(20-30)% increased Critical Hit Chance', '25% increased Critical Hit Chance'],
+  ['{range:0.5}(-15-15)% reduced Skill Effect Duration', undefined],
+  ['{range:0}(0-20) to maximum Life', undefined],
+  ['{range:0}Adds (0-5) to (10-20) Fire Damage', 'Adds 0 to 10 Fire Damage'],
 ]) same(rolled(line), want, line);
 const versions = pobData.parseItem([
   'Rarity: UNIQUE', 'Headhunter', 'Heavy Belt', 'Version: Pre 0.2', 'Version: Current', 'Selected Version: 2', 'Base Variant: Heavy Belt', 'Variant: Pre 0.4', 'Variant: Current',

@@ -193,11 +193,16 @@ function chosenLines(lines) {
   });
 }
 
+// PoB and the game leave out a mod that rolled zero.
+const rolledZero = (text) => /(?:^| )\+?0%? /.test(text) && !/0 to [1-9]|0% to \d+%/.test(text);
+
 function modText(line) {
   const tags = TAGS.exec(line)?.[0] || '';
   const range = /\{range:([^}]*)\}/.exec(tags);
   const text = line.slice(tags.length).trim();
-  return range ? fillShares(text, range[1].split(',').map(Number)) : text;
+  if (!range) return text;
+  const rolled = fillShares(text, range[1].split(',').map(Number));
+  return rolledZero(rolled) ? '' : rolled;
 }
 
 function parseItem(body) {

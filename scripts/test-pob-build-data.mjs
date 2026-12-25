@@ -113,6 +113,7 @@ const hostile = {
   'joias demais na árvore': wrap(`<Tree><Spec nodes="${Array.from({ length: LONG / 3 }, (_, i) => i + 1).join(',')}">${'<Socket nodeId="0" itemId="1"/>'.repeat(LONG / 3)}</Spec></Tree>`),
   'variantes demais no item': wrap(`<Items><Item id="1">Rarity: UNIQUE\nNome\nBase\n${'Selected Variant Group: 7=1\n'.repeat(8000)}Implicits: 0\n${'{group:9}{variant:9}+1 to Strength\n'.repeat(8000)}</Item></Items>`),
   'uma linha de item sem fim': wrap(`<Items><Item id="1">Rarity: UNIQUE\nNome\nBase\n{group:${'7,'.repeat(20_000)}7}{variant:${'9,'.repeat(20_000)}9}+1 to Strength</Item></Items>`),
+  'faixas demais numa linha de item': wrap(`<Items><Item id="1">Rarity: RARE\nNome\nBase\nImplicits: 0\n{range:0.5}${'(1-2) '.repeat(LONG / 6)}</Item></Items>`),
   'títulos sem fim': wrap(
     `<Skills>${Array.from({ length: 200 }, (_, i) => `<SkillSet id="${i + 1}" title="s${i} ${'level 10 '.repeat(400)}"/>`).join('')}</Skills><Tree>${Array.from({ length: 199 }, (_, i) => `<Spec title="t${i} ${'level 12 '.repeat(400)}" nodes="1"/>`).join('')}</Tree>`,
   ),
