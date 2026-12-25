@@ -16,7 +16,7 @@ export type { BulkRow, ListingRow, NinjaRef } from './price.models';
 
 const NINJA_BASE = 'https://poe.ninja/poe2/economy';
 
-type NinjaPage = NonNullable<Extract<Awaited<ReturnType<typeof bridge.price.ninja>>, { ok: true }>['data']>;
+export type NinjaPage = NonNullable<Extract<Awaited<ReturnType<typeof bridge.price.ninja>>, { ok: true }>['data']>;
 
 // The trade site's group and poe.ninja's page differ for some items (checked 17/12/2026): try them in this order.
 const NINJA_TYPES_BY_GROUP: Record<string, string[]> = {

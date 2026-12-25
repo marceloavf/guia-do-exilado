@@ -50,6 +50,8 @@ export interface ItemFacts {
   needs: Need[];
   // Some modifier could not be translated: PoB did not count it.
   partial?: boolean;
+  // The price of this unique is on its way: only a gain can answer before it.
+  pricing?: boolean;
 }
 
 const ATTRS: Readonly<Record<string, Need['what']>> = { Str: 'strength', Dex: 'dexterity', Int: 'intelligence' };
@@ -60,7 +62,7 @@ const UNMET_ATTR = /(\d+) \(unmet\) (Str|Dex|Int)|\b(Str|Dex|Int)[a-z]*: (\d+) \
 export function unmetNeeds(englishText: string): Need[] {
   const needs: Need[] = [];
   for (const line of englishText.split('\n')) {
-    if (!/\(unmet\)/.test(line) || !/^(Requires:|Level:|Str|Dex|Int)/.test(line)) continue;
+    if (!/^(Requires:|Level:|Str|Dex|Int)/.test(line)) continue;
     const level = UNMET_LEVEL.exec(line);
     if (level) needs.push({ what: 'level', value: Number(level[1]) });
     for (const m of line.matchAll(UNMET_ATTR)) needs.push({ what: ATTRS[m[2] ?? m[3]], value: Number(m[1] ?? m[4]) });
@@ -76,7 +78,7 @@ const UPGRADE_SCORE = 53;
 const WORSE = new Set(['MINOR_DOWNGRADE', 'MEANINGFUL_DOWNGRADE', 'NOT_VIABLE']);
 
 // Of the lines PoB does not read, the ones worth a lot of damage.
-const MATTERS = /additional (projectile|arrow)s?\b|maximum number of elemental infusions/i;
+const MATTERS = /additional (projectile|arrow)s?\b|maximum number of (elemental infusions|summoned totems)/i;
 
 const isEmpty = (p: ComparePresentation): boolean => !!p.compared_against && !p.compared_against.name;
 const change = (p: ComparePresentation, key: string): number => p.rows.find((r) => r.key === key)?.percent_delta ?? 0;
@@ -96,7 +98,7 @@ function versusOf(p: ComparePresentation): Versus {
   // Any real loss turns PoB's verdict down to "minor", also when the gain is several times larger.
   const wins = !!p.conflict && Math.max(damage, life) >= BIG_PCT && change(p, 'worst_max_hit') > -BIG_PCT;
   if (verdict === 'MINOR_UPGRADE') return bigLoss ? 'mixed' : wins ? 'better' : 'slight';
-  if (verdict === 'SIDEGRADE') return bigLoss && !pays ? 'worse' : p.conflict || bigLoss || heldBack ? 'mixed' : isEmpty(p) ? 'empty' : 'same';
+  if (verdict === 'SIDEGRADE') return bigLoss && !pays ? 'worse' : p.conflict || heldBack ? 'mixed' : isEmpty(p) ? 'empty' : 'same';
   if (WORSE.has(verdict)) return heldBack && !(bigLoss && !pays) ? 'mixed' : 'worse';
   return 'unsure';
 }
@@ -126,27 +128,29 @@ function judge({ label, presentation, matched }: ComparedSlot): Judged {
 // Smaller is better. PoB's score saturates, so the numbers themselves break a tie.
 function rankOf({ slot, versus, copied }: Judged): number[] {
   const p = slot!.presentation;
-  const place = isGood(versus) && copied.length ? 1.7 : isGood(versus) && lostOf(p).length ? 1.5 : BEST_FIRST.indexOf(versus);
-  return [place, -(p.once_worn?.score ?? p.score ?? 0), -(p.gain_score ?? 0), -(1 + change(p, 'primary_offense') / 100) * (1 + change(p, 'ehp') / 100)];
+  // A gain with a condition (an attribute to make up for, quality or runes to put on) comes after a clean one and before a mix.
+  const condition = isGood(versus) && copied.length + lostOf(p).length > 0;
+  return [condition ? 1.5 : BEST_FIRST.indexOf(versus), -(p.once_worn?.score ?? p.score ?? 0), -(1 + change(p, 'primary_offense') / 100) * (1 + change(p, 'ehp') / 100)];
 }
 
 // PoB recommends the slot with the fewest side effects; here the one with the most to gain answers.
 function bestSlot(slots: ComparedSlot[]): Judged {
   const worn = slots.find((s) => isWorn(s.presentation));
   if (worn) return { slot: worn, versus: 'worn', copied: [] };
-  const list = slots.map((s) => ({ judged: judge(s), rank: [] as number[] }));
-  for (const x of list) x.rank = rankOf(x.judged);
-  list.sort((a, b) => a.rank.map((x, i) => x - b.rank[i]).find((d) => Math.abs(d) > 1e-9) ?? 0);
-  return list[0]?.judged ?? { slot: null, versus: 'failed', copied: [] };
+  const byRank = (a: Judged, b: Judged): number => {
+    const other = rankOf(b);
+    return rankOf(a).map((x, i) => x - other[i]).find(Boolean) ?? 0;
+  };
+  return slots.map(judge).sort(byRank)[0] ?? { slot: null, versus: 'failed', copied: [] };
 }
 
-export function itemAnswer({ worth: sells, needs, partial }: ItemFacts, comparison: Comparison): ItemAnswer {
+export function itemAnswer({ worth: sells, needs, partial, pricing }: ItemFacts, comparison: Comparison): ItemAnswer {
   const done = comparison.state === 'done' ? comparison : null;
-  const best: Judged = done ? bestSlot(done.slots) : { slot: null, versus: comparison.state as Versus, copied: [] };
+  const best: Judged = comparison.state === 'done' ? bestSlot(comparison.slots) : { slot: null, versus: comparison.state, copied: [] };
   const p = best.slot?.presentation;
   // What PoB did not count can only make the item better, or the worn one.
   const noGain = /^(worse|same|empty)$/.test(best.versus);
-  const uncounted = isGood(best.versus) && p?.compared_against?.unread?.length ? 'mine' : noGain && done?.unread?.some((l) => MATTERS.test(l)) ? 'item' : '';
+  const uncounted = (isGood(best.versus) || best.versus === 'mixed') && p?.compared_against?.unread?.length ? 'mine' : noGain && done?.unread?.some((l) => MATTERS.test(l)) ? 'item' : '';
   const versus = uncounted === 'mine' ? 'mixed' : uncounted || (partial && noGain) ? 'unsure' : best.versus;
   const worth = partial && sells === 'no' ? 'maybe' : sells;
   const otherSet = versus === 'worse' && !!done?.otherSet;
@@ -162,10 +166,11 @@ export function itemAnswer({ worth: sells, needs, partial }: ItemFacts, comparis
     lost,
     behind: !!p?.once_worn?.behind && !needs.length,
     sells: worth,
-    alsoSells: worth === 'yes' && kind !== 'price',
+    alsoSells: worth === 'yes' && !pricing && kind !== 'price',
   });
   if (isGood(versus) && (needs.length || lost.length || best.copied.length)) return answer('keep');
   if (isGood(versus)) return answer(p && isEmpty(p) ? 'fills' : versus === 'slight' ? 'wearSlight' : 'wear');
+  if (pricing) return answer('busy');
   if (worth === 'yes') return answer('price');
   // "Leave it" never shows before the comparison ends.
   if (versus === 'busy') return answer('busy');

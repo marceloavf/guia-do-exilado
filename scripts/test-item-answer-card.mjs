@@ -5,13 +5,18 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
-import { CHARACTER, cardConfig, clock, disk, openCard, readBox, textsOf } from './item-answer-harness.mjs';
+import { CHARACTER, cardConfig, clock, disk, inKeys, openCard, readBox, textsOf } from './item-answer-harness.mjs';
 import { fixtureText, loadFixtures, root, runner } from './item-fixtures.mjs';
-import { craftItem, findMod, randomFrom } from './fixtures/craft-items.mjs';
-import { damage, hits, life, pobReply } from './fixtures/pob-reply.mjs';
+import { SLUGS, classOf, craftItem, craftTable, findMod, randomFrom } from './fixtures/craft-items.mjs';
+import { NOW, damage, hits, life, pobReply } from './fixtures/pob-reply.mjs';
 import { requireMain } from './fixtures/test-harness.mjs';
 
 const { itemAnswer } = await import('../renderer/src/web/item-check/item-answer.ts');
+const { itemWorth } = await import('../renderer/src/web/item-check/item-worth.ts');
+const { uniquePriceText } = await import('../renderer/src/web/item-check/item-unique-price.ts');
+const { lineKey } = await import('../renderer/src/web/item-check/mod-tiers.ts');
+const { parseItem } = await import('../renderer/src/parser/item-parser.ts');
+const { buildDicts, translateItemText } = await import('../renderer/src/parser/item-lang.ts');
 const collect = runner('usar, vender ou deixar no card');
 // The shared runner is not async: the error found is handed to it.
 const test = async (name, fn) => {
@@ -46,6 +51,9 @@ const answered = async (text, reply, options) => {
   return card;
 };
 const copied = (call) => call.opts.itemRaw;
+const EN = textsOf('en');
+const listed = (price) => EN.t('answer.unique.price', { price });
+const GAINS_DAMAGE = EN.t('compare.sum.gain', { gain: 'damage' });
 
 // ---------- one comparison per key press ----------
 
@@ -174,10 +182,10 @@ const NINJA = {
 
 await test('único comum: "talvez", com o preço do poe.ninja; nunca "não vale guardar"', async () => {
   const card = await answered(CLUB, WORSE, { ninja: NINJA });
-  assert.deepEqual([card.kind(), card.read().lines], ['maybe', ['Usually listed for 0.3 Exalted Orb.', card.i18n.t('answer.vs.worse')]]);
+  assert.deepEqual([card.kind(), card.read().lines], ['maybe', [listed('0.3 ex'), card.i18n.t('answer.vs.worse')]]);
   assert.deepEqual([card.priceLists, card.other, card.problems], [[['Test League', 'UniqueWeapons']], [], []]);
   const better = await answered(CLUB, BETTER, { ninja: NINJA });
-  assert.deepEqual([better.kind(), better.read().lines.includes(better.i18n.t('answer.alsoPrice'))], ['wear', false]);
+  assert.deepEqual([better.kind(), better.read().lines.at(-1), better.read().next.map((n) => n.key)], ['wear', listed('0.3 ex'), ['Ctrl+Shift+C']]);
 });
 
 await test('único que vale: o card diz por quanto costuma sair, na moeda certa', async () => {
@@ -185,13 +193,33 @@ await test('único que vale: o card diz por quanto costuma sair, na moeda certa'
     const card = await answered(text, WORSE, { ninja: NINJA, ...options });
     return [card.kind(), card.read().lines[0]];
   };
-  assert.deepEqual(await line(UNIQUE), ['price', 'Usually listed for 1.2 Divine Orb.']);
-  assert.deepEqual(await line(uniqueItem('Bows', 'Test Bow', 'Crude Bow')), ['price', 'Usually listed for 40 Exalted Orb.']);
-  assert.deepEqual(await line(uniqueItem('Tower Shields', 'Test Ward', 'Braced Tower Shield')), ['price', 'Usually listed for 1 Exalted Orb.'], 'a partir de um exalted vale o clique');
-  assert.deepEqual(await line(UNIQUE, { config: cardConfig({ ui: { lang: 'pt-BR', gameNames: 'en' } }) }), ['price', 'Costuma ser anunciado por 1,2 Divine Orb.']);
+  assert.deepEqual(await line(UNIQUE), ['price', listed('1.2 div')]);
+  assert.deepEqual(await line(uniqueItem('Bows', 'Test Bow', 'Crude Bow')), ['price', listed('40 ex')]);
+  assert.deepEqual(await line(uniqueItem('Tower Shields', 'Test Ward', 'Braced Tower Shield')), ['price', listed('1 ex')], 'a partir de um exalted vale o clique');
+  assert.deepEqual(await line(UNIQUE, { config: cardConfig({ ui: { lang: 'pt-BR', gameNames: 'en' } }) }), ['price', textsOf('pt-BR').t('answer.unique.price', { price: '1,2 div' })]);
+  // A list without the bases, or with another one: the name is enough.
+  for (const base of ['', undefined, 'Another Belt']) assert.deepEqual(await line(UNIQUE, { ninja: { UniqueAccessories: priceList([['Headhunter', base, 1.234]]) } }), ['price', listed('1.2 div')], base);
   // The league chosen in the price check wins over the current one.
   const chosen = await answered(UNIQUE, WORSE, { ninja: NINJA, config: cardConfig({ price: { enabled: true, league: 'Standard' } }) });
   assert.deepEqual(chosen.priceLists, [['Standard', 'UniqueAccessories']]);
+});
+
+await test('o preço curto: sem casas que ninguém lê, e nunca "0"', () => {
+  const pt = textsOf('pt-BR');
+  const said = [
+    [0.034, '0.03 ex', '0,03 ex'],
+    [0.96, '1 ex', '1 ex'],
+    [1, '1 ex', '1 ex'],
+    [1.26, '1.3 ex', '1,3 ex'],
+    [9.7, '9.7 ex', '9,7 ex'],
+    [10.4, '10 ex', '10 ex'],
+    [239, '239 ex', '239 ex'],
+    [240, '0.8 div', '0,8 div'],
+    [300, '1 div', '1 div'],
+    [3214 * 300, '3,214 div', '3.214 div'],
+  ];
+  for (const [ex, en, ptBr] of said) assert.deepEqual([EN, pt].map((i18n) => uniquePriceText(i18n, { ex, div: ex / 300 })), [en, ptBr], String(ex));
+  assert.equal(uniquePriceText(EN, { ex: null, div: 0.0042 }), '0.004 div', 'sem o valor do Exalted');
 });
 
 await test('sem preço certo o único continua como antes: vale ver, sem número', async () => {
@@ -202,6 +230,13 @@ await test('sem preço certo o único continua como antes: vale ver, sem número
   };
   await usual(CLUB, null);
   await usual(CLUB, { UniqueWeapons: priceList([]) });
+  // A list in another shape, or a call that breaks, never leaves the card waiting.
+  await usual(CLUB, { UniqueWeapons: { lines: { x: { value: 1 } }, rates: {} } });
+  await usual(CLUB, { UniqueWeapons: {} });
+  for (const nothing of [0, null, undefined, NaN]) await usual(CLUB, { UniqueWeapons: priceList([["Brynhand's Mark", 'Wooden Club', nothing]]) });
+  const broken = Promise.reject(new Error('IPC'));
+  broken.catch(() => undefined);
+  await usual(CLUB, broken);
   await usual(uniqueItem('Bows', 'New Bow', 'Crude Bow'), NINJA);
   // The plain version is cheap; this one may not be.
   await usual(uniqueItem('One Hand Maces', 'Test Bow', 'Runeforged Crude Bow'), NINJA);
@@ -218,13 +253,72 @@ await test('o preço que chega depois é do único da tela', async () => {
   let arrive;
   const card = openCard({ ninja: new Promise((resolve) => (arrive = resolve)) });
   await card.press(CLUB);
-  assert.equal(card.kind(), 'price', 'enquanto isso, a resposta de sempre');
+  assert.deepEqual([card.read().title, card.read().lines, card.read().next.map((n) => n.key)], [EN.t('answer.busy'), [EN.t('answer.pricing')], ['Ctrl+D']], 'quem não quer esperar já tem a tecla');
   await card.press(UNIQUE);
   arrive(NINJA);
   await card.settle();
-  assert.equal(card.read().lines[0], 'Usually listed for 1.2 Divine Orb.');
+  assert.equal(card.read().lines[0], listed('1.2 div'));
   await card.press(CLUB);
-  assert.deepEqual([card.kind(), card.read().lines], ['busy', ['Usually listed for 0.3 Exalted Orb.']]);
+  assert.deepEqual([card.kind(), card.read().lines], ['busy', [listed('0.3 ex')]]);
+});
+
+// What the player reads only gets better: "worth pricing" never turns into "someone might buy it" a moment later.
+await test('enquanto o preço não chega o card não promete nada; só um ganho responde antes', async () => {
+  const said = async (text, reply) => {
+    let arrive;
+    const card = openCard({ ninja: new Promise((resolve) => (arrive = resolve)) });
+    await card.press(text);
+    card.calls[0].reply(reply);
+    await card.settle();
+    const { kind, title, lines, next } = card.read();
+    arrive(NINJA);
+    await card.settle();
+    return { kind, title, lines, keys: next.map((n) => n.key).join(' '), then: card.kind(), end: card.read().lines };
+  };
+  for (const [text, then, price] of [[CLUB, 'maybe', '0.3 ex'], [UNIQUE, 'price', '1.2 div']]) {
+    const worse = await said(text, WORSE);
+    assert.deepEqual(worse, { kind: 'busy', title: EN.t('answer.pricing'), lines: [EN.t('answer.vs.worse')], keys: 'Ctrl+D', then, end: [listed(price), EN.t('answer.vs.worse')] });
+    const better = await said(text, BETTER);
+    assert.deepEqual([better.kind, better.lines, better.keys, better.then, better.end], ['wear', [GAINS_DAMAGE], 'Ctrl+Shift+C', 'wear', [GAINS_DAMAGE, listed(price)]]);
+  }
+  // Both sides: the price comes with it, instead of the vague sentence.
+  const mixed = await said(CLUB, pobReply({ ...damage(20), FireResist: 60 }));
+  assert.deepEqual([mixed.kind, mixed.then, mixed.end.at(-1), mixed.end.includes(EN.t('answer.maybeToo'))], ['busy', 'mixed', listed('0.3 ex'), false]);
+});
+
+await test('preço que não veio: a próxima tecla pede de novo, sem mudar a resposta enquanto isso', async () => {
+  const lists = {};
+  const card = await answered(UNIQUE, WORSE, { ninja: lists });
+  assert.deepEqual([card.kind(), card.read().lines[0], card.priceLists.length], ['price', EN.t('answer.unique'), 1]);
+  lists.UniqueAccessories = NINJA.UniqueAccessories;
+  assert.deepEqual(await card.press(UNIQUE), ['price', 'price']);
+  assert.deepEqual([card.read().lines[0], card.priceLists.length], [listed('1.2 div'), 2]);
+  await card.press(UNIQUE);
+  assert.equal(card.priceLists.length, 2, 'com o preço na tela, nada a pedir');
+});
+
+await test('a liga atual é perguntada uma vez só, e só por causa de um único', async () => {
+  const card = await answered(POOR, WORSE, { ninja: NINJA });
+  assert.equal(card.leagueAsks(), 0, 'um raro não pede nada da internet');
+  await card.press(UNIQUE);
+  await card.press(CLUB);
+  assert.deepEqual([card.leagueAsks(), card.priceLists.length], [1, 2]);
+  const chosen = await answered(UNIQUE, WORSE, { ninja: NINJA, config: cardConfig({ price: { enabled: true, league: 'Standard' } }) });
+  assert.equal(chosen.leagueAsks(), 0, 'já escolhida no preço');
+  // Without the answer about the league there is no list to ask for, and the next key tries again.
+  const off = await answered(UNIQUE, WORSE);
+  await off.press(UNIQUE);
+  assert.deepEqual([off.leagueAsks(), off.priceLists, off.problems], [2, [], []]);
+});
+
+await test('mexer em outra configuração com o único na tela não pede o preço de novo', async () => {
+  const card = await answered(CLUB, WORSE, { ninja: NINJA });
+  card.setConfig((c) => (c.hotkeys.priceCheck = 'Ctrl+Alt+D'));
+  await card.settle();
+  assert.deepEqual([card.kind(), card.priceLists.length], ['maybe', 1]);
+  card.setConfig((c) => (c.price.league = 'Standard'));
+  await card.settle();
+  assert.deepEqual(card.priceLists.at(-1), ['Standard', 'UniqueWeapons'], 'outra liga, outro preço');
 });
 
 // Presses, answers, failures and settings in any order: the player never sees the answer of another item or character.
@@ -439,7 +533,11 @@ await test('tabelas do Craft fora do ar: responde com o tier que o jogo escreve'
   assert.equal(table(), null);
   disk.broken = false;
   await card.press(amulet(2));
-  assert.ok(table()?.index.size > 0, 'a próxima tecla lê as tabelas de novo, também no mesmo item');
+  const read = table();
+  assert.ok(read?.index.size > 0, 'a próxima tecla lê as tabelas de novo, também no mesmo item');
+  await card.press(POOR);
+  await card.press(amulet(2));
+  assert.equal(table(), read, 'e depois fica com elas');
 });
 
 // ---------- the modifier list ----------
@@ -467,13 +565,14 @@ await test('a lista pinta os modificadores que vendem, e nenhum quando não vend
 // ---------- Portuguese game ----------
 
 // The trade lists the app downloads, made from the Craft tables (they have both languages).
+const craftFile = (slug) => JSON.parse(fs.readFileSync(path.join(root, 'renderer/public/data/craft', slug + '.json'), 'utf8'));
 function tradeLists(...slugs) {
   const seen = new Set();
   const [en, pt] = [[], []];
   const holes = (t) => t.replace(/\([^()]*—[^()]*\)/g, '#').replace(/\d+(\.\d+)?/g, '#');
   for (const slug of slugs) {
-    const d = JSON.parse(fs.readFileSync(path.join(root, 'renderer/public/data/craft', slug + '.json'), 'utf8'));
-    for (const r of [...d.mods, ...(d.desecrated ?? [])]) {
+    const d = craftFile(slug);
+    for (const r of [...d.mods, ...(d.desecrated ?? []), ...(d.sources ?? []).flatMap((s) => s.rows)]) {
       const pair = holes(r.en) + holes(r.pt);
       if (seen.has(pair)) continue;
       seen.add(pair);
@@ -533,6 +632,52 @@ await test('o mesmo item em português e em inglês dá a mesma resposta', async
   }
 });
 
+// The class and the modifier tags decide which rules the item gets: one word left in Portuguese and the card says nothing, or says it wrong.
+await test('toda classe do Craft e toda corrupção que vale: em português o card diz o mesmo que em inglês', async () => {
+  const card = openCard({ config: cardConfig(PT), lists: tradeLists(...SLUGS) });
+  await card.press(JEWEL);
+  const english = (text) => card.lang.translate(text);
+  const WORDS = { damage: 'Dano', physical: 'Físico', attack: 'Ataque', attribute: 'Atributo', life: 'Vida', critical: 'Crítico', fire: 'Fogo', cold: 'Frio', lightning: 'Eletricidade', chaos: 'Caos', speed: 'Velocidade', armour: 'Armadura', evasion: 'Evasão', energy_shield: 'Escudo de Energia', resistance: 'Resistência', ailment: 'Afecção', minion: 'Lacaio', caster: 'Conjurador', gem: 'Gema' };
+  const word = (t) => WORDS[t] ?? t[0].toUpperCase() + t.slice(1);
+  const best = (text) => text.replace(/\(([\d.]+)—([\d.]+)\)/g, '$2($1-$2)');
+  const [worthy, twins] = [[], []];
+  for (const slug of SLUGS) {
+    const { title, sources = [] } = craftFile(slug);
+    const itemClass = classOf(slug);
+    const head = `Classe do Item: ${itemClass === 'Jewels' ? 'Joias' : title.pt}\nRaridade: Raro\nX\nY`;
+    assert.equal(english(head).split('\n')[0], `Item Class: ${itemClass}`);
+    for (const r of sources.filter((s) => s.id === 'sacrifice').flatMap((s) => s.rows)) {
+      const base = craftItem(slug, [`{ Corruption Enhancement${r.tags.length ? ' — ' + r.tags.map((t) => (t === 'energy_shield' ? 'Energy Shield' : t[0].toUpperCase() + t.slice(1))).join(', ') : ''} }\n${best(r.en)}`], { lines: ['Corrupted'] });
+      const translated = english(`${head}\n--------\nNível do Item: 82\n--------\n{ Melhoria de Corrupção${r.tags.length ? ' — ' + r.tags.map(word).join(', ') : ''} }\n${best(r.pt)}`).split('--------\n').at(-1);
+      assert.match(translated, /^\{ Corruption Enhancement( — |\s*\})/);
+      // Two English modifiers with the same words in Portuguese.
+      if (lineKey(translated.split('\n').at(-1)) !== lineKey(best(r.en).split('\n').at(-1))) {
+        twins.push(r.en);
+        continue;
+      }
+      const [en, pt] = [base, base.replace(/\{ Corruption[^]*?(?=\n--------)/, () => translated)].map((text) => itemWorth(parseItem(text), craftTable(slug).worth));
+      assert.deepEqual([pt.worth, pt.mods.length], [en.worth, en.mods.length], `${slug}: ${r.en} — ${translated}`);
+      if (en.mods.length) worthy.push(r.en);
+    }
+  }
+  assert.ok(worthy.length > 100 && twins.length < worthy.length / 10, `${worthy.length}, ${[...new Set(twins)].join(' | ')}`);
+  assert.match(english('Classe do Item: Arcos\nRaridade: Raro\nX\nY\n--------\nDano de Caos: 10-20'), /^Chaos Damage: 10-20$/m);
+  const shield = craftFile('Tower_Shields');
+  const life = shield.mods.filter((m) => /to maximum Life$/.test(m.en)).at(-1);
+  await card.press(`Classe do Item: ${shield.title.pt}\nRaridade: Raro\nX\n${shield.bases[0].name}\n--------\nNível do Item: 82\n--------\n{ Modificador Prefixo "X" (Categoria: 1) — Vida }\n${best(life.pt)}`);
+  assert.notEqual(card.kind(), null, 'o escudo grande também tem resposta');
+});
+
+// The plain base of a unique may cost a hundredth of the Runemastered one, and the lists don't have every one of these names yet.
+await test('base com runas em português: sem o nome inteiro nas listas, ainda vira o nome certo em inglês', () => {
+  const names = JSON.parse(fs.readFileSync(path.join(root, 'renderer/public/data/names-pt.json'), 'utf8'));
+  const runic = /^Rune(forged|mastered) /;
+  const dicts = buildDicts({ ...names, bases: Object.fromEntries(Object.entries(names.bases).filter(([en]) => !runic.test(en))) }, new Map());
+  const wrong = Object.entries(names.bases).filter(([en, pt]) => runic.test(en) && translateItemText(`Classe do Item: Anéis\nRaridade: Raro\nX\n${pt}`, dicts).split('\n').at(-1) !== en);
+  assert.ok(Object.keys(names.bases).filter((en) => runic.test(en)).length > 700);
+  assert.ok(wrong.length <= 20, `duas bases com o mesmo nome em português: ${wrong.join(' | ')}`);
+});
+
 await test('todo traduzido e pior: "não vale guardar"; uma linha sem tradução já tira a certeza', async () => {
   // The same jewel with only the modifier nobody looks for.
   const poor = JEWEL.replace(/\{[^}]*\}\n(Dano de projétil|Companheiros|Velocidade de ataque)[^\n]*\n/g, '');
@@ -567,76 +712,93 @@ await test('parte sem tradução: nunca "não vale guardar", e o card diz por qu
 
 // ---------- the words, from real PoB scoring ----------
 
-// [what the item does, PoB's side, item, kind, what the card has to say: a key, or words that have to be in the same line]
+// [what the item does, PoB's side, item, all that the box says, by the names of its texts (inKeys)]
 const twoRings = (one, two) => [{ change: one }, { slot: 'Ring 2', change: two }];
 const NOTHING = { mine: null, change: {} };
 const CLOSE = real('items/warmonger-bow-reduced-attr.txt');
-const BOTH_COPIED = ['answer.copied.quality', 'answer.copied.runes'];
 const ARROWS = 'Bow Attacks have +60% Surpassing chance to fire an additional Projectile';
 const HEADHUNTER = { name: 'Headhunter', title: 'Headhunter', base_name: 'Heavy Belt', level_req: 50, unread: ['When you kill a Rare monster, you gain its Modifiers for 60 seconds'] };
 const CASES = [
-  ['mais dano', pobReply(damage(20)), POOR, 'wear', ['compare.noun.primary_offense']],
-  ['mais dano, e ainda vende', pobReply(damage(20)), GOOD, 'wear', ['answer.alsoPrice']],
-  ['um pouco mais de dano', pobReply(damage(3)), POOR, 'wearSlight', ['compare.noun.primary_offense']],
-  ['melhor no segundo anel', pobReply(twoRings(damage(4), damage(30))), POOR, 'wear', ['compare.slot.ring2']],
-  ['pior nos dois anéis', pobReply(twoRings(damage(-9), damage(-30))), POOR, 'leave', ['answer.leave.d']],
-  ['slot vazio que ajuda', pobReply([{ mine: null, change: life(5) }]), POOR, 'fills', ['compare.noun.ehp']],
-  ['slot vazio que não muda nada', pobReply([NOTHING]), POOR, 'fills', ['answer.fills.same', 'answer.noBuyer']],
-  ['igual', pobReply({}), POOR, 'same', ['answer.noBuyer']],
-  ['pior', pobReply(damage(-10)), POOR, 'leave', ['answer.leave.d']],
-  ['pior, mas vende', pobReply(damage(-10)), GOOD, 'price', ['answer.vs.worse', 'answer.trait.fractured']],
-  ['dano por vida', pobReply({ ...damage(50), ...life(-6) }), POOR, 'mixed', ['compare.noun.primary_offense', 'compare.noun.ehp']],
-  ['a habilidade para de funcionar', pobReply({ ...life(40), ...damage(-100) }), POOR, 'leave', ['answer.leave.d']],
-  ['tira a resistência do limite', pobReply({ ...damage(20), FireResist: 60 }), POOR, 'mixed', ['compare.noun.fire_res']],
-  ['gasta mais mana do que regenera', pobReply({ ...damage(20), ManaRegenRecovery: 5 }), POOR, 'mixed', [['20', '5']]],
-  ['falta Spirit', pobReply({ ...damage(20), SpiritUnreserved: -20 }), POOR, 'mixed', [['20', 'Spirit']]],
-  ['talvez falte Spirit', pobReply({ ...damage(20), SpiritUnreserved: -60 }, { now: { QuestSpiritMissing: 30 } }), POOR, 'mixed', [['30', 'Spirit']]],
-  ['ganha vida e perde só regeneração', pobReply({ ...life(3), LifeRegenRecovery: 0 }, { now: { LifeRegenRecovery: 40 } }), POOR, 'mixed', ['answer.more.loss']],
-  ['troca Força que outro item pede', pobReply({ ...damage(20), Str: 60 }), POOR, 'keep', [['60', '80']]],
-  ['sem o item atual falta Força para este', pobReply({ ...damage(20), Str: 60 }, { item: { req_str: 90 } }), POOR, 'keep', [['60', '90']]],
-  ['personagem salvo com nível antigo', pobReply(damage(20), { item: { level_req: 85 } }), POOR, 'wear', ['answer.behind']],
-  ['o jogo marca o nível que falta', pobReply(damage(20), { item: { level_req: 85 } }), POOR.replace('Level 59', 'Level 85 (unmet), 90 (unmet) Str'), 'keep', [['85', '90']]],
-  ['o dobro do dano por um pouco de regeneração', pobReply({ ...damage(60), LifeRegenRecovery: 0 }, { now: { LifeRegenRecovery: 40 } }), POOR, 'wear', ['compare.noun.primary_offense', 'answer.more.loss']],
-  ['mais dano, e a maior pancada cai muito', pobReply({ ...damage(40), ...hits(-30) }), POOR, 'wearSlight', ['compare.noun.primary_offense', 'answer.more.loss']],
-  ['igual, com Spirit sobrando', pobReply({ SpiritUnreserved: 60 }), POOR, 'same', ['compare.noun.spirit', 'answer.noBuyer']],
-  ['igual, com Spirit sobrando, e talvez venda', pobReply({ SpiritUnreserved: 60 }), CLOSE, 'maybe', ['answer.vs.same', 'compare.noun.spirit']],
-  ['personagem sem habilidade de dano', pobReply(life(8), { now: { CombinedDPS: 0, TotalDPS: 0 } }), POOR, 'noSell', ['answer.vs.noSkill', 'compare.noun.ehp']],
-  ['pior só por não ter qualidade nem runas', pobReply([{ change: damage(-12), fair: damage(25) }]), POOR, 'keep', [BOTH_COPIED, 'compare.noun.primary_offense']],
-  ['pior só por não ter unção', pobReply([{ change: damage(-4), fair: damage(9), copied: ['anoint'] }]), GOOD, 'keep', ['answer.copied.anoint', 'answer.alsoPrice']],
-  ['com a mesma qualidade é igual', pobReply([{ change: damage(-12), fair: {}, copied: ['quality'] }]), POOR, 'same', ['answer.copied.quality', 'answer.noBuyer']],
-  ['com a mesma qualidade ganha e perde', pobReply([{ change: damage(-12), fair: { ...damage(50), ...life(-6) } }]), POOR, 'mixed', [BOTH_COPIED, 'compare.noun.ehp']],
-  ['pior de qualquer jeito', pobReply([{ change: damage(-20), fair: damage(-9) }]), POOR, 'leave', ['answer.leave.d']],
-  ['pior de qualquer jeito, mas vende', pobReply([{ change: damage(-20), fair: damage(-9) }]), GOOD, 'price', ['answer.vs.worse']],
-  ['tem flechas a mais que o PoB não conta', pobReply(damage(-9), { item: { unread: [ARROWS] } }), POOR, 'noSell', ['answer.vs.uncounted']],
-  ['melhor que um único que o PoB não lê inteiro', pobReply([{ change: damage(20), mine: HEADHUNTER }]), POOR, 'mixed', ['answer.uncounted.mine', 'compare.noun.primary_offense']],
-  ['pior que a arma em uso, e a do outro conjunto é do mesmo tipo', pobReply(damage(-20), { item: { other_weapon_set: true } }), POOR, 'noSell', ['answer.vs.otherSet']],
-  ['já equipado', pobReply([{ change: {}, mine: { name: 'Golem Finger', title: 'Golem Finger', base_name: 'Breach Ring' } }]), POOR, 'worn', ['answer.noBuyer']],
-  ['já equipado, e vende', pobReply([{ change: {}, mine: { name: 'Golem Finger', title: 'Golem Finger', base_name: 'Breach Ring' } }]), GOOD, 'price', ['answer.vs.worn']],
+  ['mais dano', pobReply(damage(20)), POOR, 'wear: compare.sum.gain(primary_offense) | [details]'],
+  ['mais dano, e ainda vende', pobReply(damage(20)), GOOD, 'wear: compare.sum.gain(primary_offense) | alsoPrice | [details] | [help.hk.priceCheck]'],
+  ['um pouco mais de dano', pobReply(damage(3)), POOR, 'wearSlight: compare.sum.gain(primary_offense) | [details]'],
+  ['melhor no segundo anel', pobReply(twoRings(damage(4), damage(30))), POOR, 'wear · compare.slot.ring2: compare.sum.gain(primary_offense) | [details]'],
+  ['pior nos dois anéis', pobReply(twoRings(damage(-9), damage(-30))), POOR, 'leave: leave.d'],
+  ['slot vazio que ajuda', pobReply([{ mine: null, change: life(5) }]), POOR, 'fills: compare.sum.gain(ehp + life) | [details]'],
+  ['slot vazio que não muda nada', pobReply([NOTHING]), POOR, 'fills: fills.same | noBuyer | [details]'],
+  ['igual', pobReply({}), POOR, 'same: noBuyer | [details]'],
+  ['pior', pobReply(damage(-10)), POOR, 'leave: leave.d'],
+  ['pior, mas vende', pobReply(damage(-10)), GOOD, 'price: trait.dps · trait.fractured · mods(5) | vs.worse | [help.hk.priceCheck]'],
+  ['dano por vida', pobReply({ ...damage(50), ...life(-6) }), POOR, 'mixed: compare.sum.both(primary_offense, ehp + life) | [details]'],
+  ['dano por vida, e tira a Força que outro item pede', pobReply({ ...damage(50), ...life(-6), Str: 60 }), POOR, 'mixed: compare.sum.both(primary_offense, ehp + life) | compare.warn.ATTRIBUTE_REQUIREMENT_LOST(60, 80, strength). | [details]'],
+  ['a habilidade para de funcionar', pobReply({ ...life(40), ...damage(-100) }), POOR, 'leave: leave.d'],
+  ['tira a resistência do limite', pobReply({ ...damage(20), FireResist: 60 }), POOR, 'mixed: compare.sum.both(primary_offense, fire_res) | [details]'],
+  ['gasta mais mana do que regenera', pobReply({ ...damage(20), ManaRegenRecovery: 5 }), POOR, 'mixed: compare.sum.gain(primary_offense) | compare.warn.RESOURCE_FAILURE(20, 5). | [details]'],
+  ['falta Spirit', pobReply({ ...damage(20), SpiritUnreserved: -20 }), POOR, 'mixed: compare.sum.both(primary_offense, spirit) | compare.warn.SPIRIT_SHORTAGE(20). | [details]'],
+  ['talvez falte Spirit', pobReply({ ...damage(20), SpiritUnreserved: -60 }, { now: { QuestSpiritMissing: 30 } }), POOR, 'mixed: compare.sum.both(primary_offense, spirit) | compare.warn.SPIRIT_SHORTAGE_UNVERIFIED(30). | [details]'],
+  ['ganha vida e perde só regeneração', pobReply({ ...life(3), LifeRegenRecovery: 0 }, { now: { LifeRegenRecovery: 40 } }), POOR, 'mixed: compare.sum.gain(ehp + life) | more.loss | [details]'],
+  ['troca Força que outro item pede', pobReply({ ...damage(20), Str: 60 }), POOR, 'keep: compare.sum.gain(primary_offense) | compare.warn.ATTRIBUTE_REQUIREMENT_LOST(60, 80, strength). | [details]'],
+  ['sem o item atual falta Força para este', pobReply({ ...damage(20), Str: 60 }, { item: { req_str: 90 } }), POOR, 'keep: compare.sum.gain(primary_offense) | lost(strength, 60, 90) | [details]'],
+  ['personagem salvo com nível antigo', pobReply(damage(20), { item: { level_req: 85 } }), POOR, 'wear: compare.sum.gain(primary_offense) | behind | [details]'],
+  ['o jogo marca o nível que falta', pobReply(damage(20), { item: { level_req: 85 } }), POOR.replace('Level 59', 'Level 85 (unmet), 90 (unmet) Str'), 'keep: keep.d(need.level(85) + need.attr(90, strength)) | [details]'],
+  ['o dobro do dano por um pouco de regeneração', pobReply({ ...damage(60), LifeRegenRecovery: 0 }, { now: { LifeRegenRecovery: 40 } }), POOR, 'wear: compare.sum.gain(primary_offense) | more.loss | [details]'],
+  ['mais dano, e a maior pancada cai muito', pobReply({ ...damage(40), ...hits(-30) }), POOR, 'wearSlight: compare.sum.gain(primary_offense) | more.loss | [details]'],
+  ['igual, com Spirit sobrando', pobReply({ SpiritUnreserved: 60 }), POOR, 'same: compare.sum.gain(spirit) | noBuyer | [details]'],
+  ['igual, com Spirit sobrando, e talvez venda', pobReply({ SpiritUnreserved: 60 }), CLOSE, 'maybe: close | vs.same | compare.sum.gain(spirit) | [help.hk.priceCheck]'],
+  ['personagem sem habilidade de dano', pobReply(life(8), { now: { CombinedDPS: 0, TotalDPS: 0 } }), POOR, 'noSell: vs.noSkill | compare.sum.gain(ehp + life) | [details]'],
+  ['pior só por não ter qualidade nem runas', pobReply([{ change: damage(-12), fair: damage(25) }]), POOR, 'keep: matched.better(copied.quality + copied.runes) | compare.sum.gain(primary_offense) | [details.plain]'],
+  ['pior só por não ter unção', pobReply([{ change: damage(-4), fair: damage(9), copied: ['anoint'] }]), GOOD, 'keep: matched.better(copied.anoint) | compare.sum.gain(primary_offense) | alsoPrice | [details.plain] | [help.hk.priceCheck]'],
+  ['com a mesma qualidade é igual', pobReply([{ change: damage(-12), fair: {}, copied: ['quality'] }]), POOR, 'same: matched(copied.quality) | noBuyer | [details.plain]'],
+  ['com a mesma qualidade ganha e perde', pobReply([{ change: damage(-12), fair: { ...damage(50), ...life(-6) } }]), POOR, 'mixed: compare.sum.both(primary_offense, ehp + life) | matched(copied.quality + copied.runes) | [details.plain]'],
+  ['pior de qualquer jeito', pobReply([{ change: damage(-20), fair: damage(-9) }]), POOR, 'leave: leave.d'],
+  ['pior de qualquer jeito, mas vende', pobReply([{ change: damage(-20), fair: damage(-9) }]), GOOD, 'price: trait.dps · trait.fractured · mods(5) | vs.worse | [help.hk.priceCheck]'],
+  ['tem flechas a mais que o PoB não conta', pobReply(damage(-9), { item: { unread: [ARROWS] } }), POOR, 'noSell: vs.uncounted | [details]'],
+  ['melhor que um único que o PoB não lê inteiro', pobReply([{ change: damage(20), mine: HEADHUNTER }]), POOR, 'mixed: compare.sum.gain(primary_offense) | uncounted.mine | [details]'],
+  ['pior que a arma em uso, e a do outro conjunto é do mesmo tipo', pobReply(damage(-20), { item: { other_weapon_set: true } }), POOR, 'noSell: vs.otherSet | [details]'],
+  ['mais dano, e talvez venda', pobReply(damage(20)), CLOSE, 'wear: compare.sum.gain(primary_offense) | [details]'],
+  ['dano por vida, e talvez venda', pobReply({ ...damage(50), ...life(-6) }), CLOSE, 'mixed: compare.sum.both(primary_offense, ehp + life) | maybeToo | [details]'],
+  ['pior, e talvez venda', pobReply(damage(-10)), CLOSE, 'maybe: close | vs.worse | [help.hk.priceCheck]'],
+  ['igual, e vende', pobReply({}), GOOD, 'price: trait.dps · trait.fractured · mods(5) | vs.same | [help.hk.priceCheck]'],
+  ['slot vazio que não muda nada, e vende', pobReply([NOTHING]), GOOD, 'price: trait.dps · trait.fractured · mods(5) | vs.empty | [help.hk.priceCheck]'],
+  ['slot vazio que não muda nada, e falta nível', pobReply([NOTHING]), POOR.replace('Level 59', 'Level 85 (unmet)'), 'fills: fills.same | needs(need.level(85)) | noBuyer | [details]'],
+  ['muda quantos totens cabem, o que o PoB não sabe comparar', pobReply({ ...damage(20), GroupTotemLimit: 3 }, { now: { GroupTotemLimit: 2 } }), POOR, 'noSell: vs.unsure | [details]'],
+  ['sem habilidade de dano, e a do outro conjunto é do mesmo tipo', pobReply(life(8), { now: { CombinedDPS: 0, TotalDPS: 0 }, item: { other_weapon_set: true } }), POOR, 'noSell: vs.noSkill | compare.sum.gain(ehp + life) | [details]'],
+  ['melhor que um único que o PoB não lê inteiro, e falta Spirit', pobReply([{ change: { ...damage(20), SpiritUnreserved: -20 }, mine: HEADHUNTER }]), POOR, 'mixed: compare.sum.both(primary_offense, spirit) | compare.warn.SPIRIT_SHORTAGE(20). | uncounted.mine | [details]'],
+  ['ganha e perde contra um único que o PoB não lê inteiro', pobReply([{ change: { ...damage(50), ...life(-6) }, mine: HEADHUNTER }]), POOR, 'mixed: compare.sum.both(primary_offense, ehp + life) | uncounted.mine | [details]'],
+  ['já equipado', pobReply([{ change: {}, mine: { name: 'Golem Finger', title: 'Golem Finger', base_name: 'Breach Ring' } }]), POOR, 'worn: noBuyer'],
+  ['já equipado, e vende', pobReply([{ change: {}, mine: { name: 'Golem Finger', title: 'Golem Finger', base_name: 'Breach Ring' } }]), GOOD, 'price: trait.dps · trait.fractured · mods(5) | vs.worn | [help.hk.priceCheck]'],
 ];
-const EN = textsOf('en');
 const TONES = { wear: 'good', wearSlight: 'good', keep: 'good', fills: 'good', price: 'sell', maybe: 'sell', mixed: 'even', same: 'even', worn: 'even', busy: 'low', leave: 'low', noSell: 'low' };
 // Nothing the player should not see: a key without text, a hole not filled, a number that is not one.
 const RAW = /\b(answer|compare|help|help\.hk)\.[a-z]|[{}]|undefined|null|NaN/;
 
+await test('o que cada caso diz ao jogador, linha por linha', async () => {
+  for (const [what, reply, item, says] of CASES) assert.equal(inKeys(await answered(item, reply)), says, what);
+});
+
 for (const lang of ['pt-BR', 'en']) {
-  await test(`o que cada caso diz ao jogador (${lang})`, async () => {
-    for (const [what, reply, item, kind, says] of CASES) {
+  await test(`os mesmos casos em palavras (${lang}): frases inteiras, nada repetido, cor certa`, async () => {
+    for (const [what, reply, item, says] of CASES) {
       const card = await answered(item, reply, { config: cardConfig({ ui: { lang, gameNames: 'en' } }) });
       const box = card.read();
       const about = `${what}: ${box?.text}`;
+      const kind = /^\w+/.exec(says)[0];
       assert.equal(box.kind, kind, about);
-      const words = (key) => card.i18n.t(key).toLowerCase();
-      assert.ok(box.title.toLowerCase().startsWith(words('answer.' + kind)), about);
-      const has = (line, w) => (w.startsWith('answer.') ? line.toLowerCase().includes(words(w)) : new RegExp(`\\b${w}\\b`).test(line));
-      for (const s of says) assert.ok(Array.isArray(s) ? box.lines.some((l) => s.every((w) => has(l, w))) : box.text.toLowerCase().includes(words(s)), `${about} — falta ${s}`);
+      assert.ok(box.title.startsWith(card.i18n.t('answer.' + kind)), about);
       // The price reasons are a list, the rest are sentences.
       for (const l of box.lines) if (l !== box.lines[0] || kind !== 'price') assert.match(l, /[.…]$/, about);
       assert.doesNotMatch(box.text, RAW, about);
       assert.equal(new Set(box.lines).size, box.lines.length, 'linha repetida: ' + about);
-      assert.equal(box.tone, what === 'slot vazio que não muda nada' ? 'even' : TONES[kind], about);
+      assert.equal(box.tone, what.startsWith('slot vazio que não muda nada') && kind === 'fills' ? 'even' : TONES[kind], about);
     }
   });
 }
+
+await test('os números do PoB de mentira têm os nomes que a ponte manda de verdade', () => {
+  const lua = fs.readFileSync(path.join(root, 'main/src/pob/lua/bridge.lua'), 'utf8');
+  const used = [...Object.keys(NOW), 'QuestSpiritMissing', 'LifeRegenRecovery'];
+  assert.deepEqual(used.filter((k) => !lua.includes(`"${k}"`) && !lua.includes(`raw.${k} =`) && !/^\w+ResistMax$/.test(k)), []);
+});
 
 await test('nível e Força em falta ao mesmo tempo: a janela de comparar segue com um aviso só, com os números', () => {
   const { warnings, once_worn: once } = pobReply({ ...damage(20) }, { item: { level_req: 85, req_str: 130 } }).data.slots[0].presentation;
@@ -695,7 +857,7 @@ await test('"talvez": "tem algo bom" só quando tem mesmo; senão, o que não de
 });
 
 const slotWith = (over = {}) => ({ label: 'Ring 2', presentation: { verdict: 'SIDEGRADE', rows: [], warnings: [], compared_against: { name: 'x' }, ...over } });
-const answer = (kind, over = {}) => ({ kind, versus: 'better', slot: slotWith(), copied: [], uncounted: '', otherSet: false, needs: [], lost: [], behind: false, sells: 'no', alsoSells: false, ...over });
+const answer = (kind, over = {}) => ({ kind, versus: kind === 'busy' ? 'busy' : 'better', slot: slotWith(), copied: [], uncounted: '', otherSet: false, needs: [], lost: [], behind: false, sells: 'no', alsoSells: false, ...over });
 const said = (kind, over, state = {}) => box({ answer: answer(kind, over), ...state });
 const KINDS = Object.keys(TONES);
 
@@ -743,10 +905,10 @@ await test('ganha e perde: os dois lados sempre aparecem, mesmo sem nome nas lis
 
 await test('o que falta para usar: nível e atributos com nome, um por um', () => {
   const needs = [{ what: 'level', value: 65 }, { what: 'strength', value: 120 }, { what: 'dexterity', value: 60 }, { what: 'intelligence', value: 40 }];
-  assert.equal(said('keep', { needs }).lines[0], 'Worth wearing once you have level 65, 120 Strength, 60 Dexterity and 40 Intelligence.');
-  assert.equal(said('fills', { needs: needs.slice(1, 2), versus: 'empty' }).lines[1], 'Needs 120 Strength, which you do not have yet.');
+  assert.equal(said('keep', { needs }).lines[0], EN.t('answer.keep.d', { needs: 'level 65, 120 Strength, 60 Dexterity and 40 Intelligence' }));
+  assert.equal(said('fills', { needs: needs.slice(1, 2), versus: 'empty' }).lines[1], EN.t('answer.needs', { needs: '120 Strength' }));
   const lost = (code) => said('keep', { lost: [{ code, metric: 'strength', values: { cur: 90, cand: 59.6, cap: 80.4 } }], slot: slotWith({ rows: [{ key: 'primary_offense', cur: 1, cand: 2, percent_delta: 9, absolute_delta: 9, direction: 'positive' }] }) }).lines;
-  assert.deepEqual(lost('EQUIP_REQUIREMENT_NOT_MET'), ['Gains damage.', 'Without your current item you have 60 Strength, and this one needs 80.']);
+  assert.deepEqual(lost('EQUIP_REQUIREMENT_NOT_MET'), [GAINS_DAMAGE, EN.t('answer.lost', { cand: '60', cap: '80', attr: 'Strength' })]);
   // Another item is the one that stops working: not the same words.
   const others = lost('ATTRIBUTE_REQUIREMENT_LOST');
   assert.ok(/\b60\b/.test(others[1]) && /\b80\b/.test(others[1]) && /Strength/.test(others[1]) && others[1] !== lost('EQUIP_REQUIREMENT_NOT_MET')[1], others[1]);
@@ -754,6 +916,9 @@ await test('o que falta para usar: nível e atributos com nome, um por um', () =
 
 await test('cada resposta aponta a tecla certa, com o nome do que ela faz', () => {
   const [price, compare] = [{ key: 'Ctrl+D', label: EN.t('help.hk.priceCheck') }, { key: 'Ctrl+Shift+C', label: EN.t('answer.details') }];
+  // The comparison window takes the item as it is, so it does not say the same as the card there.
+  assert.deepEqual(said('keep', { copied: ['quality'] }).next, [{ ...compare, label: EN.t('answer.details.plain') }]);
+  assert.notEqual(EN.t('answer.details.plain'), EN.t('answer.details'));
   for (const kind of KINDS) {
     const sells = ['price', 'maybe'].includes(kind);
     const want = sells ? [price] : ['leave', 'worn', 'busy'].includes(kind) ? [] : [compare];
@@ -876,6 +1041,94 @@ await test('a comparação do card nunca pergunta pela pasta, e usa a que já fo
   sent.length = 0;
   await plain.evaluateQuietly({ itemRaw: 'z' });
   assert.deepEqual(sent, [['evaluate_item', undefined, 'z']]);
+});
+
+// ---------- what is on the screen, through the real templates ----------
+
+await test('a tela mostra tudo o que a resposta diz: título, linhas, teclas, cor e os modificadores pintados', async () => {
+  assert.deepEqual(openCard().drawn(), null, 'sem item não há caixa');
+  const seen = new Set();
+  for (const [what, reply, item] of CASES) {
+    const card = await answered(item, reply);
+    const { tone, title, lines, next } = card.read();
+    assert.deepEqual(card.drawn(), { classes: ['a-' + tone, 'answer'], title, lines, next: next.map((n) => n.key + n.label), sells: card.painted() }, what);
+    seen.add(tone).add(next.length).add(card.painted().length > 0);
+  }
+  assert.deepEqual([...seen].map(String).sort(), ['0', '1', '2', 'even', 'false', 'good', 'low', 'sell', 'true']);
+});
+
+// ---------- more than one place ----------
+
+const old = (name, base) => ({ name, title: `${name}, ${base}`, base_name: base });
+
+await test('joia: o jogo não numera os encaixes da árvore, então o card diz qual joia sai', async () => {
+  const jewels = (first, second) => pobReply([{ slot: 'Jewel 26725', mine: old('Dusk Heart', 'Ruby'), change: first }, { slot: 'Jewel 61834', mine: old('Doom Star', 'Emerald'), change: second }]);
+  const place = (card) => card.i18n.t('answer.place', { name: 'Doom Star' });
+  const card = await answered(POOR, jewels(damage(5), damage(30)));
+  assert.deepEqual([card.read().title, card.read().lines.at(-1)], [card.i18n.t('answer.wear'), place(card)]);
+  // Nothing goes out: no name to tell. Only one place: nothing to choose.
+  const empty = await answered(POOR, pobReply([{ slot: 'Jewel 26725', mine: old('Dusk Heart', 'Ruby'), change: damage(-5) }, { slot: 'Jewel 61834', mine: null, change: damage(30) }]));
+  const one = await answered(POOR, pobReply([{ slot: 'Jewel 61834', mine: old('Doom Star', 'Emerald'), change: damage(30) }]));
+  const worse = await answered(POOR, jewels(damage(-5), damage(-30)));
+  // A ring has a name for its place.
+  const rings = await answered(POOR, pobReply(twoRings(damage(4), damage(30))));
+  assert.deepEqual([empty.kind(), one.kind(), worse.kind(), rings.kind()], ['fills', 'wear', 'leave', 'wear']);
+  for (const c of [empty, one, worse, rings]) assert.doesNotMatch(c.read().text, /Doom Star|Dusk Heart|Old Ring|Socket/);
+});
+
+await test('dois anéis com a mesma nota do PoB: responde o que ganha mais', async () => {
+  // Past a certain gain PoB's score no longer moves.
+  const replies = [twoRings(damage(200), damage(400)), twoRings(damage(400), damage(200))].map((slots) => pobReply(slots));
+  const [a, b] = replies[0].data.slots.map((s) => s.presentation);
+  assert.deepEqual([a.score, a.verdict], [b.score, b.verdict], 'a nota tem de empatar para o teste valer');
+  const places = [];
+  for (const reply of replies) places.push((await answered(POOR, reply)).state().answer().slot.label);
+  assert.deepEqual(places, ['Ring 2', 'Ring 1']);
+});
+
+await test('dois anéis: o ganho de agora vem antes do que precisa da mesma qualidade, e este antes de "ganha e perde"', () => {
+  const slot = (label, verdict, over = {}) => ({ label, presentation: { verdict, score: 50, rows: [], compared_against: { name: 'x' }, ...over } });
+  const later = { ...slot('later', 'MINOR_DOWNGRADE'), matched: { ...slot('', 'MEANINGFUL_UPGRADE', { score: 90 }).presentation, copied: ['quality'] } };
+  const first = (...slots) => {
+    const a = itemAnswer({ worth: 'no', needs: [] }, { state: 'done', slots });
+    return [a.slot.label, a.kind, a.copied.length].join(' ');
+  };
+  const [now, mixed] = [slot('now', 'MINOR_UPGRADE', { score: 54 }), slot('mixed', 'SIDEGRADE', { conflict: true })];
+  assert.deepEqual([first(later, now), first(now, later)], ['now wearSlight 0', 'now wearSlight 0']);
+  assert.deepEqual([first(later, mixed), first(mixed, later)], ['later keep 1', 'later keep 1']);
+});
+
+await test('o que o PoB não conta e vale muito dano tira a certeza; o resto não', async () => {
+  const kind = async (line) => (await answered(POOR, pobReply(damage(-9), { item: { unread: [line] } }))).kind();
+  for (const line of [ARROWS, 'Bow Attacks fire 2 additional Arrows', '+1 to maximum number of Elemental Infusions', '+1 to maximum number of Summoned Totems']) assert.equal(await kind(line), 'noSell', line);
+  for (const line of ['30% increased Light Radius', 'Has 2 Charm Slots']) assert.equal(await kind(line), 'leave', line);
+});
+
+// ---------- the price of a unique, from the site's reply to the card ----------
+
+const { TradeClient } = requireMain('trade/trade.cjs', { electron: { net: {}, app: { getPath: () => '' }, session: {}, BrowserWindow: class {} }, real: ['trade/ninja-divine.cjs', 'trade/trade-upgrade.cjs', 'trade/trade-site.cjs'] });
+
+await test('toda classe procura o preço do único numa lista que o app baixa, e o card lê a resposta de verdade', async () => {
+  // As poe.ninja sorts them: quivers and foci are with the armour.
+  const lists = { UniqueAccessories: /^(Rings|Amulets|Belts)$/, UniqueJewels: /^Jewels$/, UniqueArmours: /^(Body Armours|Helmets|Gloves|Boots|Bucklers|Targes|Foci|Quivers|(Tower|Crest) Shields)$/ };
+  const client = Object.assign(Object.create(TradeClient.prototype), {
+    prices: new Map(),
+    watchPrices: () => {},
+    http: async () => ({ core: { primary: 'divine', rates: { exalted: 200 } }, lines: [['Runemastered Test Base', 30], ['Test Base', 0.1]].map(([baseType, primaryValue]) => ({ detailsId: baseType, name: 'Test Thing', baseType, primaryValue })) }),
+  });
+  for (const itemClass of new Set(SLUGS.map(classOf))) {
+    const want = Object.keys(lists).find((id) => lists[id].test(itemClass)) ?? 'UniqueWeapons';
+    const card = await answered(uniqueItem(itemClass, 'Test Thing', 'Test Base'), WORSE, { ninja: { [want]: await client.ninja('Test League', want) } });
+    assert.deepEqual(card.priceLists, [['Test League', want]], itemClass);
+    assert.equal(card.read().lines[0], card.i18n.t('answer.unique.price', { price: '20 ex' }), itemClass);
+  }
+  const rare = await answered(uniqueItem('Bows', 'Test Thing', 'Runemastered Test Base'), WORSE, { ninja: { UniqueWeapons: await client.ninja('Test League', 'UniqueWeapons') } });
+  assert.equal(rare.read().lines[0], rare.i18n.t('answer.unique.price', { price: '30 div' }), 'a versão com runas tem preço próprio');
+});
+
+await test('único copiado do jogo em português: o preço sai do nome em inglês', async () => {
+  const card = await answered(ptItem('Caça-cabeças'), WORSE, { ninja: NINJA, config: cardConfig(PT), lists: tradeLists('Belts') });
+  assert.deepEqual([card.kind(), card.read().lines[0]], ['price', card.i18n.t('answer.unique.price', { price: '1,2 div' })]);
 });
 
 // ---------- settings ----------

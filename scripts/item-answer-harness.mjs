@@ -5,6 +5,7 @@ import path from 'node:path';
 import { registerHooks } from 'node:module';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import ts from 'typescript';
+import { draw as paint, find, readTemplates, textOf } from './fixtures/draw.mjs';
 
 const root = path.resolve(import.meta.dirname, '..');
 const webDir = path.join(root, 'renderer', 'src', 'web');
@@ -32,10 +33,12 @@ globalThis.__gdeBridge = bridge;
 globalThis.document ??= { documentElement: {}, body: { classList: { add: () => undefined } }, getElementById: () => null };
 // The app reads its own data files by address.
 export const disk = { broken: false };
+const parsed = new Map();
 globalThis.fetch = async (url) => {
   const file = path.join(root, 'renderer', 'public', ...String(url).split('/'));
   if (disk.broken || !fs.existsSync(file)) return { ok: false, json: async () => null };
-  return { ok: true, json: async () => JSON.parse(fs.readFileSync(file, 'utf8')) };
+  if (!parsed.has(file)) parsed.set(file, JSON.parse(fs.readFileSync(file, 'utf8')));
+  return { ok: true, json: async () => parsed.get(file) };
 };
 
 // "Wait five minutes" without waiting.
@@ -55,6 +58,8 @@ const { ItemLangService } = await imp('item-check/item-lang.service.ts');
 const { ItemAnswerState } = await imp('item-check/item-answer.state.ts');
 const { ItemAnswerComponent } = await imp('item-check/item-answer.component.ts');
 const { ItemTiersComponent } = await imp('item-check/item-tiers.component.ts');
+
+await readTemplates(ng, webDir);
 
 export const CHARACTER = { id: 'character', name: 'Eu', sourceKind: 'xml', xmlPath: 'C:/me.xml', context: 'BOSS', itemSetId: '2', treeSetId: '3', loadoutId: '4', skillId: '5' };
 
@@ -85,6 +90,7 @@ const rootInjector = (providers) =>
 export function openCard({ config = cardConfig(), lists = null, ninja = null } = {}) {
   const calls = [];
   const priceLists = [];
+  let leagueAsks = 0;
   const problems = [];
   const shows = [];
   const other = [];
@@ -104,7 +110,7 @@ export function openCard({ config = cardConfig(), lists = null, ninja = null } =
       {
         data: async () => listReply('en'),
         statsPt: async () => listReply('pt'),
-        leagues: async () => (ninja ? { ok: true, data: { list: [], suggested: 'Test League' } } : { ok: false, error: 'off' }),
+        leagues: async () => (leagueAsks++, ninja ? { ok: true, data: { list: [], suggested: 'Test League' } } : { ok: false, error: 'off' }),
         ninja: async (league, type) => {
           priceLists.push([league, type]);
           const data = (await ninja)?.[type];
@@ -141,6 +147,7 @@ export function openCard({ config = cardConfig(), lists = null, ninja = null } =
     cfg,
     calls,
     priceLists,
+    leagueAsks: () => leagueAsks,
     other,
     problems,
     settle,
@@ -164,6 +171,17 @@ export function openCard({ config = cardConfig(), lists = null, ninja = null } =
       return v && { ...v, text: [v.title, ...v.lines, ...v.next.map((n) => n.label)].join('\n') };
     },
     kind: () => box?.card.view()?.kind ?? null,
+    // The same through the real templates: what is on the screen, not what the component has ready.
+    drawn() {
+      const [card, list] = [ItemAnswerComponent, ItemTiersComponent].map((c) => paint(ng, c, injector));
+      const all = (root, name) => find(root, name).map((n) => textOf(n).trim());
+      const [answer] = find(card.root, 'answer');
+      const next = find(card.root, 'next').flatMap((n) => n.kids.map(textOf)).filter(Boolean);
+      const seen = answer ? { classes: [...answer.classes].sort(), title: all(answer, 'tt').join(), lines: all(answer, 'ln'), next, sells: find(list.root, 'sells').flatMap((n) => all(n, 'tx')) } : null;
+      card.destroy();
+      list.destroy();
+      return seen;
+    },
     // Lines of the modifier list painted as "sells".
     painted: () => (box?.list.view()?.rows ?? []).filter((r) => box.list.sells(r.at)).map((r) => r.text),
     setConfig: (fn) => cfg.config.update((old) => {
@@ -176,13 +194,26 @@ export function openCard({ config = cardConfig(), lists = null, ninja = null } =
   };
 }
 
-// The box for an answer made by hand: `state` = { answer, worth, partial, hasCharacter, slotCount }.
+// The box for an answer made by hand: `state` = { answer, worth, partial, hasCharacter, slotCount, price, pricing }.
 export function readBox(state, config = cardConfig()) {
   const injector = rootInjector([
     { provide: ConfigService, useValue: { config: () => config } },
-    { provide: ItemAnswerState, useValue: Object.fromEntries(Object.entries(state).map(([k, v]) => [k, () => v])) },
+    { provide: ItemAnswerState, useValue: Object.fromEntries(Object.entries({ price: null, pricing: false, ...state }).map(([k, v]) => [k, () => v])) },
   ]);
   return ng.runInInjectionContext(injector, () => new ItemAnswerComponent()).view();
+}
+
+// The box by the names of its texts, so that a better wording breaks nothing: "wear: compare.sum.gain(primary_offense) | [details]".
+export function inKeys(card) {
+  const short = (key) => key.replace(/^(answer|compare\.noun|compare\.attr)\./, '');
+  const real = card.i18n.t;
+  card.i18n.t = (key, params) => (key === 'compare.sum.and' ? ' + ' : params ? `${short(key)}(${Object.values(params).join(', ')})` : short(key));
+  // The box only reads its texts again when something in the settings changes.
+  card.setConfig(() => undefined);
+  const { title, lines, next } = card.read();
+  card.i18n.t = real;
+  card.setConfig(() => undefined);
+  return `${title}: ${[...lines, ...next.map((n) => `[${n.label}]`)].join(' | ')}`;
 }
 
 export function textsOf(lang) {

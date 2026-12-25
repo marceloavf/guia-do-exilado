@@ -108,8 +108,9 @@ export const num = (v: string | undefined): number | null => {
   return m ? parseFloat(m[0].replace(',', '.')) : null;
 };
 
+// "414-1,043": the game puts a separator in the thousands (a point in Portuguese), and damage never has three decimals.
 export function avgRange(text: string): number {
-  const m = [...text.matchAll(/(\d+(?:\.\d+)?)\s*[-–]\s*(\d+(?:\.\d+)?)/g)];
+  const m = [...text.replace(/(\d)[.,](?=\d{3}(?!\d))/g, '$1').matchAll(/(\d+(?:\.\d+)?)\s*[-–]\s*(\d+(?:\.\d+)?)/g)];
   return m.reduce((a, x) => a + (parseFloat(x[1]) + parseFloat(x[2])) / 2, 0);
 }
 

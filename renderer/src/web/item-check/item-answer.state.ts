@@ -36,7 +36,7 @@ export class ItemAnswerState implements OnDestroy {
     return it && this.cfg.config().itemInfo.answer !== false && hasAnswer(it) ? it : null;
   });
   private readonly english = computed(() => (this.item() ? this.lang.translate(this.info.raw()) : ''));
-  // A Portuguese item is only read right once the lists are here.
+  // Without the lists a Portuguese item is no item at all.
   private readonly waits = computed(() => !this.lang.ready() && this.lang.isPt(this.info.raw()));
   readonly partial = computed(() => this.lang.isPt(this.info.raw()) && untranslatedMods(this.info.raw(), this.english()) > 0);
 
@@ -53,11 +53,16 @@ export class ItemAnswerState implements OnDestroy {
   });
 
   // What the unique on the card usually costs; null = not a unique, or no price for it.
+  private readonly unique = computed(() => (this.item()?.rarity === 'Unique' && this.cfg.config().price.enabled ? this.english() : ''));
+  private readonly chosenLeague = computed(() => this.cfg.config().price.league);
   private readonly priced = resource({
-    params: () => (this.item()?.rarity === 'Unique' && !this.waits() && this.cfg.config().price.enabled ? { text: this.english(), league: this.cfg.config().price.league } : undefined),
-    loader: ({ params }) => this.priceOf(params.text, params.league),
+    params: () => (this.unique() ? { text: this.unique(), league: this.chosenLeague() } : undefined),
+    // A list that does not come, or comes in another shape, only leaves the price out.
+    loader: ({ params }) => this.priceOf(params.text, params.league).catch(() => null),
   });
   readonly price = computed(() => this.priced.value() ?? null);
+  // A second try for a price that did not come leaves the answer as it is.
+  readonly pricing = computed(() => this.priced.isLoading() && this.priced.value() === undefined);
 
   // Counts the presses: the same item again retries a comparison that failed.
   private readonly shows = signal(0);
@@ -69,14 +74,14 @@ export class ItemAnswerState implements OnDestroy {
     const { text, is } = this.last();
     if (text === this.english()) return is;
     // Turned on in Settings with an item already on the card: nothing was asked.
-    return { state: this.asked() === this.shows() && !this.waits() ? 'off' : 'busy' };
+    return { state: this.asked() === this.shows() ? 'off' : 'busy' };
   });
 
   readonly answer = computed(() => {
     const it = this.item();
-    if (!it || this.waits()) return null;
+    if (!it) return null;
     const worth = it.rarity !== 'Unique' ? this.worth()?.worth : isCheap(this.price()) ? 'maybe' : 'yes';
-    return worth ? itemAnswer({ worth, needs: unmetNeeds(this.english()), partial: this.partial() }, this.compared()) : null;
+    return worth ? itemAnswer({ worth, needs: unmetNeeds(this.english()), partial: this.partial(), pricing: this.pricing() }, this.compared()) : null;
   });
   readonly hasCharacter = computed(() => !!this.pob.characterProfile());
   readonly slotCount = computed(() => {
@@ -97,8 +102,9 @@ export class ItemAnswerState implements OnDestroy {
       if (this.waits()) return;
       untracked(() => {
         this.asked.set(this.shows());
-        // A table that failed to load is asked again with the next key press.
+        // What failed to load is asked again with the next key press.
         if (this.table.value() === null) this.table.reload();
+        if (this.priced.value() === null) this.priced.reload();
         void this.compare(this.english());
       });
     });
@@ -111,7 +117,7 @@ export class ItemAnswerState implements OnDestroy {
 
   private async priceOf(text: string, chosen: string): Promise<UniquePrice | null> {
     if (!chosen && !this.league) {
-      const reply = await bridge.price.leagues().catch(() => null);
+      const reply = await bridge.price.leagues();
       this.league = reply?.ok ? reply.data.suggested : '';
     }
     const league = chosen || this.league;

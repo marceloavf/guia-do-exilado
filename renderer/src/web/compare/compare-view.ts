@@ -76,7 +76,7 @@ function unique(list: string[]): string[] {
   return [...new Set(list)];
 }
 
-function joinList(i18n: I18n, list: string[]): string {
+export function joinList(i18n: I18n, list: string[]): string {
   if (list.length <= 1) return list[0] ?? '';
   return list.slice(0, -1).join(', ') + i18n.t('compare.sum.and') + list[list.length - 1];
 }

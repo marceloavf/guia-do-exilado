@@ -354,7 +354,7 @@ export const HELP_PT: HelpSection[] = [
       {
         t: 'list',
         items: [
-          '**Melhor que o seu**: vale usar. Se faltar nível ou atributo, o card diz **Guarde para depois**.',
+          '**Melhor que o seu**: vale usar. Se faltar nível ou atributo, ou se ele ainda precisar da qualidade, das runas ou do modificador imbuído que o seu tem, o card diz **Guarde para depois**.',
           '**Ganha e perde**: melhora de um lado e piora do outro. Aperte [[hk:pobCompare]] para ver os números.',
           '**Vale ver o preço**: tem modificadores que vendem, marcados em dourado na lista. Aperte [[hk:priceCheck]] para ver os anúncios.',
           '**Talvez alguém compre**: tem algo bom, mas pouco, ou algo que o app não consegue avaliar.',

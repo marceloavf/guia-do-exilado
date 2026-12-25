@@ -11,8 +11,9 @@ const read = (slug) => JSON.parse(fs.readFileSync(path.join(dir, slug + '.json')
 export const SLUGS = read('index').classes.map((c) => c.slug);
 export const classOf = (slug) => (/Diamond|Emerald|Ruby|Sapphire/.test(slug) ? 'Jewels' : slug.replace(/_(str|dex|int).*$/, '').replace(/_/g, ' '));
 
+const CORRUPTS = new Set(['corrupted', 'sacrifice']);
 const tables = new Map();
-// { worth, ladders, extra }: ladders[n][0] is T1; extra = essences, alloys and corruption, which have no tier in the game text.
+// { worth, ladders, extra }: ladders[n][0] is T1; extra = essences, alloys and corruption, which have no tier in the game text (see extraMod).
 export function craftTable(slug) {
   if (tables.has(slug)) return tables.get(slug);
   const d = read(slug);
@@ -24,7 +25,7 @@ export function craftTable(slug) {
     if (!ladder.some((x) => x.lvl === m.lvl)) ladder.push(m);
   }
   const ladders = [...families.values()].map((l) => l.sort((a, b) => b.lvl - a.lvl));
-  const extra = (d.sources ?? []).flatMap((s) => s.rows.map((r) => ({ ...r, source: s.id })));
+  const extra = [{ id: 'alloy', rows: d.alloys ?? [] }, { id: 'essence', rows: d.essences ?? [] }, ...(d.sources ?? [])].flatMap((s) => s.rows.map((r) => ({ ...r, source: s.id, corrupts: CORRUPTS.has(s.id) })));
   const table = { slug, bases: d.bases, worth: worthTable(d), ladders, extra };
   tables.set(slug, table);
   return table;
@@ -51,6 +52,12 @@ export function modLines({ ladder, tier = 1, roll = 0.5 }, plain = false) {
 }
 
 const usualBase = (slug) => craftTable(slug).bases.find((b) => !b.implicit.length && b.props.some((p) => /^(Armour|Evasion|Energy Shield)/.test(p))) ?? craftTable(slug).bases[0];
+
+// One of `extra`, at its best: these have no tier in the game text.
+export function extraMod({ source, tags, en }) {
+  const best = en.replace(/\(([+-]?[\d.]+)—([+-]?[\d.]+)\)/g, '$2($1-$2)');
+  return `{ ${CORRUPTS.has(source) ? 'Corruption Enhancement' : 'Prefix Modifier "X"'}${tags?.length ? ' — ' + tagText(tags) : ''} }\n${best}`;
+}
 
 /** Whole item text. `mods`: { ladder, tier, roll } or text ready to paste. `plain` = copied without the details (Ctrl+C). */
 export function craftItem(slug, mods, { rarity = 'Rare', itemLevel = 82, plain = false, lines = [], base = usualBase(slug) } = {}) {
@@ -132,13 +139,18 @@ export function droppedItem(slug, random, { itemLevel = 82, base = topBase(slug)
   return { slug, mods, base: { ...base, props: weaponProps(base, mods.flatMap((m) => modLines(m).split('\n').slice(1))) } };
 }
 
-// The base with the most damage among the ones that drop; on what is not a weapon any base does.
+// A top weapon base as players use them: the third in damage, like the bar of the sell rules, because the first ones are odd. On what is not a weapon any base does.
+const topBases = new Map();
 export function topBase(slug) {
+  if (!topBases.has(slug)) topBases.set(slug, findTopBase(slug));
+  return topBases.get(slug);
+}
+function findTopBase(slug) {
   const dps = (b) => {
     const [, , , speed] = weaponProps(b, []).join(' ').match(/^(Physical Damage: \d+-(\d+))(?:.*Attacks per Second: ([\d.]+))/) ?? [];
     return speed ? weaponProps(b, []).reduce((n, p) => n + (/Damage/.test(p) ? average(p.split(': ')[1]) : 0), 0) * speed : 0;
   };
   const plain = craftTable(slug).bases.filter((b) => !/^Rune(forged|mastered) /.test(b.name));
-  const best = plain.sort((a, b) => dps(b) - dps(a))[0];
+  const best = plain.sort((a, b) => dps(b) - dps(a))[Math.min(2, plain.length - 1)];
   return dps(best) ? best : usualBase(slug);
 }

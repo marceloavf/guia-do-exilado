@@ -298,7 +298,7 @@ function wearWarnings(item, rawCur, rawCand, equipped) {
 // lost: every attribute the swap itself takes away. behind: something was already missing before the swap.
 function wearProblems(item, rawCur, rawCand, equipped) {
   const failed = equipFailures(item, rawCur, rawCand, equipped);
-  const byTheSwap = (f) => f.metric !== 'level' && f.have < f.had - ATTR_EPS;
+  const byTheSwap = (f) => f.have < f.had - ATTR_EPS;
   return { lost: [...failed.filter(byTheSwap).map(equipWarning), ...othersWarnings(failed, rawCur, rawCand)], behind: !failed.every(byTheSwap) };
 }
 
@@ -531,7 +531,6 @@ function decideVerdict(rawScore, guardrails, partial, conflict) {
   return { verdict: bandOf(final), score: final };
 }
 
-/** 50 = same as equipped; guardrail-only warning codes stay internal. */
 const WEAR_CODES = new Set(['EQUIP_REQUIREMENT_NOT_MET', 'ATTRIBUTE_REQUIREMENT_LOST']);
 
 // The same numbers without what stops the character from wearing it now (level, attributes): is it worth keeping?
@@ -541,6 +540,7 @@ function verdictOnceWorn(codes, resist, profile, rawScore, partial, conflict) {
   return decideVerdict(rawScore, evaluateGuardrails(rest, resist, profile), partial, conflict);
 }
 
+/** 50 = same as equipped; guardrail-only warning codes stay internal. */
 function judgeSlot({ buildInfo, baselineRaw, candidateRaw, item, equipped }) {
   const primary = resolvePrimaryMetric(buildInfo, baselineRaw);
   const profile = buildMetricProfile(baselineRaw, candidateRaw, primary.field);

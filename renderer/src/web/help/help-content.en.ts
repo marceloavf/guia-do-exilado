@@ -354,7 +354,7 @@ export const HELP_EN: HelpSection[] = [
       {
         t: 'list',
         items: [
-          '**Better than yours**: worth wearing. If you lack the level or an attribute, the card says **Keep it for later**.',
+          '**Better than yours**: worth wearing. If you lack the level or an attribute, or it still needs the quality, runes or instilled modifier that yours has, the card says **Keep it for later**.',
           '**Gains and loses**: better on one side, worse on the other. Press [[hk:pobCompare]] to see the numbers.',
           '**Worth pricing**: it has modifiers that sell, marked in gold on the list. Press [[hk:priceCheck]] to see the listings.',
           '**Someone might buy it**: something good on it, but not much, or something the app cannot judge.',

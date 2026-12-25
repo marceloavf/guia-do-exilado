@@ -2,7 +2,7 @@
 import type { CompareWarning } from '../background/bridge';
 import type { AppConfig } from '../background/models';
 import { slotLabel, stripBase, warningText } from '../compare/compare-text';
-import { rowTone, summaryText } from '../compare/compare-view';
+import { joinList, rowTone, summaryText } from '../compare/compare-view';
 import type { I18n } from '../i18n/i18n';
 import { keyLabel } from '../ui/key-label';
 import type { AnswerKind, ItemAnswer, Need } from './item-answer';
@@ -46,8 +46,9 @@ export interface AnswerView {
 export interface AnswerFacts {
   // null on a unique.
   worth: WorthView | null;
-  // Of a unique, when its price is known.
+  // Of a unique, when its price is known; pricing = it is on its way.
   price: UniquePrice | null;
+  pricing: boolean;
   // Some modifier could not be translated.
   partial: boolean;
   slotCount: number;
@@ -57,14 +58,14 @@ export interface AnswerFacts {
 
 export function answerView(i18n: I18n, a: ItemAnswer, facts: AnswerFacts): AnswerView {
   const tone = a.versus === 'empty' && a.kind === 'fills' ? 'even' : TONE[a.kind];
-  return { kind: a.kind, tone, title: title(i18n, a, facts), lines: lines(i18n, a, facts).filter(Boolean), next: next(i18n, a, facts.config) };
+  return { kind: a.kind, tone, title: title(i18n, a, facts), lines: lines(i18n, a, facts).filter(Boolean), next: next(i18n, a, facts) };
 }
 
 const JEWEL_SOCKET = /^Socket \d+$/;
 
 // A ring or a one-hand weapon has more than one place to go.
 function title(i18n: I18n, a: ItemAnswer, { slotCount }: AnswerFacts): string {
-  const text = i18n.t('answer.' + a.kind);
+  const text = i18n.t(a.kind === 'busy' && a.versus !== 'busy' ? 'answer.pricing' : 'answer.' + a.kind);
   const named = a.slot && GAINS.has(a.kind) && slotCount > 1 && !JEWEL_SOCKET.test(a.slot.label);
   return named ? `${text} · ${slotLabel(i18n, a.slot!.label)}` : text;
 }
@@ -78,8 +79,8 @@ function jewelOut(i18n: I18n, a: ItemAnswer, { slotCount }: AnswerFacts): string
 
 function lines(i18n: I18n, a: ItemAnswer, facts: AnswerFacts): string[] {
   const t = (key: string): string => i18n.t(key);
-  const against = [...versusLines(i18n, a, facts.partial), a.copied.length ? i18n.t('answer.matched', { what: copiedText(i18n, a) }) : ''];
-  const needs = a.needs.length ? needsText(i18n, a.needs) : '';
+  const against = [...versusLines(i18n, a, facts.partial), ...(a.versus === 'mixed' ? a.lost.map((w) => lostText(i18n, w)) : []), a.copied.length ? i18n.t('answer.matched', { what: copiedText(i18n, a) }) : ''];
+  const needs = needsText(i18n, a.needs);
   const lacks = needs && i18n.t('answer.needs', { needs });
   const list: Record<AnswerKind, () => string[]> = {
     wear: () => gains(i18n, a),
@@ -94,13 +95,19 @@ function lines(i18n: I18n, a: ItemAnswer, facts: AnswerFacts): string[] {
     ],
     price: () => [reasons(i18n, facts), ...against],
     maybe: () => [doubt(i18n, facts), ...against],
-    busy: () => [facts.price ? uniqueText(i18n, facts.price) : t(a.sells === 'maybe' ? 'answer.maybeToo' : 'answer.noBuyer')],
-    mixed: () => [...against, lacks, a.sells === 'maybe' ? t('answer.maybeToo') : ''],
+    busy: () => (a.versus !== 'busy' ? against : [facts.pricing ? t('answer.pricing') : facts.price ? uniqueText(i18n, facts.price) : t(a.sells === 'maybe' ? 'answer.maybeToo' : 'answer.noBuyer')]),
+    mixed: () => [...against, lacks],
     same: () => [...against.slice(1), t('answer.noBuyer')],
     leave: () => [t('answer.leave.d')],
     noSell: () => [a.versus === 'off' && !facts.hasCharacter ? t('answer.noCharacter') : '', ...against],
   };
-  return [...list[a.kind](), jewelOut(i18n, a, facts), a.behind && GAINS.has(a.kind) ? t('answer.behind') : '', a.alsoSells ? t('answer.alsoPrice') : ''];
+  return [...list[a.kind](), jewelOut(i18n, a, facts), a.behind && GAINS.has(a.kind) ? t('answer.behind') : '', GAINS.has(a.kind) ? sellsToo(i18n, a, facts) : ''];
+}
+
+// The other half of an answer about wearing it.
+function sellsToo(i18n: I18n, a: ItemAnswer, { price }: AnswerFacts): string {
+  if (price) return uniqueText(i18n, price);
+  return a.alsoSells ? i18n.t('answer.alsoPrice') : a.kind === 'mixed' && a.sells === 'maybe' ? i18n.t('answer.maybeToo') : '';
 }
 
 function versusLines(i18n: I18n, a: ItemAnswer, partial: boolean): string[] {
@@ -132,20 +139,20 @@ function both(i18n: I18n, a: ItemAnswer, key: string): string[] {
 }
 
 // The keys that go on from here: only the ones that work now.
-function next(i18n: I18n, a: ItemAnswer, { hotkeys, price, pob }: AnswerFacts['config']): AnswerKey[] {
-  const sells = a.kind === 'price' || a.kind === 'maybe';
+function next(i18n: I18n, a: ItemAnswer, { pricing, config: { hotkeys, price, pob } }: AnswerFacts): AnswerKey[] {
+  const sells = a.kind === 'price' || a.kind === 'maybe' || (a.kind === 'busy' && pricing);
   const failed = a.versus === 'failed';
   const compares = failed || (!!a.slot && (GAINS.has(a.kind) || a.versus === 'mixed' || a.kind === 'same' || a.kind === 'noSell'));
   const priceKey = (sells || a.alsoSells) && price.enabled ? hotkeys.priceCheck || hotkeys.priceLocked : '';
   const compareKey = compares && pob?.enabled ? hotkeys.pobCompare : '';
   const keys = [
-    { key: compareKey, label: failed ? 'answer.why' : 'answer.details' },
+    { key: compareKey, label: failed ? 'answer.why' : a.copied.length ? 'answer.details.plain' : 'answer.details' },
     { key: priceKey, label: 'help.hk.priceCheck' },
   ];
   return (sells ? keys.reverse() : keys).flatMap(({ key, label }) => (key ? [{ key: keyLabel(key), label: i18n.t(label) }] : []));
 }
 
-const sentence = (text: string): string => (/[.!?]$/.test(text) ? text : text + '.');
+const sentence = (text: string): string => text + '.';
 
 // PoB's own text says that the item can't be used, but the attribute only goes away with the swap.
 function lostText(i18n: I18n, w: CompareWarning): string {
@@ -173,12 +180,9 @@ function doubt(i18n: I18n, { worth, price }: AnswerFacts): string {
   return i18n.t('answer.' + (worth.note ?? (worth.unsure ? 'unsure' : 'close')));
 }
 
-const joined = (i18n: I18n, list: string[]): string => (list.length < 2 ? (list[0] ?? '') : list.slice(0, -1).join(', ') + i18n.t('compare.sum.and') + list[list.length - 1]);
-
-const copiedText = (i18n: I18n, a: ItemAnswer): string => joined(i18n, a.copied.map((x) => i18n.t('answer.copied.' + x)));
+const copiedText = (i18n: I18n, a: ItemAnswer): string => joinList(i18n, a.copied.map((x) => i18n.t('answer.copied.' + x)));
 
 function needsText(i18n: I18n, needs: Need[]): string {
-  const level = needs.filter((n) => n.what === 'level').map((n) => i18n.t('answer.need.level', { n: n.value }));
-  const attrs = needs.filter((n) => n.what !== 'level').map((n) => i18n.t('answer.need.attr', { n: n.value, attr: i18n.t('compare.attr.' + n.what) }));
-  return joined(i18n, [...level.slice(0, 1), ...attrs]);
+  const one = ({ what, value: n }: Need): string => (what === 'level' ? i18n.t('answer.need.level', { n }) : i18n.t('answer.need.attr', { n, attr: i18n.t('compare.attr.' + what) }));
+  return joinList(i18n, needs.map(one));
 }

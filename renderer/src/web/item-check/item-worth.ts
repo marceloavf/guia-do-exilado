@@ -1,8 +1,9 @@
 // Is a rare or magic item worth a price check? Only from its own text: no price is searched. Pure: no Angular.
-import type { ItemMod, ModPart, ParsedItem } from '../../parser/item-parser';
+import type { ItemMod, ParsedItem } from '../../parser/item-parser';
+import { SPECIAL_BASE } from '../economy/economy-trade';
 import { baseRuneSockets, canonicalClass } from '../price-check/filters/item-classes';
-import { modScore, weightsFor } from '../price-check/filters/mod-score';
-import { avgRange, num } from '../price-check/filters/util';
+import { kindPoints, USUAL_TIERS, weightsFor } from '../price-check/filters/mod-score';
+import { avgRange, lineText, num } from '../price-check/filters/util';
 import { USUAL_QUALITY, type WorthTable } from './item-worth-table';
 import { lineKey, lineValues, lookupLine, tierCount, type TierIndex } from './mod-tiers';
 
@@ -37,11 +38,8 @@ const FAIR = 1;
 const HIGH_SHARE = 0.75;
 const FAIR_SHARE = 0.5;
 const GOOD_ROLL = 0.75;
-// How well the kind of modifier must suit the item: mod-score without tier and roll, which add this much there.
+// How well the kind of modifier must suit the item (kindPoints).
 const FIT = 1.5;
-const NO_TIER_POINTS = 1.25;
-// Used when the Craft tables don't have the modifier or could not be read.
-const USUAL_TIERS = 8;
 // "+3 to Level of all Attack Skills" comes without a tier when it is not a common modifier.
 const GOOD_LEVELS = 3;
 
@@ -89,8 +87,6 @@ const WANTED_BASE =
   /^((Dusk|Gloam|Penumbra|Tenebrous) (Ring|Amulet)|(Twisted|Distorted|Absent|Portent|Lament|Corona) Amulet|(Refined Breach|Grasping|Vitalic|Mnemonic|Kinetic|Biostatic|Oneiric) Ring|Grasping Mail|(Stalking|Invoking|Sinew|Forking) Belt)$/;
 const JUDGED = new Set(['prefix', 'suffix', 'explicit', 'desecrated']);
 
-const lineText = (parts: ModPart[]): string => parts.map((p) => p.text ?? p.shown ?? '').join('');
-
 // most = the points if what can't be told turned out well.
 interface Points {
   points: number;
@@ -123,11 +119,9 @@ function tierPoints(key: string, share: number, tier: number, itemClass: string)
 }
 
 // The Orb of Sacrifice adds several times what a normal corruption does, and nothing else on the item tells them apart.
-function corruptedPoints(mod: ItemMod, line: string, key: string, suits: boolean, table: WorthTable | null): Points {
+function corruptedPoints(line: string, key: string, suits: boolean, table: WorthTable | null): Points {
   if (SKILL_LEVEL.test(key)) return sure(lineValues(line)[0] > 1 ? TOP : HIGH);
   if (CORRUPTED_BEST.test(key)) return sure(HIGH);
-  // An anointment, on a copy without the details.
-  if (mod.origin !== 'corrupted' && !table?.sacrifice.has(key)) return sure(0);
   if (!suits) return sure(0);
   if (!table) return { points: 0, most: HIGH };
   return sure(lookupLine(table.sacrifice, line) ? HIGH : SPIRIT.test(key) || PRIZED.test(key) ? FAIR : 0);
@@ -142,12 +136,12 @@ function linePoints(mod: ItemMod, line: string, itemClass: string, table: WorthT
   if (!weights || !(JUDGED.has(mod.kind) || mod.kind === 'enchant')) return sure(0);
   const found = index && lookupLine(index, line);
   const tier = mod.tier ?? found?.tier;
-  const tiers = !tier || !index ? null : found?.tier === tier ? found.tiers : tierCount(index, line, tier);
-  const suits = isWanted(key, itemClass) || modScore({ key, tags: mod.tags, tiers: null }, weights) - NO_TIER_POINTS >= FIT;
-  if (mod.kind === 'enchant') return corruptedPoints(mod, line, key, suits, table);
+  const tiers = tier && index ? tierCount(index, line, tier) : null;
+  const suits = isWanted(key, itemClass) || kindPoints({ key, tags: mod.tags }, weights) >= FIT;
+  if (mod.kind === 'enchant') return corruptedPoints(line, key, suits, table);
   if (RADIUS.test(key)) return sure(/large$/.test(key) ? HIGH : FAIR);
   // A plain copy has no tags, and the effects of the Abyss are too rare to tell who wants them.
-  const known = suits || (detailed && mod.kind !== 'desecrated' && mod.origin !== 'desecrated');
+  const known = detailed && mod.kind !== 'desecrated' && mod.origin !== 'desecrated';
   if (!tier) {
     if (SKILL_LEVEL.test(key)) return sure(lineValues(line)[0] >= GOOD_LEVELS ? TOP : FAIR);
     if (index && overTop(index, line)) return { points: suits ? TOP : HIGH, most: TOP };
@@ -174,10 +168,10 @@ function hasExtraSocket(item: ParsedItem, itemClass: string): boolean {
 
 const hit = (item: ParsedItem, label: RegExp): number => item.properties.filter((p) => label.test(p.label)).reduce((sum, p) => sum + avgRange(p.value), 0);
 
-// Damage per second as the buyer gets it: at the usual quality and without the runes, which anyone can put in.
-function weaponDps(item: ParsedItem): number {
+// Damage per second as the buyer gets it: at the usual quality, when it can still be given, and without the runes, which anyone can put in.
+function weaponDps(item: ParsedItem, fixed: boolean): number {
   const speed = num(item.properties.find((p) => p.label === 'Attacks per Second')?.value) ?? 0;
-  const runes = { increased: 0, added: 0 };
+  const runes = { increased: 0, physical: 0, added: 0 };
   let increased = 0;
   for (const mod of item.mods) {
     for (const line of mod.lines.map(lineText)) {
@@ -186,12 +180,13 @@ function weaponDps(item: ParsedItem): number {
       if (key === '#% increased physical damage') increased += a;
       if (mod.kind !== 'rune') continue;
       if (key === '#% increased physical damage') runes.increased += a;
+      else if (key === 'adds # to # physical damage') runes.physical += (a + b) / 2;
       else if (/^adds # to # (fire|cold|lightning|chaos) damage$/.test(key)) runes.added += (a + b) / 2;
     }
   }
   const quality = item.quality ?? 0;
-  const bare = (100 + increased - runes.increased) / (100 + increased) / (100 + quality);
-  const physical = hit(item, /^Physical Damage$/) * bare * (100 + Math.max(quality, USUAL_QUALITY));
+  const flat = hit(item, /^Physical Damage$/) / ((100 + increased) / 100) / ((100 + quality) / 100) - runes.physical;
+  const physical = (Math.max(0, flat) * (100 + increased - runes.increased) * (100 + (fixed ? quality : Math.max(quality, USUAL_QUALITY)))) / 10_000;
   return (physical + Math.max(0, hit(item, /^(Elemental|Fire|Cold|Lightning|Chaos) Damage$/) - runes.added)) * speed;
 }
 
@@ -214,15 +209,18 @@ export function itemWorth(item: ParsedItem, table: WorthTable | null): WorthView
   });
   const need = magic && (item.itemLevel ?? 0) >= MAGIC_LEVEL ? MAGIC_NEED : NEED;
   const close = need - 1;
-  const dps = table?.dps ? weaponDps(item) / table.dps : 0;
+  // Nobody can craft on it any more: more sockets, quality or a fractured modifier only help what is already good.
+  const fixed = !!(item.corrupted || item.mirrored || item.sanctified);
+  // A Runemastered base alone does what takes good modifiers on the others.
+  const bar = (SPECIAL_BASE.test(item.base) ? table?.bestDps : table?.dps) ?? 0;
+  const dps = bar ? weaponDps(item, fixed) / bar : 0;
   const traits: WorthTrait[] = [];
   const sockets = hasExtraSocket(item, itemClass);
-  // Nobody can craft on a corrupted item: there these two only help what is already good.
-  if (sockets && !item.corrupted) traits.push('sockets');
-  if ((item.quality ?? 0) > USUAL_QUALITY && !item.corrupted) traits.push('quality');
+  if (sockets && !fixed) traits.push('sockets');
+  if ((item.quality ?? 0) > USUAL_QUALITY && !fixed) traits.push('quality');
   if (dps >= GREAT_DPS) traits.push('dps');
-  if (mods.some((m) => m.mod.origin === 'fractured' && m.points >= HIGH)) traits.push('fractured');
-  const extra = sockets && item.corrupted ? FAIR : 0;
+  if (!fixed && mods.some((m) => m.mod.origin === 'fractured' && m.points >= HIGH)) traits.push('fractured');
+  const extra = sockets ? FAIR : 0;
   const total = mods.reduce((sum, m) => sum + m.points, extra);
   const most = mods.reduce((sum, m) => sum + m.most, extra);
   const view = { mods: mods.filter((m) => m.points > 0).sort((a, b) => b.points - a.points).map((m) => m.at), traits };

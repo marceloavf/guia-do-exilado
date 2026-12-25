@@ -33,9 +33,9 @@ export const NOW = {
   Str: 100,
   Dex: 100,
   Int: 100,
-  StrReq: 80,
-  DexReq: 80,
-  IntReq: 80,
+  ReqStr: 80,
+  ReqDex: 80,
+  ReqInt: 80,
 };
 const BUILD = { main_skill_identity: { skill_id: 'SparkPlayer', skill_name: 'Spark', damage_owner: 'PLAYER' }, full_dps_skills: [] };
 const MINE = { name: 'Old Ring', title: 'Old Ring, Ruby Ring', base_name: 'Ruby Ring', level_req: 20 };
