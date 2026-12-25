@@ -8,7 +8,7 @@ import { itemAnswer, unmetNeeds, type Comparison } from './item-answer';
 import { ItemInfoState } from './item-info.state';
 import { ItemLangService } from './item-lang.service';
 import { hasAnswer, itemWorth } from './item-worth';
-import { classTiers, craftSlug } from './mod-tiers-data';
+import { classWorth, craftSlug } from './mod-tiers-data';
 
 // Without Path of Building on the computer every try looks for it on the disk again.
 const NO_POB_WAIT_MS = 5 * 60_000;
@@ -35,12 +35,12 @@ export class ItemAnswerState implements OnDestroy {
     const it = this.item();
     return it ? craftSlug(modifiersPage(it)) : '';
   });
-  private readonly index = resource({ params: () => this.slug() || undefined, loader: ({ params }) => classTiers(params) });
+  private readonly table = resource({ params: () => this.slug() || undefined, loader: ({ params }) => classWorth(params) });
 
-  // null while the tiers load, and on a unique: its price comes from the name.
+  // null while the table loads, and on a unique: its price comes from the name.
   readonly worth = computed(() => {
     const it = this.item();
-    return it && !this.index.isLoading() ? itemWorth(it, this.index.value() ?? null) : null;
+    return it && !this.table.isLoading() ? itemWorth(it, this.table.value() ?? null) : null;
   });
 
   // Counts the presses: the same item again retries a comparison that failed.
@@ -80,6 +80,8 @@ export class ItemAnswerState implements OnDestroy {
       if (this.waits()) return;
       untracked(() => {
         this.asked.set(this.shows());
+        // A table that failed to load is asked again with the next key press.
+        if (this.table.value() === null) this.table.reload();
         void this.compare(this.english());
       });
     });

@@ -1,5 +1,6 @@
 // Loads the Craft modifier tables (local files) for tier lookups; each file once per window.
 import type { CraftClassData, CraftIndex, CraftRow } from '../craft/craft-types';
+import { worthTable, type WorthTable } from './item-worth-table';
 import { buildIndex, type TierIndex } from './mod-tiers';
 
 const files = new Map<string, Promise<CraftClassData | null>>();
@@ -85,4 +86,19 @@ export function allClasses(): Promise<ClassMods[]> {
 async function loadClass(slug: string): Promise<ClassMods | null> {
   const d = await craftClass(slug);
   return d ? { slug, rows: [...d.mods, ...(d.desecrated ?? []).map((r) => ({ ...r, own: true }))], art: [...new Set(d.bases.map((b) => b.img).filter(Boolean))] } : null;
+}
+
+const worths = new Map<string, Promise<WorthTable | null>>();
+
+// For the answer of the item card (item-worth.ts). A failed load is tried again next time.
+export function classWorth(slug: string): Promise<WorthTable | null> {
+  let p = worths.get(slug);
+  if (!p) {
+    p = craftClass(slug).then((d) => {
+      if (!d) worths.delete(slug);
+      return d && worthTable(d);
+    });
+    worths.set(slug, p);
+  }
+  return p;
 }

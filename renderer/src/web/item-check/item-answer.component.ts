@@ -79,7 +79,7 @@ export class ItemAnswerComponent {
       worn: () => [t('answer.noBuyer')],
       keep: () => [needs ? t('answer.keep.d', { needs: this.needsText(a.needs) }) : this.summary(a), ...a.lost.map((w) => this.lostText(w))],
       price: () => [this.reasons(), ...versus],
-      maybe: () => [t(worth?.worth === 'maybe' && !worth.unsure ? 'answer.close' : 'answer.unsure'), ...versus],
+      maybe: () => [this.doubt(), ...versus],
       busy: () => [],
       mixed: () => [...versus, needs, worth?.worth === 'maybe' ? t('answer.maybeToo') : ''],
       same: () => [t('answer.noBuyer')],
@@ -115,6 +115,13 @@ export class ItemAnswerComponent {
     const n = worth.mods.length - (worth.traits.includes('fractured') ? 1 : 0);
     const good = n ? [this.i18n.t(n === 1 ? 'answer.mods.one' : 'answer.mods', { n })] : [];
     return [...worth.traits.map((x) => this.i18n.t('answer.trait.' + x)), ...good].join(' · ');
+  }
+
+  // Why it only may sell.
+  private doubt(): string {
+    const worth = this.state.worth();
+    if (worth?.worth !== 'maybe') return this.i18n.t('answer.unsure');
+    return this.i18n.t('answer.' + (worth.note ?? (worth.unsure ? 'unsure' : 'close')));
   }
 
   private needsText(needs: Need[]): string {

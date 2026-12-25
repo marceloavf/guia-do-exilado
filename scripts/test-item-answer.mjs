@@ -9,7 +9,7 @@ const { parseItem, modifiersPage } = await import('../renderer/src/parser/item-p
 const { buildDicts, translateItemText } = await import('../renderer/src/parser/item-lang.ts');
 const { hasAnswer, itemWorth } = await import('../renderer/src/web/item-check/item-worth.ts');
 const { itemAnswer, unmetNeeds } = await import('../renderer/src/web/item-check/item-answer.ts');
-const { buildIndex } = await import('../renderer/src/web/item-check/mod-tiers.ts');
+const { worthTable } = await import('../renderer/src/web/item-check/item-worth-table.ts');
 const { test, done } = runner('usar, vender ou deixar');
 
 const fixtures = loadFixtures();
@@ -17,8 +17,7 @@ const slugOf = (item) => modifiersPage(item).replace(/ /g, '_').replace(/^(Tower
 const tables = new Map();
 function table(slug) {
   if (!tables.has(slug)) {
-    const d = JSON.parse(fs.readFileSync(path.join(root, 'renderer', 'public', 'data', 'craft', slug + '.json'), 'utf8'));
-    tables.set(slug, buildIndex([[...d.mods, ...(d.desecrated ?? [])]]));
+    tables.set(slug, worthTable(JSON.parse(fs.readFileSync(path.join(root, 'renderer', 'public', 'data', 'craft', slug + '.json'), 'utf8'))));
   }
   return tables.get(slug);
 }
