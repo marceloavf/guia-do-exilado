@@ -17,6 +17,10 @@
     </div>
   </div>
 
+  @if (!showLib() && category() === 'vendor') {
+    <app-checkup-errand on="vendor" />
+  }
+
   <div class="rx-body">
     @if (showLib()) {
       <app-regex-library />

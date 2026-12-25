@@ -62,13 +62,16 @@ const ANGULAR_CORE = {
   output: () => ({ emit: () => undefined }),
   effect: () => ({ destroy: () => undefined }),
   untracked: (fn) => fn(),
+  afterNextRender: (fn) => fn(),
   viewChild: () => () => undefined,
   resource: () => ({ isLoading: () => false, hasValue: () => false, value: () => undefined, reload: () => false }),
   DestroyRef: class DestroyRef {},
   OnDestroy: class OnDestroy {},
   ElementRef: class ElementRef {},
+  Injector: class Injector {},
   Injectable: () => () => undefined,
   Component: () => () => undefined,
+  Directive: () => () => undefined,
   ChangeDetectionStrategy: { OnPush: 0, Default: 1 },
 };
 

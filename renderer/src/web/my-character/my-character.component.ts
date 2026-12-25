@@ -1,6 +1,7 @@
 import { DOCUMENT, NgTemplateOutlet } from '@angular/common';
-import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, resource, signal, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, Injector, afterNextRender, computed, effect, inject, resource, signal, untracked } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import type { CharacterStage } from '../../../../ipc/models';
 import { bridge } from '../background/bridge';
 import { DataService } from '../background/data.service';
 import { CHARACTER_PROFILE_ID, PobService } from '../background/pob.service';
@@ -17,10 +18,11 @@ import { IconComponent } from '../ui/icon.component';
 import { MotionService } from '../ui/motion.service';
 import { characterDiff, type CharacterDiff } from './character-diff';
 import { DEMO_CHARACTER } from './character-demo';
-import { CharacterPasteComponent } from './character-paste.component';
+import { CharacterPasteComponent, importErrorKey } from './character-paste.component';
 import { CharacterUpdateService } from './character-update.service';
 import { CharacterService } from './character.service';
 import { CheckupComponent } from './checkup.component';
+import { POB2_DOWNLOAD } from './checkup-text';
 
 type DiffRowId = 'gems' | 'notables' | 'small' | 'extra';
 interface DiffRow {
@@ -52,9 +54,14 @@ export class MyCharacterComponent {
   private readonly data = inject(DataService);
   private readonly gems = inject(FollowGemData);
   private readonly i18n = inject(I18n);
+  private readonly injector = inject(Injector);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   protected readonly confirmRemove = signal(false);
-  protected readonly pasting = signal(false);
+  // What gets the focus in the open paste panel: the file is what an update that failed needs.
+  protected readonly pasting = signal<'code' | 'file' | null>(null);
+  // Gem that the check-up talked about, in English.
+  protected readonly marked = signal('');
   private readonly opened = signal<ReadonlySet<DiffRowId>>(new Set<DiffRowId>(['gems']));
 
   // Browser test: #/meu-personagem?demo=1 shows a sample character (character-demo.ts).
@@ -122,7 +129,13 @@ export class MyCharacterComponent {
     params: () => (this.active() ? { pastedAt: this.pastedAt(), ...this.picked() } : undefined),
     loader: ({ params }) => bridge.character.stage(params.items, params.tree).catch(() => null),
   });
-  protected readonly mine = computed(() => (this.mineData.hasValue() ? this.mineData.value() : null));
+  // While an update is read, the pieces of before stay: without them the panels would blink and the page go back to the top.
+  private lastMine: { of: string; stage: CharacterStage | null } | null = null;
+  protected readonly mine = computed(() => {
+    const of = `${this.info()?.className} ${this.info()?.ascendancy} ${this.pob.characterFile()}`;
+    if (this.mineData.hasValue()) this.lastMine = { of, stage: this.mineData.value() };
+    return this.lastMine?.of === of && this.active() ? this.lastMine.stage : null;
+  });
   protected readonly mineLoading = computed(() => this.mineData.isLoading() && !this.mine());
   protected readonly mineGems = computed(() => !!this.mine()?.groups.some((g) => g.gems.length));
   protected readonly mineTree = computed(() => (this.mine()?.tree?.nodes.length ? this.mine()!.tree : null));
@@ -153,6 +166,20 @@ export class MyCharacterComponent {
     return rows;
   });
 
+  // One message at a time, above the buttons: the answer to the click, then what makes the click worth it.
+  protected readonly message = computed((): { tone: 'ok' | 'warn' | 'note'; text: string } | null => {
+    const note = this.updates.note();
+    if (note) return { tone: note.good ? 'ok' : 'warn', text: note.text };
+    const source = this.updates.source();
+    if (source?.newer) return { tone: 'note', text: this.i18n.t('character.savedAgain', { date: this.character.formatDate(source.savedAt) }) };
+    const stale = this.character.stale();
+    if (stale) return { tone: 'warn', text: this.i18n.t(source === null ? 'character.stale.file' : 'character.stale', { ...stale }) };
+    return source === null ? { tone: 'note', text: this.i18n.t('character.update.unlinked') } : null;
+  });
+
+  // The character came as a code: there is nothing that Update could read again.
+  protected readonly noFile = computed(() => this.updates.source() === null);
+
   constructor() {
     this.gems.load();
     this.updates.watch(inject(DestroyRef));
@@ -160,6 +187,13 @@ export class MyCharacterComponent {
     effect(() => {
       this.pastedAt();
       untracked(() => void this.updates.look());
+    });
+    // The first character takes the place of the button that brought it.
+    let had = this.active();
+    effect(() => {
+      const has = this.active();
+      if (has && !had) this.focusOn('app-checkup h3');
+      had = has;
     });
   }
 
@@ -173,23 +207,42 @@ export class MyCharacterComponent {
     this.opened.set(next);
   }
 
-  protected togglePaste(): void {
-    this.pasting.update((v) => !v);
+  // The panel takes the place of the buttons, so the focus goes back to them.
+  protected closePaste(to = '.go .btn:last-child'): void {
+    this.pasting.set(null);
+    this.focusOn(to);
+  }
+
+  private focusOn(to: string): void {
+    afterNextRender(() => this.host.nativeElement.querySelector<HTMLElement>(to)?.focus(), { injector: this.injector });
   }
 
   protected async renew(): Promise<void> {
+    if (this.noFile()) return this.openFile();
     const read = await this.updates.update();
-    this.pasting.set(!read && this.active());
+    this.pasting.set(!read && this.active() ? 'file' : null);
+  }
+
+  protected async openFile(): Promise<void> {
+    const code = await this.updates.open();
+    if (code) this.updates.note.set({ good: false, text: this.i18n.t(importErrorKey(code)), reopen: true });
   }
 
   protected saved(): void {
-    this.pasting.set(false);
+    this.closePaste('.go .btn');
     void this.updates.changed();
   }
 
+  protected download(): void {
+    void bridge.files.openExternal(POB2_DOWNLOAD);
+  }
+
   // The check-up points at a panel further down.
-  protected reveal(panel: 'gems' | 'tree'): void {
-    this.doc.getElementById(`char-${panel}`)?.scrollIntoView({ behavior: this.motion.level() === 'off' ? 'auto' : 'smooth', block: 'start' });
+  protected reveal({ panel, gem }: { panel: 'gems' | 'tree'; gem: string }): void {
+    this.marked.set(gem);
+    const el = this.doc.getElementById(`char-${panel}`);
+    el?.scrollIntoView({ behavior: this.motion.level() === 'off' ? 'auto' : 'smooth', block: 'start' });
+    el?.focus({ preventScroll: true });
   }
 
   protected async remove(): Promise<void> {

@@ -45,7 +45,11 @@
       <section class="card">
         <header>
           <h3>{{ 'upg.gear' | t }}</h3>
-          <small>{{ 'upg.gear.hint' | t }}</small>
+          @if (checkups.errand()?.go?.to === 'upgrader') {
+            <app-checkup-errand on="upgrader" />
+          } @else {
+            <small>{{ 'upg.gear.hint' | t }}</small>
+          }
         </header>
         <app-gear-doll />
       </section>
@@ -73,7 +77,7 @@
 }
 
 @if (popup() === 'update') {
-  <app-modal [heading]="'upg.update' | t" width="34rem" initialFocus="textarea" (closed)="popup.set(null)">
+  <app-modal [heading]="'upg.update' | t" width="34rem" initialFocus=".file" (closed)="popup.set(null)">
     @if (updates.note(); as n) {
       <p class="why" role="status">{{ n.text }}</p>
     }

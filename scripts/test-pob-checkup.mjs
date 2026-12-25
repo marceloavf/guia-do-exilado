@@ -15,7 +15,7 @@ if (!fs.existsSync(path.join(pobPath, 'Launch.lua'))) {
 registerHooks({
   resolve: (spec, ctx, next) => (/^\.\.?\//.test(spec) && !path.extname(spec) && ctx.parentURL?.endsWith('.ts') ? next(spec + '.ts', ctx) : next(spec, ctx)),
 });
-const { checkup } = await import('../renderer/src/web/my-character/checkup.ts');
+const { checkup, improved } = await import('../renderer/src/web/my-character/checkup.ts');
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gde-checkup-'));
 const load = Module._load;
@@ -65,7 +65,7 @@ try {
   assert.equal(facts.resists.chaos.total, before.ChaosResist);
   // This build gives 40% up on purpose while it has charges.
   assert.deepEqual([facts.resists.fire.chosen, facts.resists.chaos.chosen, facts.resists.fire.cap], [-40, 0, 75]);
-  assert.deepEqual(checkup(facts), { notice: null, lines: [], checked: ['empty', 'resist', 'attribute', 'points', 'gem'], unsure: [], more: 0, hidden: 0 });
+  assert.deepEqual(checkup(facts), { notice: null, lines: [], checked: ['empty', 'resist', 'attribute', 'points', 'gem'], unsure: [], unread: [], rest: [], hidden: 0 });
 
   // What each attribute is asked for, and by what.
   const asked = Object.fromEntries(Object.entries(facts.attributes).map(([k, a]) => [k, [a.have, a.need, a.source]]));
@@ -90,6 +90,9 @@ try {
   const low = checkup(worn).lines[0];
   assert.deepEqual([low.kind, low.gaps.map((g) => g.element), low.go.to], ['resist', ['fire', 'cold', 'lightning'], 'upgrader']);
   assert.equal(low.gaps[0].total, facts.resists.fire.total - 38 + 40);
+  // The boots put back are what the panel says that got better, and the same reading twice says nothing.
+  assert.deepEqual(improved(worn, facts), low.gaps.map((g) => ({ kind: 'resist', element: g.element, from: g.total, to: Math.min(facts.resists[g.element].cap, facts.resists[g.element].total - facts.resists[g.element].chosen) })));
+  assert.deepEqual([improved(facts, worn), improved(worn, worn)], [[], []]);
   const weakest = slotOf(worn, low.weakSlot);
   assert.ok(weakest.rarity !== 'UNIQUE' && !weakest.resists.fire && !weakest.resists.cold && !weakest.resists.lightning, low.weakSlot);
 

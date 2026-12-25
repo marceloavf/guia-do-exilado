@@ -108,7 +108,7 @@
   // Interface at 150% in the default window: one row of picks, so the list keeps a few lines.
   @media (max-height: 620px) {
     .builder {
-      min-height: 0;
+      min-height: 16rem;
       gap: 8px;
       padding-block: 8px;
     }

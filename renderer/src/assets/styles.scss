@@ -45,6 +45,11 @@
   --attr-int: #8ab8ff;
   --attr-plate: #120e0b;
   --danger: #ec6a5a;
+  // Fire, cold, lightning and chaos, wherever a resistance shows.
+  --res-fire: #e8875a;
+  --res-cold: #74b9e8;
+  --res-lightning: #e8cf62;
+  --res-chaos: #c08ae0;
   --radius: 10px;
   --page-x: clamp(16px, 2.2vw, 40px);
   --space-xs: 0.25rem;
@@ -403,6 +408,16 @@ input[type='range'] {
 input[type='range']:focus-visible {
   outline: 2px solid var(--copper);
   outline-offset: 4px;
+}
+
+// Read aloud, not seen.
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 .sr-hide,

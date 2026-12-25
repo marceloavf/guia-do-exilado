@@ -29,21 +29,14 @@
             <small>{{ (updates.source() ? 'character.updatedAt' : 'character.pastedAt') | t: { date: pastedDate() } }}</small>
           </div>
         </div>
-        @if (character.stale(); as st) {
-          <p class="warn"><app-icon name="info" [size]="15" /> {{ 'character.stale' | t: { now: st.now, code: st.code } }}</p>
-        }
-
-        @if (updates.note(); as n) {
-          <p class="warn" [class.ok]="n.good" role="status"><app-icon [name]="n.good ? 'circleCheck' : 'info'" [size]="15" /> {{ n.text }}</p>
-        } @else if (updates.source(); as s) {
-          @if (s.newer) {
-            <p class="note"><app-icon name="info" [size]="15" /> {{ 'character.savedAgain' | t: { date: character.formatDate(s.savedAt) } }}</p>
-          }
-        }
-
-        @if (pasting()) {
-          <div class="paste" id="char-paste">
-            <app-character-paste [focus]="true" (saved)="saved()" />
+        @if (pasting(); as to) {
+          <div class="paste">
+            @if (updates.note(); as n) {
+              <p class="warn" role="alert"><app-icon name="info" [size]="15" /> {{ n.text }}</p>
+            }
+            <app-character-paste [focus]="to" (saved)="saved()">
+              <button type="button" class="btn ghost" (click)="closePaste()">{{ 'upg.cancel' | t }}</button>
+            </app-character-paste>
           </div>
         }
 
@@ -139,16 +132,19 @@
             <button type="button" class="btn danger" [disabled]="pob.busy()" (click)="remove()">{{ 'character.remove' | t }}</button>
             <button type="button" class="btn" (click)="confirmRemove.set(false)">{{ 'character.keep' | t }}</button>
           </div>
-        } @else {
-          @if (!pasting()) {
-            <p class="tip">{{ 'character.side.tip' | t }}</p>
-          }
+        } @else if (!pasting()) {
+          <div role="status">
+            @if (message(); as m) {
+              <p class="say" [class]="'say ' + m.tone"><app-icon [name]="m.tone === 'ok' ? 'circleCheck' : 'info'" [size]="15" /> {{ m.text }}</p>
+            }
+          </div>
           <div class="go">
-            <button type="button" class="btn" [class.primary]="updates.source()?.newer || character.stale()" [disabled]="updates.busy()" [appBusy]="updates.busy()" (click)="renew()">
-              <app-icon name="reset" [size]="15" /> {{ 'character.update' | t }}
+            <!-- The same two buttons with and without a file, so the one that was pressed keeps the focus. -->
+            <button type="button" class="btn renew" [class.old]="updates.old()" [attr.aria-disabled]="updates.busy()" [appBusy]="updates.busy()" (click)="renew()">
+              <app-icon [name]="noFile() ? 'folder' : 'reset'" [size]="15" /> {{ (noFile() ? 'character.file' : 'character.update') | t }}
             </button>
-            <button type="button" class="btn" [attr.aria-expanded]="pasting()" aria-controls="char-paste" (click)="togglePaste()">
-              <app-icon name="paste" [size]="15" /> {{ 'character.pasteAgain' | t }}
+            <button type="button" class="btn" (click)="pasting.set(noFile() ? 'code' : 'file')">
+              <app-icon [name]="noFile() ? 'paste' : 'swap'" [size]="15" /> {{ (noFile() ? 'character.pasteNew' : 'character.switch') | t }}
             </button>
           </div>
           <button type="button" class="btn ghost danger quit" [disabled]="pob.busy()" (click)="confirmRemove.set(true)">
@@ -156,16 +152,26 @@
           </button>
         }
       } @else {
-        <div class="bx-h"><h3>{{ 'character.paste' | t }}</h3></div>
-        <p class="intro">{{ 'character.intro' | t }}</p>
-        <app-character-paste (saved)="saved()" />
+        <div class="hello">
+          <h2>{{ 'character.first' | t }}</h2>
+          <p>
+            {{ 'character.first.d' | t }}
+            <button type="button" class="link-btn" (click)="download()">{{ 'checkup.download' | t }}</button>
+          </p>
+          <ol>
+            <li>{{ 'character.first.1' | t }}</li>
+            <li>{{ 'character.first.2' | t }}</li>
+            <li>{{ 'character.first.3' | t }}</li>
+          </ol>
+          <app-character-paste [first]="true" (saved)="saved()" />
+        </div>
       }
     </section>
   </aside>
 
   <div class="right">
     @if (active()) {
-      <app-checkup (update)="renew()" (show)="reveal($event)" />
+      <app-checkup [items]="mine()?.items ?? []" (update)="renew()" (openFile)="openFile()" (show)="reveal($event)" />
     }
     @if (mineLoading()) {
       <p class="wait-line" role="status">{{ 'busy.loading' | t }}</p>
@@ -175,10 +181,10 @@
         <app-follow-doll [stage]="m" [title]="'character.yours' | t" />
       }
       @if (mineGems()) {
-        <app-follow-gems id="char-gems" [stage]="m" />
+        <app-follow-gems id="char-gems" tabindex="-1" [stage]="m" [mark]="marked()" />
       }
       @if (mineTree(); as tr) {
-        <app-follow-tree id="char-tree" [tree]="tr" [own]="true" />
+        <app-follow-tree id="char-tree" tabindex="-1" [tree]="tr" [own]="true" />
       }
     }
   </div>

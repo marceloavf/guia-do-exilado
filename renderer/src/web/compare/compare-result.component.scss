@@ -128,19 +128,19 @@
   }
 
   &.res-fire {
-    --res: #e8875a;
+    --res: var(--res-fire);
   }
 
   &.res-cold {
-    --res: #74b9e8;
+    --res: var(--res-cold);
   }
 
   &.res-lightning {
-    --res: #e8cf62;
+    --res: var(--res-lightning);
   }
 
   &.res-chaos {
-    --res: #c08ae0;
+    --res: var(--res-chaos);
   }
 }
 

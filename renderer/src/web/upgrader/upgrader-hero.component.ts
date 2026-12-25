@@ -42,7 +42,7 @@ import { barStats } from './pob-sheet';
         }
       </dl>
     }
-    <button type="button" class="btn renew" [class.old]="character.stale()" [disabled]="updates.busy()" [appBusy]="updates.busy()" (click)="renew()">
+    <button type="button" class="btn renew" [class.old]="updates.old()" [disabled]="updates.busy()" [appBusy]="updates.busy()" (click)="renew()">
       <app-icon name="reset" [size]="15" /> {{ 'upg.update' | t }}
     </button>
   `,

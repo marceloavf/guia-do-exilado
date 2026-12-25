@@ -1,11 +1,12 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { TPipe } from '../i18n/i18n';
 import { IconComponent } from '../ui/icon.component';
+import { AskedModsComponent } from './asked-mods.component';
 import { UpgradeSearchService } from './upgrade-search.service';
 
 @Component({
   selector: 'app-search-status',
-  imports: [TPipe, IconComponent],
+  imports: [TPipe, IconComponent, AskedModsComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (!s.auth().loggedIn) {
@@ -14,6 +15,7 @@ import { UpgradeSearchService } from './upgrade-search.service';
         <button type="button" class="link-btn" [disabled]="s.authBusy()" [attr.aria-busy]="s.authBusy() || null" (click)="s.login()">{{ (s.authBusy() ? 'set.price.login.waiting' : 'set.price.login.login') | t }}</button>
       </p>
     }
+    <app-asked-mods />
     @if (s.tempBaselineLabel()) {
       <p class="line hl" [title]="'pob.up.temp.hint' | t">
         <app-icon name="swap" [size]="15" /> {{ 'pob.up.temp.label' | t: { item: s.tempBaselineLabel() } }}

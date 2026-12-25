@@ -8,7 +8,7 @@ const group = (...gems: FollowGem[]): FollowGroup => ({ label: '', enabled: true
 const sup = (name: string) => gem(name, true);
 
 const GROUPS: FollowGroup[] = [
-  group(gem('Elemental Storm'), sup('Blind II'), sup('Cooldown Recovery II'), sup('Magnified Area II'), sup('Slow Potency'), sup('Execute III')),
+  group(gem('Elemental Storm', false, 14), sup('Blind II'), sup('Cooldown Recovery II'), sup('Magnified Area II'), sup('Slow Potency'), sup('Execute III')),
   group(gem('Pinnacle of Power'), sup('Heightened Charges'), sup('Prolonged Duration II')),
   group(gem('Power Siphon', false, 18)),
   group(gem('Purity of Lightning', false, 17)),

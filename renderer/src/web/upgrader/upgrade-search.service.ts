@@ -1,6 +1,6 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { TRADE_SEARCH_LINK_RE } from '../background/trade-site';
-import { bridge, type PobTraderSearchResult, type PobTraderSlotInfo, type TradeAuthState } from '../background/bridge';
+import { bridge, type PobTraderModConstraint, type PobTraderSearchResult, type PobTraderSlotInfo, type TradeAuthState } from '../background/bridge';
 import { DataService } from '../background/data.service';
 import { PobService } from '../background/pob.service';
 import { slotLabel } from '../compare/compare-text';
@@ -32,6 +32,8 @@ export class UpgradeSearchService {
   private incomingSeq = 0;
   private searchQueued = false;
   private optionsUsed = false;
+  // What the check-up asked of a slot. Looking at another piece and coming back keeps it.
+  private asked: { slot: string; pastedAt: number; mods: PobTraderModConstraint[] } | null = null;
 
   readonly auth = signal<TradeAuthState>({ loggedIn: false, account: '' });
   readonly authBusy = signal(false);
@@ -74,8 +76,8 @@ export class UpgradeSearchService {
   readonly blockedMods = this.store.blockedMods;
   readonly pasteUrl = this.store.pasteUrl;
 
-  // Another slot picked, or measured against another item: its results are not these.
-  private readonly resultFor = computed(() => `${this.selectedKey()}|${this.tempBaselineRaw()}`);
+  // Another slot picked, measured against another item, or asking for other mods: its results are not these.
+  private readonly resultFor = computed(() => `${this.selectedKey()}|${this.tempBaselineRaw()}|${this.requiredMods().map((m) => `${m.id}:${m.min ?? ''}`)}`);
   readonly result = computed(() => (this.store.resultKey() === this.resultFor() ? this.store.result() : null));
 
   readonly league = computed(() => this.leagueChoice() || this.trade.league());
@@ -411,6 +413,20 @@ export class UpgradeSearchService {
     this.searchQueued = false;
     this.showSlot(slotName, nodeId);
     this.clearSlotChoices();
+    if (nodeId === null && this.asked?.slot === slotName && this.asked.pastedAt === this.store.pastedAt()) this.requiredMods.set(this.asked.mods);
+    if (this.optionsUsed) void this.loadSlotMods();
+  }
+
+  // From the check-up of My character: the piece to change, asking for the resistance that is missing. The player starts the
+  // search.
+  askFor(slotName: string, want: { element: string; min: number; text: string } | null): void {
+    this.incomingSeq++;
+    this.searchQueued = false;
+    this.showSlot(slotName, null);
+    this.clearSlotChoices();
+    const mods = want ? [{ id: `pseudo.pseudo_total_${want.element}_resistance`, text: want.text, min: want.min }] : [];
+    this.asked = { slot: slotName, pastedAt: this.store.pastedAt(), mods };
+    this.requiredMods.set(mods);
     if (this.optionsUsed) void this.loadSlotMods();
   }
 
@@ -472,7 +488,14 @@ export class UpgradeSearchService {
     this.modMin.set(null);
   }
 
+  // "Fire Resistance ≥ 25%"
+  modText(mod: PobTraderModConstraint): string {
+    const text = mod.text || mod.id;
+    return mod.min === null || mod.min === undefined ? text : `${text} ≥ ${mod.min}${mod.id.endsWith('_resistance') ? '%' : ''}`;
+  }
+
   removeConstraint(kind: 'required' | 'blocked', id: string): void {
+    if (kind === 'required' && this.asked) this.asked.mods = this.asked.mods.filter((m) => m.id !== id);
     (kind === 'required' ? this.requiredMods : this.blockedMods).update((list) => list.filter((m) => m.id !== id));
   }
 

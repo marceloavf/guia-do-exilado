@@ -49,6 +49,9 @@ export function pobSlotName(slot: string): string {
   return numbered ? `${numbered[1] === 'flask' ? 'Flask' : 'Charm'} ${numbered[2]}` : (POB_SLOT[slot] ?? '');
 }
 
+// 'Ring 1' > 'ring1'; '' for a slot that is not on the doll.
+export const gearSlotKey = (slotName: string): string => Object.keys(POB_SLOT).find((slot) => POB_SLOT[slot] === slotName) ?? '';
+
 function kindOf(slot: string): GearKind {
   if (slot.startsWith('flask')) return 'flask';
   return slot.startsWith('charm') ? 'charm' : 'gear';

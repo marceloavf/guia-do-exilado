@@ -7,10 +7,17 @@ export const MAX_LINES = 3;
 
 type Attribute = 'str' | 'dex' | 'int';
 
+// The least that the new piece has to give of the resistance that is missing the most.
+export interface ResistWant {
+  element: CheckupElement;
+  min: number;
+}
+
 // Where the button of the line takes the player.
 type CheckupGo =
-  | { to: 'vendor'; options: string[] }
-  | { to: 'upgrader'; slot: string }
+  // classes = item types already ticked; none = any type, or the player ticks the weapon of the build.
+  | { to: 'vendor'; options: string[]; classes: string[]; maxReqLevel: number }
+  | { to: 'upgrader'; slot: string; want: ResistWant | null }
   | { to: 'rewards'; query: string; act: number }
   | { to: 'gems' }
   | { to: 'tree' };
@@ -31,7 +38,7 @@ type CheckupFinding =
   | { kind: 'points'; points: number }
   | { kind: 'gem'; name: string; level: number; allowed: number }
   | { kind: 'reward'; reward: string; amount: number; what: 'spirit' | CheckupElement; act: number }
-  | { kind: 'chaos'; total: number }
+  | { kind: 'chaos'; total: number; weakSlot: string | null }
   | { kind: 'spirit'; free: number };
 
 export type CheckupLine = CheckupFinding & {
@@ -59,15 +66,17 @@ export interface Checkup {
   checked: CheckupTopic[];
   // PoB2 does not know enough of this character to tell.
   unsure: CheckupTopic[];
+  // Pieces that are worn, but that PoB2 does not know: with one of them, resistances and attributes cannot be told.
+  unread: string[];
   // Lines after the third.
-  more: number;
+  rest: CheckupLine[];
   // Lines the player said do not apply.
   hidden: number;
 }
 
 // Area penalty of -60% from here on: the campaign is over (same level as ENDGAME_LEVEL in bridge.lua).
 const MAPS_LEVEL = 65;
-// The last area of the campaign is of level 59: from here on many are already in maps.
+// The last act goes from area level 60 to 64: from here on the campaign may already be over.
 const MAYBE_MAPS_LEVEL = 60;
 
 // The act, and so its penalty, is a guess from the level: one act of margin.
@@ -122,6 +131,17 @@ const ARMOUR_FROM = 12;
 const JEWELLERY_FROM = 20;
 
 const RESIST_OPTION: Record<CheckupElement, string> = { fire: 'res:fire', cold: 'res:cold', lightning: 'res:light', chaos: 'res:chaos' };
+const ALL_RESIST_OPTION = 'res:allres';
+const VENDOR_CLASS: Record<string, string> = { Boots: 'boots', Gloves: 'gloves', Helmet: 'helmets', 'Body Armour': 'body', 'Ring 1': 'rings', 'Ring 2': 'rings', Belt: 'belts', Amulet: 'amulets' };
+
+// No piece asks for a higher level than this.
+const TOP_REQUIREMENT = 90;
+
+// Resistance that a common rare piece reaches: asking for more leaves almost nothing to buy.
+const WANT_MOST = 25;
+const WANT_MOST_CHAOS = 10;
+// The new piece gives at least this much more than the one worn.
+const WANT_MORE = 5;
 const ELEMENTS = ['fire', 'cold', 'lightning'] as const;
 const ALL_ELEMENTS = [...ELEMENTS, 'chaos'] as const;
 
@@ -145,10 +165,10 @@ const worn = (f: CharacterFacts) => f.slots.filter((s) => s.equipped);
 const wears = (f: CharacterFacts, name: string) => worn(f).some((s) => s.name?.startsWith(name));
 const FISTS_OF_STONE = 'Way of the Stonefist';
 
-// A piece that is worn, but not in the numbers: its base is not in this PoB2. Way of the Stonefist turns the gloves into one that
-// older versions left out of the file too.
-const missesPiece = (f: CharacterFacts) =>
-  f.slots.some((s) => s.unread) || (f.passives.includes(FISTS_OF_STONE) && f.slots.some((s) => s.slot === 'Gloves' && !s.equipped));
+// Pieces that are worn, but not in the numbers: their base is not in this PoB2. Way of the Stonefist turns the gloves into one
+// that older versions left out of the file too.
+const unreadPieces = (f: CharacterFacts) => f.slots.filter((s) => s.unread || (s.slot === 'Gloves' && !s.equipped && f.passives.includes(FISTS_OF_STONE))).map((s) => s.slot);
+const missesPiece = (f: CharacterFacts) => unreadPieces(f).length > 0;
 
 // PoB2 leaves out of the numbers the lines it cannot read; resistance of enemies, minions and allies is another subject, and
 // "Possessed by Spirit of the Wolf" is not about Spirit.
@@ -193,9 +213,23 @@ function weakestSlot(f: CharacterFacts, elements: readonly CheckupElement[]): st
   return pieces.sort((a, b) => given(a, elements) - given(b, elements) || given(a, ALL_ELEMENTS) - given(b, ALL_ELEMENTS) || order.indexOf(a.slot) - order.indexOf(b.slot))[0]?.slot ?? null;
 }
 
-function goForResist(f: CharacterFacts, elements: readonly CheckupElement[], weakSlot: string | null): CheckupGo {
-  if (f.level >= MAPS_LEVEL && weakSlot) return { to: 'upgrader', slot: weakSlot };
-  return { to: 'vendor', options: elements.map((e) => RESIST_OPTION[e]) };
+// A piece the character cannot wear yet does not light up; 0 = no limit.
+const toVendor = (f: CharacterFacts, options: string[], classes: string[] = []): CheckupGo => ({ to: 'vendor', options, classes, maxReqLevel: f.level_known && f.level < TOP_REQUIREMENT ? f.level : 0 });
+
+// The trade search weighs damage and life, so without asking for it the best pieces could leave the same resistance missing.
+function wanted(f: CharacterFacts, slot: string, gaps: readonly { element: CheckupElement; missing: number }[]): ResistWant | null {
+  const { element, missing } = gaps.reduce((a, b) => (b.missing > a.missing ? b : a));
+  const given = f.slots.find((s) => s.slot === slot)?.resists?.[element] ?? 0;
+  const most = element === 'chaos' ? WANT_MOST_CHAOS : WANT_MOST;
+  const min = Math.max(Math.floor(Math.min(most, given + missing) / 5) * 5, Math.ceil((given + WANT_MORE) / 5) * 5);
+  // It already gives a lot of it: few pieces give more.
+  return min > most + 2 * WANT_MORE ? null : { element, min };
+}
+
+function goForResist(f: CharacterFacts, gaps: readonly { element: CheckupElement; missing: number }[], weakSlot: string | null): CheckupGo {
+  if (f.level >= MAPS_LEVEL && weakSlot) return { to: 'upgrader', slot: weakSlot, want: wanted(f, weakSlot, gaps) };
+  const options = gaps.map((g) => RESIST_OPTION[g.element]);
+  return toVendor(f, gaps.some((g) => g.element !== 'chaos') ? [...options, ALL_RESIST_OPTION] : options);
 }
 
 function emptySlots(f: CharacterFacts, hidden: ReadonlySet<string>): Ranked[] {
@@ -208,9 +242,11 @@ function emptySlots(f: CharacterFacts, hidden: ReadonlySet<string>): Ranked[] {
     return !hidden.has(`empty:${name}`) && f.slots.some((s) => s.slot === name && !s.equipped && !s.closed && !s.unread);
   });
   if (!slots.length) return [];
-  // Without a weapon the Upgrader does not know which one the build uses: the player picks it in the vendor search.
+  // Without a weapon the Upgrader does not know which one the build uses: the player picks it in the vendor search. In the
+  // campaign the vendor has a piece for every slot.
   const slot = slots.find((s) => s !== 'Weapon 1');
-  return [{ kind: 'empty', slots, keys: slots.map((s) => `empty:${s}`), now: true, go: slot ? { to: 'upgrader', slot } : { to: 'vendor', options: [] }, rank: RANK.empty }];
+  const go: CheckupGo = slot && f.level >= MAPS_LEVEL ? { to: 'upgrader', slot, want: null } : toVendor(f, [], [...new Set(slots.flatMap((s) => VENDOR_CLASS[s] ?? []))]);
+  return [{ kind: 'empty', slots, keys: slots.map((s) => `empty:${s}`), now: true, go, rank: RANK.empty }];
 }
 
 function resistances(f: CharacterFacts, hidden: ReadonlySet<string>): Ranked[] | null {
@@ -246,7 +282,11 @@ function resistances(f: CharacterFacts, hidden: ReadonlySet<string>): Ranked[] |
       weakSlot,
       keys: elements.map((e) => `resist:${e}`),
       now,
-      go: goForResist(f, elements, weakSlot),
+      go: goForResist(
+        f,
+        gaps.map((g) => ({ element: g.element, missing: g.goal - g.total })),
+        weakSlot,
+      ),
       rank,
     },
   ];
@@ -270,7 +310,7 @@ function attributes(f: CharacterFacts, hidden: ReadonlySet<string>): Ranked[] | 
       oldTree,
       keys: [`attribute:${attribute}`],
       now: !oldTree,
-      go: { to: 'vendor', options: [`attr:${attribute}`] },
+      go: toVendor(f, [`attr:${attribute}`]),
       rank: oldTree ? RANK.attributeOldTree : RANK.attribute,
     });
   }
@@ -317,7 +357,8 @@ function chaos(f: CharacterFacts, hidden: ReadonlySet<string>): Ranked[] {
   const total = r.total - r.chosen;
   const others = [f.hits.physical, f.hits.fire, f.hits.cold, f.hits.lightning].filter((h): h is number => !!h);
   if (total >= CHAOS_LOW || others.length < 4 || hit >= Math.min(...others) * CHAOS_WEAKER) return [];
-  return [{ kind: 'chaos', total, keys: ['chaos'], now: false, go: goForResist(f, ['chaos'], weakestSlot(f, ['chaos'])), rank: RANK.chaos }];
+  const weakSlot = weakestSlot(f, ['chaos']);
+  return [{ kind: 'chaos', total, weakSlot, keys: ['chaos'], now: false, go: goForResist(f, [{ element: 'chaos', missing: r.cap - total }], weakSlot), rank: RANK.chaos }];
 }
 
 function spareSpirit(f: CharacterFacts, hidden: ReadonlySet<string>): Ranked[] {
@@ -333,20 +374,66 @@ const RULES: Rule[] = [...Object.values(TOPICS), rewards, chaos, spareSpirit];
 
 export function checkup(f: CharacterFacts, dismissed: readonly string[] = []): Checkup {
   const notice = noticeOf(f);
-  if (notice) return { notice, lines: [], checked: [], unsure: [], more: 0, hidden: 0 };
+  if (notice) return { notice, lines: [], checked: [], unsure: [], unread: [], rest: [], hidden: 0 };
   const hidden = new Set(dismissed);
   const all = (without: ReadonlySet<string>) => RULES.flatMap((rule) => rule(f, without) ?? []);
-  const found = all(hidden).sort((a, b) => b.rank - a.rank);
+  const found = all(hidden)
+    .sort((a, b) => b.rank - a.rank)
+    .map(({ rank: _rank, ...line }) => line as CheckupLine);
   const topics = Object.keys(TOPICS) as CheckupTopic[];
   const unsure = topics.filter((topic) => !TOPICS[topic](f, hidden));
   return {
     notice: null,
-    lines: found.slice(0, MAX_LINES).map(({ rank: _rank, ...line }) => line as CheckupLine),
+    lines: found.slice(0, MAX_LINES),
     checked: topics.filter((topic) => !unsure.includes(topic)),
     unsure,
-    more: Math.max(0, found.length - MAX_LINES),
+    unread: unreadPieces(f),
+    rest: found.slice(MAX_LINES),
     hidden: all(new Set()).filter((line) => line.keys.some((k) => hidden.has(k))).length,
   };
+}
+
+// What got better between two readings of the same character.
+export type CheckupGain =
+  | { kind: 'resist'; element: CheckupElement; from: number; to: number }
+  // from = to: the attribute is the same, but the piece that asked for it is gone.
+  | { kind: 'attribute'; attribute: Attribute; from: number; to: number }
+  | { kind: 'empty'; slot: string }
+  | { kind: 'gem'; name: string; from: number; to: number };
+
+// Only what the check-up had pointed at, and only what both readings can prove.
+export function improved(before: CharacterFacts, now: CharacterFacts, dismissed: readonly string[] = []): CheckupGain[] {
+  const was = checkup(before, dismissed);
+  const is = checkup(now, dismissed);
+  // With the campaign rewards counted another way, the same resistance reads as another number.
+  if (was.notice || is.notice || before.quests !== now.quests) return [];
+  const sure = (topic: CheckupTopic) => was.checked.includes(topic) && is.checked.includes(topic);
+  // A new level may bring a reward that the app lends by itself.
+  const lent = now.quests === 'lent' && now.level > before.level ? RESIST_MARGIN : 0;
+  const resist = (element: CheckupElement, from: number): CheckupGain[] => {
+    const r = now.resists[element];
+    const total = r ? r.total - r.chosen : from;
+    return r && total - from > lent ? [{ kind: 'resist', element, from, to: Math.min(total, r.cap) }] : [];
+  };
+  return [...was.lines, ...was.rest].flatMap((line): CheckupGain[] => {
+    switch (line.kind) {
+      case 'resist':
+        return sure('resist') ? line.gaps.flatMap((g) => resist(g.element, g.total)) : [];
+      case 'chaos':
+        return resist('chaos', line.total);
+      case 'attribute': {
+        const from = before.attributes[line.attribute].have;
+        const { have, need } = now.attributes[line.attribute];
+        return sure('attribute') && (have > from || have >= need) ? [{ kind: 'attribute', attribute: line.attribute, from, to: Math.max(from, have) }] : [];
+      }
+      case 'empty':
+        return line.slots.filter((slot) => now.slots.some((s) => s.slot === slot && (s.equipped || s.unread))).map((slot) => ({ kind: 'empty', slot }));
+      case 'gem':
+        return now.gem?.name === line.name && now.gem.level > line.level ? [{ kind: 'gem', name: line.name, from: line.level, to: now.gem.level }] : [];
+      default:
+        return [];
+    }
+  });
 }
 
 interface Who {

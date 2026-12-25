@@ -44,6 +44,9 @@ export class PobService implements OnDestroy {
   readonly validation = signal<PobValidationData | null>(null);
   readonly loadedBuild = signal<PobLoadBuildData | null>(null);
   readonly presets = signal<PobPresetsData | null>(null);
+  // When the file of the character was opened, for as long as the app is open: Update reads that same file again, and another
+  // one is another character. 0 = it came as a code, or before the app opened.
+  readonly characterFile = signal(0);
   readonly busy = signal(false);
   // The folder dialog is open: only its button waits.
   readonly picking = signal(false);
@@ -223,11 +226,18 @@ export class PobService implements OnDestroy {
   async setCharacter(input: string): Promise<CharacterImportResult> {
     const clean = input.trim();
     if (!clean) return { ok: false, code: 'empty' };
-    return this.saveCharacter(() => bridge.character.import(clean), /^https?:\/\//i.test(clean) ? clean : '');
+    const url = /^https?:\/\//i.test(clean) ? clean : '';
+    return this.saveCharacter(() => this.from(0, bridge.character.import(clean)), url);
   }
 
   openCharacterFile(): Promise<CharacterImportResult> {
-    return this.saveCharacter(() => bridge.character.openFile(), '');
+    return this.saveCharacter(() => this.from(Date.now(), bridge.character.openFile()), '');
+  }
+
+  private async from(file: number, read: Promise<CharacterImportResult>): Promise<CharacterImportResult> {
+    const res = await read;
+    if (res.ok) this.characterFile.set(file);
+    return res;
   }
 
   // Reads again the file picked in openCharacterFile.

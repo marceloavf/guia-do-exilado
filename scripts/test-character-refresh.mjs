@@ -343,8 +343,10 @@ installTsHarness({
 });
 const { PT_BR } = await import('../renderer/src/web/i18n/pt-BR.ts');
 const { EN } = await import('../renderer/src/web/i18n/en.ts');
-provide(PobService, { refreshCharacter: async () => (typeof reply === 'function' ? reply() : reply) });
-provide(CharacterService, { formatDate: (n) => `data ${n}` });
+let opened;
+let stale = null;
+provide(PobService, { refreshCharacter: async () => (typeof reply === 'function' ? reply() : reply), openCharacterFile: async () => (typeof opened === 'function' ? opened() : opened) });
+provide(CharacterService, { formatDate: (n) => `data ${n}`, stale: () => stale });
 provide(I18n, {
   t: (key, params) => {
     for (const dict of [PT_BR, EN]) ok(key in dict, `texto que falta: ${key}`);
@@ -353,6 +355,7 @@ provide(I18n, {
 });
 const { CharacterUpdateService } = await import('../renderer/src/web/my-character/character-update.service.ts');
 const service = new CharacterUpdateService();
+same([service.source(), service.old()], [undefined, false], 'antes de olhar o arquivo, a página não afirma nada sobre ele');
 const press = async (answer) => {
   reply = answer;
   const handled = await service.update();
@@ -360,7 +363,10 @@ const press = async (answer) => {
 };
 const updated = (changed) => press({ ok: true, changed: { ...none, ...changed } });
 
-same(await press({ ok: false, code: 'unlinked' }), { handled: false, note: null }, 'sem arquivo: abre o painel, sem mensagem de erro');
+{
+  const { handled, note } = await press({ ok: false, code: 'unlinked' });
+  same([handled, note.good, note.text], [false, false, PT_BR['character.update.unlinked']], 'sem arquivo: a página diz o que fazer');
+}
 same((await updated({ level: [90, 92], items: true, tree: true })).note, { good: true, text: 'Atualizado: nível 90 para 92, itens, árvore.' }, 'o que mudou');
 {
   const { note } = await updated({ level: [90, 93], items: true });
@@ -370,7 +376,7 @@ same((await updated({ level: [90, 92], items: true })).note.good, true, 'um ou d
 same((await updated({})).note.good, true, 'nada mudou no personagem');
 for (const [failure, handled] of [['same', true], ['file', true], ['disk', true], ['busy', true], ['gone', false], ['other', false], ['invalid', false], ['network', false]]) {
   const res = await press({ ok: false, code: failure, savedAt: 7 });
-  same([res.handled, res.note.good, /[{}]/.test(res.note.text)], [handled, false, false], `resposta ${failure}`);
+  same([res.handled, res.note.good, res.note.reopen, /[{}]/.test(res.note.text)], [handled, false, !handled, false], `resposta ${failure}`);
 }
 same((await press({ ok: false, code: 'same', savedAt: 7 })).note.text.includes('data 7'), true, 'nada novo: diz quando o arquivo foi salvo');
 same((await press(() => Promise.reject(new Error('x')))).note?.good, false, 'falha inesperada vira mensagem');
@@ -392,6 +398,29 @@ ok(service.note()?.text.includes('outro personagem'), 'um arquivo recusado conti
 onDisk = { name: 'eu.xml', savedAt: 9, newer: false };
 await updated({ items: true });
 same(service.source().newer, false, 'depois de atualizar, a página sabe que não há nada mais novo');
+// Orange button: a newer file, or the game says that the character is ahead of it.
+onDisk = { name: 'eu.xml', savedAt: 9, newer: true };
+await service.look();
+const newer = service.old();
+onDisk = null;
+await service.changed();
+stale = { level: 94 };
+const ahead = service.old();
+stale = null;
+same([newer, ahead, service.old()], [true, true, false], 'personagem desatualizado');
+
+// "Open the file" for a character that came from a code.
+{
+  opened = { ok: false, code: 'cancelled' };
+  same([await service.open(), service.note(), service.busy()], ['', null, false], 'janela do Windows fechada sem escolher: nada a dizer');
+  opened = { ok: false, code: 'not-pob' };
+  same(await service.open(), 'not-pob', 'arquivo recusado: a página sabe por quê');
+  opened = () => Promise.reject(new Error('x'));
+  same([await service.open(), service.busy()], ['file', false], 'falha inesperada ao abrir');
+  onDisk = { name: 'novo.xml', savedAt: 3, newer: false };
+  opened = { ok: true };
+  same([await service.open(), service.note(), service.source().name], ['', null, 'novo.xml'], 'arquivo aberto: o botão Atualizar já é o dele');
+}
 onDisk = null;
 await service.changed();
 same([service.note(), service.source()], [null, null], 'personagem novo apaga a mensagem e o arquivo antigos');

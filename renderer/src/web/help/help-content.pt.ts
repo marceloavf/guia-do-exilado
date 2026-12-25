@@ -248,7 +248,7 @@ export const HELP_PT: HelpSection[] = [
     blocks: [
       {
         t: 'p',
-        text: 'Para funcionar, ele usa o Path of Building 2 instalado no seu computador. Cole o código do seu personagem uma vez e atualize quando ele mudar.',
+        text: 'Para funcionar, ele usa o Path of Building 2, um programa gratuito, instalado no seu computador. Abra o arquivo do seu personagem uma vez e atualize quando ele mudar.',
       },
       { t: 'h', text: 'Como usar' },
       {
@@ -277,7 +277,11 @@ export const HELP_PT: HelpSection[] = [
       { t: 'h', text: 'Meu personagem' },
       {
         t: 'p',
-        text: 'O Upgrader compara sempre com o **seu personagem**. Importe ele no Path of Building 2, copie o código e cole no **Upgrader** ou em **Meu personagem**: é o mesmo nos dois. Cole de novo quando subir de nível ou trocar de item.',
+        text: 'O Upgrader compara sempre com o **seu personagem**, o mesmo da tela **Meu personagem**. Subiu de nível ou trocou de item? Importe de novo no Path of Building 2, salve com Ctrl+S e clique em **Atualizar**. Quem colou um código abre o arquivo ou cola um novo.',
+      },
+      {
+        t: 'p',
+        text: '**O que arrumar primeiro**, em **Meu personagem**, mostra até três coisas para melhorar: peça que falta, resistência baixa, atributo, pontos passivos ou gema atrasada. Cada uma tem um botão que leva ao lugar certo no app. Se uma não serve para a sua build, clique em **Não vale para mim**.',
       },
       { t: 'tip', text: '**Dica:** a tela **Meu personagem** também mostra o que falta para chegar na etapa atual da build que você segue. Na barra de cima do Upgrader você escolhe se quer avaliar o item para **Mapa** ou para **Chefe**.' },
       { t: 'goto', label: 'Abrir o Upgrader', route: '/upgrader' },
