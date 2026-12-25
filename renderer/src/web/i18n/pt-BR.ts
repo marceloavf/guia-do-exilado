@@ -1318,6 +1318,7 @@ export const PT_BR: Record<string, string> = {
   'settings.hk.hint': 'Clique e aperte a tecla (Esc limpa)',
   'settings.hk.overlay': 'Essa tecla pode abrir o overlay da placa de vídeo.',
   'settings.hk.symbol': 'use letra ou número',
+  'settings.hk.numpad': 'numpad não serve',
   'settings.hk.needMod': 'junte Ctrl ou Alt',
   'settings.hk.reserved': 'use outra tecla',
   'regex.vendor.move': 'Velocidade de movimento',

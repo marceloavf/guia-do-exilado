@@ -152,10 +152,22 @@ for (const [label, e, why] of [
   ['Shift+letra', ev('A', { shift: true }), 'settings.hk.needMod'],
   ['Ctrl+C', ev('c', { ctrl: true }), 'settings.hk.reserved'],
   ['Alt+F4', ev('F4', { alt: true }), 'settings.hk.reserved'],
+  // Windows has another key code for the keypad: saved as Ctrl+5, the key pressed never worked.
+  ['Ctrl+5 do numpad', ev('5', { ctrl: true, code: 'Numpad5' }), 'settings.hk.numpad'],
+  ['Ctrl+- do numpad', ev('-', { ctrl: true, code: 'NumpadSubtract' }), 'settings.hk.numpad'],
+  ['5 do numpad sozinho', ev('5', { code: 'Numpad5' }), 'settings.hk.numpad'],
 ]) {
-  const { c } = field('runeshape');
+  const { c, cfg } = field('runeshape');
   c.capture(e);
-  same(c.reason(), why, `campo: ${label} diz o motivo`);
+  same([c.reason(), cfg.config().hotkeys.runeshape], [why, DEFAULT_HOTKEYS.runeshape], `campo: ${label} diz o motivo e não é salvo`);
+}
+for (const [e, want] of [
+  [ev('5', { ctrl: true, code: 'Digit5' }), 'Ctrl+5'],
+  [ev('-', { ctrl: true, code: 'Minus' }), 'Ctrl+-'],
+  [ev('ArrowUp', { alt: true, code: 'Numpad8' }), 'Alt+Up'],
+  [ev('Enter', { ctrl: true, code: 'NumpadEnter' }), 'Ctrl+Enter'],
+]) {
+  same(press('runeshape', e).value, want, `campo: ${want} (${e.code}) continua aceito`);
 }
 for (const k of ['Escape', 'Backspace', 'Delete']) same(press('passiveTree', ev(k)).value, '', `campo: ${k} apaga o atalho`);
 same(press('guideHold', ev('Escape')).value, 'Escape', 'campo: ESC vira a tecla de segurar do Guia');

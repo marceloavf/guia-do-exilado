@@ -1323,6 +1323,7 @@ export const EN: Record<string, string> = {
   'settings.hk.hint': 'Click and press the key (Esc clears)',
   'settings.hk.overlay': 'This key may open your graphics card overlay.',
   'settings.hk.symbol': 'use a letter or number',
+  'settings.hk.numpad': 'no numpad keys',
   'settings.hk.needMod': 'add Ctrl or Alt',
   'settings.hk.reserved': 'pick another key',
   'regex.vendor.move': 'Movement speed',
