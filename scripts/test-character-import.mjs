@@ -15,7 +15,7 @@ const xml = fs.readFileSync(path.join(fixtures, 'pob-zahduk.xml'), 'utf8');
 const electron = { app: { getPath: () => os.tmpdir() }, ipcMain: { handle: () => undefined } };
 const characterIpc = requireMain('character/character-ipc.cjs', {
   electron,
-  real: ['character/character-profile.cjs', 'pob/pob-build-data.cjs', 'follow/import-input.cjs', 'follow/import-paste.cjs', 'follow/follow-errors.cjs'],
+  real: ['host-files/store.cjs', 'character/character-profile.cjs', 'pob/pob-build-data.cjs', 'follow/import-input.cjs', 'follow/import-paste.cjs', 'follow/follow-errors.cjs'],
 });
 const { FollowError } = require('../main/src/follow/follow-errors.cjs');
 const { characterProfile, CHARACTER_PROFILE_ID, CHARACTER_FILE } = require('../main/src/character/character-profile.cjs');
@@ -33,7 +33,13 @@ const deps = (body, err) => ({
 });
 
 // --- accepted: PoB2 code and the paste sites ---
+// A power cut soon after: the content must be on the disk.
+const { fsyncSync } = fs;
+const onDisk = [];
+fs.fsyncSync = (fd) => (onDisk.push(fs.fstatSync(fd).size), fsyncSync(fd));
 const fromCode = await characterIpc.importCharacter(code, deps());
+fs.fsyncSync = fsyncSync;
+same(onDisk, [fs.statSync(path.join(dir, CHARACTER_FILE)).size], 'queda de energia: o personagem já está no disco');
 same(fromCode, { ok: true, xmlPath: path.join(dir, CHARACTER_FILE), meta: { level: 100, className: 'Sorceress', ascendancy: 'Stormweaver' } }, 'código do PoB2');
 ok(fs.readFileSync(path.join(dir, CHARACTER_FILE), 'utf8').startsWith('<?xml'), 'character.xml gravado com o XML');
 same(fs.readdirSync(dir), [CHARACTER_FILE], 'nenhum arquivo temporário sobra');

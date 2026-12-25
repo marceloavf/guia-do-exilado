@@ -144,6 +144,9 @@ for (const text of ['42', '"texto"', 'true', '[]', 'null']) {
 }
 
 // An antivirus holding the file for a moment: the app waits instead of warning or going back to the older copy.
+const { FOLLOW_FORMAT } = require('../main/src/follow/follow-model.cjs');
+const { writeAtomic } = require('../main/src/lootfilter/filter-store.cjs');
+const follow = require('../main/src/follow/follow-store.cjs');
 const { wait } = Atomics;
 Atomics.wait = () => 'timed-out';
 for (const step of ['readFileSync', 'writeFileSync', 'renameSync']) {
@@ -155,11 +158,20 @@ for (const step of ['readFileSync', 'writeFileSync', 'renameSync']) {
   same([store.read(), problems], [{ v: 2 }, []], 'store: arquivo preso por um instante é lido, sem aviso de erro');
   fs[step] = real;
 }
+for (const step of ['writeFileSync', 'renameSync']) {
+  const { dir } = newStore();
+  follow.initFollowStore(path.join(dir, 'follow'));
+  const real = fs[step];
+  fs[step] = heldFor(2, real);
+  const filter = await throwsNot(() => (writeAtomic(path.join(dir, 'a.filter'), 'Show'), true), 'filtro de itens: arquivo preso por um instante');
+  fs[step] = heldFor(2, real);
+  same([filter, follow.saveBuild({ format: FOLLOW_FORMAT, id: 'b1', stages: [{ id: 's1' }] })], [true, true], `filtro e build seguida: arquivo preso por um instante grava mesmo assim (${step})`);
+  fs[step] = real;
+}
 Atomics.wait = wait;
 
 // A power cut soon after a save (settings, progress, loot filter, followed build): the content must be on the disk before the file takes its name.
 {
-  const { FOLLOW_FORMAT } = require('../main/src/follow/follow-model.cjs');
   const { store, dir } = newStore();
   const probe = await fs.promises.open(path.join(dir, 'probe'), 'w');
   const Handle = Object.getPrototypeOf(probe);
@@ -175,8 +187,7 @@ Atomics.wait = wait;
   fs.promises.rename = (...a) => (steps.push('name'), saved[3](...a));
   store.write({ macro: 'refúgio' });
   await store.save({ macro: 'esconderijo' });
-  require('../main/src/lootfilter/filter-store.cjs').writeAtomic(path.join(dir, 'a.filter'), 'Show');
-  const follow = require('../main/src/follow/follow-store.cjs');
+  writeAtomic(path.join(dir, 'a.filter'), 'Show');
   follow.initFollowStore(path.join(dir, 'follow'));
   ok(follow.saveBuild({ format: FOLLOW_FORMAT, id: 'b1', stages: [{ id: 's1' }] }), 'queda de energia: a build seguida foi salva');
   [fs.fsyncSync, fs.renameSync, Handle.sync, fs.promises.rename] = saved;

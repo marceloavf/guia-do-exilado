@@ -3,7 +3,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
-const { JsonStore, writeOnDisk } = require('../host-files/store.cjs');
+const { JsonStore, replaceOnDisk } = require('../host-files/store.cjs');
 const { validateIntent } = require('./filter-intents.cjs');
 
 const BACKUPS_KEPT = 5;
@@ -93,8 +93,7 @@ function backupLocal(filePath) {
 function writeAtomic(filePath, text) {
   const tmp = filePath + '.tmp';
   try {
-    writeOnDisk(tmp, text);
-    fs.renameSync(tmp, filePath);
+    replaceOnDisk(filePath, tmp, text);
   } catch (err) {
     fs.rmSync(tmp, { force: true });
     throw err;

@@ -160,7 +160,14 @@ mock.timers.tick(8_000);
   arrive(code(pob(['Outra'])));
   same([(await slow).code, saved.follow.activeId, files(pobDir)], ['cancelled', '', kept], 'parou no meio da importação: a build não volta e nenhum arquivo sobra');
   sites[RAW] = code(pob(STAGES));
-  ok((await ask('follow:import', LINK)).ok, 'depois de falhar ou cancelar: importar de novo funciona');
+  // A power cut soon after: the check on start finds "no change" and would leave an empty PoB file to the Upgrader for good.
+  const { fsyncSync } = fs;
+  const onDisk = [];
+  fs.fsyncSync = (fd) => (onDisk.push(fs.fstatSync(fd).ino), fsyncSync(fd));
+  const { ok: again, data } = await ask('follow:import', LINK);
+  fs.fsyncSync = fsyncSync;
+  ok(again, 'depois de falhar ou cancelar: importar de novo funciona');
+  same(onDisk, [data.pob.xmlPath, path.join(userData, 'follow', `${data.id}.json`)].map((f) => fs.statSync(f).ino), 'queda de energia: o arquivo do PoB vai para o disco antes da build que aponta para ele');
 }
 
 // ---------- Check when the app starts ----------

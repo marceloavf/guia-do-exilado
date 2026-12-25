@@ -13,6 +13,7 @@ const followPob = require('./follow-pob.cjs');
 // Loaded on use: it needs a running Electron app, and this module also loads in plain Node checks.
 const overlays = () => require('../windowing/overlays.cjs');
 const store = require('./follow-store.cjs');
+const { writeOnDisk } = require('../host-files/store.cjs');
 const { importBuild, silentDeps } = require('./follow-import.cjs');
 const { canRefresh, classifyInput } = require('./import-input.cjs');
 const { FollowError, fail, toReply } = require('./follow-errors.cjs');
@@ -106,7 +107,8 @@ function withPobFile(build) {
     fs.mkdirSync(pobDir, { recursive: true });
     const xmlPath = path.join(pobDir, pobFileName(build.id));
     keepEdited(build.id, xmlPath);
-    fs.writeFileSync(xmlPath, xml, 'utf8');
+    // On the disk before the build that points to it: the check on start never writes the file of an unchanged build again.
+    writeOnDisk(xmlPath, xml);
     return { ...build, pob: { profileId: build.id, xmlPath, mtimeMs: fs.statSync(xmlPath).mtimeMs } };
   } catch (err) {
     dlog('seguir build: PoB não gravado', { code: err?.code || 'erro' });

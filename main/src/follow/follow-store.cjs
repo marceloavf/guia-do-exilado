@@ -5,7 +5,7 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 const { FOLLOW_FORMAT, MAX_NODES, treeSets, gameIcon } = require('./follow-model.cjs');
 const { MAX_STAGES } = require('./follow-payloads.cjs');
-const { writeOnDisk } = require('../host-files/store.cjs');
+const { replaceOnDisk } = require('../host-files/store.cjs');
 
 const BUILDS_KEPT = 5;
 const MAX_FILE_BYTES = 5 * 1024 * 1024;
@@ -179,8 +179,7 @@ function saveBuild(build) {
   const text = JSON.stringify(clean);
   if (Buffer.byteLength(text) > MAX_FILE_BYTES) return false;
   try {
-    writeOnDisk(tmp, text);
-    fs.renameSync(tmp, file);
+    replaceOnDisk(file, tmp, text);
   } catch {
     try {
       fs.unlinkSync(tmp);
