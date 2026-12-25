@@ -41,7 +41,9 @@ const RE_ACT = /\b(?:acts?|atos?)\s*(\d)\b/;
 const RE_INTERLUDE = /\binterl(?:ude|udio)s?\b/;
 const INTERLUDE_ACT = 5;
 const RE_RANGE = /(?:^|[^\d])(\d{1,3})\s*(?:-|–|ao|a|to)\s*(\d{1,3})(?!\d)/;
-const RE_UP_TO = /\b(?:ate|up to|until|till)\s+(?:o\s+)?(?:level|lvl|lv|nivel|nv)?\.?\s*\d{1,3}\b/;
+// "Do 15 até o 30", but not "Stage 2 until level 30" nor "1.0 até level 30": there the 2 and the 0 are no level.
+const RE_RANGE_UNTIL = /(?:^|[^\w\s#.]|\b(?:do|de|from|levell?ing|campaign|campanha|levels?|lvls?|lvs?|nivel|niveis|nv)\.?)\s*(\d{1,3})\s*(?:ate|up to|until|till)\s+(?:o\s+)?(?:(?:level|lvl|lv|nivel|nv)\.?\s*)?(\d{1,3})\b/;
+const RE_UP_TO = /\b(?:ate|up to|until|till)\s+(?:o\s+)?(?:level|lvl|lv|nivel|nv)?\.?\s*(\d{1,3})\b/;
 const RE_LABELED = /\b(?:level|lvl|lv|nivel|nv)\.?\s*(\d{1,3})\b/;
 const RE_PLUS = /(?:^|[^\d])(\d{1,3})\s*\+/;
 const RE_TIER = /\b(?:t|tiers?)\s*\d{1,2}(?:\s*(?:-|–|ao|a|to)\s*t?\d{1,2})?(?!\d)\s*\+?/g;
@@ -60,20 +62,41 @@ const RE_UP_TO_BEFORE = /\b(?:ate|up to|until|till)\s+(?:o\s+)?$/;
 const keepsLevel = (amount, before) => RE_POINTS.test(amount) && (RE_POINTS_START.test(amount) || RE_UP_TO_BEFORE.test(before));
 
 // Start level and act written in a stage title, in English or Portuguese ("Level 15-28 (Act 2)", "Do 15 ao 30", "59+", "Até level 14").
-function levelHints(title) {
+// until = the last level, when the title says it; onlyUntil = it says nothing about where the stage starts.
+function readTitle(title) {
   const t = fold(cleanTitle(title));
-  const act = RE_ACT.exec(t);
+  const actNumber = RE_ACT.exec(t);
+  const act = actNumber ? Number(actNumber[1]) : RE_INTERLUDE.test(t) ? INTERLUDE_ACT : null;
   // "Act 4+" and "Acts 4-6" name acts, "T15+" a map tier and "5-10 div" a price: none is a level.
   const lv = t.replace(/\b(?:acts?|atos?)\s*\d(?:\s*(?:-|–|ao|a|to)\s*\d\b)?\s*\+?/g, ' ').replace(RE_TIER, ' ').replace(RE_AMOUNT, (m, at, all) => (!RE_LABELED.test(all) && keepsLevel(m, all.slice(0, at)) ? m : ' '));
-  const range = RE_RANGE.exec(lv);
-  const labeled = RE_LABELED.exec(lv);
-  const plus = RE_PLUS.exec(lv);
+  const range = RE_RANGE.exec(lv) ?? RE_RANGE_UNTIL.exec(lv);
+  const upTo = RE_UP_TO.exec(lv);
+  const start = lv.replace(RE_UP_TO, ' ');
+  const labeled = RE_LABELED.exec(start);
+  const plus = RE_PLUS.exec(start);
   let level = null;
-  if (range && Number(range[1]) < Number(range[2])) level = validLevel(Number(range[1]));
-  else if (RE_UP_TO.test(lv)) level = 1;
+  let until = upTo ? validLevel(Number(upTo[1])) : null;
+  let onlyUntil = false;
+  if (range && Number(range[1]) < Number(range[2])) [level, until] = [validLevel(Number(range[1])), validLevel(Number(range[2]))];
   else if (labeled) level = validLevel(Number(labeled[1]));
   else if (plus) level = validLevel(Number(plus[1]));
-  return { level, act: act ? Number(act[1]) : RE_INTERLUDE.test(t) ? INTERLUDE_ACT : null };
+  else if (upTo && act == null) [level, onlyUntil] = [1, true];
+  return { level, act, until, onlyUntil };
+}
+
+function levelHints(title) {
+  const { level, act } = readTitle(title);
+  return { level, act };
+}
+
+// "Até level 14", "Até level 30": each stage starts after the one that ends before it.
+function startAfterUntil(stages) {
+  const read = stages.map((s) => readTitle(s.title));
+  return stages.map((s, i) => {
+    const { until, onlyUntil } = read[i];
+    if (!onlyUntil || until == null || s.levelFrom !== 'title') return s;
+    return { ...s, level: Math.max(0, ...read.map((r) => r.until).filter((n) => n != null && n < until)) + 1 };
+  });
 }
 
 // PoB, Mobalytics and Maxroll name the equipment slots differently.
@@ -151,7 +174,7 @@ function makeBuild(fields) {
     source: { kind: String(fields.sourceKind || 'pob'), url: String(fields.sourceUrl || '') },
     importedAt: Number(fields.importedAt) || 0,
     notes: String(fields.notes || '').trim(),
-    stages: (fields.stages || []).filter(hasContent),
+    stages: startAfterUntil((fields.stages || []).filter(hasContent)),
     pob: null,
   };
 }

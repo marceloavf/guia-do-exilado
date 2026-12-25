@@ -64,6 +64,22 @@ const hints = {
   'Up to 30 points': { level: 1, act: null },
   'Até 40 pontos': { level: 1, act: null },
   'Até 40 div': { level: null, act: null },
+  // "até", "up to" and "until" after the start level only say where the stage ends.
+  'Do 15 até o 30': { level: 15, act: null },
+  'Nível 20 até 40': { level: 20, act: null },
+  '20 até 40': { level: 20, act: null },
+  'Lv 20 until lv 40': { level: 20, act: null },
+  'Level 20 (up to 40)': { level: 20, act: null },
+  '31+ (até o nível 60)': { level: 31, act: null },
+  '21 até 40 pontos': { level: 21, act: null },
+  '5 até 10 div': { level: null, act: null },
+  'Ato 2 (até o nível 30)': { level: null, act: 2 },
+  'Act 1 (up to lvl 15)': { level: null, act: 1 },
+  'Atos 4 até 6': { level: null, act: 4 },
+  'Ato 2 - nível 15 até 30': { level: 15, act: 2 },
+  'Níveis 20 até 40': { level: 20, act: null },
+  'Leveling 20 até 40': { level: 20, act: null },
+  'Stage 2 until level 30': { level: 1, act: null },
   'Levels 1-30 Chaos': { level: 1, act: null },
   'Lvls 20-40 Exalted Gear': { level: 20, act: null },
   'Níveis 20-40 Caos': { level: 20, act: null },
@@ -110,6 +126,17 @@ same([s1.level, s1.levelFrom, s1.groups.length, s1.items.length, s1.tree], [15, 
 const s2 = model.makeStage({ id: 2, title: 'Endgame', level: 68 });
 same([s2.level, s2.levelFrom], [68, 'source'], 'nível da fonte ganha do título');
 ok(model.makeStage({ title: 'x', level: 0 }).level === null, 'nível 0 é ignorado');
+{
+  const starts = (titles, level) => model.makeBuild({ stages: titles.map((title) => model.makeStage({ title, level, notes: 'x' })) }).stages.map((s) => s.level);
+  same(starts(['Até level 14', 'Até level 30', 'Até level 52', 'Endgame']), [1, 15, 31, null], 'títulos só com o fim: cada etapa começa depois da anterior');
+  same(starts(['Stage 3 (up to 52)', 'Stage 2 (up to 30)', 'Stage 1 (up to 14)', 'Stage 1 swap (up to 14)']), [31, 15, 1, 1], 'títulos só com o fim em outra ordem');
+  same(starts(['Até level 14', 'Até level 30'], 20), [20, 20], 'títulos só com o fim: o nível da fonte continua valendo');
+  same(starts(['Até level 14', 'Do 15 ao 30', 'Ato 3 (até o nível 45)']), [1, 15, null], 'título com começo ou ato não muda');
+  same(starts(['Até level 14', 'Do 15 ao 30', 'Até level 52', 'Endgame']), [1, 15, 31, null], 'títulos só com o fim: contam também as etapas com começo e fim');
+  same(starts(['Leveling até 20', 'Leveling 20-40', 'Leveling até 65']), [1, 20, 41], 'títulos só com o fim: a faixa do meio não é pulada');
+  same(starts(['Act 1 (until 14)', 'Act 2 (until 28)', 'Until level 45', 'Endgame']), [null, null, 29, null], 'títulos só com o fim: contam também os atos com fim');
+  same(starts(['Level 1-14', 'Up to level 30', 'Up to level 52']), [1, 15, 31], 'títulos só com o fim: depois de uma faixa que começa no nível 1');
+}
 const empty = model.makeBuild({ stages: [model.makeStage({ title: 'nada' })] });
 same(empty.stages.length, 0, 'etapa sem conteúdo some da build');
 
