@@ -112,6 +112,7 @@
     "test:twitch-worker": "node --no-warnings scripts/test-twitch-worker.mjs",
     "test:economy": "node --no-warnings scripts/test-economy.mjs",
     "test:economy-screen": "node --no-warnings scripts/test-economy-screen.mjs",
+    "test:long-lists": "node --no-warnings scripts/test-long-lists.mjs",
     "test:lootfilter-screen": "node --no-warnings scripts/test-lootfilter-screen.mjs",
     "test:map-trade-screen": "node --no-warnings scripts/test-map-trade-screen.mjs",
     "test:tools": "node --no-warnings scripts/test-tools.mjs",
