@@ -32,6 +32,7 @@ const asked = {};
 const defaultSession = { setPermissionRequestHandler: (fn) => (asked.request = fn), setPermissionCheckHandler: (fn) => (asked.check = fn) };
 const logged = () => fs.readFileSync(path.join(userData, 'debug.log'), 'utf8').trimEnd().split('\n').map((line) => line.replace(/^\S+ /, ''));
 let sitePage = null;
+const calls = [];
 requireMain('main.cjs', {
   electron: { ...desk.electron, globalShortcut, session: { defaultSession } },
   real: [...app, 'host-files/store.cjs', 'shortcuts/one-press.cjs', ...windows, ...helpers],
@@ -40,6 +41,7 @@ requireMain('main.cjs', {
     'host-files/config-items.cjs': { openConfig: () => config },
     'trade/trade-check-window.cjs': { isCheckContents: (wc) => wc === sitePage },
   },
+  calls,
 });
 // main.cjs logs every loose error instead of ending; here one must fail the test.
 for (const ev of ['uncaughtException', 'unhandledRejection']) process.removeAllListeners(ev);
@@ -49,6 +51,45 @@ const page = (win) => win?.webContents;
 
 ok(page(shared.mainWin).state === 'ready' && shared.mainWin.isVisible(), 'início: a janela principal abre');
 ok(page(shared.hudWin)?.state === 'ready' && isInside(shared.hudWin.getBounds(), BIG), 'início: o HUD deixado num monitor que não existe mais abre dentro da tela');
+
+// ---------- The opening screen covers the middle of the app: a click ends it, and without one it plays to the end ----------
+{
+  const file = require.resolve('../main/src/windowing/splash-window.cjs');
+  // `app`: the window whose page loads behind it, `loadsIn`: how long that takes.
+  const open = async (loadsIn) => {
+    delete require.cache[file];
+    const splash = requireMain('windowing/splash-window.cjs', { electron: desk.electron, stubs: { 'windowing/splash-page.cjs': { splashHtml: () => '' } } });
+    splash.showSplash();
+    const win = desk.electron.BrowserWindow.getAllWindows().at(-1);
+    const app = new desk.electron.BrowserWindow({ show: false });
+    splash.endOnClick(page(app));
+    setTimeout(() => splash.finishSplash(), loadsIn);
+    return { win, app, end: () => app.destroy() };
+  };
+  const input = (win, type) => page(win).emit('input-event', {}, { type });
+  const seen = (win) => (win.isDestroyed() ? 'gone' : win.clickThrough ? 'leaving' : 'there');
+  const after = async (win, ms) => (await desk.wait(ms), seen(win));
+
+  let s = await open(200);
+  same([await after(s.win, 3100), await after(s.win, 300)], ['leaving', 'gone'], 'abertura sem clique: a animação toca até o fim');
+  same(page(s.app).listenerCount('input-event'), 0, 'abertura: depois dela o app não ouve mais cada movimento do mouse');
+  s.end();
+  for (const [name, target] of [['nela', 'win'], ['no app', 'app']]) {
+    s = await open(200);
+    await desk.wait(1000);
+    input(s[target], 'mouseMove');
+    same(await after(s.win, 40), 'there', `abertura: passar o mouse ${name} não encerra`);
+    input(s[target], 'mouseDown');
+    same([seen(s.win), await after(s.win, 360)], ['leaving', 'gone'], `abertura: o clique ${name} encerra na hora, e o próximo já chega ao app`);
+    s.end();
+  }
+  s = await open(3000);
+  await desk.wait(500);
+  input(s.win, 'mouseDown');
+  same([await after(s.win, 2000), await after(s.win, 520), await after(s.win, 360)], ['there', 'leaving', 'gone'], 'abertura: clique com o app ainda carregando, ela fica até ele estar pronto');
+  s.end();
+  ok(calls.some(([, fn, [wc]]) => fn === 'endOnClick' && wc === page(shared.mainWin)), 'abertura: o clique na janela principal conta');
+}
 
 // ---------- What the app's pages may ask for ----------
 {
