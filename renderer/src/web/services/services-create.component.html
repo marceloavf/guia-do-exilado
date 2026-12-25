@@ -49,17 +49,17 @@
         @if (bulk()) {
           <label class="f">
             <span class="lbl">{{ 'svc.new.qty.sell' | t }}</span>
-            <input type="number" min="1" max="100000" step="1" [value]="qty()" (input)="qty.set(num($any($event.target).value))" />
+            <input type="text" inputmode="numeric" [value]="qtyText()" (input)="qtyText.set($any($event.target).value)" />
           </label>
           <label class="f">
             <span class="lbl">{{ 'svc.new.min' | t }}</span>
-            <input type="number" min="1" [max]="qty()" step="1" [value]="minQty()" (input)="minQty.set(num($any($event.target).value))" />
+            <input type="text" inputmode="numeric" [value]="minQtyText()" (input)="minQtyText.set($any($event.target).value)" />
           </label>
         }
 
         <label class="f">
           <span class="lbl">{{ (bulk() ? 'svc.new.unit' : 'svc.new.price') | t }}</span>
-          <input type="number" min="0.01" step="0.01" [value]="amount()" (input)="amount.set(num($any($event.target).value))" />
+          <input type="text" inputmode="decimal" [value]="amountText()" (input)="amountText.set($any($event.target).value)" />
         </label>
         <div class="f">
           <span class="lbl">{{ 'svc.new.currency' | t }}</span>

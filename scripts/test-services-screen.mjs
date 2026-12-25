@@ -44,6 +44,8 @@ provide(I18n, { t: (k) => k });
 provide(ElementRef, {});
 const { ServicesState } = await import('../renderer/src/web/services/services.state.ts');
 const { ServicesCreateComponent } = await import('../renderer/src/web/services/services-create.component.ts');
+const { PT_BR } = await import('../renderer/src/web/i18n/pt-BR.ts');
+const { EN } = await import('../renderer/src/web/i18n/en.ts');
 
 // A clock the test moves by hand.
 mock.timers.enable({ apis: ['setTimeout'] });
@@ -141,6 +143,46 @@ async function openCreate() {
   press('fundo');
   release();
   same(closed, [false], 'criar anúncio: clicar fora fecha a janela');
+}
+
+{
+  // Types letter by letter, as the browser in Portuguese does: a number field with "0." in it says it is empty, and a new bound value replaces the text.
+  const numberField = (typed) => (/^\d+(,\d*|\.\d+)?$/.test(typed) ? typed.replace(/,$/, '').replace(',', '.') : '');
+  const typeIn = (run, label, text) => {
+    const [field] = /<input [^>]*>/.exec(page.slice(page.indexOf(label)));
+    const number = attr(field, 'type') === 'number';
+    const bound = () => run(attr(field, '[value]'));
+    let shown = bound();
+    let typed = '';
+    for (const letter of text || ['']) {
+      typed += letter;
+      run(attr(field, '(input)'), { target: { value: number ? numberField(typed) : typed } });
+      if (Object.is(bound(), shown)) continue;
+      shown = bound();
+      typed = Number.isNaN(shown) ? '' : String(shown);
+    }
+  };
+  const publish = async (kind, fields) => {
+    const { win, run } = await openCreate();
+    win.kind.set(kind);
+    flush();
+    win.title.set('Carrego Arbiter');
+    for (const [label, text] of Object.entries(fields)) typeIn(run, label, text);
+    await win.publish();
+    return server.published.map((d) => (kind === 'sell' ? [d.amount, d.qty, d.minQty] : d.amount));
+  };
+  const price = (text) => publish('service', { 'svc.new.price': text });
+  // Regression: "0.5" was published as 5, and 1.500 units as 500.
+  for (const [text, want] of [['0.5', 0.5], ['0,5', 0.5], ['1.25', 1.25], ['1,25', 1.25], ['12', 12]]) same(await price(text), [want], `criar anúncio: preço ${text}`);
+  for (const text of ['1.500', '1.5.0', '0', '', 'dez', '-1', '1e3']) same(await price(text), [], `criar anúncio: preço "${text}" não é publicado como outro número`);
+  // The message must not show a number written in a way that the field refuses.
+  for (const text of [PT_BR, EN]) {
+    for (const [number] of text['svc.new.err.price'].matchAll(/\d[\d.,]*\d/g)) same(await price(number), [Number(number.replace(',', '.'))], `criar anúncio: "${number}" do aviso de preço é aceito`);
+  }
+  const sale = (qty, min) => publish('sell', { 'svc.new.price': '0.05', 'svc.new.qty.sell': qty, 'svc.new.min': min });
+  same(await sale('1.500', '1,000'), [[0.05, 1500, 1000]], 'criar anúncio: quantidade com o separador de milhar');
+  same(await sale('1500', '10'), [[0.05, 1500, 10]], 'criar anúncio: quantidade sem separador');
+  for (const qty of ['1.5', '15.00', '0', 'mil']) same(await sale(qty, '1'), [], `criar anúncio: quantidade "${qty}" não é publicada como outro número`);
 }
 
 done();

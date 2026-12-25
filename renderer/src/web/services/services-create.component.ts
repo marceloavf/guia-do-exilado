@@ -20,7 +20,10 @@ const toMin = (hhmm: string): number => {
   const m = /^(\d{1,2}):(\d{2})$/.exec(hhmm);
   return m ? Number(m[1]) * 60 + Number(m[2]) : -1;
 };
-const twoDecimals = (n: number) => Math.abs(n * 100 - Math.round(n * 100)) < 1e-6;
+// "0,5" or "0.5", up to 2 places: "1.500" may mean a thousand, so it is refused instead of going out as 1.5.
+const priceOf = (text: string): number => (/^\d*[.,]?\d{0,2}$/.test(text.trim()) ? Number(text.trim().replace(',', '.')) : NaN);
+// "1500", "1.500" or "1,500".
+const wholeOf = (text: string): number => (/^(?:\d+|\d{1,3}(?:[.,]\d{3})+)$/.test(text.trim()) ? Number(text.replace(/[.,]/g, '')) : NaN);
 
 // The "new listing" window: service or bulk sale, always from a verified character.
 @Component({
@@ -48,9 +51,13 @@ export class ServicesCreateComponent {
   protected readonly type = signal<string>('');
   protected readonly linkId = signal(0);
   protected readonly title = signal('');
-  protected readonly qty = signal(100);
-  protected readonly minQty = signal(10);
-  protected readonly amount = signal(1);
+  // The fields keep the text as typed: writing the number back would erase it halfway ("0.").
+  protected readonly qtyText = signal('100');
+  protected readonly minQtyText = signal('10');
+  protected readonly amountText = signal('1');
+  protected readonly qty = computed(() => wholeOf(this.qtyText()));
+  protected readonly minQty = computed(() => wholeOf(this.minQtyText()));
+  protected readonly amount = computed(() => priceOf(this.amountText()));
   protected readonly currency = signal<ServiceCurrency>('divine');
   protected readonly eta = signal<ServiceEta>('30m');
   protected readonly needs = signal('');
@@ -72,7 +79,7 @@ export class ServicesCreateComponent {
     const title = this.title().trim();
     if (title.length < TITLE[0]) return 'svc.new.err.title';
     const a = this.amount();
-    if (!Number.isFinite(a) || a <= 0 || a > MAX_AMOUNT || !twoDecimals(a)) return 'svc.new.err.price';
+    if (!Number.isFinite(a) || a <= 0 || a > MAX_AMOUNT) return 'svc.new.err.price';
     if (this.bulk()) {
       const q = this.qty();
       const m = this.minQty();
@@ -123,10 +130,6 @@ export class ServicesCreateComponent {
 
   protected toggleDay(d: number): void {
     this.days.update((m) => m ^ (1 << d));
-  }
-
-  protected num(v: string): number {
-    return v.trim() === '' ? NaN : Number(v.replace(',', '.'));
   }
 
   protected async publish(): Promise<void> {

@@ -3773,7 +3773,7 @@ export const PT_BR: Record<string, string> = {
   'svc.new.svcPrice': 'Preço do serviço',
   'svc.new.publish': 'Publicar',
   'svc.new.err.title': 'Escreva um nome com pelo menos 3 letras.',
-  'svc.new.err.price': 'Preço entre 0,01 e 1.000.000, com até 2 casas.',
+  'svc.new.err.price': 'Preço entre 0,01 e 1000000, com até 2 casas e sem ponto de milhar.',
   'svc.new.err.qty': 'Quantidade de 1 a 100.000 e mínimo até a quantidade.',
   'svc.new.err.days': 'Escolha pelo menos um dia.',
   'svc.new.err.hours': 'Preencha o horário.',

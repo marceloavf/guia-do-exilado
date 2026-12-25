@@ -3779,7 +3779,7 @@ export const EN: Record<string, string> = {
   'svc.new.svcPrice': 'Service price',
   'svc.new.publish': 'Publish',
   'svc.new.err.title': 'Write a name with at least 3 letters.',
-  'svc.new.err.price': 'Price between 0.01 and 1,000,000, up to 2 decimals.',
+  'svc.new.err.price': 'Price between 0.01 and 1000000, up to 2 decimals and no thousands separator.',
   'svc.new.err.qty': 'Quantity from 1 to 100,000, minimum up to the quantity.',
   'svc.new.err.days': 'Pick at least one day.',
   'svc.new.err.hours': 'Fill in the hours.',
