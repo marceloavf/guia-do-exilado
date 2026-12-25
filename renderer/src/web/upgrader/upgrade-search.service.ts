@@ -4,6 +4,7 @@ import { bridge, type PobTraderSearchResult, type PobTraderSlotInfo, type TradeA
 import { DataService } from '../background/data.service';
 import { PobService } from '../background/pob.service';
 import { slotLabel } from '../compare/compare-text';
+import { readItemText } from '../compare/item-text';
 import { I18n } from '../i18n/i18n';
 import { ItemLangService } from '../item-check/item-lang.service';
 import { WaystoneTradeService } from '../map-check/waystone-trade.service';
@@ -353,8 +354,11 @@ export class UpgradeSearchService {
         return;
       }
       const d = det.data;
+      // PoB2 gives a name back without its accents: "Vingan??a", "Hipnotica".
+      const own = readItemText(raw)?.name ?? '';
+      const named = (name = '') => (name && /[À-ÿ]/.test(own) ? own : this.itemName(name));
       if (!d.matched || !d.slot_name) {
-        const label = this.itemName(d.item?.name || d.item?.base_name || d.item_name || '') || d.item_class || '—';
+        const label = named(d.item?.name || d.item?.base_name || d.item_name) || d.item_class || '—';
         this.itemNotice.set(this.i18n.t('pob.up.fromItem.notEquippable', { item: label }));
         return;
       }
@@ -363,7 +367,7 @@ export class UpgradeSearchService {
       this.requiredMods.set([]);
       this.blockedMods.set([]);
       this.store.lastModsKey = '';
-      const name = this.itemName(d.item?.name || '');
+      const name = named(d.item?.name);
       const base = this.itemName(d.item?.base_name || '');
       this.tempBaselineRaw.set(d.needs_temp_baseline && d.item ? raw : '');
       this.tempBaselineLabel.set(d.needs_temp_baseline && d.item ? (name && base && name !== base ? `${name}, ${base}` : name || base) : '');

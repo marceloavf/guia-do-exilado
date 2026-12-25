@@ -76,6 +76,7 @@ const { WaystoneTradeService } = await import(web + 'map-check/waystone-trade.se
 const { PobUpgradeStore } = await import(web + 'upgrader/pob-upgrade.store.ts');
 const { UpgradeSearchService } = await import(web + 'upgrader/upgrade-search.service.ts');
 const PT_ITEM = 'Classe do Item: Capacetes';
+const PT_RARE = 'Classe do Item: Capacetes\nRaridade: Raro\nFronte Vingança\nCoroa de Ferro\n--------\nNível do Item: 80';
 let dictionaries = null;
 provide(ItemLangService, { isPt: (raw) => raw.startsWith('Classe'), load: async () => dictionaries, translate: (raw) => (raw === PT_ITEM ? 'Item Class: Helmets' : raw) });
 provide(DataService, { namesMode: () => 'en', gameName: (en) => en, mapMods: () => [] });
@@ -280,6 +281,19 @@ for (const [lang, text] of [['pt-BR', 'Não deu para buscar agora. Detalhe: sem 
   same([s.detectedNotice(), s.tempBaselineLabel(), onScreen(s)], ['Espaço encontrado: Elmo.', 'Item Class: Helmets, Iron Hat', 'Helmet'], 'e a tela diz com qual item está comparando');
   s.clearTempBaseline();
   same(onScreen(s), null, 'voltar ao item equipado esconde o resultado que era contra o enviado');
+}
+{
+  const s = await open();
+  const item = { name: 'Estrela Hipnotica', base_name: 'Iron Crown' };
+  site.detectSlot = () => good({ matched: true, slot_name: 'Helmet', item, needs_temp_baseline: true });
+  s.pob.requestTradeUpgradeFromItem(PT_RARE.replace('Fronte Vingança', 'Estrela Hipnótica'));
+  await update();
+  same(s.tempBaselineLabel(), 'Estrela Hipnótica, Iron Crown', 'nome com acento, que o PoB2 devolve sem ele: a tela mostra o do jogo');
+  item.name = 'Fronte Vingan??a';
+  site.detectSlot = () => good({ matched: false, item });
+  s.pob.requestTradeUpgradeFromItem(PT_RARE);
+  await update();
+  ok(s.itemNotice().includes('Fronte Vingança'), 'também no aviso de item que não se equipa: ' + s.itemNotice());
 }
 {
   const s = await open();
