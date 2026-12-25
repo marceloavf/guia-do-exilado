@@ -842,6 +842,29 @@ test('an item taken out comes back when added again, with no change left', () =>
   assert.deepEqual(play(base, [add('b'), out('b')]).list, []);
 });
 
+test('a tier that lost its last item is switched on again with the last one taken out', () => {
+  const off = '\n#Show # $type->cur $tier->off\n#\tBaseType == "Orb F"\n\n#Show # $type->cur $tier->rules\n#\tRarity Rare\n';
+  const base = parseFilter(MANY + off);
+  const at = (tier) => ({ type: 'cur', tier });
+  const out = (tier, item) => intent({ type: 'remove-base', target: at(tier), base: item });
+  const on = (tier) => intent({ type: 'set-enabled', target: at(tier), enabled: true });
+  const last = play(base, [out('b', 'Orb C'), on('b')]);
+  assert.deepEqual(last.list, []);
+  assert.equal(holders(last.filter, 'cur', 'Orb C'), 'b');
+  assert.deepEqual(play(base, [out('a', 'Orb B'), out('a', 'Orb A'), on('a')]).list, [out('a', 'Orb B')]);
+  // Moved to another tier: it leaves that one. The look chosen meanwhile stays.
+  const size = action(at('b'), 'SetFontSize', ['20']);
+  const moved = play(base, [move('cur', 'Orb C', 'b', 'd'), size, on('b')]);
+  assert.deepEqual(moved.list, [size]);
+  assert.equal(holders(moved.filter, 'cur', 'Orb C'), 'b');
+  const elsewhere = play(base, [out('b', 'Orb C'), intent({ type: 'add-base', target: at('d'), base: 'Orb C' }), on('b')]);
+  assert.deepEqual([elsewhere.list, holders(elsewhere.filter, 'cur', 'Orb C')], [[], 'b']);
+  // Off in the online filter: it still needs the change that switches it on.
+  assert.deepEqual(play(base, [out('off', 'Orb F'), on('off')]).list, [on('off')]);
+  assert.equal(holders(play(base, [on('off'), out('off', 'Orb F'), on('off')]).filter, 'cur', 'Orb F'), 'off');
+  assert.deepEqual(play(base, [out('b', 'Orb C'), on('rules')]).list, [out('b', 'Orb C'), on('rules')]);
+});
+
 test('a move saved by an older version that no longer applies gives way to a new one', () => {
   const base = parseFilter(MANY);
   const broken = [move('cur', 'Orb A', 'b', 'd')];

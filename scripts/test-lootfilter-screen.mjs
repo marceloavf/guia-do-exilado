@@ -164,6 +164,10 @@ same([await s.addBase(tier(s, 't2'), 'Orbe Inventado'), tier(s, 't2').bases.leng
 const changes = s.view().intents.length;
 await s.undo(changes - 1);
 same([s.view().intents.length, tier(s, 't1').bases], [changes - 1, ['Divine Orb']], 'desfazer a última mudança liga o tier de volta com o item');
+await s.removeBase(tier(s, 't1'), 'Divine Orb');
+const emptied = tier(s, 't1').enabled;
+await s.turnOn(tier(s, 't1'));
+same([emptied, tier(s, 't1').enabled, tier(s, 't1').bases, s.view().intents.length], [false, true, ['Divine Orb'], changes - 1], '"Ligar" no tier que perdeu o último item liga ele com o item de volta');
 
 // ---------- Look: a slider sends many values while the first one is being saved ----------
 {
