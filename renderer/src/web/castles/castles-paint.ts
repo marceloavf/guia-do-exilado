@@ -16,6 +16,9 @@ const LABEL_TILT = 26;
 const BAKE_SCALE = 2;
 // Pixel budget of one baked layer; a huge map gets a lower scale instead of a giant canvas.
 const MAX_BAKE_PX = 12_000_000;
+// Without a graphics card the page itself runs the filters: a layer in one go held every click for seconds. In rows it is
+// the same picture, pixel by pixel. A graphics card draws rows a little differently and does not need them.
+const CPU_ROWS = 12;
 
 export interface PaintPoint {
   x: number;
@@ -180,7 +183,9 @@ export async function paintMap(g: PaintGeo, wanted: () => boolean): Promise<Pain
       await new Promise((r) => setTimeout(r));
       if (!wanted()) return null;
       // Only the paper has no see-through part: as JPEG it is 20 times smaller.
-      url = await bakeLayer(svg, g.w, g.h, svg === svgs[0] ? 'image/jpeg' : 'image/png');
+      const baked = await bakeLayer(svg, g.w, g.h, svg === svgs[0] ? 'image/jpeg' : 'image/png', wanted);
+      if (!baked) return null;
+      url = baked;
       painted.set(svg, url);
     }
     urls.push(url);
@@ -192,8 +197,11 @@ export async function paintMap(g: PaintGeo, wanted: () => boolean): Promise<Pain
   return { paper, layers };
 }
 
-// data: URLs, because the app's content policy allows data: images and not blob: ones.
-async function bakeLayer(svg: string, w: number, h: number, type: string): Promise<string> {
+let byCpu: boolean | undefined;
+const drawnByCpu = (): boolean => (byCpu ??= !document.createElement('canvas').getContext('webgl', { failIfMajorPerformanceCaveat: true }));
+
+// data: URLs, because the app's content policy allows data: images and not blob: ones. null when no longer wanted.
+async function bakeLayer(svg: string, w: number, h: number, type: string, wanted: () => boolean): Promise<string | null> {
   const scale = Math.min(BAKE_SCALE, Math.sqrt(MAX_BAKE_PX / Math.max(1, w * h)));
   const svgUrl = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
   try {
@@ -205,7 +213,17 @@ async function bakeLayer(svg: string, w: number, h: number, type: string): Promi
     canvas.height = Math.round(h * scale);
     const ctx = canvas.getContext('2d');
     if (!ctx) return svgUrl;
-    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+    const rows = drawnByCpu() ? CPU_ROWS : 1;
+    const rowH = Math.ceil(canvas.height / rows);
+    for (let y = 0; y < canvas.height; y += rowH) {
+      const dh = Math.min(rowH, canvas.height - y);
+      ctx.drawImage(img, 0, (y * h) / canvas.height, w, (dh * h) / canvas.height, 0, y, canvas.width, dh);
+      if (rows === 1) break;
+      // Reading a pixel draws the row now, and not all of them at the end.
+      ctx.getImageData(0, y, 1, 1);
+      await new Promise((r) => setTimeout(r));
+      if (!wanted()) return null;
+    }
     return canvas.toDataURL(type);
   } catch {
     // Without a bitmap the SVG itself still shows (slower to zoom, same look).
