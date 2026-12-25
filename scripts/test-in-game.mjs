@@ -154,6 +154,21 @@ const tapCtrlC = async (text) => {
   same(pc.popups, [], 'dentro do jogo: um item copiado sem o jogador apertar Ctrl não abre o card');
   await tapCtrlC(item('Gale Loop'));
   same(pc.popups, [item('Gale Loop')], 'dentro do jogo: um toque rápido de Ctrl+C abre o card do item');
+  // Eight copies, each at another moment between two of the normal clipboard checks.
+  pc.popups = [];
+  for (let i = 0; i < 8; i++) {
+    pc.ctrl = true;
+    await pass(50);
+    copy(item('Pain Loop'));
+    pc.ctrl = false;
+    await pass(50);
+    same(pc.popups.length, i + 1, `dentro do jogo: o card do Ctrl+C abre na hora, em qualquer momento (${i + 1})`);
+    await pass(1125);
+  }
+  copy(item('De Outro Programa'));
+  await pass(500);
+  same(pc.popups.length, 8, 'dentro do jogo: um segundo depois do Ctrl, a cópia de outro programa segue sem ser lida');
+  pc.popups = [item('Gale Loop')];
   await goTo('browser');
   await tapCtrlC(item('Do Navegador'));
   same(pc.popups.length, 1, 'de volta ao navegador: Ctrl+C não abre mais nada');
