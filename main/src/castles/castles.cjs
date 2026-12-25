@@ -134,7 +134,9 @@ function diffCastles(prev, next, account, at) {
     if (old.faction !== c.faction || old.account !== c.account) {
       // One event per change: the player's own loss replaces the plain capture so lists do not show it twice.
       const lost = isMine(old.account, account) && !isMine(c.account, account);
-      events.push({ ...base, kind: lost ? 'lost' : 'captured', previousFaction: old.faction, mine: lost || isMine(c.account, account) });
+      // The last reading may be hours old: the reply says when the castle fell.
+      const fell = Date.parse(c.captured);
+      events.push({ ...base, at: fell > Date.parse(old.captured) ? fell : at, kind: lost ? 'lost' : 'captured', previousFaction: old.faction, mine: lost || isMine(c.account, account) });
     } else if (c.underAttack && !old.underAttack) {
       events.push({ ...base, kind: 'attacked', mine: isMine(c.account, account) });
     }

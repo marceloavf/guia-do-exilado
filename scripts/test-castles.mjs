@@ -135,7 +135,8 @@ await test('diferença entre leituras: conquistado, perdido, atacado e "meu"', (
       ['attacked', 4, 'Ezomyte', null, true],
     ],
   );
-  assert.ok(ev.every((e) => e.at === 123));
+  // A capture has its own time in the reply; the rest only has the time of the reading.
+  assert.deepEqual(ev.map((e) => e.at), [Date.UTC(2026, 11, 17, 14), 123, 123, 123]);
   assert.deepEqual(diffCastles([], next, me, 1), []);
   assert.deepEqual(diffCastles(next, next, me, 1), []);
   assert.equal(diffCastles(prev, next, '', 1).some((e) => e.mine), false);
@@ -259,6 +260,19 @@ await test('leitura nova manda os eventos com a conta do jogador', async () => {
   setReply(() => response(200, reply([row(1, { faction: 'Karui', account: 'X#1' }), row(2)])));
   await clock.advance(AUTO_MIN_MS);
   assert.deepEqual(updates[1].events.map((e) => [e.kind, e.mine]), [['lost', true]]);
+});
+
+await test('horas sem consultar: o diário guarda a hora em que o castelo caiu, e não a da leitura', async () => {
+  const { w, clock, updates, opts, setReply } = setup({ wants: false });
+  w.start();
+  await clock.advance(PROBE_MS);
+  const fell = clock.now() + 60 * 60 * 1000;
+  setReply(() => response(200, reply([row(1, { faction: 'Karui', account: 'X#1', captured: new Date(fell).toISOString() }), row(2, { flags: ['UnderAttack'] })])));
+  await clock.advance(6 * 60 * 60 * 1000);
+  opts.wants = true;
+  w.update();
+  await clock.advance(0);
+  assert.deepEqual(updates[1].events.map((e) => [e.kind, e.at]), [['captured', fell], ['attacked', clock.now()]]);
 });
 
 await test('ligas com guerra: o site do trade não lista as SSF, e elas entram mesmo assim', async () => {
