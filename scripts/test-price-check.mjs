@@ -27,6 +27,11 @@ const EN = {
       ['stat_2954116742|1', 'Allocates Grit'],
       ['stat_2954116742|2', 'Allocates Sniper'],
       ['stat_2954116742|3', 'Allocates Ruin'],
+      ['stat_2954116742|9609', "Allocates Prospero's Pact"],
+      ['stat_2954116742|27417', 'Allocates Explosives Expert'],
+      ['stat_2954116742|37742', 'Allocates Shuriken '],
+      ['stat_2954116742|1155', 'Allocates Devastation'],
+      ['stat_2954116742|48006', 'Allocates Devastation'],
     ]),
   ],
   items: [{ id: 'weapon', entries: [{ type: 'Crude Bow' }] }],
@@ -143,6 +148,17 @@ const check = (text) => {
   same([anoint(), searched()], [[['Allocates Ruin', false, true]], []], 'unção barata de nome único continua fora da busca');
   await check(item('Amulets', 'Dread Knot', 'Solar Amulet', 'Item Level: 80', '{ Enhancement }\nAllocates Sniper — Unscalable Value'));
   same(searched(), ['enchant.stat_2954116742|2'], 'item em inglês: só a passiva dele');
+
+  const english = (passive) => item('Amulets', 'Dread Knot', 'Solar Amulet', 'Item Level: 80', `{ Enhancement }\nAllocates ${passive} — Unscalable Value`);
+  await check(english('Explosives Expert'));
+  same([anoint(), searched()], [[['Allocates Explosives Expert', true, false]], ['enchant.stat_2954116742|27417']], 'unção da 1.0 que leva Isolation já entra marcada');
+  // Devastation is two passives, both cheap.
+  for (const passive of ["Prospero's Pact", 'Shuriken', 'Devastation']) {
+    await check(english(passive));
+    same([anoint(), searched()], [[[`Allocates ${passive}`, false, true]], []], `${passive} é uma unção barata: fica fora da busca`);
+  }
+  await new ItemFiltersComponent().togglePreset();
+  same([state.plan()?.preset, anoint(), searched()], ['base', [['Allocates Devastation', false, true]], []], 'e também fora da busca pela base');
 }
 
 // --- Number fields of the card (item level, quality, sockets, required level)

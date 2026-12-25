@@ -120,7 +120,7 @@ export class PriceDataService {
     return null;
   }
 
-  // Oil indexes (data/anoints.json order) of an "Allocates ..." line; undefined when unknown.
+  // Oil indexes (data/anoints.json order) of an "Allocates ..." line; undefined when unknown, empty for a name of two passives (all cheap).
   oilsOf(text: string): number[] | undefined {
     return this.oilMap[text.toLowerCase().trim()];
   }

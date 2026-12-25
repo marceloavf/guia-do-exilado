@@ -12,7 +12,7 @@ export function applyAnointRules(item: ParsedItem, stats: StatFilter[], oilsOf: 
   return stats.map((s) => {
     if (s.tag !== 'enchant' || s.origin === 'corrupted') return s;
     const oils = oilsOf(s.text);
-    if (!oils?.length) return s;
+    if (!oils) return s;
     return isCostly(oils) ? { ...s, enabled: true } : { ...s, enabled: false, hidden: true };
   });
 }
