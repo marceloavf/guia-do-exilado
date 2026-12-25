@@ -32,6 +32,7 @@ const builds = {
   'espinhos em um conjunto só': withSkills(group(['Arc'], 'set1="true" set2="true"'), group(['Fireball'], 'set1="false" set2="true"'), RAISE_SHIELD, THORNS)
     .replace('mainSocketGroup="1"', 'mainSocketGroup="4"').replace('<ItemSet ', () => `${STAFF_ON_SWAP}${SPIKED_SHIELD}<ItemSet `)
     .replace(/itemId="\d+"( itemPbURL="" name="Weapon 1 Swap")/, 'itemId="90"$1').replace(/itemId="\d+"( itemPbURL="" name="Weapon 1")/, 'itemId="0"$1').replace(/itemId="\d+"( itemPbURL="" name="Weapon 2")/, 'itemId="91"$1'),
+  'habilidade principal desligada': withSkills(group(['Arc']).replace('enabled="true"', 'enabled="false"'), group(['Spark']), group(['Fireball'])),
   // A skill of an item with damage per use and no rate: the app reads another number when its flags change.
   'dano sem usos por segundo': withSkills(group(['Arc']), '<Skill enabled="true" mainActiveSkill="1"><Gem enabled="true" level="20" nameSpec="Heart of Ice" quality="0" skillId="HeartOfIcePlayer"/></Skill>'),
 };
