@@ -288,6 +288,8 @@ ok(page(shared.hudWin)?.state === 'ready' && isInside(shared.hudWin.getBounds(),
   await resize(1, 'bar');
   same([off(BIG), await screen(SMALL)], [[0, 0], [0, 0]], 'HUD que o jogador não moveu: trocar para barra também deixa no meio, em qualquer resolução');
   await resize(1);
+  await desk.drag(shared.hudWin, { x: 2, y: 1 }, ['hud:drag-start', 'hud:drag-end']);
+  same([off(SMALL), await screen(BIG), await screen(SMALL)], [[0, 0], [0, 0], [0, 0]], 'HUD: um clique nele, com a mão tremendo um pouco, não conta como mover');
 
   await desk.drag(shared.hudWin, { x: 200, y: -300 }, ['hud:drag-start', 'hud:drag-end']);
   const { x, y, height } = hud();

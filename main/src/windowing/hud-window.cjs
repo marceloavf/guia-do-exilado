@@ -226,11 +226,16 @@ function registerHudIpc() {
     shared.configStore.write(shared.config);
     refitHud();
   });
+  // px before a press counts as a drag, as in the other overlays.
+  const MOVE_THRESHOLD = 4;
+  let dragMoved = false;
   function endHudDrag() {
     if (!shared.dragTimer) return;
     clearInterval(shared.dragTimer);
     shared.dragTimer = null;
-    saveHudPosition();
+    // A press that moved nothing is not a place the player chose.
+    if (dragMoved) saveHudPosition();
+    else fitHud();
   }
   ipcMain.on('hud:drag-start', () => {
     if (!shared.hudWin) return;
@@ -242,12 +247,15 @@ function registerHudIpc() {
     hudHit = true;
     let lx = wx;
     let ly = wy;
+    dragMoved = false;
     const t0 = Date.now();
     shared.dragTimer = setInterval(() => {
       if (!shared.hudWin) return endHudDrag();
       // The pointerup event may get lost.
       if (Date.now() - t0 > 250 && !isKeyDown(0x01)) return endHudDrag();
       const p = screen.getCursorScreenPoint();
+      if (!dragMoved && Math.hypot(p.x - cur.x, p.y - cur.y) < MOVE_THRESHOLD) return;
+      dragMoved = true;
       const x = p.x - off.x;
       const y = p.y - off.y;
       if (x === lx && y === ly) return; // idle: nothing to move
