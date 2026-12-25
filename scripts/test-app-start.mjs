@@ -164,6 +164,39 @@ ok(page(shared.hudWin)?.state === 'ready' && isInside(shared.hudWin.getBounds(),
   same([home.x, home.y, alarm.getBounds()], [corners[1][0].x - 300, corners[1][0].y + 200, home], 'alarme que o jogador moveu: fica onde ele deixou');
 }
 
+// ---------- The mouse over the HUD: looked at 5x more often only close to what is drawn ----------
+{
+  const hud = shared.hudWin;
+  const z = page(hud).getZoomFactor();
+  const { getCursorScreenPoint } = desk.electron.screen;
+  let looks = 0;
+  desk.electron.screen.getCursorScreenPoint = () => (looks++, getCursorScreenPoint());
+  // Looks per second with the mouse `above` px over the highest button.
+  const looksAt = async (above) => {
+    const b = hud.getBounds();
+    desk.cursor = { x: b.x + 20, y: Math.round(b.y + 300 * z - above) };
+    await desk.wait(200, 5);
+    looks = 0;
+    await desk.wait(1000, 5);
+    return looks;
+  };
+  shared.hudWin.showInactive();
+  desk.say(hud, 'hud:rects', [{ x: 10, y: 300, w: 30, h: 20 }]);
+  ok(300 * z > 260, 'HUD: a etapa curta deixa a parte de cima da janela vazia');
+  ok((await looksAt(250)) <= 21, 'mouse sobre a parte vazia da janela do HUD, longe do painel: olhado 20 vezes por segundo');
+  ok((await looksAt(190)) >= 95, 'mouse a menos de 200 px do painel do HUD: olhado 100 vezes por segundo');
+  same(hud.clickThrough, true, 'mouse perto do botão do HUD, mas não nele: o clique vai para o jogo');
+  await looksAt(10);
+  same(hud.clickThrough, false, 'mouse no botão do HUD: o clique é do botão');
+  // A long step fills the window: its top is then what counts.
+  desk.say(hud, 'hud:rects', [{ x: 10, y: 20, w: 30, h: 20 }]);
+  ok((await looksAt(250)) >= 95, 'etapa longa, com o painel na janela toda: olhado 100 vezes por segundo no mesmo lugar');
+  desk.say(hud, 'hud:rects', [{ x: 10, y: 40, w: 30, h: 20 }]);
+  desk.cursor = { x: 0, y: 0 };
+  await desk.wait(200);
+  desk.electron.screen.getCursorScreenPoint = getCursorScreenPoint;
+}
+
 // ---------- Overlay size in the settings ----------
 {
   const alarm = shared.widgetWins.alarm;
