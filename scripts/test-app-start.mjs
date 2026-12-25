@@ -193,6 +193,19 @@ ok(page(shared.hudWin)?.state === 'ready' && isInside(shared.hudWin.getBounds(),
   same(hud.clickThrough, true, 'mouse perto do botão do HUD, mas não nele: o clique vai para o jogo');
   await looksAt(10);
   same(hud.clickThrough, false, 'mouse no botão do HUD: o clique é do botão');
+  // A flick from the middle of the screen, at eight moments between two looks from far away.
+  const lost = [];
+  for (let i = 0; i < 8; i++) {
+    await looksAt(400);
+    await desk.wait(5 + i * 5, 5);
+    const b = hud.getBounds();
+    desk.cursor = { x: b.x + 20, y: Math.round(b.y + 300 * z - 150) };
+    await desk.wait(50, 5);
+    desk.cursor = { x: b.x + 20, y: Math.round(b.y + 310 * z) };
+    await desk.wait(10, 5);
+    lost.push(hud.clickThrough);
+  }
+  same(lost.filter(Boolean).length, 0, 'mouse vindo rápido do meio da tela: o botão do HUD já aceita o clique ao chegar nele');
   // A long step fills the window: its top is then what counts.
   desk.say(hud, 'hud:rects', [{ x: 10, y: 20, w: 30, h: 20 }]);
   ok((await looksAt(250)) >= 95, 'etapa longa, com o painel na janela toda: olhado 100 vezes por segundo no mesmo lugar');

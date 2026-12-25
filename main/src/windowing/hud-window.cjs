@@ -155,11 +155,14 @@ function startHudHitTest() {
   if (hudHitTimer) return;
   hudHitTimer = true;
   const loop = () => {
-    // 50 ms far away, 10 ms within 200 px: with 100/25 ms a quick flick and click (under ~100 ms) went through to the game.
-    const next = hudHitNear ? 10 : 50;
-    setTimeout(loop, next);
     hudHitNear = false;
-    hudHitTick();
+    try {
+      hudHitTick();
+    } finally {
+      // 50 ms far away, 10 ms within 200 px: with 100/25 ms a quick flick and click (under ~100 ms) went through to the game.
+      // Chosen after the look: the one that finds the mouse near is followed by a fast one.
+      setTimeout(loop, hudHitNear ? 10 : 50);
+    }
   };
   loop();
 }
