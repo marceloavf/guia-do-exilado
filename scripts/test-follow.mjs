@@ -274,6 +274,24 @@ same(
   ],
   'PoB com contagens diferentes: começa no primeiro conjunto sem dono e não usa o do endgame antes',
 );
+// PoB2 loadouts: sets with the same id in braces belong together, whatever their names, counts and order.
+{
+  const rows = (...names) => names.map((title) => ({ title }));
+  const joined = (skills, trees, items) => pobFollow.pairStages(rows(...skills), rows(...trees), rows(...items)).map((p) => [p.skills?.title, p.spec?.title, p.itemSet?.title]);
+  same(
+    joined(['Act 1-3 {1}', 'Act 4 {2}', 'Maps {3}'], ['Leveling {1,2}', 'Endgame {3}'], ['Boss gear {3}', 'Leveling gear {1,2}']),
+    [
+      ['Act 1-3 {1}', 'Leveling {1,2}', 'Leveling gear {1,2}'],
+      ['Act 4 {2}', 'Leveling {1,2}', 'Leveling gear {1,2}'],
+      ['Maps {3}', 'Endgame {3}', 'Boss gear {3}'],
+    ],
+    'PoB com conjuntos ligados por {1}: árvore dividida por duas etapas',
+  );
+  same(joined(['Campaign gems {1}', 'Map gems {2}'], ['Endgame {2}', 'Leveling {1}'], ['x']).map((p) => p[1]), ['Leveling {1}', 'Endgame {2}'], 'PoB com conjuntos ligados por {1}: mesma quantidade em outra ordem');
+  same(joined(['Leveling {b}', 'Leveling {a}'], ['Leveling {a}', 'Leveling {b}'], []).map((p) => p[1]), ['Leveling {b}', 'Leveling {a}'], 'PoB com conjuntos ligados por {a}: vale antes do nome igual');
+  same(joined(['A {1}', 'B {2}'], ['x', 'y'], []).map((p) => p[1]), ['x', 'y'], 'PoB com a ligação só de um lado: pela posição');
+  same(joined(['Leveling {1}', 'Maps {2,3}'], ['Leveling {1,2}', 'Endgame {3}'], []).map((p) => p[1]), ['Leveling {1,2}', 'Endgame {3}'], 'PoB com um conjunto ligado a dois: usa a árvore que nenhuma etapa mostrou ainda');
+}
 
 // --- Portuguese names of uniques and bases with an apostrophe (PoE2DB addresses drop it) ---
 {

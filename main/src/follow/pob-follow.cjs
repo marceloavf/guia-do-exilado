@@ -48,7 +48,13 @@ function rowLevel(row) {
   return Number.isInteger(row?.level) && row.level > 0 ? row.level : model.levelHints(row?.title).level;
 }
 
-// One list drives the stages (the longest); the others join by title, then by position when the counts match,
+// PoB2 joins the sets that share an id in braces into one loadout ("Leveling {1,2}" and "Act 1 {1}").
+function linksOf(row) {
+  const ids = /\{([a-z\d,]+)\}/i.exec(String(row.title || '').slice(0, 300));
+  return ids ? ids[1].split(',').filter(Boolean) : [];
+}
+
+// One list drives the stages (the longest); the others join by PoB2 link, then by title, then by position when the counts match,
 // then by start level; otherwise a stage keeps the previous stage's row. A list with a single entry is shared by every stage.
 // Cut before pairing: every row is compared with every row of the other lists.
 function pairStages(allSkills, allSpecs, allItems) {
@@ -61,9 +67,13 @@ function pairStages(allSkills, allSpecs, allItems) {
   const lead = lists.reduce((a, b) => (b.rows.length > a.rows.length ? b : a));
   const [keyOf, levelOf] = [model.once((row) => key(row.title)), model.once(rowLevel)];
   const sameTitle = (a, b) => Boolean(keyOf(a)) && keyOf(a) === keyOf(b);
+  const byLink = model.once((rows) => new Map(rows.flatMap((r) => linksOf(r).map((id) => [id, r]))));
+  const used = new Set();
   const pick = (rows, row, index, prev) => {
     if (!rows.length) return null;
     if (rows.length === 1) return rows[0];
+    const linked = linksOf(row).map((id) => byLink(rows).get(id)).filter(Boolean);
+    if (linked.length) return linked.find((r) => !used.has(r)) ?? linked[0];
     const byTitle = rows.find((r) => sameTitle(r, row));
     if (byTitle) return byTitle;
     if (rows.length === lead.rows.length) return rows[index];
@@ -79,12 +89,14 @@ function pairStages(allSkills, allSpecs, allItems) {
   const out = [];
   lead.rows.forEach((row, index) => {
     const prev = out[index - 1];
-    out.push({
+    const stage = {
       title: row.title,
       skills: lead.kind === 'skills' ? row : pick(skillSets, row, index, prev?.skills),
       spec: lead.kind === 'tree' ? row : pick(specs, row, index, prev?.spec),
       itemSet: lead.kind === 'items' ? row : pick(itemSets, row, index, prev?.itemSet),
-    });
+    };
+    for (const r of [stage.skills, stage.spec, stage.itemSet]) used.add(r);
+    out.push(stage);
   });
   return out;
 }
