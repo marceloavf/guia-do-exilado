@@ -52,3 +52,10 @@ export function hotkeyState(c: AppConfig, id: HotkeyId): { keys: string; state: 
   const keys = prettyKey(c.hotkeys[id] ?? '');
   return { keys, state: !hotkeyEnabled(c, id) ? 'off' : keys ? 'on' : 'unset' };
 }
+
+// A quick tap of the Guide's hold key closes the windows over the game; Esc on any other setting goes to the game. '' = no key.
+export function closeKey(c: AppConfig): string {
+  const { keys, state } = hotkeyState(c, 'guideHold');
+  if (state !== 'on') return '';
+  return keys === 'Escape' ? 'Esc' : keys;
+}

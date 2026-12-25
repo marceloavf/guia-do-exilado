@@ -7,6 +7,7 @@ import { IconsService } from '../background/icons.service';
 import { I18n, TPipe } from '../i18n/i18n';
 import { allClasses } from '../item-check/mod-tiers-data';
 import { formatAmount } from '../runes/runes-logic';
+import { closeKey } from '../ui/hotkey-state';
 import { IconComponent } from '../ui/icon.component';
 import { ninjaImage } from '../ui/ninja-image';
 import { DEMO_EX_PER_DIV, DEMO_PRICES } from './rewards-scan-demo';
@@ -128,6 +129,7 @@ export class RewardsOverlayComponent implements OnDestroy {
     return s ? new Date(s.at).toLocaleTimeString(this.i18n.locale(), { hour: '2-digit', minute: '2-digit' }) : '';
   });
 
+  protected readonly closeKey = computed(() => closeKey(this.cfg.config()));
   protected readonly priceKey = computed(() => this.cfg.config().hotkeys.priceCheck || 'Ctrl+D');
 
   constructor() {

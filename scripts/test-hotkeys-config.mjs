@@ -26,7 +26,7 @@ installTsHarness({
 });
 const web = '../renderer/src/web/';
 const { assignHotkey, hotkeyGroup } = await import(web + 'ui/hotkey-swap.ts');
-const { hotkeyState } = await import(web + 'ui/hotkey-state.ts');
+const { closeKey, hotkeyState } = await import(web + 'ui/hotkey-state.ts');
 const { keyLabel, singleKeyName } = await import(web + 'ui/key-label.ts');
 const { HotkeyFieldComponent } = await import(web + 'ui/hotkey-field.component.ts');
 
@@ -257,6 +257,9 @@ same([hotkeyGroup('tree'), hotkeyGroup('treeX'), hotkeyGroup('gemSet'), hotkeyGr
   same(hotkeyState(c, 'omnikey'), { keys: 'Caps Lock', state: 'on' }, 'estado: CAPSLOCK em maiúsculas');
   same(hotkeyState(c, 'next').state, 'unset', 'estado: null = sem tecla');
   same(hotkeyState(c, 'prev').state, 'unset', 'estado: atalho que nem existe = sem tecla');
+  // The price window said "Fechar (Esc)" with the Guide on another key, and Esc went to the game.
+  const guide = (guideHold, escMenu = true) => closeKey({ hotkeys: { guideHold }, window: { escMenu } });
+  same([guide('Escape'), guide('F10'), guide(''), guide('Escape', false)], ['Esc', 'F10', '', ''], 'tecla que fecha as janelas: a de segurar do Guia, ou nenhuma com ela desligada');
 }
 
 // ---------- registerHotkeys (main/src/shortcuts/hotkeys.cjs) ----------
