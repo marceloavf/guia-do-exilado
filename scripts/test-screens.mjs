@@ -107,4 +107,25 @@ same(
   same([/\btabindex="/.test(screen), screen.includes('(pointerdown)="screen.removeAttribute(\'tabindex\')"')], [false, true], 'clicar na tela não prende o foco nela: Page Down e as setas continuam rolando a lista');
 }
 
+// ---------- Search of the build library (builds/builds.component.ts) ----------
+{
+  const modules = globalThis.__harnessModules;
+  const stand = { '@angular/router': ['Router'], '../background/bridge': ['bridge'], '../background/data.service': ['DataService'], '../i18n/i18n': ['I18n', 'TPipe'], '../ui/icon.component': ['IconComponent'], '../ui/select.component': ['SelectComponent'], './builds.service': ['BuildsService'], './follow/follow.service': ['FollowService'], './follow/follow-import.store': ['FollowImportStore'] };
+  for (const [from, names] of Object.entries(stand)) modules[from] = { ...Object.fromEntries(names.map((n) => [n, class {}])), ...modules[from] };
+  const give = (from, name, value) => provide(modules[from][name], value);
+  const pt = { Ranger: 'Patrulheira', Deadeye: 'Atiradora', Druid: 'Druida', Oracle: 'Oráculo' };
+  const entry = (id, cls, ascendancy) => ({ id, name: id, class: cls, ascendancy, skill: '', summary: '', creator: '', purposes: [], languages: [], links: [] });
+  give('@angular/router', 'Router', {});
+  give('../background/data.service', 'DataService', { gameName: (en) => pt[en] ?? en, localize: (text) => text });
+  give('../i18n/i18n', 'I18n', { t: (key) => key });
+  give('./builds.service', 'BuildsService', { builds: () => [entry('Ice Shot', 'Ranger', 'Deadeye'), entry('Grim Pillars', 'Druid', 'Oracle')], favs: () => [], creator: () => undefined });
+  give('./follow/follow.service', 'FollowService', { build: () => null, current: () => 0 });
+  give('./follow/follow-import.store', 'FollowImportStore', {});
+  const { BuildsComponent } = await import('../renderer/src/web/builds/builds.component.ts');
+  const page = new BuildsComponent();
+  const found = (text) => (page.query.set(text), page.filtered().map((b) => b.id).join());
+  same(['Patrulheira', 'atiradora', 'oraculo', 'Druida Oráculo'].map(found), ['Ice Shot', 'Ice Shot', 'Grim Pillars', 'Grim Pillars'], 'builds: a pesquisa acha a classe e a ascendência com o nome escrito no cartão');
+  same(['Ranger', 'oracle', 'Witch'].map(found), ['Ice Shot', 'Grim Pillars', ''], 'builds: o nome em inglês continua servindo');
+}
+
 done();
