@@ -1,12 +1,13 @@
 import { Injectable, OnDestroy, computed, effect, inject, resource, signal, untracked } from '@angular/core';
 import { untranslatedMods } from '../../parser/item-lang';
-import { modifiersPage } from '../../parser/item-parser';
+import { modifiersPage, parseItem } from '../../parser/item-parser';
 import { bridge, type PobEvaluateData, type PobReply } from '../background/bridge';
 import { ConfigService } from '../background/config.service';
 import { PobService } from '../background/pob.service';
 import { itemAnswer, unmetNeeds, type Comparison } from './item-answer';
 import { ItemInfoState } from './item-info.state';
 import { ItemLangService } from './item-lang.service';
+import { isCheap, loadUniquePrice, type UniquePrice } from './item-unique-price';
 import { hasAnswer, itemWorth } from './item-worth';
 import { classWorth, craftSlug } from './mod-tiers-data';
 
@@ -51,6 +52,13 @@ export class ItemAnswerState implements OnDestroy {
     return it && !this.table.isLoading() ? itemWorth(it, this.table.value() ?? null) : null;
   });
 
+  // What the unique on the card usually costs; null = not a unique, or no price for it.
+  private readonly priced = resource({
+    params: () => (this.item()?.rarity === 'Unique' && !this.waits() && this.cfg.config().price.enabled ? { text: this.english(), league: this.cfg.config().price.league } : undefined),
+    loader: ({ params }) => this.priceOf(params.text, params.league),
+  });
+  readonly price = computed(() => this.priced.value() ?? null);
+
   // Counts the presses: the same item again retries a comparison that failed.
   private readonly shows = signal(0);
   private readonly unsub = bridge.item.onShow(() => this.shows.update((n) => n + 1));
@@ -67,7 +75,7 @@ export class ItemAnswerState implements OnDestroy {
   readonly answer = computed(() => {
     const it = this.item();
     if (!it || this.waits()) return null;
-    const worth = it.rarity === 'Unique' ? 'yes' : this.worth()?.worth;
+    const worth = it.rarity !== 'Unique' ? this.worth()?.worth : isCheap(this.price()) ? 'maybe' : 'yes';
     return worth ? itemAnswer({ worth, needs: unmetNeeds(this.english()), partial: this.partial() }, this.compared()) : null;
   });
   readonly hasCharacter = computed(() => !!this.pob.characterProfile());
@@ -76,6 +84,7 @@ export class ItemAnswerState implements OnDestroy {
     return c.state === 'done' ? c.slots.length : 0;
   });
 
+  private league = '';
   private wanted = '';
   private shown = '';
   private running = false;
@@ -98,6 +107,16 @@ export class ItemAnswerState implements OnDestroy {
   ngOnDestroy(): void {
     this.unsub();
     this.wanted = '';
+  }
+
+  private async priceOf(text: string, chosen: string): Promise<UniquePrice | null> {
+    if (!chosen && !this.league) {
+      const reply = await bridge.price.leagues().catch(() => null);
+      this.league = reply?.ok ? reply.data.suggested : '';
+    }
+    const league = chosen || this.league;
+    const item = parseItem(text);
+    return league && item ? loadUniquePrice(item, league) : null;
   }
 
   // One comparison at a time; of the items copied meanwhile only the last one is compared.

@@ -17,8 +17,8 @@ export class ItemAnswerComponent {
   private state = inject(ItemAnswerState);
 
   protected readonly view = computed(() => {
-    const { answer, worth, partial, slotCount, hasCharacter } = this.state;
+    const { answer, worth, price, partial, slotCount, hasCharacter } = this.state;
     const a = answer();
-    return a && answerView(this.i18n, a, { worth: worth(), partial: partial(), slotCount: slotCount(), hasCharacter: hasCharacter(), config: this.cfg.config() });
+    return a && answerView(this.i18n, a, { worth: worth(), price: price(), partial: partial(), slotCount: slotCount(), hasCharacter: hasCharacter(), config: this.cfg.config() });
   });
 }

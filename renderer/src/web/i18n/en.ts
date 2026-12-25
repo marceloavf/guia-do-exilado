@@ -157,6 +157,7 @@ export const EN: Record<string, string> = {
   'answer.trait.fractured': 'Good fractured modifier',
   'answer.trait.dps': 'High DPS',
   'answer.unique': 'The price of a unique depends on which one it is.',
+  'answer.unique.price': 'Usually listed for {price}.',
   'answer.close': 'Something good on it, but not much.',
   'answer.slow': 'Few people buy boots without movement speed.',
   'answer.base': 'This base usually sells.',

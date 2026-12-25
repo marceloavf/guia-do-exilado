@@ -157,6 +157,7 @@ export const PT_BR: Record<string, string> = {
   'answer.trait.fractured': 'Bom modificador fraturado',
   'answer.trait.dps': 'DPS alto',
   'answer.unique': 'O preço de um único depende de qual ele é.',
+  'answer.unique.price': 'Costuma ser anunciado por {price}.',
   'answer.close': 'Tem algo bom, mas pouco.',
   'answer.slow': 'Pouca gente compra bota sem velocidade de movimento.',
   'answer.base': 'Esta base costuma vender.',

@@ -161,6 +161,72 @@ await test('único: o preço sai do nome, com ou sem comparação', async () => 
   assert.deepEqual(card.painted(), []);
 });
 
+// ---------- what a unique costs ----------
+
+const priceList = (rows, rates = { exalted: 300 }) => ({ rates, primary: 'divine', at: 0, lines: Object.fromEntries(rows.map(([name, base, value], i) => ['u' + i, { name, base, value }])) });
+const uniqueItem = (cls, name, base) => `Item Class: ${cls}\nRarity: Unique\n${name}\n${base}\n--------\nItem Level: 80\n--------\n{ Unique Modifier }\n+10 to maximum Life`;
+const CLUB = uniqueItem('One Hand Maces', "Brynhand's Mark", 'Wooden Club');
+const NINJA = {
+  UniqueWeapons: priceList([["Brynhand's Mark", 'Wooden Club', 0.25 / 300], ["Brynhand's Mark", 'Runemastered Wooden Club', 0.4], ['Test Bow', 'Crude Bow', 40 / 300]]),
+  UniqueArmours: priceList([['Test Ward', 'Braced Tower Shield', 1 / 300]]),
+  UniqueAccessories: priceList([['Headhunter', 'Heavy Belt', 1.234]]),
+};
+
+await test('único comum: "talvez", com o preço do poe.ninja; nunca "não vale guardar"', async () => {
+  const card = await answered(CLUB, WORSE, { ninja: NINJA });
+  assert.deepEqual([card.kind(), card.read().lines], ['maybe', ['Usually listed for 0.3 Exalted Orb.', card.i18n.t('answer.vs.worse')]]);
+  assert.deepEqual([card.priceLists, card.other, card.problems], [[['Test League', 'UniqueWeapons']], [], []]);
+  const better = await answered(CLUB, BETTER, { ninja: NINJA });
+  assert.deepEqual([better.kind(), better.read().lines.includes(better.i18n.t('answer.alsoPrice'))], ['wear', false]);
+});
+
+await test('único que vale: o card diz por quanto costuma sair, na moeda certa', async () => {
+  const line = async (text, options) => {
+    const card = await answered(text, WORSE, { ninja: NINJA, ...options });
+    return [card.kind(), card.read().lines[0]];
+  };
+  assert.deepEqual(await line(UNIQUE), ['price', 'Usually listed for 1.2 Divine Orb.']);
+  assert.deepEqual(await line(uniqueItem('Bows', 'Test Bow', 'Crude Bow')), ['price', 'Usually listed for 40 Exalted Orb.']);
+  assert.deepEqual(await line(uniqueItem('Tower Shields', 'Test Ward', 'Braced Tower Shield')), ['price', 'Usually listed for 1 Exalted Orb.'], 'a partir de um exalted vale o clique');
+  assert.deepEqual(await line(UNIQUE, { config: cardConfig({ ui: { lang: 'pt-BR', gameNames: 'en' } }) }), ['price', 'Costuma ser anunciado por 1,2 Divine Orb.']);
+  // The league chosen in the price check wins over the current one.
+  const chosen = await answered(UNIQUE, WORSE, { ninja: NINJA, config: cardConfig({ price: { enabled: true, league: 'Standard' } }) });
+  assert.deepEqual(chosen.priceLists, [['Standard', 'UniqueAccessories']]);
+});
+
+await test('sem preço certo o único continua como antes: vale ver, sem número', async () => {
+  const usual = async (text, ninja, config) => {
+    const card = await answered(text, WORSE, { ninja, ...(config && { config }) });
+    assert.deepEqual([card.kind(), card.read().lines[0], card.problems], ['price', card.i18n.t('answer.unique'), []]);
+    return card;
+  };
+  await usual(CLUB, null);
+  await usual(CLUB, { UniqueWeapons: priceList([]) });
+  await usual(uniqueItem('Bows', 'New Bow', 'Crude Bow'), NINJA);
+  // The plain version is cheap; this one may not be.
+  await usual(uniqueItem('One Hand Maces', 'Test Bow', 'Runeforged Crude Bow'), NINJA);
+  // The value of the Exalted is missing: no way to tell what is cheap.
+  const noRate = await answered(CLUB, WORSE, { ninja: { UniqueWeapons: priceList([["Brynhand's Mark", 'Wooden Club', 0.0008]], {}) } });
+  assert.equal(noRate.kind(), 'price');
+  const off = await usual(CLUB, NINJA, cardConfig({ price: { enabled: false, league: '' } }));
+  assert.deepEqual(off.priceLists, [], 'preço desligado nas configurações: nada é pedido');
+  const rare = await answered(GOOD, WORSE, { ninja: NINJA });
+  assert.deepEqual(rare.priceLists, [], 'raro não tem preço de lista');
+});
+
+await test('o preço que chega depois é do único da tela', async () => {
+  let arrive;
+  const card = openCard({ ninja: new Promise((resolve) => (arrive = resolve)) });
+  await card.press(CLUB);
+  assert.equal(card.kind(), 'price', 'enquanto isso, a resposta de sempre');
+  await card.press(UNIQUE);
+  arrive(NINJA);
+  await card.settle();
+  assert.equal(card.read().lines[0], 'Usually listed for 1.2 Divine Orb.');
+  await card.press(CLUB);
+  assert.deepEqual([card.kind(), card.read().lines], ['busy', ['Usually listed for 0.3 Exalted Orb.']]);
+});
+
 // Presses, answers, failures and settings in any order: the player never sees the answer of another item or character.
 await test('qualquer ordem de teclas, respostas e falhas termina na resposta do item da tela', async () => {
   const replies = { better: BETTER, worse: WORSE, failed: FAILED };
@@ -603,7 +669,7 @@ await test('a próxima tecla: preço quando vende, comparação no resto, nada q
 });
 
 const worth = (over = {}) => ({ worth: 'no', mods: [], traits: [], unsure: false, ...over });
-const box = (over, config) => readBox({ worth: worth(), partial: false, hasCharacter: true, slotCount: 1, ...over }, config);
+const box = (over, config) => readBox({ worth: worth(), price: null, partial: false, hasCharacter: true, slotCount: 1, ...over }, config);
 
 await test('o motivo do preço: quantos modificadores, sem contar duas vezes o fraturado', () => {
   const i18n = textsOf('en');

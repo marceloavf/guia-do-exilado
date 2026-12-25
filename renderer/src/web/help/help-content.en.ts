@@ -363,7 +363,7 @@ export const HELP_EN: HelpSection[] = [
       },
       {
         t: 'p',
-        text: 'To compare it with yours, the app uses **your character** and Path of Building 2, like the Upgrader. Without them, the card only says if the item sells. It reads the item text and searches nothing on trade: the actual price is in the price check.',
+        text: 'To compare it with yours, the app uses **your character** and Path of Building 2, like the Upgrader. Without them, the card only says if the item sells. It reads the item text and searches nothing on trade: the actual price is in the price check. For uniques it comes from the poe.ninja list, the same one as in the Economy tab.',
       },
       { t: 'h', text: 'Other panels' },
       {

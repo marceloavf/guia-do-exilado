@@ -64,7 +64,7 @@ export function cardConfig(over = {}) {
     itemInfo: { enabled: true, omnikey: true, tiers: true, answer: true },
     mapInfo: { enabled: false, ranks: {}, hidden: {} },
     hotkeys: { priceCheck: 'Ctrl+D', pobCompare: 'Ctrl+Shift+C' },
-    price: { enabled: true },
+    price: { enabled: true, league: '' },
     pob: { enabled: true, pobPath: 'C:/PoB2', activeProfileId: 'build', profiles: [{ id: 'build', name: 'Guia', sourceKind: 'xml', xmlPath: 'C:/build.xml', context: 'MAP' }, CHARACTER] },
     character: { profileId: 'character' },
     ...over,
@@ -79,10 +79,12 @@ const rootInjector = (providers) =>
 
 /**
  * One card window. `lists` = the trade lists of a Portuguese client ({ en, pt }, or a promise of them); without it they fail.
+ * `ninja` = the poe.ninja lists by name ({ UniqueArmours: { lines, rates } }, or a promise of them); without it they fail too.
  * Every comparison waits in `calls` until the test answers it: calls[0].reply(...).
  */
-export function openCard({ config = cardConfig(), lists = null } = {}) {
+export function openCard({ config = cardConfig(), lists = null, ninja = null } = {}) {
   const calls = [];
+  const priceLists = [];
   const problems = [];
   const shows = [];
   const other = [];
@@ -99,7 +101,16 @@ export function openCard({ config = cardConfig(), lists = null } = {}) {
     },
     // Any other request of this feature is a mistake: the card never searches the trade site.
     price: new Proxy(
-      { data: async () => listReply('en'), statsPt: async () => listReply('pt') },
+      {
+        data: async () => listReply('en'),
+        statsPt: async () => listReply('pt'),
+        leagues: async () => (ninja ? { ok: true, data: { list: [], suggested: 'Test League' } } : { ok: false, error: 'off' }),
+        ninja: async (league, type) => {
+          priceLists.push([league, type]);
+          const data = (await ninja)?.[type];
+          return data ? { ok: true, data } : { ok: false, error: 'off' };
+        },
+      },
       { get: (own, name) => own[name] ?? (() => (other.push(String(name)), Promise.resolve({ ok: false, error: 'off' }))) },
     ),
   });
@@ -129,6 +140,7 @@ export function openCard({ config = cardConfig(), lists = null } = {}) {
   return {
     cfg,
     calls,
+    priceLists,
     other,
     problems,
     settle,

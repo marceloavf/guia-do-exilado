@@ -363,7 +363,7 @@ export const HELP_PT: HelpSection[] = [
       },
       {
         t: 'p',
-        text: 'Para comparar com o seu, o app usa o **seu personagem** e o Path of Building 2, como no Upgrader. Sem eles, o card só diz se o item vende. Ele olha o texto do item e não busca nada no trade: o preço mesmo é na checagem de preço.',
+        text: 'Para comparar com o seu, o app usa o **seu personagem** e o Path of Building 2, como no Upgrader. Sem eles, o card só diz se o item vende. Ele olha o texto do item e não busca nada no trade: o preço mesmo é na checagem de preço. O dos únicos vem da lista do poe.ninja, a mesma da aba Economia.',
       },
       { t: 'h', text: 'Outros painéis' },
       {

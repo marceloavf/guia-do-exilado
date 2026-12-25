@@ -6,6 +6,7 @@ import { rowTone, summaryText } from '../compare/compare-view';
 import type { I18n } from '../i18n/i18n';
 import { keyLabel } from '../ui/key-label';
 import type { AnswerKind, ItemAnswer, Need } from './item-answer';
+import { uniquePriceText, type UniquePrice } from './item-unique-price';
 import type { WorthView } from './item-worth';
 
 type Tone = 'good' | 'sell' | 'even' | 'low';
@@ -45,6 +46,8 @@ export interface AnswerView {
 export interface AnswerFacts {
   // null on a unique.
   worth: WorthView | null;
+  // Of a unique, when its price is known.
+  price: UniquePrice | null;
   // Some modifier could not be translated.
   partial: boolean;
   slotCount: number;
@@ -89,9 +92,9 @@ function lines(i18n: I18n, a: ItemAnswer, facts: AnswerFacts): string[] {
       ...(needs ? [] : gains(i18n, a)),
       ...a.lost.map((w) => lostText(i18n, w)),
     ],
-    price: () => [reasons(i18n, facts.worth), ...against],
-    maybe: () => [doubt(i18n, facts.worth), ...against],
-    busy: () => [t(a.sells === 'maybe' ? 'answer.maybeToo' : 'answer.noBuyer')],
+    price: () => [reasons(i18n, facts), ...against],
+    maybe: () => [doubt(i18n, facts), ...against],
+    busy: () => [facts.price ? uniqueText(i18n, facts.price) : t(a.sells === 'maybe' ? 'answer.maybeToo' : 'answer.noBuyer')],
     mixed: () => [...against, lacks, a.sells === 'maybe' ? t('answer.maybeToo') : ''],
     same: () => [...against.slice(1), t('answer.noBuyer')],
     leave: () => [t('answer.leave.d')],
@@ -151,8 +154,12 @@ function lostText(i18n: I18n, w: CompareWarning): string {
   return i18n.t('answer.lost', { attr: i18n.t('compare.attr.' + w.metric), cand: Math.round(cand), cap: Math.round(cap) });
 }
 
-function reasons(i18n: I18n, worth: WorthView | null): string {
-  if (!worth) return i18n.t('answer.unique');
+function uniqueText(i18n: I18n, price: UniquePrice | null): string {
+  return price ? i18n.t('answer.unique.price', { price: uniquePriceText(i18n, price) }) : i18n.t('answer.unique');
+}
+
+function reasons(i18n: I18n, { worth, price }: AnswerFacts): string {
+  if (!worth) return uniqueText(i18n, price);
   // The fractured one already has its own words.
   const n = worth.mods.length - (worth.traits.includes('fractured') ? 1 : 0);
   const good = n ? [i18n.t(n === 1 ? 'answer.mods.one' : 'answer.mods', { n })] : [];
@@ -160,8 +167,9 @@ function reasons(i18n: I18n, worth: WorthView | null): string {
 }
 
 // Why it only may sell.
-function doubt(i18n: I18n, worth: WorthView | null): string {
-  if (worth?.worth !== 'maybe') return i18n.t('answer.unsure');
+function doubt(i18n: I18n, { worth, price }: AnswerFacts): string {
+  if (!worth) return uniqueText(i18n, price);
+  if (worth.worth !== 'maybe') return i18n.t('answer.unsure');
   return i18n.t('answer.' + (worth.note ?? (worth.unsure ? 'unsure' : 'close')));
 }
 
