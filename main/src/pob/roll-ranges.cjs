@@ -26,16 +26,17 @@ const FINE_STATS = [
 // What a catalyst makes grow: the first value, or both of "Adds 5 to 10"; "per 10 Strength" and "for 4 seconds" stay.
 const RE_VALUE = /\((-?\d+(?:\.\d+)?)-(-?\d+(?:\.\d+)?)\)|\d+(?:\.\d+)?/g;
 const RE_GROWS = new RegExp(`(?:${RE_VALUE.source})(?: to (?:${RE_VALUE.source}))?`);
-// Jewellery mods that match a catalyst and still keep their number.
-const RE_STAYS = /^(?:Convert|When) |Break Armour equal | of maximum Mana as Extra | spread to enemies within /;
+// Mods that keep their number in PoB with a catalyst or with a mod that grows the others: most are ones it doesn't read.
+const RE_STAYS =
+  /^(?:Convert|When) |^Offerings have \S+ increased Maximum Life$|^Fragment Skills deal |^(?:Sand Disks|Shades) have |^Hazards have .* to Rearm$| Maximum Impales on targets$| Effect of (?:Small|Notable) Passive Skills in Radius$| in Radius also grant \S+ increased (?:Area of Effect|Armour|Projectile Speed|Evasion Rating|maximum Energy Shield)$| gain Volatility on Kill$|Break Armour equal | of maximum Mana as Extra | spread to enemies within /;
 
 function valueAt(fine, low, high, share, scale = 1) {
   const decimals = Math.max(decimalsOf(low), decimalsOf(high));
   const [, steps, shown] = fine ?? [null, 10 ** decimals, decimals];
   const exact = Number(low) + share * (Number(high) - Number(low));
   const rolled = Math.floor(exact * steps + 0.5);
-  // The bonus drops the fraction; the tiny push keeps 55 × 1.2 = 65.99999 at 66.
-  const value = (scale === 1 ? rolled : Math.trunc(rolled * scale + Math.sign(rolled) * 1e-6)) / steps;
+  // The bonus drops the fraction, as in PoB.
+  const value = Math.trunc(rolled * scale) / steps;
   return Math.round(value * 10 ** shown) / 10 ** shown;
 }
 

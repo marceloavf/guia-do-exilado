@@ -205,6 +205,28 @@ for (const [line, want, catalyst] of [
   ['{tags:resource,life}{range:0.5}Recover (20-30)% of Missing Life before being Hit by an Enemy', 'Recover 30% of Missing Life before being Hit by an Enemy'],
   ['{tags:caster,curse}Curses you inflict spread to enemies within 3 metres when Cursed enemy dies', 'Curses you inflict spread to enemies within 3 metres when Cursed enemy dies', 'Catalyst: Sibilant\nCatalystQuality: 40'],
 ]) same(withCatalyst(line, catalyst), want, `com catalisador: ${line}`);
+// What a mod of the item adds to the others only counts when PoB reads it too. The numbers are the ones PoB shows.
+const magnified = (base, head, ...lines) => pobData.parseItem(`Rarity: RARE\nT\n${base}\n${head}\nImplicits: 0\n${lines.join('\n')}`).mods;
+same(
+  magnified('Ruby', 'Crafted: true', '{tags:defences,armour}{prefix}14% increased Armour', '{tags:resource,life}{suffix}3% of Damage taken Recouped as Life', '{prefix}50% increased Effect of Suffixes'),
+  ['14% increased Armour', '4% of Damage taken Recouped as Life', '50% increased Effect of Suffixes'],
+  'joia que aumenta os sufixos: só eles crescem',
+);
+same(
+  magnified('Gemini Bow', 'Crafted: true', '{tags:attack,speed}{suffix}12% increased Attack Speed', '{tags:damage,elemental,cold,attack}{prefix}Adds 10 to 20 Cold Damage', '{prefix}28% increased Explicit Speed Modifier magnitudes'),
+  ['15% increased Attack Speed', 'Adds 10 to 20 Cold Damage', '28% increased Explicit Speed Modifier magnitudes'],
+  'arco que aumenta os mods de velocidade: só eles crescem',
+);
+same(
+  magnified('Ruby', 'Crafted: true', '{suffix}Fragment Skills deal 12% increased Damage', '{suffix}Shades have 13% increased maximum Life', '{suffix}25% increased Damage', '{prefix}16% increased Effect of Suffixes'),
+  ['Fragment Skills deal 12% increased Damage', 'Shades have 13% increased maximum Life', '28% increased Damage', '16% increased Effect of Suffixes'],
+  'mod que o PoB não lê fica como foi salvo, e a conta perde a fração como a dele',
+);
+same(
+  magnified('Ruby', 'Item Level: 80', '{tags:resource,life}{suffix}4% of Damage taken Recouped as Life', '{prefix}50% increased Effect of Suffixes'),
+  ['4% of Damage taken Recouped as Life', '50% increased Effect of Suffixes'],
+  'item colado do jogo já vem com o número final',
+);
 const versions = pobData.parseItem([
   'Rarity: UNIQUE', 'Headhunter', 'Heavy Belt', 'Version: Pre 0.2', 'Version: Current', 'Selected Version: 2', 'Base Variant: Heavy Belt', 'Variant: Pre 0.4', 'Variant: Current',
   'Selected Variant: 2', 'Has Alt Variant: true', 'Selected Alt Variant: 3', '{variant:2}Heavy Belt', 'Implicits: 2', '{variant:1}Has (1-3) Charm Slots', '{variant:2}Has 2 Charm Slots',
