@@ -835,7 +835,7 @@ for (const [label, next] of [
     stubs: {
       'windowing/overlays.cjs': { overlayWindows: () => [] },
       'windowing/zoom.cjs': { applyZoom: () => undefined, appZoom: () => 1, hudSize: () => (shared.config?.hud?.sizes?.hud === 2 ? { width: 2054, height: 688 } : { width: 1027, height: 344 }) },
-      'windowing/hud-window.cjs': { clampHudX: (x) => x, saveHudPosition: () => undefined, applyHudLock: () => undefined },
+      'windowing/hud-window.cjs': { hudPlaced: () => true, clampHudX: (x) => x, saveHudPosition: () => undefined, applyHudLock: () => undefined },
     },
     calls: [],
   });

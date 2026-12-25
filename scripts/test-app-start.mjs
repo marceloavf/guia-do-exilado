@@ -139,6 +139,39 @@ ok(page(shared.hudWin)?.state === 'ready' && isInside(shared.hudWin.getBounds(),
   ok(Math.abs(newZoom - zoom * 1.5) < 0.01, 'tamanho do alarme nas configurações: o texto cresce junto');
 }
 
+// ---------- A HUD the player never moved ----------
+{
+  const hud = () => shared.hudWin.getBounds();
+  // Distance to the bottom center of the screen; an odd width leaves half a pixel.
+  const off = (screen) => [Math.trunc(hud().x + hud().width / 2 - screen.width / 2), hud().y + hud().height - screen.height];
+  const screen = async (next) => {
+    desk.changeResolution([next]);
+    await desk.wait(1000);
+    return off(next);
+  };
+  // The page still has the place the HUD had when the app opened.
+  const resize = (hudSize, layout = 'panel') => desk.ask(shared.mainWin, 'config:set', { ...shared.config, hud: { ...config.hud, layout, sizes: { hud: hudSize } } });
+  await screen(BIG);
+  desk.say(shared.mainWin, 'hud:reset-position');
+  same(off(BIG), [0, 0], 'HUD, Restaurar: volta para o meio, embaixo');
+  same(await screen(SMALL), [0, 0], 'HUD, Restaurar: continua no meio, embaixo, em outra resolução');
+  const width = hud().width;
+  await resize(1.4);
+  ok(hud().width > width * 1.3, 'HUD: cresce com o tamanho dos overlays');
+  same(off(SMALL), [0, 0], 'HUD que o jogador não moveu: cresce para os dois lados');
+  same(await screen(BIG), [0, 0], 'HUD que o jogador não moveu: depois de mudar o tamanho, continua no meio em outra resolução');
+  await resize(1, 'bar');
+  same([off(BIG), await screen(SMALL)], [[0, 0], [0, 0]], 'HUD que o jogador não moveu: trocar para barra também deixa no meio, em qualquer resolução');
+  await resize(1);
+
+  await desk.drag(shared.hudWin, { x: 200, y: -300 }, ['hud:drag-start', 'hud:drag-end']);
+  const { x, y, height } = hud();
+  await resize(1.2);
+  same([hud().x, hud().y + hud().height], [x, y + height], 'HUD que o jogador moveu: muda de tamanho sem sair do lugar');
+  await resize(1);
+  same([hud().x, hud().y], [x, y], 'HUD que o jogador moveu: de volta ao tamanho, no mesmo lugar');
+}
+
 // ---------- Crashed page ----------
 for (const [name, win] of [['janela principal', shared.mainWin], ['HUD', shared.hudWin], ['cápsula do alarme', shared.widgetWins.alarm]]) {
   const url = page(win).getURL();

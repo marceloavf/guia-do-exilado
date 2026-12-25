@@ -67,10 +67,13 @@ function fitHud() {
   win.setBounds({ x, y, ...size });
 }
 
+// False while the player never moved it: the default place then follows the screen and the size.
+const hudPlaced = () => shared.config?.hud?.posV === 3 && !!shared.config.hud.pos;
+
 // Where the HUD opens: the saved place, moved for a new size and kept inside the screens there are now.
 function hudStartPosition() {
-  let pos = shared.config?.hud?.posV === 3 && shared.config?.hud?.pos ? shared.config.hud.pos : defaultHudPosition();
-  if (shared.config?.hud?.posV === 3 && shared.config?.hud?.pos) {
+  let pos = hudPlaced() ? shared.config.hud.pos : defaultHudPosition();
+  if (hudPlaced()) {
     const savedH = shared.config.hud.posH || 134;
     if (savedH !== hudSize().height) pos = { x: pos.x, y: pos.y - (hudSize().height - savedH) };
     // Keeps the center when the width changed (new bar width).
@@ -214,11 +217,9 @@ function registerHudIpc() {
     fitHud();
   });
   ipcMain.on('hud:reset-position', () => {
-    if (!shared.hudWin) return;
-    const p = defaultHudPosition();
-    hudShift = 0;
-    shared.hudWin.setBounds({ ...p, ...hudSize() });
-    saveHudPosition();
+    shared.config.hud = { ...(shared.config.hud || {}), pos: null };
+    shared.configStore.write(shared.config);
+    refitHud();
   });
   function endHudDrag() {
     if (!shared.dragTimer) return;
@@ -255,4 +256,4 @@ function registerHudIpc() {
   ipcMain.on('hud:drag-end', () => endHudDrag());
 }
 
-Object.assign(exports, { createHudWindow, saveHudPosition, applyHudLock, registerHudIpc, clampHudX, refitHud });
+Object.assign(exports, { createHudWindow, saveHudPosition, applyHudLock, registerHudIpc, clampHudX, refitHud, hudPlaced });
