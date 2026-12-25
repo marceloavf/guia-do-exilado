@@ -15,19 +15,25 @@ class I18n {}
 const ME = { loggedIn: true, services: [], links: [] };
 // The server answers only while `up`; "anyway" signs out here without it.
 const server = { up: true, loggedIn: true, asked: [], links: [], published: [], slow: null };
+// `lost`: the action works, but the account could not be read right after it.
+const after = () => ({ ok: true, data: server.lost ? null : ME });
 const bridge = {
   isElectron: true,
   services: {
-    me: async () => (server.up ? { ok: true, data: { ...ME, loggedIn: server.loggedIn, links: server.links } } : { ok: false, code: 'offline', error: errorText('offline') }),
-    login: async () => ((server.loggedIn = true), { ok: true, data: ME }),
+    me: async () => (await server.slow, server.up ? { ok: true, data: { ...ME, loggedIn: server.loggedIn, links: server.links } } : { ok: false, code: 'offline', error: errorText('offline') }),
+    login: async () => ((server.loggedIn = true), after()),
     list: async () => ({ ok: true, data: { services: [{ id: 1 }] } }),
     requests: async () => ({ ok: true, data: [] }),
-    renew: async () => ({ ok: true, data: ME }),
+    renew: async () => after(),
+    addLink: async () => after(),
+    remove: async () => after(),
+    removeLink: async () => after(),
+    vouch: async () => after(),
     request: async (_id, _mode, qty) => (server.whispers.push(qty), { ok: true, data: { sent: true } }),
     create: async (draft) => {
       server.published.push(draft);
       await server.slow;
-      return server.up ? { ok: true, data: ME } : { ok: false, code: 'offline', error: errorText('offline') };
+      return server.up || server.lost ? after() : { ok: false, code: 'offline', error: errorText('offline') };
     },
     logout: async (anyway) => {
       server.asked.push(anyway);
@@ -62,7 +68,7 @@ const pass = (seconds) => mock.timers.tick(seconds * 1000);
 
 // `up`: the server answers while the tab opens.
 async function open(up = true) {
-  Object.assign(server, { up, loggedIn: true, asked: [], links: [], published: [], slow: null });
+  Object.assign(server, { up, loggedIn: true, asked: [], links: [], published: [], slow: null, lost: false });
   const state = new ServicesState();
   await state.start();
   state.stop();
@@ -152,6 +158,39 @@ const evaluate = (win, expression, $event) => new Function('win', '$event', '$an
     await state.refresh();
     ok(shown(name, state).includes(signIn), `${name}: sessão encerrada de verdade mostra o convite para entrar`);
   }
+}
+
+// --- The action worked, but the account could not be read after it
+{
+  const state = await open();
+  const now = Date.now();
+  state.me.set({ ...ME, links: [{ id: 1 }, { id: 2 }], services: [{ id: 1, expiresAt: now + 1e6 }, { id: 2, expiresAt: now + 1e6 }] });
+  state.requests.set([{ id: 1, vouched: false }, { id: 2, vouched: false }]);
+  Object.assign(server, { up: false, lost: true });
+  const ids = (list) => list.map((x) => x.id);
+  same([await state.create({}), state.note(), state.loggedIn()], [true, { key: 'mine', text: 'svc.created', bad: false }, true], 'anúncio publicado: avisa que publicou, e a conta continua na tela');
+  same([await state.remove(1), ids(state.me().services), ids(state.me().links)], [true, [2], [1, 2]], 'anúncio retirado sai da lista');
+  same([await state.removeLink(1), ids(state.me().links), ids(state.me().services)], [true, [2], [2]], 'personagem retirado sai da lista');
+  same([await state.vouch(1, 5, ''), state.requests()?.map((r) => r.vouched)], [true, [true, false]], 'avaliação enviada: aquele pedido não pede outra');
+  Object.assign(server, { up: true, links: [{ id: 9 }] });
+  await state.addLink('Brasa', 'Ana#0001', 'Standard');
+  await new Promise(setImmediate);
+  same(ids(state.me().links), [9], 'o app lê a conta outra vez, e o personagem ligado aparece');
+}
+
+{
+  const state = await open();
+  await state.logout();
+  let answer;
+  Object.assign(server, { up: false, lost: true, slow: new Promise((r) => (answer = r)) });
+  await state.login();
+  same(state.meAsked(), false, 'entrou, mas a conta não veio: a tela diz que está carregando, e não "entre com o Discord"');
+  answer();
+  await new Promise(setImmediate);
+  same([state.meAsked(), state.me(), state.meError()], [true, null, errorText('offline')], 'se ela não vem de novo, mostra o motivo e o Tentar de novo');
+  server.up = true;
+  await state.refresh();
+  same([state.loggedIn(), state.meError()], [true, ''], 'e o Tentar de novo traz a conta');
 }
 
 // --- "New listing" window, used through its own template

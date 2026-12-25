@@ -532,12 +532,12 @@ const offline = async () => {
   throw new m.ServiceError('offline');
 };
 // The Services handlers as the app opens them, with a folder of its own and a server that never answers (or answers with `call`).
-function openServices(userData, account, call = offline) {
+function openServices(userData, account, call = offline, BrowserWindow = class {}) {
   const handlers = {};
   const electron = {
     app: { getPath: () => userData },
-    BrowserWindow: class {},
-    session: { fromPartition: () => ({ setPermissionRequestHandler() {}, clearStorageData: async () => {} }) },
+    BrowserWindow,
+    session: { fromPartition: () => ({ setPermissionRequestHandler() {}, clearStorageData: async () => {}, cookies: { set: async () => {} } }) },
     ipcMain: { handle: (channel, fn) => (handlers[channel] = fn) },
   };
   loadFresh('services/services-ipc.cjs', {
@@ -549,6 +549,7 @@ function openServices(userData, account, call = offline) {
         BASE_URL: BASE,
         clockSkew: () => 0,
         getToken: async () => account.token,
+        setToken: async (t) => (account.token = t),
         clearToken: async () => (account.token = ''),
         call,
       },
@@ -616,6 +617,43 @@ await test('já avaliou o vendedor: o histórico e os lembretes não pedem outra
   assert.deepEqual((await answers({ tells: true, rated: false, ...history })).history, [2, 3, 4]);
   // The server before this change: at least the same character is not asked about twice.
   assert.deepEqual(await answers({ tells: false, ...history }), { waiting: [3, 4], history: [3, 4], sent: both });
+});
+
+await test('a ação deu certo e só a leitura da conta depois dela falhou: não é erro, e tentar de novo não repete', async () => {
+  class Discord {
+    constructor() {
+      this.on = (ev, fn) => (this[ev] = fn);
+      this.webContents = { setWindowOpenHandler() {}, on: this.on };
+    }
+    removeMenu() {}
+    isDestroyed = () => false;
+    close() {
+      this.closed();
+    }
+    async loadURL() {
+      this['did-navigate']({}, `${BASE}/oauth/done?state=abcdefgh12345678`);
+    }
+  }
+  const sent = [];
+  let up = true;
+  const server = async (method, route) => {
+    if (!up || method === 'GET') return offline();
+    sent.push(`${method} ${route}`);
+    return route === '/oauth/claim' ? { token: 'T'.repeat(43), user: { id: '1', name: 'Ana' } } : {};
+  };
+  const account = { token: '' };
+  const handlers = openServices(fs.mkdtempSync(path.join(userData, 'conta-')), account, server, Discord);
+  const ad = { linkId: 1, kind: 'service', type: 'boss', title: 'Carrego Arbiter', amount: 1, currency: 'divine', eta: '30m', needs: '', days: 1, fromMin: 0, toMin: 60, tz: 0, details: '' };
+  const actions = [['login'], ['add-link', 'Brasa', 'Ana#0001', 'Standard'], ['create', ad], ['renew', 5], ['remove', 5], ['remove-link', 1], ['vouch', 5, 5, '']];
+  const run = async () => {
+    const out = [];
+    for (const [name, ...args] of actions) out.push([name, (await handlers[`services:${name}`]({}, ...args)).ok]);
+    return out;
+  };
+  assert.deepEqual(await run(), actions.map(([name]) => [name, true]));
+  assert.equal(sent.length, actions.length);
+  up = false;
+  assert.deepEqual(await run(), actions.map(([name]) => [name, false]), 'a ação que não chegou ao servidor continua sendo erro');
 });
 
 await test('conta no computador: vale depois de reabrir, some quando o servidor recusa e fica quando ele só não responde', async () => {

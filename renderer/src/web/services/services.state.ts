@@ -219,8 +219,13 @@ export class ServicesState {
   }
 
   // Own listings changed: every list is read again when next shown.
-  private changed = (me: ServicesMe) => {
-    this.me.set(me);
+  // Without the new account, it is read again; until it comes, `known` is what the action surely changed.
+  private changed = (me: ServicesMe | null, known: Partial<ServicesMe> = {}) => {
+    if (me) this.me.set(me);
+    else {
+      this.me.update((old) => old && { ...old, ...known });
+      void this.loadMe();
+    }
     this.lists.set(EMPTY_LISTS);
     void this.ensure();
   };
@@ -228,7 +233,9 @@ export class ServicesState {
   login(): Promise<boolean> {
     return this.run('login', () => bridge.services.login(), (me) => {
       this.me.set(me);
-      void this.loadRequests();
+      if (me) return void this.loadRequests();
+      this.meAsked.set(false);
+      void this.loadMe();
     });
   }
 
@@ -251,7 +258,7 @@ export class ServicesState {
   }
 
   removeLink(id: number): Promise<boolean> {
-    return this.run(`link:${id}`, () => bridge.services.removeLink(id), this.changed);
+    return this.run(`link:${id}`, () => bridge.services.removeLink(id), (me) => this.changed(me, { links: (this.me()?.links ?? []).filter((l) => l.id !== id) }));
   }
 
   async create(draft: ServiceDraft): Promise<boolean> {
@@ -261,7 +268,7 @@ export class ServicesState {
   }
 
   remove(id: number): Promise<boolean> {
-    return this.run(`mine:${id}`, () => bridge.services.remove(id), this.changed);
+    return this.run(`mine:${id}`, () => bridge.services.remove(id), (me) => this.changed(me, { services: (this.me()?.services ?? []).filter((s) => s.id !== id) }));
   }
 
   renew(id: number): Promise<boolean> {
@@ -281,7 +288,7 @@ export class ServicesState {
 
   vouch(requestId: number, stars: number, text: string): Promise<boolean> {
     return this.run(`req:${requestId}`, () => bridge.services.vouch(requestId, stars, text), (list) => {
-      this.requests.set(list);
+      this.requests.update((old) => list ?? old?.map((r) => (r.id === requestId ? { ...r, vouched: true } : r)) ?? null);
       this.flash(`req:${requestId}`, this.i18n.t('svc.vouched'), false);
     });
   }
