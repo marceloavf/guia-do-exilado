@@ -42,6 +42,8 @@ installTsHarness({
     '../background/config.service': { ConfigService },
     '../background/data.service': { DataService },
     '../price-check/trade/price-data.service': { PriceDataService },
+    // Drawing a long list in steps has its own test (test-long-lists).
+    '../ui/drawn-in-steps': { drawnInSteps: (rows) => rows },
   },
 });
 transpileTs();

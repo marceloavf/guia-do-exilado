@@ -115,6 +115,7 @@
     "test:economy": "node --no-warnings scripts/test-economy.mjs",
     "test:search-accents": "node --no-warnings scripts/test-search-accents.mjs",
     "test:economy-screen": "node --no-warnings scripts/test-economy-screen.mjs",
+    "test:long-lists": "node --no-warnings scripts/test-long-lists.mjs",
     "test:lootfilter-screen": "node --no-warnings scripts/test-lootfilter-screen.mjs",
     "test:map-trade-screen": "node --no-warnings scripts/test-map-trade-screen.mjs",
     "test:tools": "node --no-warnings scripts/test-tools.mjs",
