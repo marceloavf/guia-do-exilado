@@ -16,6 +16,8 @@ let clipTimer = null;
 
 let lastClip = '';
 let lastSeq = null;
+// Counter of a copy that was read as empty.
+let emptySeq = null;
 
 // Only switches to Portuguese, and only if the player never picked the game language by hand.
 function detectGameLanguage(text) {
@@ -81,18 +83,21 @@ function watchCtrl() {
 
 // The player's Ctrl+C opens the card right away instead of waiting for the 200 ms tick. Only the Windows copy counter is looked
 // at here: what may be read is still decided in clipboardTick. A price or compare wait looks for its own copy.
-function ctrlTick() {
+async function ctrlTick() {
   watchCtrl();
   if (Date.now() - ctrlSeenAt > CTRL_RECENT_MS || priceWindow.hasPendingPrice() || compareWindow.hasPendingCompare()) return;
   const seq = clipboardSequence();
-  if (seq !== null && seq !== lastSeq) void clipboardTick();
+  if (seq === null || seq === lastSeq || seq === emptySeq) return;
+  await clipboardTick();
+  // So soon after the copy another program (a clipboard history) may still hold it: the 200 ms tick reads it again.
+  if (seq === emptySeq && seq === lastSeq) lastSeq = null;
 }
 
 // Only with the game in front: a timer this fast is the app's biggest cost while it waits in the tray.
 function syncCtrlPoll() {
   const want = !!clipTimer && shared.hotkeysActive;
   if (want === !!ctrlTimer) return;
-  if (want) ctrlTimer = setInterval(ctrlTick, CTRL_POLL_MS);
+  if (want) ctrlTimer = setInterval(() => void ctrlTick(), CTRL_POLL_MS);
   else {
     clearInterval(ctrlTimer);
     ctrlTimer = null;
@@ -145,7 +150,9 @@ async function clipboardTickInner() {
       lastSeq = seq;
       if (mayRead()) {
         changed = true;
+        emptySeq = seq;
         text = await readClipboardText();
+        if (text) emptySeq = null;
       }
     }
   } else if (mayRead()) {
