@@ -1,4 +1,4 @@
-// Real PoB2 engine (skipped without it): the frames without the window give the numbers of PoB itself.
+// Real PoB2 engine (skipped without it): the frames without the window and the uniques read on demand give the numbers of PoB itself.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
@@ -63,6 +63,20 @@ try {
     assert.deepEqual(lean, full, `${name}: mesmos números`);
     console.log(`${name}: igual em ${Math.round(performance.now() - at)} ms, antes ${Math.round(fullMs)} ms`);
   }
+
+  // Every unique of PoB's data is found by its name, with the level it asks for.
+  const missing = path.join(dir, 'missing.txt').replaceAll('\\', '/');
+  host._withProgramCwd(() => host._dostring(`
+    local list, out = __mainObject__.main.uniqueDB.list, {}
+    for _, raws in pairs(data.uniques) do
+      for _, raw in pairs(raws) do
+        local item = new("Item"):Item(raw, "UNIQUE", true)
+        local entry = item.base and list[item.name]
+        if item.base and not (entry and entry.requirements.naturalLevel == item.requirements.naturalLevel) then out[#out + 1] = item.name end
+      end
+    end
+    local f = io.open("${missing}", "w") f:write(table.concat(out, "\\n")) f:close()`, 'uniques'));
+  assert.equal(fs.readFileSync(missing, 'utf8'), '', 'únicos que não foram achados pelo nome');
 
   // A PoB that starts to use the other skills in a number of the build: the engine notices and keeps PoB's own frame.
   host._withProgramCwd(() => host._dostring(`
