@@ -62,6 +62,14 @@ same(
   'dicas ao passar o mouse: nenhuma mostra a palavra null',
 );
 
+// ---------- Pressing the mouse ----------
+// Angular cancels the event when a listener ends in false, and then no field inside that element gets the cursor: a method, never a comparison.
+{
+  const pressed = templates.flatMap(([file, text]) => [...text.matchAll(/\((?:mousedown|pointerdown|touchstart)\)="([^"]*)"/g)].map((m) => [file, m[1].split(';').at(-1).trim()]));
+  ok(pressed.length > 10, `telas que ouvem o apertar do mouse: ${pressed.length}`);
+  same(pressed.filter(([, last]) => !/^[\w$.]+\([^()]*\)$/.test(last)).map((p) => p.join(': ')), [], 'apertar o mouse: nenhuma tela pode cancelar o clique nos campos dentro dela');
+}
+
 // ---------- Pictures that did not arrive (ui/broken-images.ts) ----------
 {
   class HTMLImageElement {

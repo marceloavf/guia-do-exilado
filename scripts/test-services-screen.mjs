@@ -1,7 +1,9 @@
 // Usage: npm run test:services-screen
-// Services screen: how long a message stays, and signing out when the server does not answer.
+// Services screen: how long a message stays, signing out when the server does not answer, and the "new listing" window.
+import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import { mock } from 'node:test';
+import { useAngularSignals } from './fixtures/angular-signals.mjs';
 import { collector, installTsHarness, provide } from './fixtures/test-harness.mjs';
 
 const { same, done } = collector('tela de Serviços');
@@ -11,15 +13,16 @@ class ConfigService {}
 class I18n {}
 const ME = { loggedIn: true, services: [], links: [] };
 // The server answers only while `up`; "anyway" signs out here without it.
-const server = { up: true, loggedIn: true, asked: [] };
+const server = { up: true, loggedIn: true, asked: [], links: [], published: [] };
 const bridge = {
   isElectron: true,
   services: {
-    me: async () => ({ ok: true, data: { ...ME, loggedIn: server.loggedIn } }),
+    me: async () => ({ ok: true, data: { ...ME, loggedIn: server.loggedIn, links: server.links } }),
     login: async () => ((server.loggedIn = true), { ok: true, data: ME }),
     list: async () => ({ ok: true, data: { services: [{ id: 1 }] } }),
     requests: async () => ({ ok: true, data: [] }),
     renew: async () => ({ ok: true, data: ME }),
+    create: async (draft) => (server.published.push(draft), { ok: true, data: ME }),
     logout: async (anyway) => {
       server.asked.push(anyway);
       if (!server.up && !anyway) return { ok: false, code: 'logout', error: errorText('logout') };
@@ -32,17 +35,22 @@ const bridge = {
     ninja: async () => ({ ok: false }),
   },
 };
-installTsHarness({ virtual: { '../background/config.service': { ConfigService }, '../background/bridge': { bridge }, '../i18n/i18n': { I18n } } });
+installTsHarness({ virtual: { '../background/config.service': { ConfigService }, '../background/bridge': { bridge }, '../i18n/i18n': { I18n, TPipe: null } } });
+const { flush } = useAngularSignals();
+class ElementRef {}
+Object.assign(globalThis.__harnessModules['@angular/core'], { ElementRef, HostListener: null, Directive: null, Injector: null, afterNextRender: () => undefined });
 provide(ConfigService, { config: () => ({ price: { league: '' } }) });
 provide(I18n, { t: (k) => k });
+provide(ElementRef, {});
 const { ServicesState } = await import('../renderer/src/web/services/services.state.ts');
+const { ServicesCreateComponent } = await import('../renderer/src/web/services/services-create.component.ts');
 
 // A clock the test moves by hand.
 mock.timers.enable({ apis: ['setTimeout'] });
 const pass = (seconds) => mock.timers.tick(seconds * 1000);
 
 async function open() {
-  Object.assign(server, { up: true, loggedIn: true, asked: [] });
+  Object.assign(server, { up: true, loggedIn: true, asked: [], links: [], published: [] });
   const state = new ServicesState();
   await state.start();
   state.stop();
@@ -101,6 +109,38 @@ async function open() {
   await renewing;
   server.up = false;
   same([await state.logout(), state.loggedIn()], [false, true], 'e esse clique não conta como o segundo');
+}
+
+// --- "New listing" window, used through its own template
+const page = fs.readFileSync(new URL('../renderer/src/web/services/services-create.component.html', import.meta.url), 'utf8');
+const attr = (tag, name) => tag.split(`${name}="`)[1].split('"')[0];
+
+async function openCreate() {
+  const state = await open();
+  server.links = [{ id: 7, character: 'AnaBoss', league: 'Standard', verified: true }];
+  await state.refresh();
+  provide(ServicesState, state);
+  const win = new ServicesCreateComponent();
+  const closed = [];
+  win.closed = { emit: (toMine) => closed.push(toMine) };
+  flush();
+  // What Angular does with the text of a listener or of a binding.
+  const run = (expression, $event) => new Function('win', '$event', '$any', `with (win) return ${expression};`)(win, $event, (v) => v);
+  return { state, win, closed, run };
+}
+
+{
+  // Regression: nobody could type in this window, because a listener that gives false makes Angular cancel the click on a field.
+  const { closed, run } = await openCreate();
+  const [back] = /<div class="scrim"[^>]*>/.exec(page);
+  const press = (target) => run(attr(back, '(mousedown)'), { target, currentTarget: 'fundo' });
+  const release = () => run(attr(back, '(click)'), {});
+  same(press('campo') === false, false, 'criar anúncio: o clique num campo não é cancelado, e dá para digitar nele');
+  release();
+  same(closed, [], 'criar anúncio: selecionar o texto de um campo e soltar fora não fecha a janela');
+  press('fundo');
+  release();
+  same(closed, [false], 'criar anúncio: clicar fora fecha a janela');
 }
 
 done();

@@ -59,7 +59,7 @@ export class ServicesCreateComponent {
   protected readonly to = signal('23:00');
   protected readonly details = signal('');
 
-  protected pressedOut = false;
+  private pressedOut = false;
 
   protected readonly bulk = computed(() => this.kind() !== 'service');
   protected readonly full = computed(() => this.state.fullKinds()[this.kind()]);
@@ -101,6 +101,11 @@ export class ServicesCreateComponent {
   @HostListener('document:keydown.escape')
   protected escape(): void {
     if (!this.state.busy()) this.close();
+  }
+
+  // A method, not an expression: a template listener that ends in false cancels the event, and no field in here would get the cursor.
+  protected press(ev: Event): void {
+    this.pressedOut = ev.target === ev.currentTarget;
   }
 
   // Selecting a field's text and letting go out here is a click too: it must not throw the draft away.
