@@ -36,6 +36,11 @@ for (const [id, kind] of [
   assert.equal(sc.areaKind(id), kind, `área real ${id}`);
 }
 
+// Side areas of a logbook (PoB2's WorldAreas); the ones with an act are met in the campaign.
+assert.equal(sc.areaKind('ExpeditionSubArea_OlrothBoss'), 'map', 'chefe do diário');
+assert.equal(sc.areaKind('ExpeditionSubArea_Kalguur'), 'map', 'caverna do diário');
+assert.equal(sc.areaKind('ExpeditionSubArea_Kalguur_Act1'), 'other', 'a caverna da campanha');
+
 // Runs one tick per second for `secs` seconds with the same input.
 function run(st, secs, input) {
   let state = st;
@@ -347,6 +352,21 @@ assert.deepEqual(sc.normalizeSession({ id: '1', start: 1, end: 2, time: {}, maps
   secs(5);
   enter('hideoutfelled', '9');
   assert.deepEqual(app.maps.runs().map((r) => [r.mapId, r.secs, r.deaths]), [['steppe', 180, 1], ['expeditionlogbook', 30, 0]]);
+
+  // The side areas of a logbook are part of it, bosses included.
+  await boot();
+  env();
+  enter('ExpeditionLogBook_Tundra', '4');
+  secs(120);
+  enter('ExpeditionSubArea_OlrothBoss', '5');
+  secs(180);
+  onLog({ type: 'death', character: 'K', initial: false });
+  secs(5);
+  enter('ExpeditionLogBook_Tundra', '4');
+  secs(60);
+  enter('hideoutfelled', '9');
+  assert.deepEqual(app.maps.runs().map((r) => [r.mapId, r.secs, r.deaths]), [['expeditionlogbook', 365, 1]], 'tempo e morte no chefe do diário');
+  assert.equal(app.sess.current().time.other, 0, 'nada em outras áreas');
 
   // Boss arenas with an id of their own are runs too. The Abyss boss is part of the map that opened it, and the campaign is not a run.
   await boot();

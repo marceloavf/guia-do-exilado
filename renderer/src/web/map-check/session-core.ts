@@ -85,9 +85,9 @@ export function runWithoutMapId(areaId: string): string | null {
   return RUNS.find(([re]) => re.test(id))?.[1] ?? null;
 }
 
-// Opened from inside a map: its time and deaths are part of that map.
+// Opened from inside a map or a logbook: its time and deaths are part of that run ("_act1" to "_act4" are from the campaign).
 export function isInsideMap(areaId: string): boolean {
-  return /^abyss_(depths|boss)/i.test(areaId);
+  return /^(abyss_(depths|boss)|expeditionsubarea_(?!.*_act\d$))/i.test(areaId);
 }
 
 export function areaKind(areaId: string | null | undefined): AreaKind {
