@@ -124,9 +124,9 @@
         {
           "t": "code",
           "label": "Waystones sem os modificadores perigosos",
-          "pattern": "\"!ele ref|no regen|less recov\"",
-          "patternPt": "",
-          "note": "Esconde waystones com reflexão elemental, sem regeneração ou com menos recuperação."
+          "pattern": "\"!less recov|m player|penetrates|temporal\"",
+          "patternPt": "\"!recupera|m.ximas do|ignora|grilh.es\"",
+          "note": "Esconde waystones com menos recuperação de vida, menos resistência máxima, penetração elemental ou a maldição Temporal Chains."
         },
         {
           "t": "callout",
