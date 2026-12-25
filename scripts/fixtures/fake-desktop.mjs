@@ -71,13 +71,12 @@ class FakePage extends EventEmitter {
 /** `monitors`: rectangles, the first one is the main monitor. `userData`: the app's data folder. */
 export function fakeDesktop({ monitors, userData = '' }) {
   // front: who has the keyboard ('game', the name of another program or a window of the app). keysDown: Windows key codes.
-  // switches: the Chromium ones the app turned on.
-  const desk = { cursor: { x: 0, y: 0 }, gameWindow: null, front: 'game', focusRefused: false, keysDown: new Set(), switches: [] };
+  const desk = { cursor: { x: 0, y: 0 }, gameWindow: null, front: 'game', focusRefused: false, keysDown: new Set() };
   const windows = new Set();
   const handlers = new Map();
   const listeners = new EventEmitter();
   const app = Object.assign(new EventEmitter(), {
-    commandLine: { appendSwitch: (name) => void desk.switches.push(name) },
+    commandLine: { appendSwitch: nothing },
     requestSingleInstanceLock: () => true,
     whenReady: () => Promise.resolve(),
     getPath: () => userData,

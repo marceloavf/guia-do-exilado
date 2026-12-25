@@ -118,9 +118,6 @@ try {
 // One process fewer (~55 MB).
 app.commandLine.appendSwitch('enable-features', 'NetworkServiceInProcess2');
 
-// One process for all the overlays instead of one each, which also opens them sooner (their address: overlayUrl).
-app.commandLine.appendSwitch('process-per-site');
-
 // Electron's default menu brings Ctrl+R, and a reload leaves the main window blank (its address no longer has the file name).
 if (app.isPackaged) Menu.setApplicationMenu(null);
 

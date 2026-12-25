@@ -1,6 +1,5 @@
 'use strict';
 // Each overlay has its own origin: Chromium zoom is per origin, and overlays sharing one changed each other's zoom.
-// All of them are one site, though (the end of the host), so they run in a single process (see process-per-site in main.cjs).
 const { protocol } = require('electron');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -30,7 +29,7 @@ function registerOverlayProtocol() {
 
 function overlayUrl(hash, host = 'overlay') {
   if (DEV_URL) return `${DEV_URL.replace('localhost', host === 'item' ? '[::1]' : '127.0.0.1')}/#/${hash}`;
-  return `gde://${host}.overlay.gde/index.html#/${hash}`;
+  return `gde://${host}/index.html#/${hash}`;
 }
 
 function rendererUrl(hash) {

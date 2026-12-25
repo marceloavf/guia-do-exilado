@@ -128,14 +128,6 @@ ok(page(shared.hudWin)?.state === 'ready' && isInside(shared.hudWin.getBounds(),
   ok(hud().y + 40 * page(shared.hudWin).getZoomFactor() >= 0, 'resolução menor com o HUD no alto e uma etapa longa: os botões continuam na tela');
 }
 
-// ---------- One process for all the overlays ----------
-{
-  const hosts = [shared.hudWin, shared.widgetWins.alarm].map((win) => new URL(page(win).getURL()).hostname);
-  const site = (host) => host.split('.').slice(-2).join('.');
-  ok(desk.switches.includes('process-per-site') && site(hosts[0]) === site(hosts[1]) && hosts.every((h) => h !== site(h)), 'overlays: o mesmo site, para dividirem um processo');
-  ok(hosts[0] !== hosts[1], 'overlays: cada um com o seu endereço, para o zoom de um não mexer no do outro');
-}
-
 // ---------- Overlay size in the settings ----------
 {
   const alarm = shared.widgetWins.alarm;
