@@ -4,6 +4,9 @@
   </div>
   @if (!state.meAsked()) {
     <p class="wait-line" role="status">{{ 'svc.loading' | t }}</p>
+  } @else if (state.meError()) {
+    <p class="bad small" role="alert">{{ state.meError() }}</p>
+    <div><button type="button" class="btn small primary" [disabled]="state.refreshing()" [attr.aria-busy]="state.refreshing() || null" (click)="state.refresh()">{{ 'svc.retry' | t }}</button></div>
   } @else if (!state.loggedIn()) {
     <p class="empty">{{ 'svc.requests.login' | t }}</p>
   } @else if (!state.requests()) {

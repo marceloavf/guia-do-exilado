@@ -3,10 +3,11 @@
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import { mock } from 'node:test';
+import { parseTemplate } from '@angular/compiler';
 import { useAngularSignals } from './fixtures/angular-signals.mjs';
 import { collector, installTsHarness, provide } from './fixtures/test-harness.mjs';
 
-const { same, done } = collector('tela de Serviços');
+const { ok, same, done } = collector('tela de Serviços');
 const { errorText } = createRequire(import.meta.url)('../main/src/services/services-model.cjs');
 
 class ConfigService {}
@@ -17,7 +18,7 @@ const server = { up: true, loggedIn: true, asked: [], links: [], published: [], 
 const bridge = {
   isElectron: true,
   services: {
-    me: async () => ({ ok: true, data: { ...ME, loggedIn: server.loggedIn, links: server.links } }),
+    me: async () => (server.up ? { ok: true, data: { ...ME, loggedIn: server.loggedIn, links: server.links } } : { ok: false, code: 'offline', error: errorText('offline') }),
     login: async () => ((server.loggedIn = true), { ok: true, data: ME }),
     list: async () => ({ ok: true, data: { services: [{ id: 1 }] } }),
     requests: async () => ({ ok: true, data: [] }),
@@ -55,8 +56,9 @@ const { EN } = await import('../renderer/src/web/i18n/en.ts');
 mock.timers.enable({ apis: ['setTimeout'] });
 const pass = (seconds) => mock.timers.tick(seconds * 1000);
 
-async function open() {
-  Object.assign(server, { up: true, loggedIn: true, asked: [], links: [], published: [], slow: null });
+// `up`: the server answers while the tab opens.
+async function open(up = true) {
+  Object.assign(server, { up, loggedIn: true, asked: [], links: [], published: [], slow: null });
   const state = new ServicesState();
   await state.start();
   state.stop();
@@ -117,9 +119,39 @@ async function open() {
   same([await state.logout(), state.loggedIn()], [false, true], 'e esse clique não conta como o segundo');
 }
 
-// --- "New listing" window, used through its own template
-const page = fs.readFileSync(new URL('../renderer/src/web/services/services-create.component.html', import.meta.url), 'utf8');
+const html = (name) => fs.readFileSync(new URL(`../renderer/src/web/services/${name}.component.html`, import.meta.url), 'utf8');
 const attr = (tag, name) => tag.split(`${name}="`)[1].split('"')[0];
+// What Angular does with the text of a listener or of a binding.
+const evaluate = (win, expression, $event) => new Function('win', '$event', '$any', `with (win) return ${expression};`)(win, $event, (v) => v);
+
+// --- Server down when the tab opens
+{
+  // The part of the screen that its first @if shows.
+  const shown = (name, state) => {
+    const firstIf = (nodes) => nodes.map((n) => (n.branches ? n : firstIf(n.children ?? []))).find(Boolean);
+    const part = firstIf(parseTemplate(html(name), name, {}).nodes).branches.find((b) => !b.expression || evaluate({ state, me: state.me, links: () => [] }, b.expression.source));
+    return part.sourceSpan.toString();
+  };
+  const SCREENS = { 'services-mine': 'svc.login.title', 'services-requests': 'svc.requests.login', 'services-create': 'svc.new.login' };
+  // Regression: a signed-in player was told to sign in with Discord.
+  for (const [name, signIn] of Object.entries(SCREENS)) {
+    const state = await open(false);
+    const down = shown(name, state);
+    same([down.includes(signIn), down.includes('state.meError()'), state.meError?.()], [false, true, errorText('offline')], `${name}: servidor fora do ar mostra o motivo, e não o convite para entrar`);
+    server.up = true;
+    await evaluate({ state }, attr(/<button [^>]*>[^<]*'svc\.retry'/.exec(down)?.[0] ?? '(click)="0"', '(click)'));
+    same([state.loggedIn(), shown(name, state) === down], [true, false], `${name}: Tentar de novo traz a conta de volta`);
+    server.up = false;
+    await state.refresh();
+    same([state.loggedIn(), state.meError?.()], [true, ''], `${name}: servidor caiu depois: a conta continua na tela`);
+    Object.assign(server, { up: true, loggedIn: false });
+    await state.refresh();
+    ok(shown(name, state).includes(signIn), `${name}: sessão encerrada de verdade mostra o convite para entrar`);
+  }
+}
+
+// --- "New listing" window, used through its own template
+const page = html('services-create');
 
 async function openCreate() {
   const state = await open();
@@ -130,9 +162,7 @@ async function openCreate() {
   const closed = [];
   win.closed = { emit: (toMine) => closed.push(toMine) };
   flush();
-  // What Angular does with the text of a listener or of a binding.
-  const run = (expression, $event) => new Function('win', '$event', '$any', `with (win) return ${expression};`)(win, $event, (v) => v);
-  return { state, win, closed, run };
+  return { state, win, closed, run: (expression, $event) => evaluate(win, expression, $event) };
 }
 
 {

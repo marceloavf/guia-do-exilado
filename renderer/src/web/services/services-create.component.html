@@ -6,7 +6,10 @@
       <button class="ic" [disabled]="publishing()" (click)="close()" [title]="'svc.new.cancel' | t" [attr.aria-label]="'svc.new.cancel' | t"><span class="x" aria-hidden="true">×</span></button>
     </div>
 
-    @if (!state.loggedIn()) {
+    @if (state.meError()) {
+      <p class="bad" role="alert">{{ state.meError() }}</p>
+      <div class="m-foot"><button type="button" class="btn primary" [disabled]="state.refreshing()" [attr.aria-busy]="state.refreshing() || null" (click)="state.refresh()">{{ 'svc.retry' | t }}</button></div>
+    } @else if (!state.loggedIn()) {
       <p class="empty">{{ 'svc.new.login' | t }}</p>
       <div class="m-foot"><button class="btn primary" (click)="closed.emit(true)">{{ 'svc.new.goMine' | t }}</button></div>
     } @else if (!links().length) {

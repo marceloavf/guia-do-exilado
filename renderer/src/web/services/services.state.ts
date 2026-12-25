@@ -41,6 +41,8 @@ export class ServicesState {
   readonly busy = signal('');
   // False until the first answer about the sign-in: the screens say "loading", not "sign in".
   readonly meAsked = signal(false);
+  // The account could not be read and there is nothing to show: not the same as signed out.
+  readonly meError = signal('');
   readonly refreshing = signal(false);
   readonly note = signal<ServicesNote | null>(null);
   readonly now = signal(Date.now());
@@ -173,7 +175,11 @@ export class ServicesState {
 
   private async loadMe(): Promise<void> {
     const r = await bridge.services.me().finally(() => this.meAsked.set(true));
-    if (!r.ok) return;
+    if (!r.ok) {
+      if (!this.me()) this.meError.set(r.error);
+      return;
+    }
+    this.meError.set('');
     this.me.set(r.data);
     // History opened before the sign-in was known.
     if (this.view() === 'history' && this.loggedIn() && !this.requests()) void this.loadRequests();
