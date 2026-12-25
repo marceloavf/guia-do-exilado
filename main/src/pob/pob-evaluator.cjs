@@ -371,7 +371,7 @@ function evaluateSlotEntry({ parsedItem, pobSlot, productSlot, displayLabel, bas
     base_type: parsedItem?.base_name || '',
     rarity: parsedItem?.rarity || 'RARE',
     baseline_line: equippedTitle || 'Empty slot',
-    compared_against: { name: equippedTitle, base_type: slotItem?.base_name || '', slot: pobSlot },
+    compared_against: { name: equippedTitle, base_type: slotItem?.base_name || '', slot: pobSlot, ...(slotItem?.unread && { unread: slotItem.unread }) },
     rows: [...head.rows, ...statRows(baselineRaw, candidateRaw), ...resistRows(resists)],
     resists: resists.map(({ key, cur, cand, cap }) => ({ key, cur, cand, cap })),
     warnings: judged.warnings,
@@ -450,7 +450,7 @@ function compatibleSlotsFor(host, parsed, itemRaw) {
   throw new PobError(
     'ITEM_UNSUPPORTED',
     `No compatible PoB2 equipment or jewel slot found for '${parsed?.display_name || parsed?.category || 'item'}'.`,
-    { category: parsed?.category || '', item: parsed?.item || null },
+    { reason: 'no_slot', category: parsed?.category || '', item: parsed?.item || null },
   );
 }
 
@@ -533,7 +533,35 @@ function evaluateSlots(host, slots, itemRaw, context, itemSummary) {
   }
 }
 
+const isUpgrade = ({ presentation: p }) => /_UPGRADE$/.test(p.once_worn?.verdict ?? p.verdict);
+
+// A fresh drop comes without quality, runes or anoint, and loses to a finished item for that alone. When no slot gains, each one is
+// measured again with what the item worn there has. Optional: a failure leaves the plain answer.
+function addMatched(host, buildMeta, params, context, slots) {
+  if (slots.some(isUpgrade)) return;
+  for (const entry of slots) {
+    if (entry.matched !== undefined || entry.presentation.verdict === 'NOT_EVALUATED') continue;
+    try {
+      const { item_raw: itemRaw, copied } = host.dispatchBridge('match_worn', { slot: entry.pob_slot, item_raw: params.item_raw });
+      entry.matched = null;
+      if (!Array.isArray(copied) || !copied.length) continue;
+      const parsed = parseItem(host, itemRaw);
+      const measured = evaluateSlots(host, [entry.pob_slot], itemRaw, context, parsed.item);
+      const [{ presentation }] = slotEntries(measured, parsed.item, String(parsed.item.type || ''), buildMeta);
+      if (presentation.verdict !== 'NOT_EVALUATED') entry.matched = { ...presentation, copied };
+    } catch {
+      return;
+    }
+  }
+}
+
 function evaluateItem(host, buildMeta, params = {}, cache = null) {
+  const output = compareItem(host, buildMeta, params, cache);
+  if (params.match_worn) addMatched(host, buildMeta, params, output.build.context, output.slots);
+  return output;
+}
+
+function compareItem(host, buildMeta, params, cache) {
   const started = Date.now();
   const itemRaw = String(params.item_raw || '');
   if (!itemRaw.trim()) {
@@ -559,6 +587,8 @@ function evaluateItem(host, buildMeta, params = {}, cache = null) {
     presentation: recommended?.presentation || {},
     recommended_slot: recommended?.pob_slot || '',
     slots,
+    unread: itemSummary.unread,
+    other_weapon_set: !!itemSummary.other_weapon_set,
     timings: { total_ms: Date.now() - started, parse_ms: parseMs },
     build: {
       path: buildMeta.buildPath || '',

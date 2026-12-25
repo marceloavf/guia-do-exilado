@@ -40,6 +40,7 @@
     "test:item-answer": "node --no-warnings scripts/test-item-answer.mjs",
     "test:item-answer-rules": "node --no-warnings scripts/test-item-answer-rules.mjs",
     "test:item-answer-card": "node --no-warnings scripts/test-item-answer-card.mjs",
+    "test:item-answer-engine": "node --no-warnings scripts/test-item-answer-engine.mjs",
     "test:item-log": "node --no-warnings scripts/test-item-log.mjs",
     "test:progress-export": "node --no-warnings scripts/test-progress-export.mjs",
     "test:focus": "node --no-warnings scripts/test-drop-focusable.mjs",

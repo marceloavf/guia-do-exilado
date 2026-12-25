@@ -149,7 +149,7 @@ export function openCard({ config = cardConfig(), lists = null } = {}) {
     // Everything the player reads on the box.
     read() {
       const v = box?.card.view();
-      return v && { ...v, text: [v.title, ...v.lines, v.next?.label ?? ''].join('\n') };
+      return v && { ...v, text: [v.title, ...v.lines, ...v.next.map((n) => n.label)].join('\n') };
     },
     kind: () => box?.card.view()?.kind ?? null,
     // Lines of the modifier list painted as "sells".

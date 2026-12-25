@@ -4,8 +4,12 @@
     @for (l of v.lines; track $index) {
       <div class="ln">{{ l }}</div>
     }
-    @if (v.next; as n) {
-      <div class="next"><kbd>{{ n.key }}</kbd>{{ n.label }}</div>
+    @if (v.next.length) {
+      <div class="next">
+        @for (n of v.next; track n.label) {
+          <span><kbd>{{ n.key }}</kbd>{{ n.label }}</span>
+        }
+      </div>
     }
   </section>
 }

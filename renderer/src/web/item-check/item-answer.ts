@@ -2,10 +2,16 @@
 import type { CompareSlotEntry, CompareWarning, ComparePresentation } from '../background/bridge';
 import type { WorthView } from './item-worth';
 
-export type ComparedSlot = Pick<CompareSlotEntry, 'label' | 'presentation'>;
+export type ComparedSlot = Pick<CompareSlotEntry, 'label' | 'presentation' | 'matched'>;
 
-// off = no character or PoB to compare with; failed = tried and got no answer.
-export type Comparison = { state: 'off' | 'busy' | 'failed' } | { state: 'done'; slots: ComparedSlot[] };
+// What the worn item has and a fresh drop doesn't.
+export type Copied = NonNullable<CompareSlotEntry['matched']>['copied'];
+
+// off = no character or PoB to compare with; failed = tried and got no answer; noSlot = the character has nowhere to put it.
+export type Comparison =
+  | { state: 'off' | 'busy' | 'failed' | 'noSlot' }
+  // unread = lines PoB does not read; otherSet = the weapon set not in use has an item of this kind.
+  | { state: 'done'; slots: ComparedSlot[]; unread?: string[]; otherSet?: boolean };
 
 export interface Need {
   what: 'level' | 'strength' | 'dexterity' | 'intelligence';
@@ -15,19 +21,26 @@ export interface Need {
 export type AnswerKind = 'wear' | 'wearSlight' | 'fills' | 'worn' | 'keep' | 'price' | 'maybe' | 'busy' | 'mixed' | 'same' | 'leave' | 'noSell';
 
 // How the item stands against the equipped one. empty = nothing is there and PoB sees no gain; unsure = PoB answered, but the numbers don't settle it.
-export type Versus = 'better' | 'slight' | 'mixed' | 'same' | 'empty' | 'worn' | 'worse' | 'unsure' | 'busy' | 'failed' | 'off';
+export type Versus = 'better' | 'slight' | 'mixed' | 'same' | 'empty' | 'worn' | 'worse' | 'unsure' | 'busy' | 'failed' | 'noSlot' | 'off';
 
 export interface ItemAnswer {
   kind: AnswerKind;
   versus: Versus;
-  // The slot where the item does best.
+  // The slot where the item does best, with the numbers that gave the answer.
   slot: ComparedSlot | null;
+  // Not empty = the answer holds with these on it too, as the worn one has them.
+  copied: Copied;
+  // Who has a line that PoB does not count and that changes the answer.
+  uncounted: 'item' | 'mine' | '';
+  // It lost only to the weapon set in use.
+  otherSet: boolean;
   // What the game says is missing to wear it.
   needs: Need[];
   // Attributes that the swap itself takes away.
   lost: CompareWarning[];
   // The saved character lacks what the game already accepts: it is an old one.
   behind: boolean;
+  sells: WorthView['worth'];
   // Better than the equipped one and worth pricing too.
   alsoSells: boolean;
 }
@@ -62,11 +75,15 @@ const UPGRADE_SCORE = 53;
 
 const WORSE = new Set(['MINOR_DOWNGRADE', 'MEANINGFUL_DOWNGRADE', 'NOT_VIABLE']);
 
+// Of the lines PoB does not read, the ones worth a lot of damage.
+const MATTERS = /additional (projectile|arrow)s?\b|maximum number of elemental infusions/i;
+
 const isEmpty = (p: ComparePresentation): boolean => !!p.compared_against && !p.compared_against.name;
+const change = (p: ComparePresentation, key: string): number => p.rows.find((r) => r.key === key)?.percent_delta ?? 0;
+const isGood = (versus: Versus): boolean => versus === 'better' || versus === 'slight';
 
 function versusOf(p: ComparePresentation): Versus {
-  const change = (key: string): number => p.rows.find((r) => r.key === key)?.percent_delta ?? 0;
-  const [damage, life] = [change('primary_offense'), change('ehp')];
+  const [damage, life] = [change(p, 'primary_offense'), change(p, 'ehp')];
   const bigLoss = Math.min(damage, life) <= -BIG_PCT;
   const pays = (1 + damage / 100) * (1 + life / 100) >= 1;
   // A lost resistance, mana or Spirit holds the verdict down, and one rune may fix it.
@@ -76,7 +93,9 @@ function versusOf(p: ComparePresentation): Versus {
   const spiritShort = !!p.warnings?.some((w) => w.code === 'SPIRIT_SHORTAGE_UNVERIFIED');
   if (spiritShort && (verdict === 'MEANINGFUL_UPGRADE' || verdict === 'MINOR_UPGRADE')) return 'mixed';
   if (verdict === 'MEANINGFUL_UPGRADE') return 'better';
-  if (verdict === 'MINOR_UPGRADE') return bigLoss ? 'mixed' : 'slight';
+  // Any real loss turns PoB's verdict down to "minor", also when the gain is several times larger.
+  const wins = !!p.conflict && Math.max(damage, life) >= BIG_PCT && change(p, 'worst_max_hit') > -BIG_PCT;
+  if (verdict === 'MINOR_UPGRADE') return bigLoss ? 'mixed' : wins ? 'better' : 'slight';
   if (verdict === 'SIDEGRADE') return bigLoss && !pays ? 'worse' : p.conflict || bigLoss || heldBack ? 'mixed' : isEmpty(p) ? 'empty' : 'same';
   if (WORSE.has(verdict)) return heldBack && !(bigLoss && !pays) ? 'mixed' : 'worse';
   return 'unsure';
@@ -90,39 +109,63 @@ const lostOf = (p: ComparePresentation): CompareWarning[] => p.once_worn?.lost ?
 
 const BEST_FIRST: Versus[] = ['better', 'slight', 'mixed', 'empty', 'same', 'unsure', 'worse'];
 
+interface Judged {
+  slot: ComparedSlot | null;
+  versus: Versus;
+  copied: Copied;
+}
+
+// As the item is and, when that is no gain, as it would be with what the worn one has.
+function judge({ label, presentation, matched }: ComparedSlot): Judged {
+  const versus = versusOf(presentation);
+  const fair = matched ? versusOf(matched) : versus;
+  if (!matched || isGood(versus) || BEST_FIRST.indexOf(fair) >= BEST_FIRST.indexOf(versus)) return { slot: { label, presentation }, versus, copied: [] };
+  return { slot: { label, presentation: matched }, versus: fair, copied: matched.copied };
+}
+
+// Smaller is better. PoB's score saturates, so the numbers themselves break a tie.
+function rankOf({ slot, versus, copied }: Judged): number[] {
+  const p = slot!.presentation;
+  const place = isGood(versus) && copied.length ? 1.7 : isGood(versus) && lostOf(p).length ? 1.5 : BEST_FIRST.indexOf(versus);
+  return [place, -(p.once_worn?.score ?? p.score ?? 0), -(p.gain_score ?? 0), -(1 + change(p, 'primary_offense') / 100) * (1 + change(p, 'ehp') / 100)];
+}
+
 // PoB recommends the slot with the fewest side effects; here the one with the most to gain answers.
-function bestSlot(slots: ComparedSlot[]): { slot: ComparedSlot | null; versus: Versus } {
+function bestSlot(slots: ComparedSlot[]): Judged {
   const worn = slots.find((s) => isWorn(s.presentation));
-  if (worn) return { slot: worn, versus: 'worn' };
-  const rank = ({ slot, versus }: { slot: ComparedSlot; versus: Versus }): number[] => {
-    const p = slot.presentation;
-    const good = versus === 'better' || versus === 'slight';
-    return [good && lostOf(p).length ? 1.5 : BEST_FIRST.indexOf(versus), -(p.once_worn?.score ?? p.score ?? 0)];
-  };
-  const list = slots.map((slot) => ({ slot, versus: versusOf(slot.presentation) }));
-  list.sort((a, b) => rank(a)[0] - rank(b)[0] || rank(a)[1] - rank(b)[1]);
-  return list[0] ?? { slot: null, versus: 'failed' };
+  if (worn) return { slot: worn, versus: 'worn', copied: [] };
+  const list = slots.map((s) => ({ judged: judge(s), rank: [] as number[] }));
+  for (const x of list) x.rank = rankOf(x.judged);
+  list.sort((a, b) => a.rank.map((x, i) => x - b.rank[i]).find((d) => Math.abs(d) > 1e-9) ?? 0);
+  return list[0]?.judged ?? { slot: null, versus: 'failed', copied: [] };
 }
 
 export function itemAnswer({ worth: sells, needs, partial }: ItemFacts, comparison: Comparison): ItemAnswer {
-  const best = comparison.state === 'done' ? bestSlot(comparison.slots) : { slot: null, versus: comparison.state };
-  // What PoB did not count can only make the item better.
-  const versus = partial && /^(worse|same|empty)$/.test(best.versus) ? 'unsure' : best.versus;
-  const worth = partial && sells === 'no' ? 'maybe' : sells;
+  const done = comparison.state === 'done' ? comparison : null;
+  const best: Judged = done ? bestSlot(done.slots) : { slot: null, versus: comparison.state as Versus, copied: [] };
   const p = best.slot?.presentation;
+  // What PoB did not count can only make the item better, or the worn one.
+  const noGain = /^(worse|same|empty)$/.test(best.versus);
+  const uncounted = isGood(best.versus) && p?.compared_against?.unread?.length ? 'mine' : noGain && done?.unread?.some((l) => MATTERS.test(l)) ? 'item' : '';
+  const versus = uncounted === 'mine' ? 'mixed' : uncounted || (partial && noGain) ? 'unsure' : best.versus;
+  const worth = partial && sells === 'no' ? 'maybe' : sells;
+  const otherSet = versus === 'worse' && !!done?.otherSet;
   const lost = p ? lostOf(p) : [];
-  const better = versus === 'better' || versus === 'slight';
   const answer = (kind: AnswerKind): ItemAnswer => ({
     kind,
     versus,
     slot: best.slot,
+    copied: best.copied,
+    uncounted,
+    otherSet,
     needs,
     lost,
     behind: !!p?.once_worn?.behind && !needs.length,
+    sells: worth,
     alsoSells: worth === 'yes' && kind !== 'price',
   });
-  if (better && (needs.length || lost.length)) return answer('keep');
-  if (better) return answer(p && isEmpty(p) ? 'fills' : versus === 'slight' ? 'wearSlight' : 'wear');
+  if (isGood(versus) && (needs.length || lost.length || best.copied.length)) return answer('keep');
+  if (isGood(versus)) return answer(p && isEmpty(p) ? 'fills' : versus === 'slight' ? 'wearSlight' : 'wear');
   if (worth === 'yes') return answer('price');
   // "Leave it" never shows before the comparison ends.
   if (versus === 'busy') return answer('busy');
@@ -131,5 +174,5 @@ export function itemAnswer({ worth: sells, needs, partial }: ItemFacts, comparis
   if (versus === 'worn') return answer('worn');
   if (versus === 'empty') return answer('fills');
   if (versus === 'same') return answer('same');
-  return answer(versus === 'worse' ? 'leave' : 'noSell');
+  return answer(versus === 'worse' && !otherSet ? 'leave' : 'noSell');
 }

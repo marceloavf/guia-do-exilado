@@ -368,6 +368,7 @@ class PobWorker {
       build_path: opts.buildPath || undefined,
       pob_path: opts.pobPath || undefined,
       context: opts.context || undefined,
+      match_worn: opts.quiet || undefined,
       item_set: opts.itemSet ?? undefined,
       tree_set: opts.treeSet ?? undefined,
       loadout: opts.loadout ?? undefined,

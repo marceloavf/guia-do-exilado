@@ -1,7 +1,7 @@
 import { Injectable, OnDestroy, computed, effect, inject, resource, signal, untracked } from '@angular/core';
 import { untranslatedMods } from '../../parser/item-lang';
 import { modifiersPage } from '../../parser/item-parser';
-import { bridge } from '../background/bridge';
+import { bridge, type PobEvaluateData, type PobReply } from '../background/bridge';
 import { ConfigService } from '../background/config.service';
 import { PobService } from '../background/pob.service';
 import { itemAnswer, unmetNeeds, type Comparison } from './item-answer';
@@ -10,8 +10,16 @@ import { ItemLangService } from './item-lang.service';
 import { hasAnswer, itemWorth } from './item-worth';
 import { classWorth, craftSlug } from './mod-tiers-data';
 
-// Without Path of Building on the computer every try looks for it on the disk again.
-const NO_POB_WAIT_MS = 5 * 60_000;
+// Failures of the computer or of the saved character, not of the item: every try would search the disk or open the engine again.
+const NOT_THE_ITEM = new Set(['POB_PATH_INVALID', 'POB_BOOT_FAILED', 'BUILD_NOT_FOUND', 'BUILD_PARSE_FAILED']);
+const RETRY_AFTER_MS = 60_000;
+
+function outcome(res: PobReply<PobEvaluateData> | null): Comparison {
+  if (res && !res.ok && res.code === 'ITEM_UNSUPPORTED' && res.details?.['reason'] === 'no_slot') return { state: 'noSlot' };
+  if (!res?.ok) return { state: 'failed' };
+  const slots = (res.data.slots ?? []).filter((s) => s.presentation.verdict !== 'NOT_EVALUATED');
+  return slots.length ? { state: 'done', slots, unread: res.data.unread, otherSet: res.data.other_weapon_set } : { state: 'failed' };
+}
 
 // "Use, sell or leave?" for the item on the card. The trade site is never searched here.
 // Lives in the card's window, not in the card: a waystone in between must not start a second comparison.
@@ -71,7 +79,7 @@ export class ItemAnswerState implements OnDestroy {
   private wanted = '';
   private shown = '';
   private running = false;
-  private noPob = { asked: '', until: 0 };
+  private resting = { asked: '', until: 0 };
 
   constructor() {
     // Only a key press starts a comparison (the lists of a Portuguese item may come a little later), never a change of settings or character.
@@ -105,7 +113,7 @@ export class ItemAnswerState implements OnDestroy {
     this.wanted = whom + text;
     if (this.wanted === this.shown) return;
     this.shown = '';
-    if (this.noPob.asked === whom && Date.now() < this.noPob.until) {
+    if (this.resting.asked === whom && Date.now() < this.resting.until) {
       this.last.set({ text, is: { state: 'failed' } });
       return;
     }
@@ -115,11 +123,11 @@ export class ItemAnswerState implements OnDestroy {
     const asked = this.wanted;
     const res = await this.pob.compareWithMine(text).catch(() => null);
     this.running = false;
-    if (res && !res.ok && res.code === 'POB_PATH_INVALID') this.noPob = { asked: whom, until: Date.now() + NO_POB_WAIT_MS };
+    if (res && !res.ok && NOT_THE_ITEM.has(res.code ?? '')) this.resting = { asked: whom, until: Date.now() + RETRY_AFTER_MS };
     if (this.wanted && this.wanted !== asked) return this.compare(this.english());
     if (!this.wanted) return;
-    const slots = res?.ok ? (res.data.slots ?? []) : [];
-    if (slots.length) this.shown = asked;
-    this.last.set({ text, is: slots.length ? { state: 'done', slots } : { state: 'failed' } });
+    const is = outcome(res);
+    if (is.state !== 'failed') this.shown = asked;
+    this.last.set({ text, is });
   }
 }

@@ -8,7 +8,7 @@ import { createRequire } from 'node:module';
 import { CHARACTER, cardConfig, clock, disk, openCard, readBox, textsOf } from './item-answer-harness.mjs';
 import { fixtureText, loadFixtures, root, runner } from './item-fixtures.mjs';
 import { craftItem, findMod, randomFrom } from './fixtures/craft-items.mjs';
-import { damage, life, pobReply } from './fixtures/pob-reply.mjs';
+import { damage, hits, life, pobReply } from './fixtures/pob-reply.mjs';
 import { requireMain } from './fixtures/test-harness.mjs';
 
 const { itemAnswer } = await import('../renderer/src/web/item-check/item-answer.ts');
@@ -37,7 +37,6 @@ const CURRENCY = 'Item Class: Stackable Currency\nRarity: Currency\nChaos Orb\n-
 const BETTER = pobReply(damage(20));
 const WORSE = pobReply(damage(-10));
 const FAILED = { ok: false, code: 'WORKER_UNHEALTHY', error: 'x' };
-const NO_POB = { ok: false, code: 'POB_PATH_INVALID', error: 'x' };
 
 const answered = async (text, reply, options) => {
   const card = openCard(options);
@@ -226,7 +225,7 @@ await test('qualquer ordem de teclas, respostas e falhas termina na resposta do 
 await test('sem personagem ou com o PoB desligado: só diz se vende, e explica o que falta', async () => {
   const none = openCard({ config: cardConfig({ character: {} }) });
   await none.press(POOR);
-  assert.deepEqual([none.kind(), none.read().lines, none.read().next, none.calls.length], ['noSell', [none.i18n.t('answer.noCharacter')], null, 0]);
+  assert.deepEqual([none.kind(), none.read().lines, none.read().next, none.calls.length], ['noSell', [none.i18n.t('answer.noCharacter')], [], 0]);
   await none.press(GOOD);
   assert.deepEqual([none.kind(), none.read().lines.length], ['price', 1], 'o que vende não precisa do aviso');
   const config = cardConfig();
@@ -291,31 +290,63 @@ await test('trocar de personagem com o card aberto não compara sozinho; a próx
   assert.equal(card.calls.length, 4);
 });
 
-await test('sem o Path of Building no computador: só procura de novo depois de cinco minutos ou em outra pasta', async () => {
-  const card = await answered(POOR, NO_POB);
-  assert.equal(card.kind(), 'noSell');
-  await card.press(POOR2);
+await test('falha que não é do item (sem o PoB, personagem que ele não abre): espera um minuto, ou outra pasta', async () => {
+  for (const code of ['POB_PATH_INVALID', 'POB_BOOT_FAILED', 'BUILD_NOT_FOUND', 'BUILD_PARSE_FAILED']) {
+    const again = { ok: false, code, error: 'x' };
+    const card = await answered(POOR, again);
+    await card.press(POOR2);
+    await card.press(POOR);
+    clock.skip += 55_000;
+    await card.press(POOR2);
+    assert.deepEqual([card.kind(), card.read().lines, card.calls.length], ['noSell', [card.i18n.t('answer.vs.failed')], 1], code);
+    clock.skip += 6_000;
+    await card.press(POOR2);
+    assert.equal(card.calls.length, 2, code);
+    card.calls[1].reply(again);
+    await card.settle();
+    card.setConfig((c) => (c.pob.pobPath = 'E:/PoB2'));
+    await card.press(POOR2);
+    assert.equal(card.calls.length, 3, 'pasta nova: não espera');
+    card.calls[2].reply(BETTER);
+    await card.settle();
+    assert.equal(card.kind(), 'wear');
+  }
+  // The player may allow the folder, or open PoB for the first time, a second later.
+  for (const code of ['POB_PATH_UNTRUSTED', 'POB_FIRST_RUN', 'ITEM_UNSUPPORTED', 'WORKER_UNHEALTHY']) {
+    const card = await answered(POOR, { ok: false, code, error: 'x' });
+    await card.press(POOR);
+    assert.equal(card.calls.length, 2, code);
+  }
+});
+
+await test('o item não encaixa em lugar nenhum: diz isso, sem falar em falha e sem comparar de novo', async () => {
+  const nowhere = pobReply([]);
+  assert.deepEqual([nowhere.code, nowhere.details.reason], ['ITEM_UNSUPPORTED', 'no_slot']);
+  const card = await answered(POOR, nowhere);
+  assert.deepEqual([card.kind(), card.read().lines, card.read().next], ['noSell', [card.i18n.t('answer.vs.noSlot')], []]);
   await card.press(POOR);
-  clock.skip += 4.9 * 60_000;
-  await card.press(POOR2);
-  assert.deepEqual([card.kind(), card.read().lines, card.calls.length], ['noSell', [card.i18n.t('answer.vs.failed')], 1]);
-  clock.skip += 0.2 * 60_000;
-  await card.press(POOR2);
+  assert.equal(card.calls.length, 1);
+  assert.equal((await answered(GOOD, nowhere)).kind(), 'price');
+  // Same code, other reason: a base that this PoB doesn't know yet.
+  const unknown = await answered(POOR, { ok: false, code: 'ITEM_UNSUPPORTED', error: 'x', details: { base_name: 'New Ring' } });
+  assert.deepEqual(unknown.read().lines, [unknown.i18n.t('answer.vs.failed')]);
+});
+
+await test('o PoB não conseguiu avaliar o slot: é falha, e a próxima tecla tenta de novo', async () => {
+  const card = await answered(POOR, pobReply([{ error: 'x' }]));
+  assert.deepEqual(card.read().lines, [card.i18n.t('answer.vs.failed')]);
+  await card.press(POOR);
   assert.equal(card.calls.length, 2);
-  card.calls[1].reply(NO_POB);
-  await card.settle();
-  card.setConfig((c) => (c.pob.pobPath = 'E:/PoB2'));
-  await card.press(POOR2);
-  assert.equal(card.calls.length, 3, 'pasta nova: não espera');
-  card.calls[2].reply(BETTER);
-  await card.settle();
-  assert.equal(card.kind(), 'wear');
-  // Any other failure is tried again on the next press (seen above); it must not start the wait.
+  const one = await answered(POOR, pobReply([{ error: 'x' }, { slot: 'Ring 2', change: damage(20) }]));
+  assert.deepEqual([one.kind(), one.read().title], ['wear', one.i18n.t('answer.wear')], 'o outro slot ainda responde');
+});
+
+await test('enquanto compara, a metade que não depende do PoB já aparece', async () => {
+  const card = openCard();
   await card.press(POOR);
-  card.calls[3].reply({ ok: false, code: 'POB_PATH_UNTRUSTED', error: 'x' });
-  await card.settle();
-  await card.press(POOR);
-  assert.equal(card.calls.length, 5);
+  assert.deepEqual(card.read().lines, [card.i18n.t('answer.noBuyer')]);
+  await card.press(real('items/warmonger-bow-reduced-attr.txt'));
+  assert.deepEqual([card.kind(), card.read().lines], ['busy', [card.i18n.t('answer.maybeToo')]]);
 });
 
 await test('janela fechada: nada mais é ouvido, pedido ou mostrado', async () => {
@@ -473,6 +504,10 @@ await test('parte sem tradução: nunca "não vale guardar", e o card diz por qu
 // [what the item does, PoB's side, item, kind, what the card has to say: a key, or words that have to be in the same line]
 const twoRings = (one, two) => [{ change: one }, { slot: 'Ring 2', change: two }];
 const NOTHING = { mine: null, change: {} };
+const CLOSE = real('items/warmonger-bow-reduced-attr.txt');
+const BOTH_COPIED = ['answer.copied.quality', 'answer.copied.runes'];
+const ARROWS = 'Bow Attacks have +60% Surpassing chance to fire an additional Projectile';
+const HEADHUNTER = { name: 'Headhunter', title: 'Headhunter', base_name: 'Heavy Belt', level_req: 50, unread: ['When you kill a Rare monster, you gain its Modifiers for 60 seconds'] };
 const CASES = [
   ['mais dano', pobReply(damage(20)), POOR, 'wear', ['compare.noun.primary_offense']],
   ['mais dano, e ainda vende', pobReply(damage(20)), GOOD, 'wear', ['answer.alsoPrice']],
@@ -495,11 +530,24 @@ const CASES = [
   ['sem o item atual falta Força para este', pobReply({ ...damage(20), Str: 60 }, { item: { req_str: 90 } }), POOR, 'keep', [['60', '90']]],
   ['personagem salvo com nível antigo', pobReply(damage(20), { item: { level_req: 85 } }), POOR, 'wear', ['answer.behind']],
   ['o jogo marca o nível que falta', pobReply(damage(20), { item: { level_req: 85 } }), POOR.replace('Level 59', 'Level 85 (unmet), 90 (unmet) Str'), 'keep', [['85', '90']]],
-  ['nada para comparar no dano', pobReply({}, { now: { CombinedDPS: 0, TotalDPS: 0 } }), POOR, 'noSell', ['answer.vs.unsure']],
-  ['o PoB não avaliou', pobReply([{ error: 'x' }]), POOR, 'noSell', []],
+  ['o dobro do dano por um pouco de regeneração', pobReply({ ...damage(60), LifeRegenRecovery: 0 }, { now: { LifeRegenRecovery: 40 } }), POOR, 'wear', ['compare.noun.primary_offense', 'answer.more.loss']],
+  ['mais dano, e a maior pancada cai muito', pobReply({ ...damage(40), ...hits(-30) }), POOR, 'wearSlight', ['compare.noun.primary_offense', 'answer.more.loss']],
+  ['igual, com Spirit sobrando', pobReply({ SpiritUnreserved: 60 }), POOR, 'same', ['compare.noun.spirit', 'answer.noBuyer']],
+  ['igual, com Spirit sobrando, e talvez venda', pobReply({ SpiritUnreserved: 60 }), CLOSE, 'maybe', ['answer.vs.same', 'compare.noun.spirit']],
+  ['personagem sem habilidade de dano', pobReply(life(8), { now: { CombinedDPS: 0, TotalDPS: 0 } }), POOR, 'noSell', ['answer.vs.noSkill', 'compare.noun.ehp']],
+  ['pior só por não ter qualidade nem runas', pobReply([{ change: damage(-12), fair: damage(25) }]), POOR, 'keep', [BOTH_COPIED, 'compare.noun.primary_offense']],
+  ['pior só por não ter unção', pobReply([{ change: damage(-4), fair: damage(9), copied: ['anoint'] }]), GOOD, 'keep', ['answer.copied.anoint', 'answer.alsoPrice']],
+  ['com a mesma qualidade é igual', pobReply([{ change: damage(-12), fair: {}, copied: ['quality'] }]), POOR, 'same', ['answer.copied.quality', 'answer.noBuyer']],
+  ['com a mesma qualidade ganha e perde', pobReply([{ change: damage(-12), fair: { ...damage(50), ...life(-6) } }]), POOR, 'mixed', [BOTH_COPIED, 'compare.noun.ehp']],
+  ['pior de qualquer jeito', pobReply([{ change: damage(-20), fair: damage(-9) }]), POOR, 'leave', ['answer.leave.d']],
+  ['pior de qualquer jeito, mas vende', pobReply([{ change: damage(-20), fair: damage(-9) }]), GOOD, 'price', ['answer.vs.worse']],
+  ['tem flechas a mais que o PoB não conta', pobReply(damage(-9), { item: { unread: [ARROWS] } }), POOR, 'noSell', ['answer.vs.uncounted']],
+  ['melhor que um único que o PoB não lê inteiro', pobReply([{ change: damage(20), mine: HEADHUNTER }]), POOR, 'mixed', ['answer.uncounted.mine', 'compare.noun.primary_offense']],
+  ['pior que a arma em uso, e a do outro conjunto é do mesmo tipo', pobReply(damage(-20), { item: { other_weapon_set: true } }), POOR, 'noSell', ['answer.vs.otherSet']],
   ['já equipado', pobReply([{ change: {}, mine: { name: 'Golem Finger', title: 'Golem Finger', base_name: 'Breach Ring' } }]), POOR, 'worn', ['answer.noBuyer']],
   ['já equipado, e vende', pobReply([{ change: {}, mine: { name: 'Golem Finger', title: 'Golem Finger', base_name: 'Breach Ring' } }]), GOOD, 'price', ['answer.vs.worn']],
 ];
+const EN = textsOf('en');
 const TONES = { wear: 'good', wearSlight: 'good', keep: 'good', fills: 'good', price: 'sell', maybe: 'sell', mixed: 'even', same: 'even', worn: 'even', busy: 'low', leave: 'low', noSell: 'low' };
 // Nothing the player should not see: a key without text, a hole not filled, a number that is not one.
 const RAW = /\b(answer|compare|help|help\.hk)\.[a-z]|[{}]|undefined|null|NaN/;
@@ -513,7 +561,10 @@ for (const lang of ['pt-BR', 'en']) {
       assert.equal(box.kind, kind, about);
       const words = (key) => card.i18n.t(key).toLowerCase();
       assert.ok(box.title.toLowerCase().startsWith(words('answer.' + kind)), about);
-      for (const s of says) assert.ok(Array.isArray(s) ? box.lines.some((l) => s.every((w) => new RegExp(`\\b${w}\\b`).test(l))) : box.text.toLowerCase().includes(words(s)), `${about} — falta ${s}`);
+      const has = (line, w) => (w.startsWith('answer.') ? line.toLowerCase().includes(words(w)) : new RegExp(`\\b${w}\\b`).test(line));
+      for (const s of says) assert.ok(Array.isArray(s) ? box.lines.some((l) => s.every((w) => has(l, w))) : box.text.toLowerCase().includes(words(s)), `${about} — falta ${s}`);
+      // The price reasons are a list, the rest are sentences.
+      for (const l of box.lines) if (l !== box.lines[0] || kind !== 'price') assert.match(l, /[.…]$/, about);
       assert.doesNotMatch(box.text, RAW, about);
       assert.equal(new Set(box.lines).size, box.lines.length, 'linha repetida: ' + about);
       assert.equal(box.tone, what === 'slot vazio que não muda nada' ? 'even' : TONES[kind], about);
@@ -532,16 +583,23 @@ await test('a próxima tecla: preço quando vende, comparação no resto, nada q
   const next = async (item, reply, change = () => undefined) => {
     const config = cardConfig();
     change(config);
-    return (await answered(item, reply, { config })).read().next?.key ?? null;
+    return (await answered(item, reply, { config })).read().next.map((n) => n.key).join(' ');
   };
+  const MIXED = pobReply({ ...damage(20), FireResist: 60 });
   assert.equal(await next(GOOD, WORSE), 'Ctrl+D');
-  assert.equal(await next(GOOD, BETTER), 'Ctrl+D', 'melhor e ainda vende');
+  assert.equal(await next(GOOD, BETTER), 'Ctrl+Shift+C Ctrl+D', 'melhor e ainda vende');
+  assert.equal(await next(GOOD, MIXED), 'Ctrl+D Ctrl+Shift+C');
   assert.equal(await next(POOR, BETTER), 'Ctrl+Shift+C');
-  assert.equal(await next(POOR, WORSE), null, 'não vale guardar: acabou');
-  assert.equal(await next(POOR, FAILED), null, 'não comparou');
-  assert.equal(await next(GOOD, WORSE, (c) => (c.price.enabled = false)), null);
-  assert.equal(await next(GOOD, WORSE, (c) => (c.hotkeys.priceCheck = null)), null);
-  assert.equal(await next(POOR, BETTER, (c) => (c.hotkeys.pobCompare = '')), null);
+  assert.equal(await next(POOR, WORSE), '', 'não vale guardar: acabou');
+  assert.equal(await next(POOR, FAILED), 'Ctrl+Shift+C', 'não comparou: a outra janela diz por quê');
+  assert.equal(await next(GOOD, FAILED), 'Ctrl+D Ctrl+Shift+C');
+  assert.equal((await answered(POOR, FAILED)).read().next[0].label, EN.t('answer.why'));
+  // Only keys that work now.
+  assert.equal(await next(GOOD, BETTER, (c) => (c.price.enabled = false)), 'Ctrl+Shift+C');
+  assert.equal(await next(GOOD, WORSE, (c) => (c.price.enabled = false)), '');
+  assert.equal(await next(GOOD, WORSE, (c) => Object.assign(c.hotkeys, { priceCheck: null, priceLocked: 'Ctrl+Alt+D' })), 'Ctrl+Alt+D', 'a outra tecla de preço serve');
+  assert.equal(await next(GOOD, WORSE, (c) => Object.assign(c.hotkeys, { priceCheck: null, priceLocked: '' })), '');
+  assert.equal(await next(POOR, BETTER, (c) => (c.hotkeys.pobCompare = '')), '');
 });
 
 const worth = (over = {}) => ({ worth: 'no', mods: [], traits: [], unsure: false, ...over });
@@ -571,9 +629,8 @@ await test('"talvez": "tem algo bom" só quando tem mesmo; senão, o que não de
 });
 
 const slotWith = (over = {}) => ({ label: 'Ring 2', presentation: { verdict: 'SIDEGRADE', rows: [], warnings: [], compared_against: { name: 'x' }, ...over } });
-const answer = (kind, over = {}) => ({ kind, versus: 'better', slot: slotWith(), needs: [], lost: [], behind: false, alsoSells: false, ...over });
+const answer = (kind, over = {}) => ({ kind, versus: 'better', slot: slotWith(), copied: [], uncounted: '', otherSet: false, needs: [], lost: [], behind: false, sells: 'no', alsoSells: false, ...over });
 const said = (kind, over, state = {}) => box({ answer: answer(kind, over), ...state });
-const EN = textsOf('en');
 const KINDS = Object.keys(TONES);
 
 await test('o lugar aparece só quando há mais de um, e só quando ajuda', () => {
@@ -608,19 +665,19 @@ await test('ganha e perde: os dois lados sempre aparecem, mesmo sem nome nas lis
   assert.deepEqual(lines([up]).slice(1), [loss]);
   assert.deepEqual(lines([up, hit]).slice(1), [loss], 'a maior pancada não entra na frase');
   assert.deepEqual(lines([down]).slice(1), [gain]);
-  assert.deepEqual(lines([]), [gain]);
+  assert.deepEqual(lines([]), [EN.t('answer.more.both')], 'sem nome para nenhum dos lados');
   assert.equal(lines([up], [MANA]).length, 2, 'a mana já é a perda');
   assert.ok(!lines([up], [MANA]).includes(loss));
   assert.deepEqual(lines([up, down], [{ code: 'RESOURCE_SHORT', metric: 'mana', values: { cand: 20, cap: 19 } }]).length, 1, 'aviso leve fica na comparação');
   assert.equal(lines([up, down], [MANA]).length, 2);
   // What else the player has to know.
-  assert.deepEqual(lines([up, down], [], { worth: worth({ worth: 'maybe', mods: [0] }) }).slice(1), [EN.t('answer.maybeToo')]);
+  assert.deepEqual(lines([up, down], [], {}, { sells: 'maybe' }).slice(1), [EN.t('answer.maybeToo')]);
   assert.match(lines([up, down], [], {}, { needs: [{ what: 'level', value: 65 }] })[1], /\b65\b/);
 });
 
 await test('o que falta para usar: nível e atributos com nome, um por um', () => {
   const needs = [{ what: 'level', value: 65 }, { what: 'strength', value: 120 }, { what: 'dexterity', value: 60 }, { what: 'intelligence', value: 40 }];
-  assert.equal(said('keep', { needs }).lines[0], 'Worth wearing once you have level 65 and 120 Strength and 60 Dexterity and 40 Intelligence.');
+  assert.equal(said('keep', { needs }).lines[0], 'Worth wearing once you have level 65, 120 Strength, 60 Dexterity and 40 Intelligence.');
   assert.equal(said('fills', { needs: needs.slice(1, 2), versus: 'empty' }).lines[1], 'Needs 120 Strength, which you do not have yet.');
   const lost = (code) => said('keep', { lost: [{ code, metric: 'strength', values: { cur: 90, cand: 59.6, cap: 80.4 } }], slot: slotWith({ rows: [{ key: 'primary_offense', cur: 1, cand: 2, percent_delta: 9, absolute_delta: 9, direction: 'positive' }] }) }).lines;
   assert.deepEqual(lost('EQUIP_REQUIREMENT_NOT_MET'), ['Gains damage.', 'Without your current item you have 60 Strength, and this one needs 80.']);
@@ -632,10 +689,11 @@ await test('o que falta para usar: nível e atributos com nome, um por um', () =
 await test('cada resposta aponta a tecla certa, com o nome do que ela faz', () => {
   const [price, compare] = [{ key: 'Ctrl+D', label: EN.t('help.hk.priceCheck') }, { key: 'Ctrl+Shift+C', label: EN.t('answer.details') }];
   for (const kind of KINDS) {
-    const want = ['price', 'maybe'].includes(kind) ? price : ['leave', 'worn'].includes(kind) ? null : compare;
+    const sells = ['price', 'maybe'].includes(kind);
+    const want = sells ? [price] : ['leave', 'worn', 'busy'].includes(kind) ? [] : [compare];
     assert.deepEqual(said(kind).next, want, kind);
-    assert.deepEqual(said(kind, { alsoSells: true }).next, price, kind);
-    assert.deepEqual(said(kind, { slot: null }).next, want === compare ? null : want, `${kind} sem comparação`);
+    assert.deepEqual(said(kind, { alsoSells: true }).next, sells ? want : [...want, price], kind);
+    assert.deepEqual(said(kind, { slot: null }).next, sells ? want : [], `${kind} sem comparação`);
   }
 });
 
@@ -665,16 +723,16 @@ await test('toda resposta possível tem texto completo nos dois idiomas', () => 
   const versus = new Set();
   for (const lang of ['pt-BR', 'en']) {
     const config = cardConfig({ ui: { lang, gameNames: lang === 'en' ? 'en' : 'pt' } });
-    for (const comparison of [{ state: 'off' }, { state: 'busy' }, { state: 'failed' }, worn, ...held, ...done]) {
+    for (const comparison of [{ state: 'off' }, { state: 'busy' }, { state: 'failed' }, { state: 'noSlot' }, worn, ...held, ...done]) {
       for (const view of views) {
         for (const need of needs) {
           for (const partial of [false, true]) {
             const answer = itemAnswer({ worth: view?.worth ?? 'yes', needs: need, partial }, comparison);
             const b = box({ answer, worth: view, partial, hasCharacter: comparison.state !== 'off' }, config);
-            const text = [b.title, ...b.lines, b.next?.label].join('\n');
+            const text = [b.title, ...b.lines, ...b.next.map((n) => n.label)].join('\n');
             assert.doesNotMatch(text, RAW, `${lang} ${JSON.stringify(answer)}`);
             assert.ok(b.title && b.lines.every(Boolean));
-            if (!['busy', 'wear', 'wearSlight', 'fills', 'keep', 'mixed'].includes(b.kind)) assert.ok(b.lines.length, `sem explicação: ${text}`);
+            if (!['wear', 'wearSlight', 'fills', 'keep', 'mixed'].includes(b.kind)) assert.ok(b.lines.length, `sem explicação: ${text}`);
             // A cost that PoB warns about is never left out of "gains and loses".
             if (answer.versus === 'mixed') assert.ok(b.lines.length >= (answer.slot.presentation.warnings.length ? 2 : 1), text);
             kinds.add(b.kind);
@@ -685,7 +743,7 @@ await test('toda resposta possível tem texto completo nos dois idiomas', () => 
     }
   }
   assert.deepEqual([...kinds].sort(), Object.keys(TONES).sort(), 'todas as respostas foram vistas');
-  assert.equal(versus.size, 11, [...versus].join());
+  assert.equal(versus.size, 12, [...versus].join());
 });
 
 // ---------- the app's own service ----------
@@ -715,10 +773,11 @@ await test('a comparação do card nunca pergunta pela pasta, e usa a que já fo
   const { PobTrust } = createRequire(import.meta.url)('../main/src/pob/pob-trust.cjs');
   const asked = [];
   const sent = [];
+  let last = null;
   const open = (found) => {
     const w = new PobWorker();
     w.trust = new PobTrust({ read: () => null, write: () => true }, async (folder) => (asked.push(folder), true));
-    w._enqueue = async (method, params) => (sent.push([method, params.pob_path, params.item_raw]), method === 'discover_pob' ? found : { ok: true, data: {} });
+    w._enqueue = async (method, params) => ((last = params), sent.push([method, params.pob_path, params.item_raw]), method === 'discover_pob' ? found : { ok: true, data: {} });
     return w;
   };
   const w = open({ ok: true, data: { selected: null } });
@@ -740,6 +799,11 @@ await test('a comparação do card nunca pergunta pela pasta, e usa a que já fo
   sent.length = 0;
   await w.evaluateQuietly({ itemRaw: 'z', pobPath: '  D:\\New ' });
   assert.deepEqual(sent, [['evaluate_item', 'D:\\New', 'z']], 'espaço em volta do caminho não é outra pasta');
+  // Only the card asks for the item as it would be worn; the window and the Upgrader get what they always got.
+  await w.evaluateQuietly({ itemRaw: 'q', quiet: true });
+  assert.equal(last.match_worn, true);
+  await w.evaluateItem({ itemRaw: 'q', pobPath: 'D:\\New' });
+  assert.equal(last.match_worn, undefined);
   // Without the folder check (tests, tools) it is the plain comparison.
   const plain = open({ ok: true, data: {} });
   plain.trust = null;

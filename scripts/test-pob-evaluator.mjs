@@ -516,6 +516,73 @@ test('cache: errors are not cached', () => {
   assert.equal(evaluate(good, { item_raw: BOW }, cache).recommended_slot, 'Weapon 1');
 });
 
+// --- the item with what the worn one has (item card only) ---
+
+// `fair` = numbers with the quality, runes and anoint of the worn item; null = nothing to copy.
+function matchingHost(slots, { fails = false } = {}) {
+  const asked = [];
+  const bySlot = (name) => slots.find((s) => s.slot === name);
+  const dispatchBridge = (cmd, args) => {
+    asked.push(cmd);
+    if (cmd === 'parse_item') return { item: { name: 'Doom Bow', base_name: 'Warmonger Bow', rarity: 'RARE', type: 'Bow' }, compatible_slots: slots.map((s) => s.slot), category: 'Bow' };
+    if (cmd === 'match_worn') {
+      if (fails) throw new PobError('CALC_FAILED', 'x');
+      return bySlot(args.slot).fair ? { item_raw: 'fair', copied: ['quality'] } : { copied: {} };
+    }
+    const candidate = (s) => ({ metrics: base(args.item_raw === 'fair' ? s.fair : s.candidate) });
+    return { baseline: { metrics: base() }, slots: args.slots.map(bySlot).map((s) => ({ slot: s.slot, error: s.error, candidate: s.error ? undefined : candidate(s) })) };
+  };
+  return { asked, dispatchBridge };
+}
+const dps = (n) => ({ CombinedDPS: n, TotalDPS: n });
+const FRESH = [{ slot: 'Weapon 1', candidate: dps(880), fair: dps(1300) }, { slot: 'Weapon 2', candidate: dps(700) }];
+
+test('matched: only when asked for, one slot at a time, and the plain numbers stay as they are', () => {
+  const plain = matchingHost(FRESH);
+  const window = evaluate(plain);
+  assert.deepEqual([plain.asked.includes('match_worn'), 'matched' in window.slots[0]], [false, false]);
+  const card = evaluate(matchingHost(FRESH), { match_worn: true });
+  assert.deepEqual(card.slots.map((s) => s.presentation), window.slots.map((s) => s.presentation));
+  assert.deepEqual([card.recommended_slot, card.presentation.verdict], [window.recommended_slot, window.presentation.verdict]);
+  const { matched } = card.slots[0];
+  assert.deepEqual([matched.verdict, matched.copied, matched.rows[0].cand, matched.compared_against.slot], ['MEANINGFUL_UPGRADE', ['quality'], 1300, 'Weapon 1']);
+  assert.equal(card.slots[1].matched, null, 'nothing to copy');
+});
+
+test('matched: an item that already gains in some slot is not measured twice', () => {
+  const host = matchingHost([FRESH[0], { slot: 'Weapon 2', candidate: dps(1200), fair: dps(1500) }]);
+  assert.equal(evaluate(host, { match_worn: true }).slots.some((s) => s.matched), false);
+  assert.equal(host.asked.includes('match_worn'), false);
+});
+
+test('matched: a failure or a slot without an answer never spoils the comparison', () => {
+  const failed = evaluate(matchingHost(FRESH, { fails: true }), { match_worn: true });
+  assert.deepEqual([failed.slots.length, failed.slots.some((s) => s.matched)], [2, false]);
+  const host = matchingHost([{ slot: 'Weapon 1', error: 'x', fair: dps(1300) }]);
+  assert.equal(evaluate(host, { match_worn: true }).presentation.verdict, 'NOT_EVALUATED');
+  assert.equal(host.asked.includes('match_worn'), false);
+});
+
+test('matched: worked out once, also when the window asked first', () => {
+  const cache = new ItemEvaluationCache();
+  const host = matchingHost(FRESH);
+  evaluate(host, {}, cache);
+  const once = evaluate(host, { match_worn: true }, cache);
+  assert.equal(once.slots[0].matched.verdict, 'MEANINGFUL_UPGRADE');
+  const calls = host.asked.length;
+  assert.equal(evaluate(host, { match_worn: true }, cache), once);
+  assert.equal(host.asked.length, calls);
+});
+
+test('what PoB does not read, the other weapon set and "fits nowhere" reach the app', () => {
+  const [mine, unread] = [{ title: 'Headhunter', base_name: 'Heavy Belt', unread: ['a'] }, ['b']];
+  const out = evaluate(fakeHost({ item: { name: 'X', base_name: 'Y', type: 'Belt', unread, other_weapon_set: true }, slots: [{ slot: 'Belt', candidate: {}, slot_item: mine }] }));
+  assert.deepEqual([out.unread, out.other_weapon_set, out.slots[0].presentation.compared_against.unread], [unread, true, ['a']]);
+  const usual = evaluate(fakeHost({ slots: [{ slot: 'Ring 1', candidate: {} }] }));
+  assert.deepEqual([usual.unread, usual.other_weapon_set, usual.slots[0].presentation.compared_against.unread], [undefined, false, undefined]);
+  assert.throws(() => evaluate(fakeHost({ compatible: [] })), (e) => e.details.reason === 'no_slot');
+});
+
 for (const { name, fn } of tests) {
   try {
     await fn();

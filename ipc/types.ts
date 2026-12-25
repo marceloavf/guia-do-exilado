@@ -170,6 +170,8 @@ export interface ComparePresentation {
     name?: string;
     base_type?: string;
     slot?: string;
+    // Lines of a unique that PoB does not read.
+    unread?: string[];
   };
   rows: CompareMetricRow[];
   // 0-100 score: 50 = same as the equipped item.
@@ -194,12 +196,18 @@ export interface CompareSlotEntry {
   label: string;
   is_recommended: boolean;
   presentation: ComparePresentation;
+  // The same slot with the quality, runes and anoint of the item worn there; only for the item card, when nothing gains.
+  matched?: (ComparePresentation & { copied: ('quality' | 'runes' | 'anoint')[] }) | null;
 }
 
 export interface PobEvaluateData {
   presentation: ComparePresentation;
   recommended_slot: string;
   slots: CompareSlotEntry[];
+  // Lines of the item that PoB does not read.
+  unread?: string[];
+  // The weapon set not in use holds an item of this kind.
+  other_weapon_set?: boolean;
   timings: Record<string, unknown>;
   build: {
     path: string;

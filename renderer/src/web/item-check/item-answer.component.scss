@@ -23,7 +23,10 @@
 }
 
 // As tall as most answers, so the card doesn't move when the comparison ends.
-[data-kind='busy'] {
+[data-kind='busy'],
+[data-kind='leave'],
+[data-kind='worn'],
+[data-kind='noSell'] {
   display: grid;
   align-content: center;
   min-height: 91px;
@@ -44,11 +47,17 @@
 
 .next {
   display: flex;
-  align-items: center;
-  gap: 7px;
+  flex-wrap: wrap;
+  gap: 5px 16px;
   margin-top: 7px;
   color: #a99c8a;
   font-size: 14px;
+
+  span {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+  }
 }
 
 kbd {

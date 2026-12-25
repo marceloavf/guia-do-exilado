@@ -459,6 +459,30 @@ local function item_requirements(item)
 end
 gde_item_requirements = item_requirements
 
+-- Lines that PoB does not read: they count as nothing in every number.
+local function unread_lines(item)
+	local list = {}
+	for _, kind in ipairs({ "enchantModLines", "runeModLines", "implicitModLines", "explicitModLines" }) do
+		for _, mod_line in ipairs(item[kind] or {}) do
+			if mod_line.extra then list[#list + 1] = mod_line.line end
+		end
+	end
+	return #list > 0 and list or nil
+end
+
+-- Only the weapon set in use is compared, and the item may be for another one.
+local function same_type_in_other_weapon_set(item)
+	if not STATE.loaded then return nil end
+	for number, suffix in ipairs(WEAPON_SET_SUFFIX) do
+		for _, name in ipairs({ "Weapon 1", "Weapon 2" }) do
+			local slot = number ~= weapon_set_number() and build.itemsTab.slots[name .. suffix]
+			local held = slot and build.itemsTab.items[slot.selItemId]
+			if held and held.type == item.type then return true end
+		end
+	end
+	return nil
+end
+
 local function item_summary(item)
 	if not item or not item.base then
 		return nil
@@ -492,6 +516,8 @@ local function item_summary(item)
 		weapon = item.base.weapon and true or false,
 		one_hand = item.base.tags and item.base.tags.onehand or false,
 		two_hand = item.base.tags and item.base.tags.twohand or false,
+		unread = unread_lines(item),
+		other_weapon_set = same_type_in_other_weapon_set(item),
 	}
 end
 
@@ -585,6 +611,7 @@ local function slot_item_summary(slot_name)
 		type = item.type,
 		sub_type = item.base and item.base.subType or nil,
 		raw = item.raw,
+		unread = item.rarity == "UNIQUE" and unread_lines(item) or nil,
 	}
 end
 
@@ -4454,6 +4481,27 @@ function M.dispatch(req)
 			},
 			restore_status = tx.restore,
 		}
+	end
+
+	-- The item as the player would wear it: with the quality, the runes and the anoint of the one in that slot, where the game allows it.
+	if method == "match_worn" then
+		local slot_name = active_weapon_slot(params.slot)
+		local slot = build.itemsTab.slots[slot_name]
+		local worn = slot and build.itemsTab.items[slot.selItemId]
+		local item = parse_item_object(params.item_raw)
+		if not worn or item.corrupted or item.mirrored or item.sanctified then return { copied = {} } end
+		local copied = {}
+		local quality = math.min(worn.quality or 0, 20)
+		if item.base.quality and (item.quality or 0) < quality then
+			item.quality = quality
+			copied[#copied + 1] = "quality"
+		end
+		local anoints, runes = #item.enchantModLines, table.concat(item.runes, "\n")
+		build.itemsTab:CopyAnointsAndAugments(item, true, false, slot_name)
+		if table.concat(item.runes, "\n"):gsub("None", ""):gsub("\n", "") ~= runes:gsub("None", ""):gsub("\n", "") then copied[#copied + 1] = "runes" end
+		if #item.enchantModLines > anoints then copied[#copied + 1] = "anoint" end
+		item:BuildAndParseRaw()
+		return { item_raw = item:BuildRaw(), copied = copied }
 	end
 
 	if method == "evaluate_item_slots" then
