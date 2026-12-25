@@ -127,6 +127,20 @@ const asks = (site, line, itemClass = 'Belts', type = 'explicit') => {
   same(ids('Grants Skill: Level 12 Purity of Fire'), [['skill.purity_of_fire'], []], 'habilidade com nível continua a do item');
 }
 
+// "Dazes on Hit" has two ids: a unique or an implicit has the weapon's own, the "of Blood" suffix of a quarterstaff has the one of gloves and jewels (PoB2 ModBloodmarked).
+{
+  const [own, global] = ['explicit.stat_2933846633', 'explicit.stat_3146310524'];
+  const site = await siteWith([[own, 'Dazes on Hit'], ['implicit.stat_2933846633', 'Dazes on Hit'], [global, 'Dazes on Hit']]);
+  const ids = (itemClass, line, kind = 'Suffix') => {
+    const plan = buildPlan(parseItem([`Item Class: ${itemClass}`, 'Rarity: Rare', 'Doom Pole', 'Test Base', '--------', 'Item Level: 80', '--------', `{ ${kind} Modifier }`, line].join('\n')), site, 0);
+    plan.stats = plan.stats.map((s) => ({ ...s, enabled: s.text === line }));
+    return buildSearchQuery(plan, 'online', undefined, true).query.stats.flatMap((g) => g.filters.map((f) => [f.id, f.value.min]));
+  };
+  same(ids('Quarterstaves', '15% chance to Daze on Hit'), [[own, 15], [global, 15]], 'bastão raro: o Daze do sufixo entra na busca');
+  same(ids('Quarterstaves', '15% chance to Daze on Hit', 'Implicit'), [['implicit.stat_2933846633', 15]], 'o implícito continua com o id da arma');
+  same(ids('Gloves', '15% chance to Daze on Hit'), [[global, 15]], 'e a luva com o dela');
+}
+
 // Stats the site writes as "reduced" or "less": the number says how much is taken away, so the search asks for that much or more, and "increased" turns negative.
 {
   const taken = [
