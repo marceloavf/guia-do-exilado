@@ -230,6 +230,20 @@ test('two ring slots: the better one is recommended, and only one is', () => {
   assert.equal(out.slots[1].presentation.baseline_line, 'Empty slot');
 });
 
+test('the card gets the verdict for when the item can be worn, and whether it gains and loses', () => {
+  const item = { name: 'Golem Finger', base_name: 'Breach Ring', rarity: 'RARE', type: 'Ring', level_req: 65 };
+  const better = { CombinedDPS: 1300, TotalDPS: 1300, TotalEHP: 12000, CharacterLevel: 60 };
+  const run = (over, level) => evaluate(fakeHost({ item, slots: [{ slot: 'Ring 1', candidate: { CharacterLevel: level, ...over } }], baseline: base({ CharacterLevel: level }) })).presentation;
+  const early = run(better, 60);
+  assert.equal(early.verdict, 'NOT_VIABLE');
+  assert.equal(early.once_worn.verdict, 'MEANINGFUL_UPGRADE');
+  assert.ok(early.once_worn.score > early.score);
+  assert.equal(run({ ...better, CharacterLevel: 70 }, 70).once_worn, undefined);
+  assert.equal(run({ CombinedDPS: 1100, TotalDPS: 1100, TotalEHP: 9000 }, 70).conflict, true);
+  assert.equal(run(better, 70).conflict, false);
+  assert.ok(early.gain_score > early.score, 'the score before the limits');
+});
+
 test('same verdict: the higher score wins; same score: the bigger damage gain wins', () => {
   const a = evaluate(fakeHost({ slots: [{ slot: 'Ring 1', candidate: { CombinedDPS: 1300, TotalDPS: 1300 } }, { slot: 'Ring 2', candidate: { CombinedDPS: 1500, TotalDPS: 1500 } }] }));
   assert.equal(a.slots[0].presentation.verdict, a.slots[1].presentation.verdict);

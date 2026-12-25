@@ -179,6 +179,13 @@ export interface ComparePresentation {
   warnings?: CompareWarning[];
   verdict: string;
   verdict_label: string;
+  // A real gain and a real loss at the same time.
+  conflict?: boolean;
+  // Score without what a lost resistance, mana or Spirit takes off the verdict.
+  gain_score?: number;
+  // Verdict without the level and attributes that are missing now; only when something is missing.
+  // lost = attributes the swap itself takes away; behind = something was already missing before it.
+  once_worn?: { verdict: string; score: number; lost?: CompareWarning[]; behind?: boolean };
 }
 
 export interface CompareSlotEntry {
@@ -226,7 +233,7 @@ export interface ExiladoPobApi {
   pickXml(): Promise<string | null>;
   loadBuild(opts: { pobPath?: string; buildPath: string; context?: PobContext; itemSet?: string; treeSet?: string; loadout?: string; skill?: string }): Promise<PobReply<PobLoadBuildData>>;
   setPreset(opts: { context?: PobContext; itemSet?: string; treeSet?: string; loadout?: string; skill?: string }): Promise<PobReply<PobLoadBuildData>>;
-  evaluate(opts: { itemRaw: string; buildPath?: string; pobPath?: string; context?: PobContext; itemSet?: string; treeSet?: string; loadout?: string; skill?: string; valueProfile?: string }): Promise<PobReply<PobEvaluateData>>;
+  evaluate(opts: { itemRaw: string; buildPath?: string; pobPath?: string; context?: PobContext; itemSet?: string; treeSet?: string; loadout?: string; skill?: string; valueProfile?: string; quiet?: boolean }): Promise<PobReply<PobEvaluateData>>;
   // Skills of the build that deal damage, best first.
   damageSkills(opts: { pobPath?: string; buildPath: string; context?: PobContext; itemSet?: string; treeSet?: string; loadout?: string; skill?: string }): Promise<PobReply<PobDamageSkill[]>>;
   deleteXml(filePath: string): Promise<boolean>;

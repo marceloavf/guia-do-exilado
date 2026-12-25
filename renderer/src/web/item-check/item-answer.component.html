@@ -1,0 +1,11 @@
+@if (view(); as v) {
+  <section [class]="'answer a-' + v.tone" role="status" [attr.data-kind]="v.kind">
+    <div class="tt">{{ v.title }}</div>
+    @for (l of v.lines; track $index) {
+      <div class="ln">{{ l }}</div>
+    }
+    @if (v.next; as n) {
+      <div class="next"><kbd>{{ n.key }}</kbd>{{ n.label }}</div>
+    }
+  </section>
+}

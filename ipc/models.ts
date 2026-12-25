@@ -352,7 +352,7 @@ export interface AppConfig {
   window: { escMenu: boolean; startMinimized: boolean; disableGpu?: boolean; gameTitle?: string; /** Saves every item read to debug-itens.log. */ debugItems?: boolean };
   obs?: { enabled: boolean; port: number; key: string };
   // tiers = tier and roll bar next to each modifier of the item card.
-  itemInfo: { enabled: boolean; omnikey: boolean; tiers: boolean };
+  itemInfo: { enabled: boolean; omnikey: boolean; tiers: boolean; answer: boolean };
   mapInfo: {
     enabled: boolean;
     ranks: Record<string, number>;

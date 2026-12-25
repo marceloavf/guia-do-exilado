@@ -66,7 +66,7 @@ const DEFAULT_CONFIG: AppConfig = {
       { id: 'm-deaths', label: 'Mortes', command: '/deaths' },
     ],
   },
-  itemInfo: { enabled: true, omnikey: true, tiers: true },
+  itemInfo: { enabled: true, omnikey: true, tiers: true, answer: true },
   updates: { autoCheck: true },
   ui: { lang: 'pt-BR', gameNames: 'en', appScale: APP_SCALE_DEFAULT, welcomed: false },
   window: { escMenu: true, startMinimized: false, disableGpu: false },

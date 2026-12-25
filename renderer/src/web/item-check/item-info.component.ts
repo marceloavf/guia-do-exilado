@@ -3,6 +3,7 @@ import { bridge } from '../background/bridge';
 import { DataService } from '../background/data.service';
 import { ItemArtService } from './item-art.service';
 import { ItemInfoState } from './item-info.state';
+import { ItemAnswerState } from './item-answer.state';
 import { ItemLangService } from './item-lang.service';
 import { ItemTilesComponent } from './item-tiles.component';
 import { ItemVerdictComponent } from './item-verdict.component';
@@ -12,7 +13,7 @@ import { TPipe } from '../i18n/i18n';
 @Component({
   selector: 'app-item-info',
   imports: [ItemVerdictComponent, ItemTilesComponent, TPipe],
-  providers: [ItemInfoState],
+  providers: [ItemInfoState, ItemAnswerState],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './item-info.component.html',
   styleUrls: ['./shared.scss', './item-info.component.scss'],

@@ -1,7 +1,7 @@
 @if (view(); as v) {
   <section class="tiers" [attr.aria-label]="'tiers.title' | t">
     @for (r of v.rows; track $index) {
-      <div [class]="'ln k-' + r.kind">
+      <div [class]="'ln k-' + r.kind" [class.sells]="sells(r.at)">
         <div class="rx">
           <span class="tx">
             @for (g of numberParts(r.text); track $index) {

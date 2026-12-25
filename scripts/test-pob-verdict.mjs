@@ -127,6 +127,51 @@ test('item level above the character: not viable', () => {
   assert.equal(r.warnings[0].metric, 'level');
 });
 
+test('what is missing now does not hide an upgrade for later', () => {
+  const better = { CombinedDPS: 1300, TotalDPS: 1300, TotalEHP: 12000 };
+  const run = (item, over = {}, cur = {}) =>
+    judgeSlot({ buildInfo: BUILD, baselineRaw: base({ CharacterLevel: 60, Str: 80, StrReq: 80, ...cur }), candidateRaw: base({ CharacterLevel: 60, Str: 80, StrReq: 80, ...over }), item });
+  const level = run({ level_req: 65 }, better);
+  assert.equal(level.verdict, 'NOT_VIABLE');
+  assert.equal(level.onceWorn.verdict, 'MEANINGFUL_UPGRADE');
+  assert.equal(run({ level_req: 65, req_str: 95 }, { ...better, StrReq: 95 }).onceWorn.verdict, 'MEANINGFUL_UPGRADE', 'level and Strength');
+  assert.equal(run({}, { ...better, Str: 60 }).onceWorn.verdict, 'MEANINGFUL_UPGRADE', 'the other items lose Strength');
+  assert.equal(run({ level_req: 65 }, { CombinedDPS: 700, TotalDPS: 700, TotalEHP: 8000 }).onceWorn.verdict, 'MEANINGFUL_DOWNGRADE');
+  // Only the requirements are left out: a skill that stops working still counts.
+  assert.equal(run({ level_req: 65 }, { ...better, CombinedDPS: 0, TotalDPS: 0 }).onceWorn.verdict, 'NOT_VIABLE');
+  assert.equal(run({ level_req: 60 }, better).onceWorn, undefined, 'nothing missing');
+});
+
+test('a missing attribute says how much there was before the swap', () => {
+  const values = (cur, cand) => judgeSlot({ buildInfo: BUILD, baselineRaw: base({ Dex: cur }), candidateRaw: base({ Dex: cand }), item: { req_dex: 90 } }).warnings[0].values;
+  assert.deepEqual(values(100, 70), { cur: 100, cand: 70, cap: 90 }, 'the swap takes it away');
+  assert.deepEqual(values(70, 70), { cur: 70, cand: 70, cap: 90 }, 'it was already missing');
+});
+
+test('the gain is told apart from a resistance that leaves the cap', () => {
+  const res = (fire) => ({ FireResist: fire, FireResistMax: 75, FireResistTotal: fire, FireResistOverCap: 0 });
+  const run = (cur, cand) => judgeSlot({ buildInfo: BUILD, baselineRaw: base(cur), candidateRaw: base({ CombinedDPS: 1100, TotalDPS: 1100, ...cand }), item: {} });
+  const lost = run(res(75), res(74));
+  assert.ok(lost.warnings.some((w) => w.code === 'RES_CAP_LOST'));
+  assert.ok(lost.gainScore - lost.rawScore > 10, `${lost.gainScore} ${lost.rawScore}`);
+  const kept = run(res(75), res(75));
+  assert.equal(kept.gainScore, kept.rawScore);
+  assert.ok(Math.abs(kept.gainScore - lost.gainScore) < 1);
+});
+
+test('what the swap takes away is all listed, also behind a level that is missing', () => {
+  const worn = (cur, cand, item) => judgeSlot({ buildInfo: BUILD, baselineRaw: base(cur), candidateRaw: base(cand), item }).onceWorn;
+  const lost = (r) => r.lost.map((w) => `${w.metric} ${w.values.cand}/${w.values.cap}`);
+  const gloves = worn({ CharacterLevel: 74, Dex: 109 }, { CharacterLevel: 74, Dex: 79 }, { level_req: 75, req_dex: 101 });
+  assert.deepEqual([lost(gloves), gloves.behind], [['dexterity 79/101'], true]);
+  const short = worn({ Dex: 99 }, { Dex: 79 }, { req_dex: 101 });
+  assert.deepEqual([lost(short), short.behind], [['dexterity 79/101'], false], 'already a little short before the swap');
+  const before = worn({ Dex: 70 }, { Dex: 70 }, { req_dex: 90 });
+  assert.deepEqual([lost(before), before.behind], [[], true], 'the swap takes nothing away');
+  const belt = worn({ Str: 90, StrReq: 80, Dex: 70, DexReq: 59 }, { Str: 67, StrReq: 80, Dex: 42, DexReq: 59 }, {});
+  assert.deepEqual([lost(belt), belt.behind], [['strength 67/80', 'dexterity 42/59'], false], 'both, for the other items');
+});
+
 test('the item itself lacks Strength: one warning, not also "other items"', () => {
   const r = judgeSlot({
     buildInfo: BUILD,

@@ -1,0 +1,56 @@
+@use '../ui/overlay-panel' as panel;
+
+:host {
+  display: block;
+}
+
+.answer {
+  --ac: #b3a48f;
+  margin-top: 10px;
+  padding: 8px 11px 9px;
+  border-left: 3px solid var(--ac);
+  border-radius: 0 7px 7px 0;
+  background: rgba(255, 235, 210, 0.045);
+}
+.a-good {
+  --ac: #8fd3a3;
+}
+.a-sell {
+  --ac: #f3c777;
+}
+.a-even {
+  --ac: #e3d3bf;
+}
+
+// As tall as most answers, so the card doesn't move when the comparison ends.
+[data-kind='busy'] {
+  display: grid;
+  align-content: center;
+  min-height: 91px;
+}
+
+.tt {
+  color: var(--ac);
+  font: 600 19px/23px var(--font-title);
+  text-wrap: balance;
+}
+
+.ln {
+  margin-top: 2px;
+  color: #c9bba7;
+  font-size: 15px;
+  line-height: 19px;
+}
+
+.next {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 7px;
+  color: #a99c8a;
+  font-size: 14px;
+}
+
+kbd {
+  @include panel.key;
+}

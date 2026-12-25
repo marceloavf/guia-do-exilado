@@ -257,6 +257,22 @@ test('PoB: an empty folder is not a free pass', async () => {
   w._enqueue = async (method) => (method === 'discover_pob' ? { ok: true, data: { selected: null } } : assert.fail('booted'));
   assert.equal((await w.request('evaluate_item', {})).code, 'POB_PATH_INVALID');
 });
+test('PoB: the item card compares without ever asking about the folder', async () => {
+  const asked = [];
+  const sent = [];
+  const w = new PobWorker();
+  w.trust = new PobTrust(memStore(), async (f) => (asked.push(f), true));
+  w._enqueue = async (method, params) => (sent.push([method, params.pob_path]), { ok: true, data: { selected: null } });
+  const item = { itemRaw: 'x', pobPath: 'D:\\Portable' };
+  assert.equal((await w.evaluateQuietly(item)).code, 'POB_PATH_UNTRUSTED');
+  assert.equal((await w.evaluateQuietly({ itemRaw: 'x' })).code, 'POB_PATH_INVALID', 'no PoB on the computer');
+  assert.deepEqual([asked, sent.map(([m]) => m)], [[], ['discover_pob']], 'nothing asked, nothing run');
+  w.trust.trust('D:\\Portable');
+  assert.equal((await w.evaluateQuietly(item)).ok, true);
+  assert.deepEqual(sent.at(-1), ['evaluate_item', 'D:\\Portable']);
+  assert.deepEqual(asked, []);
+});
+
 test('PoB: an unknown folder needs the player to confirm, once', async () => {
   let asked = 0;
   const store = memStore();

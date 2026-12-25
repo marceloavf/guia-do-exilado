@@ -465,6 +465,23 @@ export class PobService implements OnDestroy {
 
   // These calls do not touch the Upgrader's busy/error signals: each feature shows its own message.
 
+  // For the item card: runs with the item key, so it never asks the player anything.
+  async compareWithMine(englishItem: string): Promise<PobReply<PobEvaluateData>> {
+    const prof = this.characterProfile();
+    if (!prof) return { ok: false, error: 'No character saved.', code: 'NO_BUILD_LOADED' };
+    return bridge.pob.evaluate({
+      itemRaw: englishItem,
+      buildPath: prof.xmlPath,
+      pobPath: this.pobConfig().pobPath || undefined,
+      context: prof.context || 'MAP',
+      itemSet: prof.itemSetId || '',
+      treeSet: prof.treeSetId || '',
+      loadout: prof.loadoutId || '',
+      skill: prof.skillId || '',
+      quiet: true,
+    });
+  }
+
   damageSkills(): Promise<PobReply<PobDamageSkill[]>> {
     const prof = this.activeProfile();
     return bridge.pob.damageSkills({

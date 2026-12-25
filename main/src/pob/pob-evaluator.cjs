@@ -378,6 +378,9 @@ function evaluateSlotEntry({ parsedItem, pobSlot, productSlot, displayLabel, bas
     verdict: judged.verdict,
     verdict_label: VERDICT_LABELS[judged.verdict] || judged.verdict,
     score: judged.score,
+    gain_score: judged.gainScore,
+    conflict: !!judged.conflict,
+    once_worn: judged.onceWorn,
   };
   return {
     pob_slot: pobSlot,

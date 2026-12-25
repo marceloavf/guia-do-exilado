@@ -6,6 +6,7 @@ import { DataService } from '../background/data.service';
 import { I18n } from '../i18n/i18n';
 import { GameTextService } from '../price-check/game-text.service';
 import { IconComponent } from '../ui/icon.component';
+import { ItemAnswerComponent } from './item-answer.component';
 import { ItemHeadComponent } from './item-head.component';
 import { ItemInfoState } from './item-info.state';
 import { ItemLangService } from './item-lang.service';
@@ -19,7 +20,7 @@ const defenceName = (label: string) => (label === 'Evasion' ? 'Evasion Rating' :
 @Component({
   selector: 'app-item-tiles',
   host: { style: 'display: contents' },
-  imports: [IconComponent, ItemHeadComponent, ItemTiersComponent],
+  imports: [IconComponent, ItemAnswerComponent, ItemHeadComponent, ItemTiersComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './item-tiles.component.html',
   styleUrls: ['./shared.scss', './item-tiles.component.scss'],

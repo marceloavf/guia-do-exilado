@@ -1,0 +1,123 @@
+import { Injectable, OnDestroy, computed, effect, inject, resource, signal, untracked } from '@angular/core';
+import { untranslatedMods } from '../../parser/item-lang';
+import { modifiersPage } from '../../parser/item-parser';
+import { bridge } from '../background/bridge';
+import { ConfigService } from '../background/config.service';
+import { PobService } from '../background/pob.service';
+import { itemAnswer, unmetNeeds, type Comparison } from './item-answer';
+import { ItemInfoState } from './item-info.state';
+import { ItemLangService } from './item-lang.service';
+import { hasAnswer, itemWorth } from './item-worth';
+import { classTiers, craftSlug } from './mod-tiers-data';
+
+// Without Path of Building on the computer every try looks for it on the disk again.
+const NO_POB_WAIT_MS = 5 * 60_000;
+
+// "Use, sell or leave?" for the item on the card. The trade site is never searched here.
+// Lives in the card's window, not in the card: a waystone in between must not start a second comparison.
+@Injectable()
+export class ItemAnswerState implements OnDestroy {
+  private info = inject(ItemInfoState);
+  private lang = inject(ItemLangService);
+  private cfg = inject(ConfigService);
+  private pob = inject(PobService);
+
+  readonly item = computed(() => {
+    const it = this.info.item();
+    return it && this.cfg.config().itemInfo.answer !== false && hasAnswer(it) ? it : null;
+  });
+  private readonly english = computed(() => (this.item() ? this.lang.translate(this.info.raw()) : ''));
+  // A Portuguese item is only read right once the lists are here.
+  private readonly waits = computed(() => !this.lang.ready() && this.lang.isPt(this.info.raw()));
+  readonly partial = computed(() => this.lang.isPt(this.info.raw()) && untranslatedMods(this.info.raw(), this.english()) > 0);
+
+  private readonly slug = computed(() => {
+    const it = this.item();
+    return it ? craftSlug(modifiersPage(it)) : '';
+  });
+  private readonly index = resource({ params: () => this.slug() || undefined, loader: ({ params }) => classTiers(params) });
+
+  // null while the tiers load, and on a unique: its price comes from the name.
+  readonly worth = computed(() => {
+    const it = this.item();
+    return it && !this.index.isLoading() ? itemWorth(it, this.index.value() ?? null) : null;
+  });
+
+  // Counts the presses: the same item again retries a comparison that failed.
+  private readonly shows = signal(0);
+  private readonly unsub = bridge.item.onShow(() => this.shows.update((n) => n + 1));
+  private readonly asked = signal(-1);
+  private readonly last = signal<{ text: string; is: Comparison }>({ text: '', is: { state: 'off' } });
+  // The answer of one item is never shown on another.
+  private readonly compared = computed<Comparison>(() => {
+    const { text, is } = this.last();
+    if (text === this.english()) return is;
+    // Turned on in Settings with an item already on the card: nothing was asked.
+    return { state: this.asked() === this.shows() && !this.waits() ? 'off' : 'busy' };
+  });
+
+  readonly answer = computed(() => {
+    const it = this.item();
+    if (!it || this.waits()) return null;
+    const worth = it.rarity === 'Unique' ? 'yes' : this.worth()?.worth;
+    return worth ? itemAnswer({ worth, needs: unmetNeeds(this.english()), partial: this.partial() }, this.compared()) : null;
+  });
+  readonly hasCharacter = computed(() => !!this.pob.characterProfile());
+  readonly slotCount = computed(() => {
+    const c = this.compared();
+    return c.state === 'done' ? c.slots.length : 0;
+  });
+
+  private wanted = '';
+  private shown = '';
+  private running = false;
+  private noPob = { asked: '', until: 0 };
+
+  constructor() {
+    // Only a key press starts a comparison (the lists of a Portuguese item may come a little later), never a change of settings or character.
+    effect(() => {
+      this.shows();
+      if (this.waits()) return;
+      untracked(() => {
+        this.asked.set(this.shows());
+        void this.compare(this.english());
+      });
+    });
+  }
+
+  ngOnDestroy(): void {
+    this.unsub();
+    this.wanted = '';
+  }
+
+  // One comparison at a time; of the items copied meanwhile only the last one is compared.
+  private async compare(text: string): Promise<void> {
+    const { pob } = this.cfg.config();
+    const mine = pob?.enabled ? this.pob.characterProfile() : null;
+    if (!text || !mine) {
+      this.wanted = this.shown = '';
+      this.last.set({ text, is: { state: 'off' } });
+      return;
+    }
+    const whom = JSON.stringify([mine, pob.pobPath]);
+    this.wanted = whom + text;
+    if (this.wanted === this.shown) return;
+    this.shown = '';
+    if (this.noPob.asked === whom && Date.now() < this.noPob.until) {
+      this.last.set({ text, is: { state: 'failed' } });
+      return;
+    }
+    this.last.set({ text, is: { state: 'busy' } });
+    if (this.running) return;
+    this.running = true;
+    const asked = this.wanted;
+    const res = await this.pob.compareWithMine(text).catch(() => null);
+    this.running = false;
+    if (res && !res.ok && res.code === 'POB_PATH_INVALID') this.noPob = { asked: whom, until: Date.now() + NO_POB_WAIT_MS };
+    if (this.wanted && this.wanted !== asked) return this.compare(this.english());
+    if (!this.wanted) return;
+    const slots = res?.ok ? (res.data.slots ?? []) : [];
+    if (slots.length) this.shown = asked;
+    this.last.set({ text, is: slots.length ? { state: 'done', slots } : { state: 'failed' } });
+  }
+}
