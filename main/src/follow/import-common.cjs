@@ -57,11 +57,13 @@ function loadCatalog() {
     for (const [name, g] of Object.entries(gems || {})) {
       const entry = { name, id: String(g.id || ''), support: g.support === true };
       if (g.slug) bySlug.set(String(g.slug), entry);
-      if (entry.id) {
+      // "old" = a renamed gem under its previous name; its id is the current gem's.
+      if (entry.id && !(g.old && byId.has(entry.id))) {
         byId.set(entry.id, entry);
         byTail.set(entry.id.split('/').pop(), entry);
       }
     }
+    for (const [slug, entry] of bySlug) bySlug.set(slug, byId.get(entry.id) ?? entry);
     break;
   }
   catalog = { bySlug, byId, byTail };

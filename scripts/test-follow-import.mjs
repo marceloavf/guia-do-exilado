@@ -518,6 +518,20 @@ same(
   ],
   'Maxroll: gemas pelo id do jogo',
 );
+{
+  // The catalog keeps a renamed gem under its old name too: the planner's id and an old Mobalytics slug give the name of today.
+  const ids = ['Gem/SkillGemShockburstRounds', 'Gems/SupportGemAccelerationTwo', 'Gem/SupportGemRupture', 'Gems/SupportGemOvercharge', 'Gems/SupportGemAmbrosia'].map((id) => `Metadata/Items/${id}`);
+  const data = JSON.stringify({ profiles: [{ name: 'A', skills: { steps: [{ skills: [{ gems: ids.map((id) => ({ id })) }] }] } }] });
+  same(
+    maxroll.buildFromMaxrollPlanner({ data }).stages[0].groups[0].gems.map((g) => g.name),
+    ['Galvanic Rounds', 'Phasing', 'Compound Fracture', 'Overamplification', 'Ambrosia I'],
+    'Maxroll: gema que mudou de nome aparece com o nome atual',
+  );
+  const slugs = { 'projectile-acceleration-ii': 'Phasing', phasing: 'Phasing', rupture: 'Compound Fracture', 'rage-i': 'Rage I' };
+  same(Object.keys(slugs).map((s) => common.gemBySlug(s)?.name), Object.values(slugs), 'Mobalytics: gema que mudou de nome aparece com o nome atual');
+  const byId = Object.groupBy(Object.entries(JSON.parse(fs.readFileSync(path.join(root, 'renderer/public/data/gem-catalog.json'), 'utf8')).gems), ([, g]) => g.id);
+  same(Object.keys(byId).filter((id) => id && byId[id].filter(([, g]) => !g.old).length !== 1), [], 'catálogo de gemas: um só nome atual para cada id do jogo');
+}
 same(
   [grim.className, grim.name, grim.source.kind],
   ['Druid', 'Build de exemplo (Maxroll)', 'maxroll'],
