@@ -61,13 +61,14 @@ ok(page(shared.hudWin)?.state === 'ready' && isInside(shared.hudWin.getBounds(),
     const splash = requireMain('windowing/splash-window.cjs', { electron: desk.electron, stubs: { 'windowing/splash-page.cjs': { splashHtml: () => '' } } });
     splash.showSplash();
     const win = desk.electron.BrowserWindow.getAllWindows().at(-1);
+    page(win).executeJavaScript = async (code) => void (win.fading ||= code.includes("'out'"));
     const app = new desk.electron.BrowserWindow({ show: false });
     splash.endOnClick(page(app));
     setTimeout(() => splash.finishSplash(), loadsIn);
     return { win, app, end: () => app.destroy() };
   };
   const input = (win, type) => page(win).emit('input-event', {}, { type });
-  const seen = (win) => (win.isDestroyed() ? 'gone' : win.clickThrough ? 'leaving' : 'there');
+  const seen = (win) => (win.isDestroyed() ? 'gone' : win.fading ? 'leaving' : 'there');
   const after = async (win, ms) => (await desk.wait(ms), seen(win));
 
   let s = await open(200);
@@ -80,7 +81,8 @@ ok(page(shared.hudWin)?.state === 'ready' && isInside(shared.hudWin.getBounds(),
     input(s[target], 'mouseMove');
     same(await after(s.win, 40), 'there', `abertura: passar o mouse ${name} não encerra`);
     input(s[target], 'mouseDown');
-    same([seen(s.win), await after(s.win, 360)], ['leaving', 'gone'], `abertura: o clique ${name} encerra na hora, e o próximo já chega ao app`);
+    ok(!s.win.clickThrough, `abertura: o segundo de um clique duplo ${name} não aperta o que ainda está coberto`);
+    same([seen(s.win), await after(s.win, 360)], ['leaving', 'gone'], `abertura: o clique ${name} encerra na hora`);
     s.end();
   }
   s = await open(3000);

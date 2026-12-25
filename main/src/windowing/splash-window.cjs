@@ -57,7 +57,7 @@ function finishSplash() {
 function leaveSplash() {
   if (!splashWin || splashWin.isDestroyed() || splashLeaving) return;
   splashLeaving = true;
-  splashWin.setIgnoreMouseEvents(true); // the app below takes the next click, even while this fades
+  // It keeps the clicks while it fades: the second one of a double click would press what is still covered.
   void splashWin.webContents.executeJavaScript("document.body.classList.add('out')").catch(() => undefined);
   setTimeout(closeSplash, 340);
 }
