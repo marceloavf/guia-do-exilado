@@ -1409,6 +1409,7 @@ export const EN: Record<string, string> = {
   'update.notes': "What's new",
   'update.downloading': 'Downloading… {p}%',
   'update.installing': 'Installing — the app will reopen.',
+  'update.failed': 'The update failed: {e}',
   'update.kind.installed': 'installed',
   'update.kind.portable': 'portable',
   'update.kind.dev': 'development',

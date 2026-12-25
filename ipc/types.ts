@@ -25,7 +25,10 @@ export interface UpdateStatus {
   url?: string;
   notes?: string;
   progress?: number;
+  // Why the last check failed.
   error?: string;
+  // Why the last install failed, ready to show.
+  installError?: string;
   checkedAt?: number;
 }
 

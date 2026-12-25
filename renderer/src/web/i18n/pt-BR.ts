@@ -1404,6 +1404,7 @@ export const PT_BR: Record<string, string> = {
   'update.notes': 'Novidades',
   'update.downloading': 'Baixando… {p}%',
   'update.installing': 'Instalando — o app vai reabrir.',
+  'update.failed': 'A atualização falhou: {e}',
   'update.kind.installed': 'instalada',
   'update.kind.portable': 'portátil',
   'update.kind.dev': 'desenvolvimento',

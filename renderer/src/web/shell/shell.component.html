@@ -109,7 +109,9 @@
     @if (up.state === 'available' || up.state === 'downloading' || up.state === 'installing' || (up.state === 'error' && up.latest)) {
       <div class="st-item update">
         <app-icon name="download" [size]="15" />
-        <span>{{ 'update.available' | t: { v: up.latest ?? '' } }}</span>
+        @if (!up.installError) {
+          <span>{{ 'update.available' | t: { v: up.latest ?? '' } }}</span>
+        }
         @switch (up.state) {
           @case ('downloading') {
             <span class="muted">{{ 'update.downloading' | t: { p: ((up.progress ?? 0) * 100).toFixed(0) } }}</span>
@@ -118,10 +120,16 @@
             <span class="muted">{{ 'update.installing' | t }}</span>
           }
           @default {
+            @if (up.installError) {
+              @let failed = 'update.failed' | t: { e: up.installError };
+              <span class="muted reason" [title]="failed">{{ failed }}</span>
+            }
             @if (up.kind !== 'dev') {
               <button class="link renew" (click)="updates.install()"><app-icon name="reset" [size]="14" /> {{ 'update.install' | t }}</button>
             }
-            <button class="link muted" (click)="openRelease(up.url)">{{ 'update.notes' | t }}</button>
+            @if (!up.installError) {
+              <button class="link muted" (click)="openRelease(up.url)">{{ 'update.notes' | t }}</button>
+            }
           }
         }
       </div>
