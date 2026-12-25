@@ -23,7 +23,7 @@ globalThis.fetch = async (url) => ({ ok: true, json: async () => JSON.parse(fs.r
 const main = {};
 const asked = [];
 const tell = (name) => async (...args) => (asked.push([name, ...args]), main[name](...args));
-const bridge = { price: Object.fromEntries(['leagues', 'ninja', 'history'].map((n) => [n, tell(n)])) };
+const bridge = { price: { ...Object.fromEntries(['leagues', 'ninja', 'history'].map((n) => [n, tell(n)])), forgetFailures: () => main.forgetFailures() } };
 class ConfigService {}
 class DataService {}
 class PriceDataService {}
@@ -78,7 +78,8 @@ function open({ keep, tab = null, league = '', lang = 'pt-BR', answers = {} } = 
     Object.assign(main, {
       leagues: () => ({ ok: true, data: { list: [{ id: 'Dawn', text: 'Dawn' }, { id: 'Standard', text: 'Standard' }], suggested: 'Dawn' } }),
       ninja: (l, kind) => ({ ok: true, data: { at: now, rates: { exalted: RATES[l] }, unpriced: {}, lines: kind === 'Currency' ? currency(RATES[l]) : { [kind + '-1']: line(`${kind} item`, 2) } } }),
-      history: (l) => ({ ok: true, data: history(l) }),
+      history: (l) => ({ ok: true, data: l ? history(l) : null }),
+      forgetFailures: () => undefined,
       ...answers,
     });
     provide(I18n, new I18n());
@@ -198,13 +199,35 @@ for (const failed of [false, true]) {
   same([state.refreshed(), state.error(), state.busy()], ['', '', false], `abrir outra categoria durante o Atualizar: o resultado dele (${failed ? 'falha' : 'certo'}) não aparece nela`);
 }
 {
-  const { screen, state, ready } = open({ answers: { leagues: () => ({ ok: false, error: 'sem conexão' }) } });
+  // Main repeats a failed answer for 3 minutes, until it is told to forget it.
+  let online = false;
+  let failed = null;
+  const leagues = () => {
+    if (!failed && !online) failed = { ok: false, error: 'sem conexão' };
+    return failed ?? { ok: true, data: { list: [{ id: 'Dawn', text: 'Dawn' }], suggested: 'Dawn' } };
+  };
+  const answers = { leagues, forgetFailures: () => (failed = null) };
+  const { screen, state, ready } = open({ answers });
   await ready;
   same([state.error(), state.busy()], ['sem conexão', false], 'sem conexão ao abrir: avisa');
-  main.leagues = () => ({ ok: true, data: { list: [{ id: 'Dawn', text: 'Dawn' }], suggested: 'Dawn' } });
+  online = true;
+  await open({ keep: true }).ready;
+  same(state.error(), 'sem conexão', 'só abrir a aba de novo não insiste com o site');
   screen.refresh();
   await settle();
   same([state.error(), state.league(), state.quotes().length], ['', 'Dawn', 3], 'e Atualizar, com a conexão de volta, carrega tudo');
+
+  online = false;
+  const rates = open({ tab: 'rates', answers });
+  await rates.ready;
+  await settle();
+  rates.screen.refresh();
+  await settle();
+  same([rates.state.error(), rates.hist.refreshed()], ['sem conexão', ''], 'cotações sem conexão: Atualizar não diz que já está em dia');
+  online = true;
+  rates.screen.refresh();
+  await settle();
+  same([rates.state.error(), rates.hist.items().length], ['', 2], 'cotações: Atualizar com a conexão de volta traz a liga e os números dela');
 }
 
 // ---------- Search and favorites ----------

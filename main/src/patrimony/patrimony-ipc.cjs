@@ -125,6 +125,7 @@ async function refresh(sender) {
   if (!acc) return errorResult(new PatrimonyError('account'));
   const controller = new AbortController();
   reading = controller;
+  shared.trade.forgetFailures(); // the app repeats a failed answer for 3 minutes; a click asks the site again
   cancelOnReload(sender);
   try {
     sendProgress({ stage: 'prices', cat: '', step: 0, steps: 0, items: 0, itemsTotal: 0, etaS: 0 });

@@ -28,13 +28,17 @@ const fail = (extra) => Object.assign(new Error('site'), extra);
 async function request(kind) {
   await site.before(kind, site.asked.push(kind));
 }
+let leaguesFailed = null;
 const trade = {
   leagueList: null,
   leagues: async () => {
+    if (leaguesFailed) throw leaguesFailed;
     if (!site.leagues) throw fail({ network: true });
     trade.leagueList = { value: site.leagues };
     return site.leagues;
   },
+  // The app repeats a failed answer for 3 minutes, until it is told to forget it.
+  forgetFailures: () => (leaguesFailed = null),
   ninja: async (_league, type) => {
     site.onPrice();
     if (!site.prices) throw fail({ network: true });
@@ -92,7 +96,9 @@ site.prices = false;
 same([(await update()).error, site.asked], ['Preços indisponíveis agora; tente de novo.', []], 'sem os preços: nenhum pedido é gasto no site do trade');
 site.prices = true;
 page.heard.length = 0;
+leaguesFailed = fail({ network: true });
 const first = await update();
+same(first.ok, true, 'app aberto sem internet: com a conexão de volta, Atualizar lê na hora');
 same([first.ok, total(first.data), points(first.data), site.league], [true, 6, [6], 'Standard'], 'Atualizar: soma o que está à venda nas abas, na liga atual');
 same([page.heard.at(0), page.heard.at(-1), (await ask('state')).reading], ['prices', 'done', false], 'Atualizar: a tela acompanha a leitura até o fim');
 openApp();
