@@ -103,6 +103,9 @@ function toCastle(r) {
   };
 }
 
+// GGG's API reference: "a destroyed castle is no longer in play". The file still lists it, with the faction it had.
+const isDestroyed = (c) => c.flags.some((f) => /^destroyed$/i.test(f));
+
 // Bad rows are dropped; a reply whose overall shape is wrong is refused whole (the last good data stays).
 function parseReply(json) {
   if (!isObj(json) || !Array.isArray(json.data) || json.data.length > MAX_CASTLES) throw new CastlesError('shape');
@@ -110,7 +113,7 @@ function parseReply(json) {
   const rows = json.data.map(toCastle).filter(Boolean);
   if (json.data.length && !rows.length) throw new CastlesError('shape');
   const byIndex = new Map();
-  for (const c of rows) if (!byIndex.has(c.index)) byIndex.set(c.index, c);
+  for (const c of rows) if (!byIndex.has(c.index) && !isDestroyed(c)) byIndex.set(c.index, c);
   // Neighbours are official indexes, not list positions; a neighbour the reply does not have is left out.
   const castles = [...byIndex.values()].map((c) => ({ ...c, adjacent: c.adjacent.filter((i) => i !== c.index && byIndex.has(i)) })).sort((a, b) => a.index - b.index);
   return { castles, updatedAt: isoOf(json.meta?.last_update) };

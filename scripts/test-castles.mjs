@@ -415,6 +415,21 @@ const paint = await import('../renderer/src/web/castles/castles-paint.ts');
 
 const C = (index, faction, extra = {}) => ({ index, x: index, y: 0, captured: '2026-12-17T10:00:00.000Z', faction, account: '', strength: 0.5, commanders: 10, adjacent: [], flags: [], underAttack: false, bloodMoon: false, ...extra });
 
+await test('castelo destruído sai da guerra: não conta para a facção, não é alvo e não é vizinho de ninguém', () => {
+  const rows = (flags) => [
+    row(1, { adjacent_castle_indices: [2, 3] }),
+    row(2, { faction: 'Karui', relative_strength: 0, commanders: 0, adjacent_castle_indices: [1, 3], flags }),
+    row(3, { faction: 'Karui', relative_strength: 0.9, adjacent_castle_indices: [1, 2] }),
+  ];
+  const targets = (list) => data.bestTargets(list, 'Ezomyte').map((b) => b.castle.index);
+  const before = parseReply(reply(rows({}))).castles;
+  assert.deepEqual([castles.countFactions(before).Karui, targets(before)], [2, [2, 3]]);
+  const after = parseReply(reply(rows({ Destroyed: true }))).castles;
+  assert.deepEqual([castles.countFactions(after).Karui, targets(after), after.map((c) => c.adjacent)], [1, [3], [[3], [1]]]);
+  assert.deepEqual(diffCastles(before, after, 'Player2#1234', 1), []);
+  assert.deepEqual(parseReply(reply([row(2, { flags: { Destroyed: true } })])).castles, []);
+});
+
 await test('tamanho do castelo pelos comandantes', () => {
   assert.deepEqual([0, 19, 20, 299, 300, 5000].map(data.castleTier), [0, 0, 1, 1, 2, 2]);
 });
