@@ -177,6 +177,24 @@ const asks = (site, line, itemClass = 'Belts', type = 'explicit') => {
   same(asks(added, '20% reduced Duration of Curses on you'), ['explicit.stat_2920970371', { max: -20 }], 'maldições mais curtas: busca -20 ou menos');
 }
 
+// "reduced" on a stat the site only has as "increased": the roll range turns around with the value, so the item itself is always inside the search.
+{
+  const site = await siteWith([
+    ['explicit.stat_681332047', '#% increased Attack Speed'],
+    ['explicit.stat_3917489142', '#% increased Rarity of Items found'],
+  ]);
+  const rowOf = (itemClass, base, line, range) => {
+    const text = [`Item Class: ${itemClass}`, 'Rarity: Unique', 'Test Unique', base, '--------', 'Item Level: 80', '--------', '{ Unique Modifier }', line].join('\n');
+    const { value, lo, hi, min, max, enabled } = buildPlan(parseItem(text), site, range).stats.find((s) => s.text === line.replace(/\(.*?\)/, ''));
+    return [value, lo, hi, min, max, enabled];
+  };
+  same(rowOf('Quivers', 'Visceral Quiver', '15(10-15)% reduced Attack Speed', 10), [-15, -15, -10, -15, null, true], 'Beyond Reach: 15% a menos é o pior valor, e a busca parte dele');
+  same(rowOf('Quivers', 'Visceral Quiver', '12(10-15)% reduced Attack Speed', 10), [-12, -15, -10, -13, null, true], 'Beyond Reach: 12% a menos, com a margem dentro da faixa');
+  same(rowOf('Quivers', 'Visceral Quiver', '10(10-15)% reduced Attack Speed', 0), [-10, -15, -10, -10, null, true], 'Beyond Reach: 10% a menos é o melhor valor');
+  same(rowOf('Rings', 'Gold Ring', '5(40--40)% reduced Rarity of Items found', 0), [-5, -40, 40, -5, null, true], "Ventor's Gamble: a faixa dos dois lados do zero");
+  same(rowOf('Quivers', 'Visceral Quiver', '12(10-15)% increased Attack Speed', 0), [12, 10, 15, 12, null, true], 'e "increased" continua como está');
+}
+
 // With 1 the game drops the plural, and here the site has another sentence altogether: both forms are the same stat.
 {
   const forms = [

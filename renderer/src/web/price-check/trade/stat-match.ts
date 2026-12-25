@@ -7,6 +7,7 @@ import { isEe2Category } from '../filters/item-classes';
 export interface StatCandidate {
   key: string;
   values: number[];
+  negate?: boolean;
 }
 
 const NUMBER = /[+-]?\d+(?:\.\d+)?/g;
@@ -86,7 +87,7 @@ function placeholders(text: string, negate: boolean): StatCandidate[] {
       values.push(sign * parseFloat(n));
       return '#';
     });
-    return { key: tradeKey(key), values };
+    return { key: tradeKey(key), values, negate };
   });
 }
 
@@ -166,6 +167,7 @@ export interface StatHit {
   type: string;
   // Other ids searched together (EE2 "trivial-merge": the same mod on different item kinds).
   twins?: string[];
+  // The searched value is the item's number turned around.
   negate?: boolean;
   // Number the site wants for a game wording without one.
   value?: number;
@@ -226,7 +228,7 @@ export function matchLine(index: StatIndex, siteText: (id: string) => string | u
     const values = c.values.length || hit.value === undefined ? c.values : [hit.value];
     // A game wording is keyed by the site's text, as the pseudo mods and the summing of equal mods expect.
     const key = wordingOf(c.key) ? tradeKey(hit.text) : c.key;
-    return { hit, key, values: hit.negate ? values.map((v) => -v) : values };
+    return { hit: { ...hit, negate: !!c.negate !== !!hit.negate }, key, values: hit.negate ? values.map((v) => -v) : values };
   }
   return null;
 }
