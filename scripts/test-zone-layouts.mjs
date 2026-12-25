@@ -3,20 +3,27 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { installTsHarness, provide, signal } from './fixtures/test-harness.mjs';
+import { transpileTs } from './fixtures/transpile-hook.mjs';
 
 class ConfigService {}
 class DataService {}
 class I18n {}
 class ZoneLayoutsIndexService {}
+// What the main window sends to the Alt+L window.
+const sent = {};
 installTsHarness({
   virtual: {
     '../background/config.service': { ConfigService },
     '../background/data.service': { DataService },
     '../i18n/i18n': { I18n, TPipe: class {} },
     '../ui/icon.component': { IconComponent: class {} },
+    '../ui/overlay-hero.component': { OverlayHeroComponent: class {} },
+    '../background/bridge': { bridge: { layouts: { onShow: (cb) => (sent.show = cb), onArea: (cb) => (sent.area = cb) } } },
     './zone-layouts-index.service': { ZoneLayoutsIndexService },
   },
 });
+transpileTs();
+const { ElementRef } = await import('@angular/core');
 const zl = await import('../renderer/src/web/leveling/zone-layouts.ts');
 
 const root = path.resolve(import.meta.dirname, '..');
@@ -109,6 +116,22 @@ same(zl.asTurn({ r: 2.5, f: 1 }), { r: 0, f: false }, 'só inteiro e true contam
   same(view.tiles()[1].turn, '', 'o outro desenho da área fica como estava');
   press('restore');
   same([entrance(), config().layouts.turns], [[1, 2], {}], 'Restaurar volta ao desenho original');
+}
+
+// --- the title of the Alt+L window ---
+{
+  const names = { g3_town: 'Ziggurat Encampment' };
+  // As in the real service: a place outside the campaign has no name, only the id of the log.
+  provide(DataService, { load: async () => undefined, loaded: () => true, area: (id) => names[id] && { id }, areaName: (id) => (id ? (names[id] ?? id) : '') });
+  provide(ElementRef, {});
+  globalThis.document = { body: { classList: { add: () => undefined } } };
+  const { ZoneLayoutsComponent } = await import('../renderer/src/web/leveling/zone-layouts.component.ts');
+  const win = new ZoneLayoutsComponent();
+  const title = (areaId) => {
+    sent.area({ areaId });
+    return win.areaName();
+  };
+  same([title('G3_town'), title('HideoutFelled'), title('MapAugury')], ['Ziggurat Encampment', '', ''], 'no esconderijo e no mapa fica o título geral, não o id do log');
 }
 
 const indexFile = path.join(root, 'renderer', 'public', 'data', 'zone-layouts.json');
