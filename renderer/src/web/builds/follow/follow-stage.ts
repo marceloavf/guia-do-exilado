@@ -71,6 +71,7 @@ function endgameIndex(stages: readonly FollowStage[]): number {
 
 const TIERS: readonly RegExp[] = [/early|starter/i, /\bmid\b/i, /\blate\b/i, /high/i, /mirror/i];
 const LEVELING = /\b(levell?ing|campaign|campanha)\b/i;
+const START = /\b(league\s*start(er)?|early\s*game|start|beginning|in[ií]cio|come[cç][oe]|primeir[oa]s?)\b/i;
 const tierOf = (s: FollowStage): number => TIERS.findIndex((re) => re.test(s.title));
 // "1-20 points" and "4 link start" are named after how far the character is: with a low number, also the campaign.
 const AMOUNT = /^\W*(\d+)(?:\s*(?:-|–|ao|a|to)\s*\d+)?[\s-]*(?:(links?)|points?|pontos?)\b/i;
@@ -90,6 +91,8 @@ export function progressionOrder(stages: readonly FollowStage[]): FollowStage[] 
   if (first <= 0) return [...stages];
   const ahead = stages.slice(0, first);
   if (ahead.some(isLeveling)) return [...stages];
+  // "Early Game" may also be the cheapest of several finished builds: it opens the campaign only when it is alone.
+  if (ahead.length === 1 && START.test(ahead[0].title) && !RE_ENDGAME_TITLE.test(ahead[0].title)) return [...stages];
   const from = tierOf(ahead[0]);
   const to = tierOf(ahead[ahead.length - 1]);
   return [...stages.slice(first), ...(from > to && to >= 0 ? ahead.reverse() : ahead)];

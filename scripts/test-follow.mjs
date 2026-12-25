@@ -416,6 +416,16 @@ same(shown(titles(['98 points', 'Act 1', 'Act 2'])), [1, 2, 0], 'na tela: a buil
 same(shown(titles(['4-link start', 'Level 30-50', 'Endgame'])), [0, 1, 2], 'na tela: etapa de começo com poucos links continua no começo');
 for (const t of ['5 Link Endgame', '6 link mirror tier', '6 links', '4 link late game']) same(shown(titles([t, 'Act 1', 'Act 2'])), [1, 2, 0], `na tela: "${t}" é a build pronta, vai para o fim`);
 same(shown(titles(['1 a 20 pontos', 'Level 30-50', 'Endgame'])), [0, 1, 2], 'na tela: "1 a 20 pontos" também é começo de campanha');
+for (const t of ['League Start', 'League starter', 'Early Game', 'Start here', 'Comece aqui', 'Beginning', 'Início', 'Começo da liga', 'Primeiros níveis']) {
+  const l = titles([t, 'Act 2', 'Act 3', 'Endgame']);
+  same([shown(l), stage.currentStageIndex(l, { level: 3, act: 1 }, acts)], [[0, 1, 2, 3], 0], `na tela: "${t}" antes do ato 2 é o começo da campanha`);
+}
+same(shown(titles(['Início', 'Ato 1', 'Ato 2'])), [0, 1, 2], 'na tela: "Início" antes do ato 1 continua no começo');
+same(shown(titles(['Early Game', 'Late Game', 'Act 1', 'Act 2'])), [2, 3, 0, 1], 'na tela: "Early Game" com outras builds prontas vai para depois dos atos');
+same(shown(titles(['League Start', 'Mid Budget', 'High Budget', 'Level 1-30', 'Level 31-65'])), [3, 4, 0, 1, 2], 'na tela: "League Start" com outras builds prontas vai para depois da campanha');
+same(shown(titles(['League Start', 'Mid Budget', 'High Budget', 'Level 12-30', 'Level 31-52'])), [3, 4, 0, 1, 2], 'na tela: e também quando a campanha da lista não começa no nível 1');
+same(shown(titles(['Endgame', 'League Start', 'Act 2', 'Act 3'])), [2, 3, 0, 1], 'na tela: "Endgame" na frente de "League Start" não fica na primeira posição');
+same(shown(titles(['Endgame start', 'Act 2', 'Act 3'])), [1, 2, 0], 'na tela: "Endgame start" é a build pronta');
 // The stage is chosen in the creator's order and shown in the order it is played.
 for (const l of [oil, giga, tactician, mob, vault, ...['Endgame', 'Endgame (50+ div)', 'Endgame T15+'].map((t) => titles([t, 'Act 1', 'Act 2', 'Act 3', 'Act 4', 'Interludes', 'Early maps (Level 65+)', 'Level 80+']))]) {
   const played = stage.progressionOrder(l);
