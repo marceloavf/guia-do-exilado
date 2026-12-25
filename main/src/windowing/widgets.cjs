@@ -231,6 +231,8 @@ function resizeWidgets() {
     const win = widgetWins[kind];
     if (!win || win.isDestroyed()) continue;
     applyZoom(win);
+    // Never moved: the default corner of the screen there is now.
+    if (!widgetPos[kind] && !widgetDrag[kind]) widgetAnchor[kind] = widgetDefaultAnchor(kind);
     sendWidgetState(kind);
     placeWidget(kind);
   }

@@ -128,6 +128,42 @@ ok(page(shared.hudWin)?.state === 'ready' && isInside(shared.hudWin.getBounds(),
   ok(hud().y + 40 * page(shared.hudWin).getZoomFactor() >= 0, 'resolução menor com o HUD no alto e uma etapa longa: os botões continuam na tela');
 }
 
+// ---------- Alarm and note never moved: the default corner of the new screen ----------
+{
+  const show = async (list) => {
+    desk.say(shared.mainWin, 'widgets:state', { alarmOverlay: true, alarms: list, notes: list });
+    await desk.wait(1000);
+  };
+  const running = [{ id: 'a', state: 'running' }];
+  const places = () => ['alarm', 'note'].map((kind) => shared.widgetWins[kind].getBounds());
+  const screen = async (next) => {
+    desk.changeResolution([next]);
+    await desk.wait(1000);
+    return places();
+  };
+  // Opened again on each screen: that is the default corner there.
+  const corners = [];
+  await show(running);
+  for (const next of [BIG, SMALL]) {
+    await screen(next);
+    await show([]);
+    await show(running);
+    corners.push(places());
+  }
+  same([await screen(BIG), await screen(SMALL)], corners, 'alarme e nota que o jogador não moveu: ao mudar a tela, vão para o canto da nova');
+
+  const { alarm } = shared.widgetWins;
+  desk.cursor = { x: alarm.getBounds().x + 10, y: alarm.getBounds().y + 10 };
+  desk.say(alarm, 'widget:drag-start', 'alarm');
+  desk.cursor = { x: desk.cursor.x - 300, y: desk.cursor.y + 200 };
+  await desk.wait(40);
+  desk.say(alarm, 'widget:drag-end', 'alarm');
+  const home = alarm.getBounds();
+  await screen(BIG);
+  await screen(SMALL);
+  same([home.x, home.y, alarm.getBounds()], [corners[1][0].x - 300, corners[1][0].y + 200, home], 'alarme que o jogador moveu: fica onde ele deixou');
+}
+
 // ---------- Overlay size in the settings ----------
 {
   const alarm = shared.widgetWins.alarm;
