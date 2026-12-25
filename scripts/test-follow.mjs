@@ -86,6 +86,13 @@ const hints = {
   'Level 90 Divine Farm': { level: 90, act: null },
   'Level 20-40 exalted gear': { level: 20, act: null },
   'Nível 40 pontos': { level: 40, act: null },
+  'Tier 1 até 15': { level: null, act: null },
+  'Mapas do tier 1 até o 15': { level: null, act: null },
+  'Tiers 1 up to 15': { level: null, act: null },
+  'T15 até level 90': { level: 1, act: null },
+  'T15 até 90': { level: 1, act: null },
+  '1.0 até level 30': { level: 1, act: null },
+  'Leveling 0.4 até level 30': { level: 1, act: null },
   // Chaos and Divine are also damage and skill names: only an amount of the orb is a price.
   '31-64 Chaos DoT': { level: 31, act: null },
   '1-30 Chaos Inoculation': { level: 1, act: null },

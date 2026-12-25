@@ -46,7 +46,8 @@ const RE_RANGE_UNTIL = /(?:^|[^\w\s#.]|\b(?:do|de|from|levell?ing|campaign|campa
 const RE_UP_TO = /\b(?:ate|up to|until|till)\s+(?:o\s+)?(?:level|lvl|lv|nivel|nv)?\.?\s*(\d{1,3})\b/;
 const RE_LABELED = /\b(?:level|lvl|lv|nivel|nv)\.?\s*(\d{1,3})\b/;
 const RE_PLUS = /(?:^|[^\d])(\d{1,3})\s*\+/;
-const RE_TIER = /\b(?:t|tiers?)\s*\d{1,2}(?:\s*(?:-|–|ao|a|to)\s*t?\d{1,2})?(?!\d)\s*\+?/g;
+// "Tier 1 até 15", but not "T15 até 90": no map tier is above 16, so there the 90 is a level.
+const RE_TIER = /\b(?:t|tiers?)\s*\d{1,2}(?:\s*(?:-|–|ao|a|to)\s*t?\d{1,2}|\s*(?:ate|up to|until|till)(?:\s+o)?\s*t?(?:1[0-6]|[1-9]))?(?!\d)\s*\+?/g;
 // These orbs are also damage and skill names ("31-64 Chaos DoT", "30-50 Divine Shield"): a price only alone or before one of these words.
 const PRICE_NEXT =
   'orbs?|budget|starter|start|build|gear|setup|version|variant|investment|upgrades?|farm|total|max|min|ish|each|or|and|to|for|per|divs?|divines?|ex|exalt(?:s|ed)?|chaos|early|mid|late|end|endgame|maps?|mapping|' +
