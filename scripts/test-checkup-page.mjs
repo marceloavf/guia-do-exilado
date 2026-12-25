@@ -204,7 +204,8 @@ const { VendorChoicesStore } = await import('../renderer/src/web/stash-search/ve
   );
   const went = [];
   const rewards = { query: signal(''), act: signal(null), status: signal('') };
-  const folder = { found: [], picked: true, picking: false };
+  // error = what the check of the folder says; the app also leaves one there when it looks for PoB2 by itself.
+  const folder = { found: [], picked: true, picking: false, wrong: '', error: 'sem pasta' };
   let saved = null;
   let file = 5;
   provide(PobService, {
@@ -215,7 +216,9 @@ const { VendorChoicesStore } = await import('../renderer/src/web/stash-search/ve
     pobConfig: () => ({}),
     loadedBuild: () => null,
     discover: async (force) => folder.found.push(force),
-    pickPobFolder: async () => folder.picked,
+    error: () => folder.error,
+    clearError: () => (folder.error = ''),
+    pickPobFolder: async () => ((folder.error = folder.wrong), folder.picked),
   });
   provide(FollowGemData, { name: (n) => n, icon: (n) => `${n}.png`, load: () => undefined });
   provide(FollowArtService, { itemIcon: (i) => `${i.name}.png`, load: () => undefined });
@@ -389,11 +392,16 @@ const { VendorChoicesStore } = await import('../renderer/src/web/stash-search/ve
   same([folder.found.length, went], [1, [['reload']]], 'as outras falhas só calculam de novo');
   went.length = 0;
   folder.picked = false;
+  same(panel.wrongFolder(), '', 'sem escolher pasta, o erro da procura automática não aparece');
   await panel.pickFolder();
-  same(went, [], 'escolha de pasta cancelada');
+  same([went, panel.wrongFolder()], [[], ''], 'escolha de pasta cancelada');
+  folder.wrong = 'pasta errada';
+  await panel.pickFolder();
+  same([went, panel.wrongFolder()], [[], 'pasta errada'], 'pasta errada: diz na hora');
+  folder.wrong = '';
   folder.picked = true;
   await panel.pickFolder();
-  same([went, focused.at(-1)], [[['reload']], 'h3'], 'pasta escolhida: confere');
+  same([went, focused.at(-1), panel.wrongFolder()], [[['reload']], 'h3', ''], 'pasta escolhida: confere');
   folder.picking = true;
   await panel.pickFolder();
   same(went.length, 1, 'a janela já está aberta: um segundo clique não faz nada');

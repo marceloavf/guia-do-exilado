@@ -241,8 +241,17 @@ export class MyCharacterComponent {
   protected reveal({ panel, gem }: { panel: 'gems' | 'tree'; gem: string }): void {
     this.marked.set(gem);
     const el = this.doc.getElementById(`char-${panel}`);
-    el?.scrollIntoView({ behavior: this.motion.level() === 'off' ? 'auto' : 'smooth', block: 'start' });
     el?.focus({ preventScroll: true });
+    const behavior = this.motion.level() === 'off' ? 'auto' : 'smooth';
+    // With many skills, the gem can be below the fold of its own panel.
+    afterNextRender(
+      () => {
+        const gemName = el?.querySelector('.mark');
+        if (gemName) gemName.scrollIntoView({ behavior, block: 'center' });
+        else el?.scrollIntoView({ behavior, block: 'start' });
+      },
+      { injector: this.injector },
+    );
   }
 
   protected async remove(): Promise<void> {

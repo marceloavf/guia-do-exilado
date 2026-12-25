@@ -69,8 +69,8 @@
             <b>{{ 'checkup.fail.' + f | t }}</b>
           </div>
           <p>{{ 'checkup.fail.' + f + '.d' | t }}</p>
-          @if (f === 'folder' && pob.error()) {
-            <p class="bad" role="alert">{{ pob.error() }}</p>
+          @if (f === 'folder' && wrongFolder()) {
+            <p class="bad" role="alert">{{ wrongFolder() }}</p>
           }
         </div>
         <div class="do">

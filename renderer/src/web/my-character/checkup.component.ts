@@ -70,6 +70,8 @@ export class CheckupComponent {
   protected readonly maxLines = MAX_LINES;
   protected readonly resIcon = RES_ICON;
 
+  // What was wrong with the folder the player picked here: before that, the title already says that PoB2 is missing.
+  protected readonly wrongFolder = signal('');
   // The player asked for it with a click: the question about the PoB2 folder may open.
   private readonly asked = signal(false);
   private readonly dismissed = computed(() => this.cfg.config().checkup?.dismissed ?? []);
@@ -217,11 +219,13 @@ export class CheckupComponent {
 
   protected async pickFolder(): Promise<void> {
     if (this.pob.picking()) return;
+    this.pob.clearError();
     if (await this.pob.pickPobFolder()) {
       this.focus('h3');
       this.asked.set(true);
       this.reply.reload();
     }
+    this.wrongFolder.set(this.pob.error());
   }
 
   protected download(): void {
