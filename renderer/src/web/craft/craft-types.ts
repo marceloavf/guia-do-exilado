@@ -1,4 +1,4 @@
-interface CraftBase {
+export interface CraftBase {
   name: string;
   pt: string;
   img: string;

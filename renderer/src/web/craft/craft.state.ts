@@ -35,6 +35,8 @@ export const MAX_HISTORY = 200;
 
 const TIER_ORDER: Record<Material['tier'], number> = { lesser: 0, normal: 1, greater: 2, perfect: 3, corrupted: 4, alloy: 5 };
 
+export const shownRange = (t: string): string => t.replace(/\(([^)—]*)—([^)]*)\)/g, '$1–$2');
+
 // Options rolled for one item (`for`), rerolled at most once by Abyssal Echoes.
 export interface Reveal {
   opts: CraftRow[];
@@ -52,7 +54,6 @@ export class CraftState {
   readonly data = signal<CraftClassData | null>(null);
   readonly loading = signal(true);
   readonly failed = signal(false);
-  readonly baseName = signal('');
   readonly ilvl = signal(82);
   readonly item = signal<CraftItem | null>(null);
   readonly matQuery = signal('');
@@ -206,9 +207,7 @@ export class CraftState {
       if (req !== this.classReq) return;
       this.slug.set(slug);
       this.data.set(d);
-      const best = [...d.bases].sort((a, b) => b.lvl - a.lvl)[0];
-      this.baseName.set(best?.name ?? '');
-      this.resetItem();
+      this.resetItem([...d.bases].sort((a, b) => b.lvl - a.lvl)[0]);
     } catch {
       if (req === this.classReq) this.failed.set(true);
     } finally {
@@ -224,28 +223,32 @@ export class CraftState {
       this.say(this.i18n.t('craft.import.fail'), 'err');
       return false;
     }
-    for (const slug of importCandidates(p, classes)) {
-      const d = await this.cd.loadClass(slug).catch(() => null);
+    // Classes of the same kind can share a base name too (the Grasping Mails): the closest one is the item.
+    const loaded = await Promise.all(importCandidates(p, classes).map((slug) => this.cd.loadClass(slug).catch(() => null)));
+    const found = loaded.flatMap((d) => {
       const r = d && importItem(p, d);
-      if (!d || !r) continue;
-      this.classReq++;
-      this.slug.set(slug);
-      this.data.set(d);
-      this.baseName.set(r.item.base.name);
-      this.ilvl.set(r.item.ilvl);
-      this.resetItem();
-      this.item.set(r.item);
-      this.say(r.missed ? this.i18n.t('craft.import.missed', { n: r.missed }) : this.i18n.t('craft.import.ok'), r.missed ? 'err' : 'ok');
-      return true;
+      return d && r ? [{ d, r }] : [];
+    });
+    const best = found.sort((a, b) => a.r.off - b.r.off)[0];
+    if (!best) {
+      this.say(this.i18n.t('craft.import.fail'), 'err');
+      return false;
     }
-    this.say(this.i18n.t('craft.import.fail'), 'err');
-    return false;
+    const { d, r } = best;
+    this.classReq++;
+    this.slug.set(d.slug);
+    this.data.set(d);
+    this.ilvl.set(r.item.ilvl);
+    this.resetItem(r.item.base);
+    this.item.set(r.item);
+    this.say(r.missed ? this.i18n.t('craft.import.missed', { n: r.missed }) : this.i18n.t('craft.import.ok'), r.missed ? 'err' : 'ok');
+    return true;
   }
 
-  resetItem(): void {
+  resetItem(from = this.item()?.base): void {
     const d = this.data();
     if (!d) return;
-    const base = d.bases.find((b) => b.name === this.baseName()) ?? d.bases[0];
+    const base = from && d.bases.includes(from) ? from : d.bases[0];
     this.item.set(base ? { slug: d.slug, base, ilvl: this.ilvl(), rarity: 'normal', mods: [], sockets: defaultSockets(d), socketed: [], cap: rareCap(d) } : null);
     this.history.set([]);
     this.used.set({});
@@ -354,6 +357,6 @@ export class CraftState {
   }
 
   rowText(row: CraftMod['row']): string {
-    return (this.lang() === 'pt' && row.pt ? row.pt : row.en).replace(/\(([^)—]*)—([^)]*)\)/g, '$1–$2');
+    return shownRange(this.lang() === 'pt' && row.pt ? row.pt : row.en);
   }
 }

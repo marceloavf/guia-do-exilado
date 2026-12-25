@@ -43,7 +43,6 @@ export class CraftComponent implements OnInit {
       const item = this.state.item();
       const session = {
         slug: this.state.slug(),
-        baseName: this.state.baseName(),
         ilvl: this.state.ilvl(),
         item,
         history: this.state.history(),
@@ -70,7 +69,6 @@ export class CraftComponent implements OnInit {
         const d = await this.cd.loadClass(s.slug);
         this.state.slug.set(s.slug);
         this.state.data.set(d);
-        this.state.baseName.set(s.baseName);
         this.state.ilvl.set(s.ilvl);
         this.state.item.set(s.item);
         this.state.history.set(s.history);

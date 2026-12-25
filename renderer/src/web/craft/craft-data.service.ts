@@ -12,7 +12,6 @@ const MAX_RETRY_S = 15;
 // Kept here to survive tab switches (the component is recreated on each visit).
 export interface CraftSession {
   slug: string;
-  baseName: string;
   ilvl: number;
   item: CraftItem | null;
   history: { item: CraftItem; used: Record<string, number>; label: string }[];

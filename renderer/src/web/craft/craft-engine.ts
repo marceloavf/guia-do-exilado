@@ -1,4 +1,4 @@
-import type { Action, ApplyResult, CraftClassData, CraftItem, CraftMod, CraftRow, Material, Omen, Rarity } from './craft-types';
+import type { Action, ApplyResult, CraftBase, CraftClassData, CraftItem, CraftMod, CraftRow, Material, Omen, Rarity } from './craft-types';
 
 // PoE2 craft rules (patch 1.0). Pure functions.
 
@@ -106,6 +106,15 @@ export function essenceRow(r: CraftRow, data: CraftClassData): CraftRow {
   const one = ONE_ATTRIBUTE[r.fam];
   if (!same.length && one) return { ...r, en: r.en.replace('Strength, Dexterity or Intelligence', one[0]), pt: r.pt.replace('Força, Destreza ou Inteligência', one[1]) };
   return !same.length || same.some((m) => m.en === r.en) ? r : { ...r, en: same[0].en, pt: same[0].pt };
+}
+
+// Several bases can share a name (Two-Stone Ring, the Runemastered ones): the first line only this one has tells it apart.
+export function baseHint(b: CraftBase, data: CraftClassData, lang: 'en' | 'pt'): string {
+  const lines = (x: CraftBase): string[] => (lang === 'pt' ? [...x.ptImplicit, ...x.ptProps] : [...x.implicit, ...x.props]).filter((l) => !/hidden/i.test(l));
+  const name = (x: CraftBase): string => (lang === 'pt' ? x.pt : x.name);
+  const same = data.bases.filter((x) => x !== b && name(x) === name(b));
+  const taken = new Set(same.flatMap(lines));
+  return same.length ? (lines(b).find((l) => !taken.has(l)) ?? '') : '';
 }
 
 export function essenceMaterials(data: CraftClassData): Material[] {

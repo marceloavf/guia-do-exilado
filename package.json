@@ -14,6 +14,7 @@
     "test:craft-icons": "node --no-warnings scripts/test-craft-icons.mjs",
     "test:craft-classes": "node --no-warnings scripts/test-craft-classes.mjs",
     "test:craft-import": "node --no-warnings scripts/test-craft-import.mjs",
+    "test:craft-bases": "node --no-warnings scripts/test-craft-bases.mjs",
     "test:craft-matrix": "node --no-warnings scripts/test-craft-matrix.mjs",
     "test:craft-tactics": "node --no-warnings scripts/test-craft-tactics.mjs",
     "test:regex": "node --no-warnings scripts/test-mod-regex.mjs",
