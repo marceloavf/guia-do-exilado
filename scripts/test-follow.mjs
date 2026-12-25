@@ -309,14 +309,14 @@ same(
   same(joined(['Act 1-2', 'Act 3-4', 'Endgame'], perAct, []).map((p) => p[0]), forTwo, 'gemas para dois atos: os atos 3 e 4 usam as deles');
   same(joined(['Endgame', 'Ato 1', 'Ato 2', 'Ato 3', 'Interlúdios'], ['Atos 3 e 4', 'Atos 1 e 2', 'Endgame'], []).map((p) => p[1]), ['Endgame', 'Atos 1 e 2', 'Atos 1 e 2', 'Atos 3 e 4', 'Atos 3 e 4'], 'árvore para dois atos em português e fora de ordem');
   same(joined(['Act 1', 'Act 2', 'Swap to Comet', 'Act 3', 'Act 4', 'Endgame'], ['Act 1', 'Swap to Comet', 'Endgame'], []).map((p) => p[1]), ['Act 1', 'Act 1', 'Swap to Comet', 'Swap to Comet', 'Swap to Comet', 'Endgame'], 'árvore trocada no meio dos atos: a do ato 1 não volta');
-}
-
-// --- Portuguese names of uniques and bases with an apostrophe (PoE2DB addresses drop it) ---
   const twice = ['Fire Act 1', 'Fire Act 2', 'Fire Act 3', 'Cold Act 1', 'Cold Act 2', 'Cold Act 3'];
   same(joined(twice, ['Acts 1-2', 'Act 3'], []).map((p) => p[1]), ['Acts 1-2', 'Acts 1-2', 'Act 3', 'Acts 1-2', 'Acts 1-2', 'Act 3'], 'atos repetidos em duas versões da build: cada ato usa a árvore dele');
   // Titles that say only where the stage ends: each one starts after the one before it, in every list.
   same(joined(['Até level 14', 'Até level 30', 'Até level 52', 'Endgame'], ['Até level 30', 'Até level 65', 'Mapas'], []).slice(0, 3).map((p) => p[1]), ['Até level 30', 'Até level 30', 'Até level 65'], 'etapas e árvores só com o fim no título');
   same(joined(['Até level 14', 'Até level 30', 'Até level 52', 'Endgame'], ['Level 1-14', 'Level 15-52', 'Endgame'], []).map((p) => p[1]), ['Level 1-14', 'Level 15-52', 'Level 15-52', 'Endgame'], 'etapas só com o fim e árvores com faixa de nível');
+}
+
+// --- Portuguese names of uniques and bases with an apostrophe (PoE2DB addresses drop it) ---
 {
   const names = JSON.parse(fs.readFileSync(path.join(root, 'renderer/public/data/names-pt.json'), 'utf8'));
   const catalog = JSON.parse(fs.readFileSync(path.join(root, 'renderer/public/data/item-catalog.json'), 'utf8'));
@@ -389,6 +389,18 @@ const walked = (list) => walk.map((p) => stage.currentStageIndex(list, p, acts))
 same(walked(oil), [1, 3, 4, 5, 6, 6, 8, 8], 'endgame no começo da lista: a etapa de mapas depois dos atos entra no endgame');
 same(walked(giga), [3, 4, 5, 6, 7, 7, 8, 8], 'endgame no começo da lista: "Early Endgame" entra no endgame');
 same(walked(tactician), [5, 6, 7, 8, 9, 9, 9, 9], 'títulos que não dizem endgame: fica na última etapa de ato');
+for (const t of ['Maps', 'Mapas', 'Mapa inicial', 'Mapeamento', 'Fim de jogo']) {
+  const l = titles(['Ato 1', 'Ato 2', 'Ato 3', 'Ato 4', t]);
+  same([stage.currentStageIndex(l, { level: 68, act: 9 }, acts), stage.enteredStage(l, { level: 66, act: 6 }, { level: 66, act: 9 }, acts)], [4, 4], `"${t}" depois dos atos entra no endgame, com aviso`);
+}
+same(stage.currentStageIndex(titles(['Campanha', 'Mapas iniciais', 'Endgame']), { level: 68, act: 9 }, acts), 1, '"Mapas iniciais" vem antes de "Endgame"');
+for (const t of ['Campanha até os mapas', 'Leveling até mapas', 'Antes dos mapas', 'Pré-mapas', 'Leveling (sem mapas)', 'Do começo até o fim de jogo', 'Leveling until maps', 'Up to the endgame', 'Campanha até chegar nos mapas', 'Do início aos mapas', 'Leveling until you reach maps']) {
+  same(stage.currentStageIndex(titles([t, 'Endgame']), { level: 68, act: 9 }, acts), 1, `"${t}" acaba quando os mapas abrem`);
+}
+for (const t of ['Pre-Endgame', 'Pré-endgame', 'Use until Mageblood - Endgame']) {
+  same(stage.currentStageIndex(titles(['Ato 3', 'Ato 4', t, 'Endgame']), { level: 68, act: 9 }, acts), 2, `"${t}" é a primeira etapa dos mapas`);
+}
+same(stage.currentStageIndex(titles(['Ato 1', 'Até os mapas']), { level: 68, act: 9 }, acts), 1, '"Até os mapas" vale nos mapas quando nenhuma etapa é do endgame');
 const shown = (list) => stage.progressionOrder(list).map((s) => list.indexOf(s));
 same(shown(giga), [3, 4, 5, 6, 7, 8, 9, 2, 1, 0], 'na tela: campanha primeiro e o endgame do mais barato ao mais caro');
 same(shown(oil), [1, 2, 3, 4, 5, 6, 7, 8, 0], 'na tela: a única etapa de endgame da frente vai para o fim');
