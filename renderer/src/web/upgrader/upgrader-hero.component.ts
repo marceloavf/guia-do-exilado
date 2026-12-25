@@ -1,15 +1,17 @@
-import { ChangeDetectionStrategy, Component, computed, inject, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, output } from '@angular/core';
 import { DataService } from '../background/data.service';
 import { PobService } from '../background/pob.service';
 import { I18n, TPipe } from '../i18n/i18n';
+import { CharacterUpdateService } from '../my-character/character-update.service';
 import { CharacterService } from '../my-character/character.service';
+import { BusyDirective } from '../ui/busy.directive';
 import { IconComponent } from '../ui/icon.component';
 import { classArt } from '../ui/class-art';
 import { barStats } from './pob-sheet';
 
 @Component({
   selector: 'app-upgrader-hero',
-  imports: [TPipe, IconComponent],
+  imports: [TPipe, BusyDirective, IconComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (art(); as a) {
@@ -21,8 +23,11 @@ import { barStats } from './pob-sheet';
         @if (character.info()?.level; as lv) {
           <b>{{ 'level.char' | t }} {{ lv }}</b> ·
         }
-        {{ 'character.pastedAt' | t: { date: character.pastedDate() } }}
+        {{ (updates.source() ? 'character.updatedAt' : 'character.pastedAt') | t: { date: character.pastedDate() } }}
       </p>
+      @if (updates.note(); as n) {
+        <p [class.old]="!n.good" role="status">{{ n.text }}</p>
+      }
       @if (character.stale(); as st) {
         <p class="old">{{ 'upg.nowLevel' | t: { now: st.now } }}</p>
       }
@@ -37,7 +42,7 @@ import { barStats } from './pob-sheet';
         }
       </dl>
     }
-    <button type="button" class="btn renew" [class.old]="character.stale()" (click)="update.emit()">
+    <button type="button" class="btn renew" [class.old]="character.stale()" [disabled]="updates.busy()" [appBusy]="updates.busy()" (click)="renew()">
       <app-icon name="reset" [size]="15" /> {{ 'upg.update' | t }}
     </button>
   `,
@@ -46,9 +51,11 @@ import { barStats } from './pob-sheet';
 export class UpgraderHeroComponent {
   protected readonly pob = inject(PobService);
   protected readonly character = inject(CharacterService);
+  protected readonly updates = inject(CharacterUpdateService);
   private readonly data = inject(DataService);
   private readonly i18n = inject(I18n);
-  readonly update = output<void>();
+  // There is no file to read again: the page opens the paste panel.
+  readonly paste = output<void>();
 
   private readonly ascendancy = computed(() => {
     const a = this.character.info()?.ascendancy ?? '';
@@ -60,4 +67,12 @@ export class UpgraderHeroComponent {
   });
   protected readonly art = computed(() => classArt(this.character.info()?.className ?? '', this.ascendancy()));
   protected readonly stats = computed(() => barStats(this.pob.loadedBuild(), this.i18n).filter((s) => s.key !== 'es' || s.value !== '0'));
+
+  constructor() {
+    this.updates.watch(inject(DestroyRef));
+  }
+
+  protected async renew(): Promise<void> {
+    if (!(await this.updates.update())) this.paste.emit();
+  }
 }

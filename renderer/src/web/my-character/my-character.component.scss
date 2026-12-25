@@ -92,6 +92,11 @@
   color: var(--warn);
 }
 
+.side > .warn,
+.side > .note {
+  margin-bottom: 10px;
+}
+
 .note,
 .muted {
   color: var(--muted);

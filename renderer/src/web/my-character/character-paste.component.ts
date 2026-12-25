@@ -4,6 +4,7 @@ import type { CharacterImportResult } from '../background/bridge';
 import { PobService } from '../background/pob.service';
 import { I18n, TPipe } from '../i18n/i18n';
 import { IconComponent } from '../ui/icon.component';
+import { CharacterUpdateService } from './character-update.service';
 
 const ERROR_KEYS: Record<string, string> = {
   'not-pob': 'character.err.notPob',
@@ -11,6 +12,7 @@ const ERROR_KEYS: Record<string, string> = {
   fetch: 'character.err.fetch',
   invalid: 'character.err.invalid',
   file: 'character.err.file',
+  disk: 'character.err.disk',
 };
 
 // Code, link or file of the player's character: My character and the Upgrader share it.
@@ -23,11 +25,12 @@ const ERROR_KEYS: Record<string, string> = {
     @if (error()) {
       <p class="err" role="alert">{{ error() }}</p>
     }
+    <p class="tip">{{ 'character.fileTip' | t }}</p>
     <div class="acts">
-      <button type="button" class="btn" [disabled]="saving()" (click)="openFile()"><app-icon name="folder" [size]="15" /> {{ 'character.file' | t }}</button>
+      <button type="button" class="btn" [disabled]="saving() || updates.busy()" (click)="openFile()"><app-icon name="folder" [size]="15" /> {{ 'character.file' | t }}</button>
       <span></span>
       <ng-content />
-      <button type="button" class="btn primary" [disabled]="saving() || !code().trim()" (click)="save()">{{ (saving() ? 'character.saving' : 'character.save') | t }}</button>
+      <button type="button" class="btn primary" [disabled]="saving() || updates.busy() || !code().trim()" (click)="save()">{{ (saving() ? 'character.saving' : 'character.save') | t }}</button>
     </div>
   `,
   styles: `
@@ -47,6 +50,12 @@ const ERROR_KEYS: Record<string, string> = {
       color: #f7b3aa;
       font-size: var(--fs-sm);
     }
+    .tip {
+      margin: 0;
+      color: var(--muted);
+      font-size: var(--fs-xs);
+      line-height: 1.45;
+    }
     .acts {
       display: flex;
       flex-wrap: wrap;
@@ -59,6 +68,7 @@ const ERROR_KEYS: Record<string, string> = {
 })
 export class CharacterPasteComponent {
   private readonly pob = inject(PobService);
+  protected readonly updates = inject(CharacterUpdateService);
   private readonly i18n = inject(I18n);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   private readonly destroyRef = inject(DestroyRef);

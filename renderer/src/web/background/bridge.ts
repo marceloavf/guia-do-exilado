@@ -12,8 +12,8 @@ import { demoMe, demoReminders, demoRequests, demoServices } from '../services/s
 import { demoPatrimonyProgress, demoPatrimonyState } from '../patrimony/patrimony-demo';
 import { demoEconomyHistory } from '../economy/economy-demo';
 import { demoRewardsPayload } from '../rewards-scan/rewards-scan-demo';
-import { demoCharacterData, demoCharacterStage } from '../my-character/character-demo';
-import { demoEvaluate, demoImport, demoLoad, demoMeta, demoSearch, demoSkills } from '../upgrader/upgrader-demo';
+import { demoCharacterData, demoCharacterStage, demoFacts } from '../my-character/character-demo';
+import { demoEvaluate, demoImport, demoLoad, demoMeta, demoRefresh, demoSearch, demoSkills, demoSource } from '../upgrader/upgrader-demo';
 import { demoTree } from '../passive-tree/tree-demo';
 
 const upgraderDemo = (): boolean => /^#\/upgrader\?.*demo=1/.test(location.hash);
@@ -122,6 +122,7 @@ function browserFallback(): ExiladoBridge {
       setPreset: async (o) => (upgraderDemo() ? { ok: true, data: demoLoad(o.context, o.skill) } : { ok: false, error: appOnly() }),
       evaluate: async (o) => (upgraderDemo() ? { ok: true, data: demoEvaluate(o.itemRaw) } : { ok: false, error: appOnly() }),
       damageSkills: async (o) => (upgraderDemo() ? { ok: true, data: demoSkills(o.context) } : { ok: false, error: appOnly() }),
+      characterFacts: async () => (/[?&]demo=1/.test(location.hash) ? { ok: true, data: demoFacts() } : { ok: false, error: appOnly(), code: 'APP_ONLY' }),
       deleteXml: async () => false,
       // Browser test: #/meu-personagem?demo=1 reads the sample character (character-demo.ts).
       buildData: async (profileId) =>
@@ -234,6 +235,9 @@ function browserFallback(): ExiladoBridge {
     character: {
       import: async (input) => (upgraderDemo() ? demoImport() : input.trim() ? { ok: false, code: 'fetch' } : { ok: false, code: 'empty' }),
       openFile: async () => ({ ok: false, code: 'cancelled' }),
+      refresh: async () => (/[?&]demo=1/.test(location.hash) ? demoRefresh() : { ok: false, code: 'unlinked' }),
+      source: async () => (/[?&]demo=1/.test(location.hash) ? demoSource() : null),
+      forget: async () => {},
       stage: async () => (/[?&]demo=1/.test(location.hash) ? demoCharacterStage() : null),
     },
 

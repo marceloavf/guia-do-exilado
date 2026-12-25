@@ -20,7 +20,7 @@
 }
 
 @if (pob.activeProfile()) {
-  <app-upgrader-hero (update)="popup.set('update')" />
+  <app-upgrader-hero (paste)="popup.set('update')" />
 
   <div class="nav">
     <nav class="tabs-line" appSlideInd=".on">
@@ -68,13 +68,16 @@
     @if (search.itemNotice()) {
       <p class="note" role="status">{{ search.itemNotice() }}</p>
     }
-    <app-character-paste />
+    <app-character-paste (saved)="saved()" />
   </section>
 }
 
 @if (popup() === 'update') {
   <app-modal [heading]="'upg.update' | t" width="34rem" initialFocus="textarea" (closed)="popup.set(null)">
-    <app-character-paste [rows]="5" (saved)="popup.set(null)">
+    @if (updates.note(); as n) {
+      <p class="why" role="status">{{ n.text }}</p>
+    }
+    <app-character-paste [rows]="5" (saved)="saved()">
       <button type="button" class="btn ghost" (click)="popup.set(null)">{{ 'upg.cancel' | t }}</button>
     </app-character-paste>
   </app-modal>

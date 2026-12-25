@@ -1,0 +1,135 @@
+.line {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  margin: 0;
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+  line-height: 1.5;
+  app-icon,
+  .link-btn {
+    flex: none;
+  }
+  &.ok {
+    color: var(--ok);
+  }
+  &.old {
+    margin-bottom: 10px;
+    color: var(--warn);
+  }
+}
+
+.small {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: var(--fs-xs);
+}
+
+.foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  margin-top: 10px;
+}
+
+ol {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px 14px;
+  padding: 12px 14px;
+  background: rgba(0, 0, 0, 0.2);
+  border: 1px solid var(--glass-line);
+  border-radius: 10px;
+}
+
+.n {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 1px solid var(--copper-dim);
+  border-radius: 50%;
+  color: var(--copper-2);
+  font: 600 var(--fs-md) / 1 var(--font-title);
+}
+
+.tx {
+  min-width: 0;
+  b {
+    color: var(--title);
+    font-size: var(--fs-md);
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+  p {
+    margin: 3px 0 0;
+    color: var(--text-2);
+    font-size: var(--fs-sm);
+    line-height: 1.45;
+  }
+  em {
+    margin-right: 6px;
+    color: var(--copper-2);
+    font-style: normal;
+  }
+}
+
+.now em {
+  color: var(--danger);
+}
+
+.do {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  width: 12.5rem;
+  gap: 4px;
+  .btn {
+    justify-content: center;
+  }
+  .link-btn {
+    justify-content: center;
+    color: var(--muted);
+    font-size: var(--fs-xs);
+  }
+}
+
+.spin {
+  display: inline-block;
+  width: 13px;
+  height: 13px;
+  border: 2px solid rgba(255, 255, 255, 0.15);
+  border-top-color: var(--copper-2);
+  border-radius: 50%;
+  animation: rot 0.8s linear infinite;
+  animation-play-state: var(--loop-play, running);
+}
+
+@keyframes rot {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (max-width: 900px) {
+  li {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .do {
+    grid-column: 2;
+    width: auto;
+    flex-direction: row;
+    justify-content: space-between;
+  }
+}

@@ -105,9 +105,11 @@ local function resist_penalty(level)
 	return ENDGAME_RESIST_PENALTY
 end
 
--- An absent key leaves the input unset, and PoB's own default applies.
+-- An absent key leaves the input unset, and PoB's own default applies. From maps on there is a single penalty: another one in
+-- the file is what PoB wrote when the tree was imported during the campaign. Only the last act can still be on at the first level.
 local function context_inputs(preset, level, own_penalty)
-	local out = { enemyIsBoss = preset.boss, resistancePenalty = own_penalty or resist_penalty(level) }
+	local own = own_penalty and (level < ENDGAME_LEVEL or (level == ENDGAME_LEVEL and own_penalty == resist_penalty(level - 1))) and own_penalty
+	local out = { enemyIsBoss = preset.boss, resistancePenalty = own or resist_penalty(level) }
 	if level >= preset.level then out.enemyLevel = preset.level end
 	if level >= ENDGAME_LEVEL then
 		for key, value in pairs(preset.resists) do out[key] = value end
@@ -2591,6 +2593,276 @@ function M.measure_skills()
 	return { skills = rows }
 end
 
+-- Level by which the campaign has given each fixed quest reward (last level of its act); unknown ones only count from maps on.
+local QUEST_REWARD_LEVEL = {
+	["Gemcrust Skull"] = ENDGAME_LEVEL,
+	["Head of the Winter Wolf"] = 16, ["Candlemass' Essence"] = 16, ["Gembloom Skull"] = 16,
+	["Sisters of Garukhan"] = 33,
+	["The Flame Core"] = 46, ["Gemrot Skull"] = 46,
+	["Eye of Hinekora"] = 54,
+}
+
+-- More fixed rewards missing than this: the list is not whole (a code without them, or a few ticked by hand in PoB).
+local QUEST_REWARDS_MISSED = 2
+
+-- A code without the list of quest rewards says nothing about them. The ones the character has passed are lent to PoB's own
+-- "what if" calculator, so that nobody is told to fix a resistance the campaign already gave.
+local function output_with_quests()
+	local out = build.calcsTab.mainOutput or {}
+	local level = tonumber(build.characterLevel) or 0
+	local taken, has, missing = {}, {}, 0
+	for _, node in pairs(build.spec.allocNodes or {}) do
+		if node.isQuestReward then
+			taken[#taken + 1] = node.dn or ""
+			has[node.dn or ""] = true
+		end
+	end
+	for name, from in pairs(QUEST_REWARD_LEVEL) do
+		if level >= from and not has[name] then missing = missing + 1 end
+	end
+	if #taken > 0 and missing <= QUEST_REWARDS_MISSED then return out, "listed", taken end
+	local tree = main.tree and main.tree[latestTreeVersion]
+	local lent = {}
+	for _, node in pairs(tree and tree.nodes or {}) do
+		-- A reward with a choice is left out: which one was taken is unknown.
+		if node.isQuestReward and not node.options and not has[node.dn or ""] and level >= (QUEST_REWARD_LEVEL[node.dn] or ENDGAME_LEVEL) then lent[node] = true end
+	end
+	if not next(lent) then return out, "none", taken end
+	local ok, result = pcall(function() return build.calcsTab:GetMiscCalculator()({ addNodes = lent }, false) end)
+	if not ok or type(result) ~= "table" or type(result.FireResist) ~= "number" then return out, "unknown", taken end
+	return result, "lent", taken
+end
+
+local function worn_mods(item, slot)
+	return item.modList or (item.slotModList and item.slotModList[slot.slotNum or 1]) or {}
+end
+
+-- Slot that has to stay empty because of this item ("Can't use Body Armour", "Can't use other Rings").
+local function closed_slot(item, slot)
+	for _, mod in ipairs(worn_mods(item, slot)) do
+		local closes, here = nil, true
+		for _, tag in ipairs(mod) do
+			if tag.type == "DisablesItem" then closes = tag.slotName end
+			if tag.type == "SlotNumber" and tag.num ~= (slot.slotNum or 1) then here = false end
+		end
+		if closes and here then return closes end
+	end
+	return nil
+end
+
+-- Resistance given by an item as it is worn, without what depends on a condition.
+local function item_resists(item, slot)
+	local sum = {}
+	for _, mod in ipairs(worn_mods(item, slot)) do
+		local elem = mod.type == "BASE" and not mod[1] and tostring(mod.name):match("^(%a+)Resist$")
+		if elem and type(mod.value) == "number" then
+			for _, one in ipairs(elem == "Elemental" and { "fire", "cold", "lightning" } or { elem:lower() }) do sum[one] = (sum[one] or 0) + mod.value end
+		end
+	end
+	return sum
+end
+
+-- Lines PoB could not read whole and leaves out of the numbers; only the ones on what the check-up looks at.
+local function unread_lines()
+	local lines = {}
+	local function add(text)
+		local low = tostring(text or ""):lower()
+		if low:find("resistance", 1, true) or low:find("attribute", 1, true) or low:find("spirit", 1, true) or low:find("reserv", 1, true) then
+			lines[#lines + 1] = text
+		end
+	end
+	for _, slot in pairs(build.itemsTab.slots) do
+		local item = slot.selItemId and build.itemsTab.items[slot.selItemId]
+		for _, key in ipairs(item and { "enchantModLines", "runeModLines", "implicitModLines", "explicitModLines" } or {}) do
+			for _, mod_line in ipairs(item[key] or {}) do
+				if mod_line.extra and item:CheckModLineVariant(mod_line) then add(mod_line.line) end
+			end
+		end
+	end
+	-- With the notables that an anoint or a jewel gives.
+	for _, node in pairs((build.calcsTab.mainEnv or {}).allocNodes or build.spec.allocNodes or {}) do
+		for i, mod in pairs(node.mods or {}) do
+			if mod.extra or (not mod.list and not mod.combined) then add(node.sd and node.sd[i]) end
+		end
+	end
+	return lines
+end
+
+-- Part of the hits of an element that arrives as another type of damage (The Rat Cage): its resistance does nothing for that part.
+local function taken_as_other(mod_db, elem)
+	local sum = 0
+	for _, other in ipairs({ "Physical", "Fire", "Cold", "Lightning", "Chaos" }) do
+		for _, from in ipairs(other ~= elem and { elem, elem ~= "Chaos" and "Elemental" or nil } or {}) do
+			sum = sum + mod_db:Sum("BASE", nil, from .. "DamageTakenAs" .. other, from .. "DamageFromHitsTakenAs" .. other)
+		end
+	end
+	return sum
+end
+
+-- The gem that asks for the attribute is off in the weapon set in use, and PoB only knows the attributes of that one.
+local function gem_of_other_set(gem)
+	for _, group in ipairs(gem and build.skillsTab.socketGroupList or {}) do
+		for _, one in ipairs(group.gemList or {}) do
+			if one == gem then return group["set" .. weapon_set_number()] == false end
+		end
+	end
+	return false
+end
+
+-- Highest level among the player's other skill gems, and whether PoB can tell how much Spirit is really reserved: an
+-- imported minion counts as one whatever their number, and a skill of the other weapon set or switched off by hand is left out.
+local function other_gems(main_gem)
+	local top, sure = 0, weapon_set_number() == 1
+	for _, group in ipairs(build.skillsTab.socketGroupList) do
+		for _, gem in ipairs((group.source or "") == "" and group.gemList or {}) do
+			local data_ = gem.gemData
+			local on = group.enabled and gem.enabled ~= false
+			-- A gem this PoB does not know reserves nothing in it.
+			if on and not data_ then sure = false end
+			if data_ and data_.grantedEffect and not data_.grantedEffect.support then
+				if on and gem ~= main_gem then top = math.max(top, num(gem.level)) end
+				local tags = data_.tags or {}
+				if tags.persistent and (not on or tags.minion or group.set1 == false or group.set2 == false) then sure = false end
+			end
+		end
+	end
+	return top, sure
+end
+
+local CHECKUP_SLOTS = { "Weapon 1", "Weapon 2", "Helmet", "Body Armour", "Gloves", "Boots", "Amulet", "Ring 1", "Ring 2", "Belt" }
+
+-- What the check-up of My character reads; the rules are in the app (checkup.ts). Nothing here changes the build.
+function M.character_facts()
+	-- PoB leaves the previous build on when it refuses one of another game version.
+	if not build.targetVersion then error({ code = "BUILD_PARSE_FAILED", message = "build without a game version" }) end
+	local out, quests, taken = output_with_quests()
+	local mod_db = build.calcsTab.mainEnv and build.calcsTab.mainEnv.modDB
+	local level = tonumber(build.characterLevel) or 0
+	local facts = {
+		level = level,
+		-- PoB works out the level from the points spent when the code has none of its own.
+		level_known = not build.characterLevelAutoMode,
+		quests = quests,
+		quests_taken = taken,
+		unread = unread_lines(),
+		resists = {},
+		hits = {},
+		attributes = {},
+		passives = {},
+		slots = {},
+	}
+
+	for _, elem in ipairs({ "Fire", "Cold", "Lightning", "Chaos" }) do
+		-- Resistance the build gives up while something is on (per Power Charge, for example) is its own choice.
+		local chosen = 0
+		for _, row in ipairs(mod_db and mod_db:Tabulate("BASE", nil, elem .. "Resist", elem ~= "Chaos" and "ElementalResist" or nil) or {}) do
+			if row.mod[1] and type(row.value) == "number" and row.value < 0 then chosen = chosen + row.value end
+		end
+		if type(out[elem .. "Resist"]) == "number" then
+			facts.resists[elem:lower()] = {
+				total = out[elem .. "ResistTotal"] or out[elem .. "Resist"],
+				cap = out[elem .. "Resist"] + num(out["Missing" .. elem .. "Resist"]),
+				chosen = chosen,
+				-- An item that sets the resistance (Veil of the Night) or makes it useless (Doryani's Prototype) reads as a forgotten one.
+				fixed = mod_db and (mod_db:Override(nil, elem .. "Resist") ~= nil or mod_db:Flag(nil, "SelfIgnore" .. elem .. "Resistance") or taken_as_other(mod_db, elem) >= 100) and true or false,
+			}
+		end
+	end
+	facts.chaos_immune = out.ChaosInoculation and true or false
+
+	for _, kind in ipairs({ "Physical", "Fire", "Cold", "Lightning", "Chaos" }) do
+		local hit = out[kind .. "MaximumHitTaken"]
+		-- PoB answers infinity for what cannot kill.
+		if type(hit) == "number" and hit > 0 and hit < 1e7 then facts.hits[kind:lower()] = hit end
+	end
+
+	for _, attr in ipairs({ "Str", "Dex", "Int" }) do
+		local need, by = num(out["Req" .. attr]), out["Req" .. attr .. "Item"]
+		by = type(by) == "table" and by or {}
+		local have = num(out[attr])
+		-- Another attribute can stand in for this one.
+		if by.source == "Gem" and mod_db and mod_db:Flag(nil, "GemAttributeRequirementsSatisfiedByHighestAttribute") then
+			have = math.max(num(out.Str), num(out.Dex), num(out.Int))
+		elseif mod_db and mod_db:Flag(nil, "StrengthSatisfiesMeleeWeaponsAndSkills") then
+			have = math.max(have, num(out.Str))
+		end
+		facts.attributes[attr:lower()] = {
+			have = have,
+			need = need,
+			source = by.source == "Gem" and gem_of_other_set(by.sourceGem) and "Other Set" or by.source,
+			slot = by.sourceSlot,
+			name = by.sourceItem and by.sourceItem.name or (by.sourceGem and by.sourceGem.nameSpec) or nil,
+		}
+	end
+
+	-- Attribute points of the tree still without a choice give nothing in PoB.
+	local points, sets, open_attributes, nodes = 0, {}, 0, 0
+	for id, node in pairs(build.spec.allocNodes or {}) do
+		nodes = nodes + 1
+		if node.type == "Keystone" or node.type == "Notable" then facts.passives[#facts.passives + 1] = node.dn end
+		if node.isAttribute and not (build.spec.hashOverrides or {})[id] then open_attributes = open_attributes + 1 end
+		if not node.isQuestReward and not node.ascendancyName and node.type ~= "ClassStart" and node.isFreeAllocate == nil then
+			local mode = node.allocMode or 0
+			if mode == 0 then points = points + 1 else sets[mode] = (sets[mode] or 0) + 1 end
+		end
+	end
+	local most = 0
+	for _, n in pairs(sets) do most = math.max(most, n) end
+	-- A point spent once for each weapon set is one point.
+	facts.points = points + most
+	facts.tree = { spec = build.treeTab.activeSpec, nodes = nodes }
+	-- Not in the answer of the "what if" calculator.
+	facts.extra_points = num((build.calcsTab.mainOutput or {}).ExtraPoints)
+	facts.open_attributes = open_attributes
+
+	local closed = {}
+	facts.items = { set = build.itemsTab.activeItemSetId, names = {} }
+	for _, name in ipairs(CHECKUP_SLOTS) do
+		local slot = build.itemsTab.slots[active_weapon_slot(name)]
+		if slot then
+			local item = slot.selItemId and build.itemsTab.items[slot.selItemId]
+			local row = { slot = name, equipped = item and true or false }
+			facts.items.names[name] = active_weapon_slot(name)
+			if item then
+				row.name, row.rarity = item.name, item.rarity
+				row.level = item_requirements(item).level_req
+				-- Only what came from the game carries an id: the rest was written by hand in PoB.
+				row.from_game = item.uniqueID and true or false
+				row.resists = item_resists(item, slot)
+				closed[closed_slot(item, slot) or ""] = true
+			end
+			facts.slots[#facts.slots + 1] = row
+		end
+	end
+	for _, row in ipairs(facts.slots) do
+		if closed[row.slot] then row.closed = true end
+	end
+
+	local group = build.skillsTab.socketGroupList[build.mainSocketGroup]
+	local identity = main_skill_identity()
+	local gem = group and identity and identity.source == "" and identity.source_gem_index and group.gemList[identity.source_gem_index]
+	local top, sure = other_gems(gem)
+	facts.spirit = { total = out.Spirit, free = out.SpiritUnreserved, sure = sure }
+	local granted = gem and gem.gemData and gem.gemData.grantedEffect
+	if granted and not granted.support and type(gem.level) == "number" then
+		local allowed = 0
+		local function has_attributes(required)
+			for attr, multi in pairs({ Str = gem.gemData.reqStr, Dex = gem.gemData.reqDex, Int = gem.gemData.reqInt }) do
+				if calcLib.getGemStatRequirement(required, num(multi), false) > num(out[attr]) then return false end
+			end
+			return true
+		end
+		for gem_level, data_ in pairs(granted.levels or {}) do
+			local required = num(data_.levelRequirement)
+			if type(gem_level) == "number" and gem_level <= (gem.gemData.naturalMaxLevel or 20) and required <= level and has_attributes(required) then
+				allowed = math.max(allowed, gem_level)
+			end
+		end
+		facts.gem = { name = gem.nameSpec, level = gem.level, allowed = allowed, top = top, corrupted = gem.corrupted == true }
+	end
+	return facts
+end
+
 local function semantic_state()
 	local main = main_skill_identity()
 	local groups, full_dps, full_dps_config = {}, {}, {}
@@ -4277,6 +4549,10 @@ function M.dispatch(req)
 
 	if method == "measure_skills" then
 		return M.measure_skills()
+	end
+
+	if method == "character_facts" then
+		return M.character_facts()
 	end
 
 	if method == "get_equipment" then

@@ -294,6 +294,7 @@ function registerPobIpc() {
   ipcMain.handle('pob:set-preset', (_e, opts) => shared.pobWorker.setPreset(opts && typeof opts === 'object' ? opts : {}));
   ipcMain.handle('pob:evaluate', (_e, opts) => shared.pobWorker.evaluateItem(opts && typeof opts === 'object' ? opts : {}));
   ipcMain.handle('pob:damage-skills', (_e, opts) => shared.pobWorker.damageSkills(asObj(opts)));
+  ipcMain.handle('pob:character-facts', (_e, opts) => shared.pobWorker.characterFacts(asObj(opts)));
   // Only the main window deletes builds (overlays only read).
   ipcMain.handle('pob:delete-xml', (e, filePath) =>
     e.sender === shared.mainWin?.webContents ? shared.pobWorker.deleteManagedXml(String(filePath || '')) : false,

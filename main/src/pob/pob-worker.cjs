@@ -15,6 +15,7 @@ const HEAVY_METHODS = new Set([
   'load_build',
   'set_preset',
   'damage_skills',
+  'character_facts',
   'evaluate_item',
   'trader_get_meta',
   'trader_detect_slot',
@@ -316,15 +317,7 @@ class PobWorker {
   }
 
   async loadBuild(opts = {}) {
-    const params = {
-      pob_path: opts.pobPath || undefined,
-      build_path: String(opts.buildPath || ''),
-      context: opts.context || 'MAP',
-      item_set: opts.itemSet || '',
-      tree_set: opts.treeSet || '',
-      loadout: opts.loadout || '',
-      skill: opts.skill || '',
-    };
+    const params = this._presetParams(opts);
     if (opts.pobPath) this.pobPath = String(opts.pobPath);
     const res = await this.request('load_build', params);
     if (res.ok) this.buildPath = String(params.build_path || '');
@@ -342,7 +335,26 @@ class PobWorker {
   }
 
   damageSkills(opts = {}) {
-    return this.request('damage_skills', {
+    return this.request('damage_skills', this._presetParams(opts));
+  }
+
+  // The check-up opens with the page: quiet refuses a folder the player has not confirmed, instead of asking.
+  async characterFacts(opts = {}) {
+    const params = this._presetParams(opts);
+    if (opts.quiet && this.trust) {
+      const folder = await this._gateFolder(String(opts.pobPath || '').trim());
+      if (!folder) return { ok: false, error: 'Path of Building folder not found.', code: 'POB_PATH_INVALID' };
+      if (!this.trust.isTrusted(folder)) {
+        return { ok: false, error: 'Path of Building folder not confirmed.', code: 'POB_PATH_UNTRUSTED', details: { pob_path: folder } };
+      }
+      // This one, and not another that a second search could find and ask about.
+      params.pob_path = folder;
+    }
+    return this.request('character_facts', params);
+  }
+
+  _presetParams(opts) {
+    return {
       pob_path: opts.pobPath || undefined,
       build_path: String(opts.buildPath || ''),
       context: opts.context || 'MAP',
@@ -350,7 +362,7 @@ class PobWorker {
       tree_set: opts.treeSet || '',
       loadout: opts.loadout || '',
       skill: opts.skill || '',
-    });
+    };
   }
 
   evaluateItem(opts = {}) {

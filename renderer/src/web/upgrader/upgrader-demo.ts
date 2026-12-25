@@ -1,13 +1,21 @@
 // Browser test only: #/upgrader?demo=1 (&mute=1: main skill without damage). Pasting any text saves the sample character; the numbers are made up.
-import type { CharacterImportResult, ComparePresentation, PobDamageSkill, PobEvaluateData, PobLoadBuildData, PobTraderMetaData, PobTraderResultItem, PobTraderSearchResult } from '../background/bridge';
+import type { CharacterImportResult, CharacterRefreshResult, CharacterSourceView, ComparePresentation, PobDamageSkill, PobEvaluateData, PobLoadBuildData, PobTraderMetaData, PobTraderResultItem, PobTraderSearchResult } from '../background/bridge';
 import { DEMO_CHARACTER, demoCharacterStage } from '../my-character/character-demo';
 import { gearSlots } from './gear-slots';
 
 const DPS = 358_000;
 const EHP = 15_900;
 
-export function demoImport(): CharacterImportResult {
+export function demoImport(): Extract<CharacterImportResult, { ok: true }> {
   return { ok: true, xmlPath: 'demo.xml', meta: { level: DEMO_CHARACTER.level, className: DEMO_CHARACTER.className, ascendancy: DEMO_CHARACTER.ascendancy } };
+}
+
+// The file behind the Update button: saved again in PoB2 until the button reads it.
+const file = { name: 'Meu personagem.xml', savedAt: Date.now(), newer: true };
+export const demoSource = (): CharacterSourceView => ({ ...file });
+export function demoRefresh(): CharacterRefreshResult {
+  file.newer = false;
+  return { ...demoImport(), changed: { level: [DEMO_CHARACTER.level - 1, DEMO_CHARACTER.level], items: true, gems: false, tree: true }, sets: { itemSetId: '', treeSetId: '' } };
 }
 
 export function demoSkills(context: 'MAP' | 'BOSS' = 'MAP'): PobDamageSkill[] {

@@ -142,6 +142,64 @@ export interface PobDamageSkill {
   dps: number;
 }
 
+export type CheckupElement = 'fire' | 'cold' | 'lightning' | 'chaos';
+
+export interface CheckupSlot {
+  // PoB2's name of the slot.
+  slot: string;
+  equipped: boolean;
+  // Has to stay empty because of another item.
+  closed?: boolean;
+  // The file has a piece there, but PoB2 does not know its base and left it out of every number.
+  unread?: boolean;
+  name?: string;
+  rarity?: string;
+  // Level the item asks for.
+  level?: number;
+  from_game?: boolean;
+  resists?: Partial<Record<CheckupElement, number>>;
+}
+
+interface CheckupAttribute {
+  have: number;
+  need: number;
+  // What asks for the most of it; Other Set = a gem that is off in the weapon set in use.
+  source?: 'Item' | 'Gem' | 'Support Gems' | 'Other Set';
+  slot?: string;
+  name?: string;
+}
+
+// The character as PoB2 calculates it, for the check-up (character_facts in bridge.lua).
+export interface CharacterFacts {
+  level: number;
+  level_known: boolean;
+  // Quest rewards on the tree: listed = the code has them; lent = it does not list them (or only a few), so the certain ones were added; none = too early
+  // for any; unknown = could not add them.
+  quests: 'listed' | 'lent' | 'none' | 'unknown';
+  quests_taken: string[];
+  // English lines PoB2 could not read.
+  unread: string[];
+  resists: Partial<Record<CheckupElement, { total: number; cap: number; chosen: number; fixed: boolean }>>;
+  chaos_immune: boolean;
+  // Biggest hit of each type the character survives.
+  hits: Partial<Record<CheckupElement | 'physical', number>>;
+  attributes: Record<'str' | 'dex' | 'int', CheckupAttribute>;
+  points: number;
+  // Points of the file that PoB2 could not place on its tree.
+  points_lost: number;
+  extra_points: number;
+  open_attributes: number;
+  // Notables and keystones taken, in English.
+  passives: string[];
+  // sure = PoB2 can tell how much is reserved.
+  spirit: { total?: number; free?: number; sure: boolean };
+  slots: CheckupSlot[];
+  // top = highest level among the other skill gems.
+  gem?: { name: string; level: number; allowed: number; top: number; corrupted: boolean };
+  // The main skill deals damage.
+  damage: boolean;
+}
+
 export interface CompareMetricRow {
   key: string;
   label: string;
@@ -229,6 +287,8 @@ export interface ExiladoPobApi {
   evaluate(opts: { itemRaw: string; buildPath?: string; pobPath?: string; context?: PobContext; itemSet?: string; treeSet?: string; loadout?: string; skill?: string; valueProfile?: string }): Promise<PobReply<PobEvaluateData>>;
   // Skills of the build that deal damage, best first.
   damageSkills(opts: { pobPath?: string; buildPath: string; context?: PobContext; itemSet?: string; treeSet?: string; loadout?: string; skill?: string }): Promise<PobReply<PobDamageSkill[]>>;
+  // quiet = opened with the page: a PoB2 folder the player has not confirmed is refused instead of asked about.
+  characterFacts(opts: { pobPath?: string; buildPath: string; context?: PobContext; itemSet?: string; treeSet?: string; loadout?: string; skill?: string; quiet?: boolean }): Promise<PobReply<CharacterFacts>>;
   deleteXml(filePath: string): Promise<boolean>;
   // Missing id = active build. Codes: NO_BUILD, INVALID_XML, READ_FAILED.
   buildData(profileId?: string): Promise<PobReply<PobBuildData>>;
@@ -1132,16 +1192,44 @@ export interface FollowNoticeGroup {
 
 export type CharacterImportResult =
   | { ok: true; xmlPath: string; meta: { level: number | null; className: string; ascendancy: string } }
-  | { ok: false; code: 'not-pob' | 'empty' | 'fetch' | 'invalid' | 'file' | 'cancelled' };
+  | { ok: false; code: 'not-pob' | 'empty' | 'fetch' | 'invalid' | 'file' | 'disk' | 'cancelled' };
 
 export interface ExiladoCharacterApi {
   // Main window. input = PoB2 code or PoB2 paste link; saved as pob-builds/character.xml.
   import(input: string): Promise<CharacterImportResult>;
   // Main window. Asks for a PoB2 .xml file and copies it to the same place.
   openFile(): Promise<CharacterImportResult>;
+  // Main window. Reads again the file picked in openFile.
+  refresh(): Promise<CharacterRefreshResult>;
+  source(): Promise<CharacterSourceView | null>;
+  // The character was removed: its file is not read again.
+  forget(): Promise<void>;
   // Main window. Items, gems and tree active in the pasted PoB, as one stage; null without a readable character.
   // Item set and tree picked in the app; empty = the ones active in the file.
   stage(itemSetId?: string, treeSetId?: string): Promise<CharacterStage | null>;
+}
+
+// What is new in the file since the last read; level = [before, now].
+export interface CharacterChanges {
+  level: [number, number] | null;
+  items: boolean;
+  gems: boolean;
+  tree: boolean;
+}
+
+// unlinked = no file to read again; network = it is in a network folder; same = not saved again in PoB2 since savedAt; gone = moved or deleted;
+// other = another character in it; file = being saved or locked; invalid = no longer a PoB2 build; busy = another import is running.
+// sets = the item set and the tree picked in the app that the file still has.
+export type CharacterRefreshResult =
+  | (Extract<CharacterImportResult, { ok: true }> & { changed: CharacterChanges; sets: { itemSetId: string; treeSetId: string } })
+  | { ok: false; code: 'unlinked' | 'network' | 'same' | 'gone' | 'other' | 'file' | 'invalid' | 'disk' | 'busy'; savedAt?: number };
+
+// The PoB2 file Update reads. Only its name: the path stays in the main process.
+export interface CharacterSourceView {
+  name: string;
+  savedAt: number;
+  // Saved again in PoB2 after the last read.
+  newer: boolean;
 }
 
 export interface ExiladoFollowApi {

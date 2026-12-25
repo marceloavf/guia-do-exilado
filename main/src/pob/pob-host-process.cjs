@@ -11,6 +11,7 @@ const {
   discoverPobInstallations,
   validatePobPath,
 } = require('./pob-discovery.cjs');
+const { parseBuildData, parseItems } = require('./pob-build-data.cjs');
 const { ItemEvaluationCache, evaluateItem, normalizeMetrics } = require('./pob-evaluator.cjs');
 const {
   handleTraderDetectSlot,
@@ -234,6 +235,21 @@ class HostState {
     return list;
   }
 
+  // What the check-up of the loaded character reads.
+  characterFacts() {
+    const { tree, items, ...facts } = this.host.dispatchBridge('character_facts', {});
+    const xml = fs.readFileSync(this.buildPath, 'utf8');
+    // PoB2 drops without a word the points that no longer connect, or that its tree does not have.
+    const written = parseBuildData(xml).treeSpecs[tree.spec - 1]?.nodes.length ?? 0;
+    // And the items of a base that it does not know.
+    const set = parseItems(xml).sets.find((s) => s.id === items.set);
+    const slots = facts.slots.map((s) => {
+      const name = items.names[s.slot];
+      return !s.equipped && (set?.slots[name] || set?.otherWeapons[name]) ? { ...s, unread: true } : s;
+    });
+    return { ...facts, slots, points_lost: Math.max(0, written - tree.nodes), damage: !ownSkillDealsNothing(this.lastBuildInfo) };
+  }
+
   setPreset({ context, item_set, tree_set, loadout, skill } = {}) {
     if (!this.host || !this.buildPath) {
       throw new PobError('NO_BUILD_LOADED', 'Load a PoB2 build before changing presets.');
@@ -313,6 +329,11 @@ const HANDLERS = {
   damage_skills(state, params) {
     HANDLERS.load_build(state, params);
     return state.listDamageSkills();
+  },
+
+  character_facts(state, params) {
+    HANDLERS.load_build(state, params);
+    return state.characterFacts();
   },
 
   evaluate_item(state, params) {

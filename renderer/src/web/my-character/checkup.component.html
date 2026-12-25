@@ -1,0 +1,74 @@
+<div class="bx-h">
+  <h3>{{ 'checkup.title' | t }}</h3>
+  @if (level()) {
+    <span>{{ 'checkup.from' | t: { n: level() } }}</span>
+  }
+</div>
+
+@if (loading()) {
+  <p class="line" role="status"><span class="spin"></span> <span>{{ 'checkup.loading' | t }}</span></p>
+} @else if (failure(); as f) {
+  <p class="line" role="status"><app-icon name="info" [size]="16" /> <span>{{ 'checkup.fail.' + f | t }}</span></p>
+  <div class="foot">
+    <button type="button" class="btn" (click)="retry()">{{ (f === 'confirm' ? 'checkup.run' : 'checkup.again') | t }}</button>
+    @if (f !== 'confirm') {
+      <a class="link-btn" routerLink="/configuracoes" [queryParams]="{ s: 'game' }">{{ 'nav.settings' | t }}</a>
+    }
+  </div>
+} @else if (result(); as r) {
+  @if (r.notice; as n) {
+    <p class="line"><app-icon name="info" [size]="16" /> <span>{{ 'checkup.notice.' + n.kind | t: { n: n.n, level: level() } }}</span></p>
+    <div class="foot">
+      <button type="button" class="btn" (click)="update.emit()"><app-icon name="reset" [size]="15" /> {{ 'character.update' | t }}</button>
+    </div>
+  } @else {
+    @if (character.stale(); as st) {
+      <p class="line old">
+        <app-icon name="info" [size]="16" />
+        <span>{{ 'checkup.stale' | t: { now: st.now, code: st.code } }}</span>
+        <button type="button" class="link-btn" (click)="update.emit()">{{ 'character.update' | t }}</button>
+      </p>
+    }
+    @if (lines().length) {
+      <ol>
+        @for (l of lines(); track l.id; let i = $index) {
+          <li [class.now]="l.line.now">
+            <span class="n" aria-hidden="true">{{ i + 1 }}</span>
+            <div class="tx">
+              <b>{{ l.title }}</b>
+              <p>
+                <em>{{ (l.line.now ? 'checkup.now' : 'checkup.next') | t }}</em>
+                {{ l.detail }}
+              </p>
+            </div>
+            <div class="do">
+              <button type="button" class="btn" [class.primary]="i === 0" (click)="go(l.line)">{{ l.button }}</button>
+              <button type="button" class="link-btn" [attr.aria-label]="('checkup.dismiss' | t) + ': ' + l.title" (click)="dismiss(l.line)">{{ 'checkup.dismiss' | t }}</button>
+            </div>
+          </li>
+        }
+      </ol>
+    } @else {
+      <p class="line ok"><app-icon name="circleCheck" [size]="16" /> <span>{{ (r.hidden ? 'checkup.noneLeft' : 'checkup.none') | t }}</span></p>
+      @if (r.checked.length) {
+        <p class="small">{{ 'checkup.checked' | t: { list: topics(r.checked) } }}</p>
+      }
+      @if (r.unsure.length) {
+        <p class="small">{{ 'checkup.unsure' | t: { list: topics(r.unsure) } }}</p>
+      }
+    }
+    @if (r.more || r.hidden) {
+      <div class="foot small">
+        @if (r.more) {
+          <span>{{ 'checkup.more' | t: { n: r.more } }}</span>
+        }
+        @if (r.hidden) {
+          <span>
+            {{ 'checkup.hidden' | t: { n: r.hidden } }}
+            <button type="button" class="link-btn" (click)="restore()">{{ 'checkup.restore' | t }}</button>
+          </span>
+        }
+      </div>
+    }
+  }
+}
