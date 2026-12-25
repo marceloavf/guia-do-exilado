@@ -729,7 +729,7 @@ for (const port of [70000, -5, 0, 80, 3.5]) {
     en: { 'seed-ms': '30% increased Movement Speed', 'seed-res': '+38% to Lightning Resistance', 'seed-life': '+83 to maximum Life', 'seed-lvl': '+3 to Level of all Projectile Skills' },
     pt: { 'seed-ms': 'Velocidade de movimento aumentada em 30%', 'seed-res': '+38% à resistência a dano elétrico', 'seed-life': '+83 de vida máxima', 'seed-lvl': '+3 ao nível de todas as habilidades de projétil' },
   };
-  const finds = (svc, lang) => Object.entries(LINES[lang]).every(([id, line]) => texts(svc)[id].some((v) => new RegExp(v.slice(1, -1), 'i').test(line)));
+  const finds = (svc, lang, lines = LINES) => Object.entries(lines[lang]).every(([id, line]) => [line].flat().every((l) => texts(svc)[id].some((v) => new RegExp(v.slice(1, -1), 'i').test(l))));
   const { svc } = await load({ version: 22, ui: { lang: 'pt-BR', gameNames: 'pt' }, regex: { seeded: false, saved: [] } });
   ok(finds(svc, 'pt'), 'buscas prontas em português com o jogo em português');
   svc.patch('regex', { saved: svc.config().regex.saved.map((s) => (s.id === 'seed-ms' ? { ...s, variants: ['"minha"'] } : s)) });
@@ -740,6 +740,15 @@ for (const port of [70000, -5, 0, 80, 3.5]) {
   same(old.cfg.regex.saved.map((s) => s.variants[0]), ['"\\d de vida m.xima"', '"to maximum life"'], 'config antiga: só a busca pronta muda');
   same([old.cfg.regex.saved[0].name, old.cfg.regex.saved[0].fav], ['Vida', true], 'nome e estrela ficam');
   ok(finds((await load(null)).svc, 'en'), 'buscas prontas em inglês com o jogo em inglês');
+  const TWO = {
+    en: { 'seed-res': ['+14% to Fire and Cold Resistances', '+9% to Fire and Chaos Resistances'] },
+    pt: { 'seed-res': ['+14% à resistência a dano de fogo e frio', '+9% à resistência a dano de caos e elétrico'] },
+  };
+  const OLD_RES = { en: ['"to (fire|cold|lightning) res"', '"all elemental res"'], pt: ['"ia a dano (de fogo|de frio|el.trico)"', '"todas as resist.*elementais$"'] };
+  for (const gameNames of ['en', 'pt']) {
+    const saved = (from) => ({ version: 22, ui: { lang: 'pt-BR', gameNames }, regex: from ? { seeded: true, saved: [{ id: 'seed-res', name: 'x', category: 'Vendedor', variants: OLD_RES[from] }] } : { seeded: false, saved: [] } });
+    for (const from of [null, 'en', 'pt']) ok(finds((await load(saved(from))).svc, gameNames, TWO), `resistências elementais (${gameNames}${from ? `, salva em ${from}` : ''}): acha o mod de duas resistências`);
+  }
 }
 
 // Changes pushed by main go through the defaults too.

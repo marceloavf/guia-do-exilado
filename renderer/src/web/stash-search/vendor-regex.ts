@@ -50,6 +50,11 @@ export const LEGACY_CLASS_PATTERNS: Record<string, string> = {
   'ia a dano de fogo': 'ia a dano.*fogo',
   'ia a dano de frio': 'ia a dano.*frio',
   'ia a dano el.trico': 'ia a dano.*el.trico',
+  // Ready search "Elemental resistances": missed "+9% to Fire and Chaos Resistances".
+  '(fire|cold|lightning) res': '(fire|cold|lightning) (and chaos )?res',
+  // The same search as it comes in "Minhas buscas".
+  'to (fire|cold|lightning) res': '(fire|cold|lightning) (and chaos )?res',
+  'ia a dano (de fogo|de frio|el.trico)': 'ia a dano.*(fogo|frio|el.trico)',
   // Hit "Bônus de dano mágico crítico" and "Dano mágico ignora".
   'dano m.gico': 'dano m.gico( a|$)',
 };
