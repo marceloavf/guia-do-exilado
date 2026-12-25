@@ -259,8 +259,11 @@ assert.deepEqual(sc.normalizeSession({ id: '1', start: 1, end: 2, time: {}, maps
   provide(I18n, {});
   const web = '../renderer/src/web/';
   const { LogWatcherService } = await import(web + 'background/log-watcher.service.ts');
-  const { MapTrackerService } = await import(web + 'map-check/map-tracker.service.ts');
+  const { MapTrackerService, bossLabel } = await import(web + 'map-check/map-tracker.service.ts');
   const { SessionTrackerService } = await import(web + 'map-check/session-tracker.service.ts');
+
+  assert.equal(bossLabel('gressor-kul'), 'Gressor-Kul', 'nome do chefe com hífen');
+  assert.equal(bossLabel('torrek of the drowned fleet + colm'), 'Torrek of the Drowned Fleet + Colm');
 
   let app;
   const env = (over = {}) => onEnv({ focusDetection: true, poeFocused: true, appFocused: false, idleSec: 0, gameMissing: false, ...over });

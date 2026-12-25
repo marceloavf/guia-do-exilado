@@ -34,7 +34,7 @@ export function bossLabel(b: string | null): string {
     .replace(/\d+$/, '')
     .split(' ')
     // Small words stay lowercase, except at the start of the name.
-    .map((w, i) => (i > 0 && ['+', 'of', 'the', 'in'].includes(w) ? w : w.charAt(0).toUpperCase() + w.slice(1)))
+    .map((w, i) => (i > 0 && ['+', 'of', 'the', 'in'].includes(w) ? w : w.replace(/(^|-)./g, (c) => c.toUpperCase())))
     .join(' ');
 }
 
