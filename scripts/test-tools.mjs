@@ -169,6 +169,18 @@ const { amountText } = await import(web + 'live-search/live-view.ts');
   overlay.press({ type: 'alarm-restart', id: alarm().id });
   leaves(120_000);
   t.same(passed(), [50, 50], 'recomeçar volta a contar pelos 4 minutos do alarme');
+  const name = () => {
+    overlay.ask();
+    return overlay.shown.alarms[0].label;
+  };
+  tools.alarms.set([]);
+  tools.addAlarm(900_000, '');
+  t.same(name(), '15:00', 'alarme sem nome mostra a duração');
+  tools.alarms.set([]);
+  tools.addAlarmAt(19 * 60, '');
+  t.same(name(), 'tools.alarm1', 'pela hora e sem nome: não mostra quanto faltava quando foi criado');
+  tools.alarms.update((l) => l.map((x) => ({ ...x, state: 'ringing', endsAt: null, left: 0 })));
+  t.same(name(), 'tools.alarm1', 'nem quando toca');
 }
 
 // --- Alarms: nothing else is counting, so the clock of the screen stopped when the alarm did
