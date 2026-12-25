@@ -3,7 +3,7 @@
     <div class="m-head">
       <h2 id="svc-new-title">{{ 'svc.new' | t }}</h2>
       <span class="grow"></span>
-      <button class="ic" (click)="close()" [title]="'svc.new.cancel' | t" [attr.aria-label]="'svc.new.cancel' | t"><span class="x" aria-hidden="true">×</span></button>
+      <button class="ic" [disabled]="publishing()" (click)="close()" [title]="'svc.new.cancel' | t" [attr.aria-label]="'svc.new.cancel' | t"><span class="x" aria-hidden="true">×</span></button>
     </div>
 
     @if (!state.loggedIn()) {
@@ -131,7 +131,7 @@
           <span class="small muted">{{ 'svc.create.hint' | t }}</span>
         }
         <span class="grow"></span>
-        <button class="btn" (click)="close()">{{ 'svc.new.cancel' | t }}</button>
+        <button class="btn" [disabled]="publishing()" (click)="close()">{{ 'svc.new.cancel' | t }}</button>
         <button class="btn primary" [disabled]="!!state.busy() || full() || !!problem()" [appBusy]="state.busy()" (click)="publish()">{{ 'svc.new.publish' | t }}</button>
       </div>
     }

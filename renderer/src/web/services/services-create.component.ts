@@ -69,6 +69,7 @@ export class ServicesCreateComponent {
   private pressedOut = false;
 
   protected readonly bulk = computed(() => this.kind() !== 'service');
+  protected readonly publishing = computed(() => this.state.busy() === 'create');
   protected readonly full = computed(() => this.state.fullKinds()[this.kind()]);
   protected readonly links = computed(() => this.state.verifiedLinks());
   protected readonly typeOptions = computed<SelectOption[]>(() => typesOf(this.kind()).map((t) => ({ value: t, label: this.i18n.t(typeKey(this.kind(), t)) })));
@@ -104,7 +105,6 @@ export class ServicesCreateComponent {
     });
   }
 
-  // Closing mid-publish would hide the result of a request already sent.
   @HostListener('document:keydown.escape')
   protected escape(): void {
     if (!this.state.busy()) this.close();
@@ -120,8 +120,9 @@ export class ServicesCreateComponent {
     if (this.pressedOut) this.close();
   }
 
+  // Closing mid-publish would hide the result of a request already sent.
   protected close(): void {
-    this.closed.emit(false);
+    if (!this.publishing()) this.closed.emit(false);
   }
 
   protected dayOn(d: number): boolean {

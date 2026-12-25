@@ -13,7 +13,7 @@ class ConfigService {}
 class I18n {}
 const ME = { loggedIn: true, services: [], links: [] };
 // The server answers only while `up`; "anyway" signs out here without it.
-const server = { up: true, loggedIn: true, asked: [], links: [], published: [] };
+const server = { up: true, loggedIn: true, asked: [], links: [], published: [], slow: null };
 const bridge = {
   isElectron: true,
   services: {
@@ -22,7 +22,11 @@ const bridge = {
     list: async () => ({ ok: true, data: { services: [{ id: 1 }] } }),
     requests: async () => ({ ok: true, data: [] }),
     renew: async () => ({ ok: true, data: ME }),
-    create: async (draft) => (server.published.push(draft), { ok: true, data: ME }),
+    create: async (draft) => {
+      server.published.push(draft);
+      await server.slow;
+      return server.up ? { ok: true, data: ME } : { ok: false, code: 'offline', error: errorText('offline') };
+    },
     logout: async (anyway) => {
       server.asked.push(anyway);
       if (!server.up && !anyway) return { ok: false, code: 'logout', error: errorText('logout') };
@@ -52,7 +56,7 @@ mock.timers.enable({ apis: ['setTimeout'] });
 const pass = (seconds) => mock.timers.tick(seconds * 1000);
 
 async function open() {
-  Object.assign(server, { up: true, loggedIn: true, asked: [], links: [], published: [] });
+  Object.assign(server, { up: true, loggedIn: true, asked: [], links: [], published: [], slow: null });
   const state = new ServicesState();
   await state.start();
   state.stop();
@@ -183,6 +187,35 @@ async function openCreate() {
   same(await sale('1.500', '1,000'), [[0.05, 1500, 1000]], 'criar anúncio: quantidade com o separador de milhar');
   same(await sale('1500', '10'), [[0.05, 1500, 10]], 'criar anúncio: quantidade sem separador');
   for (const qty of ['1.5', '15.00', '0', 'mil']) same(await sale(qty, '1'), [], `criar anúncio: quantidade "${qty}" não é publicada como outro número`);
+}
+
+for (const up of [true, false]) {
+  // Regression: closed halfway, the ad went up (or was refused) without a word.
+  const { state, win, closed, run } = await openCreate();
+  win.title.set('Carrego Arbiter');
+  let answer;
+  server.up = up;
+  server.slow = new Promise((r) => (answer = r));
+  const publishing = win.publish();
+  const [back] = /<div class="scrim"[^>]*>/.exec(page);
+  const clickOut = () => {
+    run(attr(back, '(mousedown)'), { target: 'fundo', currentTarget: 'fundo' });
+    run(attr(back, '(click)'), {});
+  };
+  clickOut();
+  win.close();
+  win.escape();
+  same(closed, [], 'criar anúncio: Cancelar, X, Esc e clicar fora esperam a resposta do que já foi enviado');
+  const buttons = page.match(/<button [^>]*\(click\)="close\(\)"[^>]*>/g);
+  same(buttons.map((b) => run(attr(b, '[disabled]'))), [true, true], 'criar anúncio: enquanto publica, X e Cancelar ficam apagados');
+  answer();
+  await publishing;
+  if (up) same([closed, state.note()?.key], [[true], 'mine'], 'criar anúncio: publicou, vai para Meus anúncios com o aviso');
+  else {
+    same([closed, state.note()?.key, state.note()?.bad], [[], 'create', true], 'criar anúncio: não publicou, a janela fica com o motivo');
+    win.close();
+    same(closed, [false], 'criar anúncio: e volta a fechar no Cancelar');
+  }
 }
 
 done();
