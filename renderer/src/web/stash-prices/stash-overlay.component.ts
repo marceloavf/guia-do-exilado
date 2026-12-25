@@ -227,10 +227,9 @@ export class StashOverlayComponent implements OnDestroy {
   private async currentLeague(): Promise<string> {
     const wanted = this.cfg.config().price.league;
     if (wanted) return wanted;
-    if (this.league) return this.league;
     const l = await bridge.price.leagues();
-    if (!l.ok) throw new Error(l.error);
-    this.league = l.data.suggested;
+    if (l.ok) this.league = l.data.suggested;
+    else if (!this.league) throw new Error(l.error);
     return this.league;
   }
 

@@ -65,7 +65,6 @@ export class PriceService {
   private rates: Record<string, number> = {};
   private token = 0;
   private leagueFromSetting = false;
-  private leagueChecked = false;
   readonly core = computed(() => this.cfg.config().price.coreCurrency);
 
   async prepare(): Promise<string | null> {
@@ -78,13 +77,13 @@ export class PriceService {
 
   private async resolveLeague(): Promise<string | null> {
     const wanted = this.cfg.config().price.league;
-    if (this.league() && (!wanted || this.leagueChecked)) return null;
+    // Every check asks again (the main process answers from memory): a new league may have started, or the chosen one ended.
+    if (this.league() && !wanted && !this.autoLeague()) return null;
     const r = await bridge.price.leagues();
     if (r.ok) this.leagues.set(r.data.list);
     // The league was changed while the list was loading: starts over with the current choice.
     if (this.cfg.config().price.league !== wanted) return this.resolveLeague();
     if (wanted) {
-      this.leagueChecked = true;
       // An ended league goes back to automatic; offline, or a private league "(PL12345)" the public list never shows, keeps the saved one.
       if (!r.ok || !r.data.list.length || /\(PL\d+\)$/.test(wanted) || r.data.list.some((l) => l.id === wanted)) {
         this.league.set(wanted);
@@ -95,7 +94,8 @@ export class PriceService {
       this.forgetPrices();
       this.cfg.patch('price', { league: '' });
     }
-    if (!r.ok) return r.error;
+    if (!r.ok) return this.league() ? null : r.error;
+    if (this.league() !== r.data.suggested) this.forgetPrices();
     this.league.set(r.data.suggested);
     this.autoLeague.set(true);
     return null;

@@ -204,6 +204,34 @@ const offer = (account, currency, pay, get, more = []) => ({ listing: { indexed:
   same(slow.league(), 'Standard', 'trocar a liga nas Configurações enquanto a lista carrega: vale a nova');
 }
 {
+  // A new league starts while the app stays open.
+  const NOVA = [{ id: 'Nova', text: 'Nova' }, ...LEAGUES];
+  const launch = () => (site.leagues = () => ({ ok: true, data: { list: NOVA, suggested: 'Nova' } }));
+  const nextCheck = async (svc) => (svc.reset(), svc.syncLeague(), await svc.prepare(), await check(svc), await settle(), [svc.league(), svc.autoLeague(), sent.findLast(([n]) => n === 'search')[1]]);
+  const svc = await open();
+  site.leagues = () => ({ ok: false, error: 'sem conexão' });
+  same(await nextCheck(svc), ['Dawn', true, 'Dawn'], 'liga automática sem conexão com a lista: a busca continua na que estava');
+  launch();
+  site.ninja = () => ({ ok: false, error: 'fora' });
+  same([await nextCheck(svc), svc.leagues(), svc.toDiv('exalted', 200)], [['Nova', true, 'Nova'], NOVA, null], 'liga nova com o app aberto: a automática passa para ela, sem os preços da antiga');
+
+  const picked = await open();
+  picked.pickLeague('Standard');
+  launch();
+  same(await nextCheck(picked), ['Standard', false, 'Standard'], 'liga escolhida na mão não muda');
+  const ended = await open({ price: { league: 'Dawn' } });
+  site.leagues = () => ({ ok: true, data: { list: NOVA.filter((l) => l.id !== 'Dawn'), suggested: 'Nova' } });
+  same([await nextCheck(ended), config().price.league], [['Nova', true, 'Nova'], ''], 'liga escolhida que acaba com o app aberto: vai para a atual, como as outras telas');
+  const list = later();
+  const clicking = await open();
+  site.leagues = async () => (await list.wait, { ok: true, data: { list: NOVA, suggested: 'Nova' } });
+  const ready = clicking.prepare();
+  clicking.pickLeague('Standard');
+  list.open();
+  await ready;
+  same([clicking.league(), clicking.autoLeague()], ['Standard', false], 'nem quando a escolha é feita enquanto a lista carrega');
+}
+{
   const svc = await open();
   await svc.loadOils();
   same(svc.oilValues(), { 'liquid-ire': 0.02 }, 'preço das emoções do amuleto');

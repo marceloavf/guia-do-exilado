@@ -299,5 +299,20 @@ const { LiveSearchComponent } = await import('../renderer/src/web/live-search/li
   same([screen.error(), screen.auth()], ['', { loggedIn: true, account: '' }], 'com a internet de volta: entra e o aviso some');
 }
 
+// ---------- The league list ----------
+{
+  live.stopTradeLive();
+  openApp();
+  const shared = require('../main/src/app/shared.cjs');
+  let league = 'Dawn';
+  shared.trade.http = async (url) => (url.includes('poe.ninja') ? { economyLeagues: [{ name: league, indexed: true }] } : { result: [{ id: league }, { id: 'Standard' }] });
+  await ask('price:leagues');
+  league = 'Nova';
+  await pass(90);
+  for (const back of shared.onGameFocused) back();
+  await settle();
+  same((await ask('price:leagues')).suggested, 'Nova', 'liga nova com o app aberto: ao voltar para o jogo, a primeira checagem já é nela');
+}
+
 live.stopTradeLive();
 done();

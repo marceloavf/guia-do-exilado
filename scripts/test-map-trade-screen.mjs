@@ -213,6 +213,17 @@ for (const [lang, start] of [['pt-BR', 'Não foi possível'], ['en', 'Could not 
   patch('price', { league: 'Amigos (PL42)' });
   same(trade.league(), 'Amigos (PL42)', 'liga privada, que nunca está na lista, é mantida');
 }
+for (const [screen, load] of [['Mapas', ({ trade }) => trade.load()], ['Regex', ({ mods }) => mods.load()]]) {
+  const app = open();
+  await load(app);
+  site.leagues = good({ list: [{ id: 'Nova', text: 'Nova' }, { id: 'Standard', text: 'Standard' }], suggested: 'Nova' });
+  await load(app);
+  await new Promise((r) => setTimeout(r));
+  same([app.trade.league(), app.trade.leagues().map((l) => l.id)], ['Nova', ['Nova', 'Standard']], `${screen}: liga nova com o app aberto, abrir a tela de novo já busca nela`);
+  app.trade.setLeague('Standard');
+  await load(app);
+  same(app.trade.league(), 'Standard', `${screen}: a liga escolhida na mão continua`);
+}
 
 // ---------- Trade search of a relic from the Regex screen ----------
 const relic = { ...emptySelection(), mods: { '#% increased maximum Honour': 20 }, avoid: ['#% reduced Merchant Prices'] };

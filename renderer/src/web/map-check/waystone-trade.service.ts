@@ -131,17 +131,26 @@ export class WaystoneTradeService {
   }
 
   load(): Promise<string | null> {
-    if (this.match() && this.leagues().length) return Promise.resolve(null);
+    if (this.match() && this.leagues().length) {
+      // A new league may have started since: nothing waits for the answer.
+      void this.loadLeagues();
+      return Promise.resolve(null);
+    }
     this.loading ??= this.doLoad().finally(() => (this.loading = null));
     return this.loading;
   }
 
-  private async doLoad(): Promise<string | null> {
-    const [l, d] = await Promise.all([bridge.price.leagues(), this.match() ? null : bridge.price.data()]);
+  private async loadLeagues(): Promise<Awaited<ReturnType<typeof bridge.price.leagues>>> {
+    const l = await bridge.price.leagues();
     if (l.ok) {
       this.leagues.set(l.data.list);
       this.suggested.set(l.data.suggested);
     }
+    return l;
+  }
+
+  private async doLoad(): Promise<string | null> {
+    const [l, d] = await Promise.all([this.loadLeagues(), this.match() ? null : bridge.price.data()]);
     if (d) {
       if (!d.ok) return d.error;
       const match = matchWaystoneStats(

@@ -42,7 +42,7 @@ const listen = (name) => (fn) => ((on[name] = fn), () => delete on[name]);
 const tell = (name, value) => (...args) => (calls.push([name, ...args]), value);
 const bridge = {
   price: {
-    leagues: async () => (net.online ? { ok: true, data: { suggested: 'Aldur', list: [{ id: 'Aldur', text: 'Runes of Aldur' }, { id: 'Standard', text: 'Standard' }] } } : { ok: false, error: 'sem internet' }),
+    leagues: async () => (net.online ? { ok: true, data: { suggested: net.suggested ?? 'Aldur', list: [{ id: 'Aldur', text: 'Runes of Aldur' }, { id: 'Standard', text: 'Standard' }] } } : { ok: false, error: 'sem internet' }),
     ninja: async (league, cat) => {
       if (net.hold) await new Promise((r) => net.waiting.push(r));
       return page(league, cat);
@@ -250,6 +250,13 @@ const release = async (list) => {
   net.hold = false;
   await release(net.waiting);
   same(shown(), ['vaal orb 1.5 div'], 'baú: e depois mostra os da liga nova');
+  setLeague('');
+  await open();
+  same(shown(), ['vaal orb 150 ex'], 'baú: liga automática');
+  net.suggested = 'Standard';
+  await open();
+  same(shown(), ['vaal orb 1.5 div'], 'baú: a liga automática mudou com o app aberto, e os preços são os da nova');
+  delete net.suggested;
   c.ngOnDestroy();
 }
 

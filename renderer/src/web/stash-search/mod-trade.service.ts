@@ -74,7 +74,10 @@ export class ModTradeService {
   }
 
   load(): Promise<string | null> {
-    if (this.stats() && this.site.leagues().length) return Promise.resolve(null);
+    if (this.stats() && this.site.leagues().length) {
+      void this.site.load();
+      return Promise.resolve(null);
+    }
     this.loading ??= this.doLoad().finally(() => (this.loading = null));
     return this.loading;
   }
