@@ -18,6 +18,10 @@ const gem = (name, level = 20) => `<Gem count="1" enableGlobal1="true" enableGlo
 const group = (names, attrs = '') => `<Skill enabled="true" includeInFullDPS="nil" label="" mainActiveSkill="1" mainActiveSkillCalcs="1" ${attrs}>${names.map((n) => gem(n)).join('')}</Skill>`;
 const withSkills = (...groups) => xml.replace(/<SkillSet id="1">[\s\S]*?<\/SkillSet>/, `<SkillSet id="1">${groups.join('')}</SkillSet>`).replace('mainSocketGroup="8"', 'mainSocketGroup="1"');
 const STAFF_ON_SWAP = '<Item id="90">\nRarity: RARE\nTest Staff\nAshen Staff\nItem Level: 82\nImplicits: 0\n120% increased Fire Damage\n</Item>';
+// What PoB saves in a build with thorns only in the shield of the first weapon set, and the thorns as the main skill.
+const SPIKED_SHIELD = '<Item id="91">\nRarity: RARE\nSpiked Wall\nBlacksteel Tower Shield\nItem Level: 82\nImplicits: 0\n60 to 90 Physical Thorns damage\n</Item>';
+const RAISE_SHIELD = '<Skill enabled="true" mainActiveSkill="1" set1="true" set2="false" slot="Weapon 2" source="Default Attack"><Gem enabled="true" level="20" nameSpec="Raise Shield" quality="0" skillId="ShieldBlockPlayer"/></Skill>';
+const THORNS = '<Skill enabled="true" label="Thorns" mainActiveSkill="1" set1="true" set2="true" source="Thorns"><Gem enabled="true" level="1" nameSpec="" quality="0" skillId="ThornsPlayer"/></Skill>';
 const builds = {
   totem: xml,
   'dano total': xml.replace('mainSocketGroup="8"', 'mainSocketGroup="10"').replaceAll('includeInFullDPS="nil"', 'includeInFullDPS="true"'),
@@ -25,6 +29,11 @@ const builds = {
   gatilho: withSkills(group(['Cast on Critical', 'Comet']).replace('mainActiveSkill="1"', 'mainActiveSkill="2"'), group(['Arc']), group(['Blasphemy', 'Elemental Weakness'])),
   'dois conjuntos de armas': withSkills(group(['Fireball'], 'set1="false" set2="true"'), group(['Spark'], 'set1="true" set2="false"'), group(['Frost Bomb']))
     .replace('<ItemSet ', () => `${STAFF_ON_SWAP}<ItemSet `).replace('itemId="0" itemPbURL="" name="Weapon 1 Swap"', 'itemId="90" itemPbURL="" name="Weapon 1 Swap"'),
+  'espinhos em um conjunto só': withSkills(group(['Arc'], 'set1="true" set2="true"'), group(['Fireball'], 'set1="false" set2="true"'), RAISE_SHIELD, THORNS)
+    .replace('mainSocketGroup="1"', 'mainSocketGroup="4"').replace('<ItemSet ', () => `${STAFF_ON_SWAP}${SPIKED_SHIELD}<ItemSet `)
+    .replace(/itemId="\d+"( itemPbURL="" name="Weapon 1 Swap")/, 'itemId="90"$1').replace(/itemId="\d+"( itemPbURL="" name="Weapon 1")/, 'itemId="0"$1').replace(/itemId="\d+"( itemPbURL="" name="Weapon 2")/, 'itemId="91"$1'),
+  // A skill of an item with damage per use and no rate: the app reads another number when its flags change.
+  'dano sem usos por segundo': withSkills(group(['Arc']), '<Skill enabled="true" mainActiveSkill="1"><Gem enabled="true" level="20" nameSpec="Heart of Ice" quality="0" skillId="HeartOfIcePlayer"/></Skill>'),
 };
 const text = (cls, base, ...mods) => `Item Class: ${cls}\nRarity: Rare\nTest Thing\n${base}\n--------\nItem Level: 82\n--------\n${mods.join('\n')}`;
 const items = [
@@ -77,6 +86,24 @@ try {
     end
     local f = io.open("${missing}", "w") f:write(table.concat(out, "\\n")) f:close()`, 'uniques'));
   assert.equal(fs.readFileSync(missing, 'utf8'), '', 'únicos que não foram achados pelo nome');
+
+  // A PoB that loads its calculation only once: the second build must not get the answers of the first one.
+  host._withProgramCwd(() => host._dostring(`
+    local load, calcs = LoadModule
+    gde_test_load = load
+    LoadModule = function(name, ...)
+      if name ~= "Modules/Calcs" then return load(name, ...) end
+      calcs = calcs or load(name, ...)
+      return calcs
+    end`, 'one Calcs'));
+  const lines = (name, full) => {
+    host.dispatchBridge('unload_build');
+    host.dispatchBridge('load_build', { path: path.join(dir, `${name}.xml`), context: 'MAP', revision: `one${name}${full}`, full_frames: full });
+    return items.map(([slot_name, item_raw]) => host.dispatchTrader('compare_lines', { slot_name, item_raw }));
+  };
+  lines('lacaios', false);
+  assert.deepEqual(lines('gatilho', false), lines('gatilho', true), 'linhas do item na segunda build');
+  host._withProgramCwd(() => host._dostring('LoadModule = gde_test_load', 'PoB again'));
 
   // A PoB that starts to use the other skills in a number of the build: the engine notices and keeps PoB's own frame.
   host._withProgramCwd(() => host._dostring(`

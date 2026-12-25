@@ -162,19 +162,26 @@ local LEAN = { on = false, trusted = false }
 function LEAN.install()
 	local tab = build.calcsTab
 	local calcs = tab and tab.calcs
-	if not (calcs and calcs.buildOutput and calcs.buildActiveSkill and calcs.calcFullDPS and calcs.getMiscCalculator) then return false end
-	if calcs.buildOutput == LEAN.build_output then return true end
+	if not (calcs and calcs.buildOutput and calcs.buildActiveSkill and calcs.calcFullDPS and calcs.getMiscCalculator and calcs.initEnv) then return false end
+	-- Functions kept from another build (a PoB that no longer makes them again) still answer for that one.
+	if calcs.buildOutput == LEAN.build_output then return LEAN.tab == tab end
+	LEAN.tab = tab
 	local build_output, build_skill, full_dps, misc = calcs.buildOutput, calcs.buildActiveSkill, calcs.calcFullDPS, calcs.getMiscCalculator
 	local get_misc = tab.GetMiscCalculator
-	local main_env, other_skills
+	local main_env, other_skills, skipped, other_set
 
 	LEAN.build_output = function(target, mode)
 		if not LEAN.on or target ~= build then return build_output(target, mode) end
 		-- Only what the Calcs tab shows comes from this pass.
 		if mode == "CALCS" and main_env then return main_env end
-		other_skills = false
+		other_skills, skipped, other_set = false, false, false
 		main_env = build_output(target, mode)
 		other_skills = false
+		-- The passes left out also make the skill groups again for the weapon set in use, after a pass for the other set
+		-- took out the ones only this set has (thorns), and the list of skills as it was before the calculation.
+		if skipped or other_set then
+			calcs.initEnv(target, skipped and mode or "CALCULATOR", { mainSocketGroup = target.mainSocketGroup, weaponSet = main_env.weaponSet })
+		end
 		return main_env
 	end
 	calcs.buildOutput = LEAN.build_output
@@ -186,10 +193,18 @@ function LEAN.install()
 		return result
 	end
 	calcs.buildActiveSkill = function(env, mode, skill, ...)
+		if not (LEAN.on and other_skills) then return build_skill(env, mode, skill, ...) end
 		local group = skill and skill.socketGroup
 		-- The groups of the other weapon set stay: their list of skills only comes from their own pass.
-		if LEAN.on and other_skills and group and group.usingSkillSet == env.weaponSet and group ~= build.skillsTab.socketGroupList[build.mainSocketGroup] then return end
-		return build_skill(env, mode, skill, ...)
+		if group and group.usingSkillSet == env.weaponSet and group ~= build.skillsTab.socketGroupList[build.mainSocketGroup] then
+			skipped = true
+			return
+		end
+		other_set = true
+		-- What triggers this skill is calculated too, whatever its group.
+		other_skills = false
+		build_skill(env, mode, skill, ...)
+		other_skills = true
 	end
 
 	-- The calculator of the trade screens and of the lines of an item: made when one of them asks.
@@ -2384,14 +2399,14 @@ end
 -- Lean frames are used only after one gave the numbers of PoB's own frame for this build: a PoB update cannot change them unnoticed.
 function LEAN.check()
 	if not LEAN.install() then return recalc() end
-	for _ = 1, 2 do
-		local full = collect_metrics()
-		LEAN.trusted = true
-		recalc()
-		if metrics_equal(collect_metrics(), full, 1e-6) then return end
-		LEAN.trusted = false
-		recalc()
-	end
+	local full, main_group = collect_metrics(), build.mainSocketGroup
+	LEAN.trusted = true
+	recalc()
+	if metrics_equal(collect_metrics(), full, 1e-6) then return end
+	-- Never a second try: a bad frame may have changed the skill in use, and would then be compared with itself.
+	LEAN.trusted = false
+	build.mainSocketGroup = main_group
+	recalc()
 end
 
 local function equipment_equal(a, b)
