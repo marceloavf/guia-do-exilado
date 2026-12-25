@@ -221,6 +221,8 @@ function applyOne(filter, intent) {
 
   switch (intent.type) {
     case 'set-visibility': {
+      // The screen only asks for shown or hidden: a 'Minimal' tier is already shown.
+      if (intent.visibility === 'Show' && block.visibility === 'Minimal') return { ok: true };
       const head = block.lines[0];
       const text = head.text.replace(/^([ \t]*#?)(Show|Hide|Minimal)/, `$1${intent.visibility}`);
       const lines = block.lines.slice();

@@ -610,6 +610,15 @@ test('going back to what the online filter has drops the change', () => {
   assert.deepEqual(back, []);
 });
 
+test('hiding a Minimal tier and showing it again goes back to Minimal, with no change left', () => {
+  const base = parseFilter('Minimal # $type->currency $tier->t1\n\tBaseType == "Orb A"\n\nHide # $type->currency $tier->t3\n\tBaseType == "Orb B"\n');
+  const see = (target, visibility) => intent({ type: 'set-visibility', target, visibility });
+  const hidden = mergeIntents(base, [], [see(T1, 'Hide')]);
+  assert.equal(tierOf(applyIntents(base, hidden).filter, T1).visibility, 'Hide');
+  assert.deepEqual(mergeIntents(base, hidden, [see(T1, 'Show')]), []);
+  assert.equal(tierOf(applyIntents(base, [see(T3, 'Show')]).filter, T3).visibility, 'Show');
+});
+
 test('back to the original look keeps the items the player moved and the other tiers', () => {
   const list = [
     intent({ type: 'add-base', target: T3, base: 'Vaal Orb' }),
