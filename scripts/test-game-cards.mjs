@@ -52,6 +52,7 @@ const bridge = {
   runes: { onShow: listen('runes'), focus: async () => bridge.keyboard, blur: tell('blur'), close: tell('close'), pin: tell('pin'), size() {} },
   rewardsScan: { onShow: listen('scan'), painted() {}, close: tell('close') },
   stash: { onShow: listen('stash') },
+  live: { onCard: listen('live') },
   treq: { onCard: listen('card'), act: (id, action) => (calls.push(['act', id, action]), bridge.answer()), item: (id) => (calls.push(['item', id]), bridge.item()), tip: tell('tip'), pin: tell('pin'), close: tell('close') },
 };
 const took = () => calls.splice(0);
@@ -68,6 +69,8 @@ installTsHarness({
     '../price-check/trade/item-box.component': names('ItemBoxComponent'),
     '../ui/icon.component': names('IconComponent'),
     '../ui/overlay-hero.component': names('OverlayHeroComponent'),
+    '../ui/busy.directive': names('BusyDirective'),
+    '../ui/progress-ring.component': names('ProgressRingComponent'),
     '@angular/common': names('NgTemplateOutlet'),
   },
 });
@@ -82,11 +85,13 @@ provide(tokens.DataService, { load: async () => {}, loaded: () => true, gameName
 provide(tokens.IconsService, { load: async () => {}, get: (n) => n && `${n}.png` });
 provide(tokens.I18n, { t: (k, p) => (p ? `${k} ${Object.values(p)}` : k), lang: () => 'en', locale: () => 'en-US' });
 provide(tokens.FollowArtService, { load() {}, isUnique: (n) => n === 'Seed of Cataclysm', itemIcon: ({ name }) => name });
-provide(tokens.GameTextService, { name: (n) => n, tip: (t) => t });
+let ready = 0;
+provide(tokens.GameTextService, { name: (n) => n, tip: (t) => t, keepReady: () => ready++ });
 const web = '../renderer/src/web/';
 const { RunesOverlayComponent } = await import(web + 'runes/runes-overlay.component.ts');
 const { RewardsOverlayComponent } = await import(web + 'rewards-scan/rewards-overlay.component.ts');
 const { StashOverlayComponent } = await import(web + 'stash-prices/stash-overlay.component.ts');
+const { LiveCardComponent } = await import(web + 'live-search/live-card.component.ts');
 const { RequestsCardComponent } = await import(web + 'trade-requests/requests-card.component.ts');
 
 const wait = async (ms = 0) => {
@@ -274,7 +279,11 @@ const release = async (list) => {
 
 // ---------- Purchase requests: one click, one chat line, to the right player ----------
 {
+  const live = new LiveCardComponent();
+  same(ready, 1, 'busca ao vivo: o card deixa prontas as listas em português da caixa do item');
+  clearInterval(live.timer);
   const c = new RequestsCardComponent();
+  same(ready, 2, 'pedidos: o card deixa prontas as listas em português da caixa do item');
   const request = (id, more = {}) => ({ id, kind: 'item', lang: 'en', checked: true, player: `Player${id}`, guild: '', item: 'Grim Reach, Warmonger Bow', priceText: '', price: null, league: '', tab: 'A', left: 1, top: 2, note: '', at: Date.now(), ...more });
   const [a, b] = [request('a'), request('b', { lang: 'pt', item: 'Semente do Cataclismo, Colar Lazuli' })];
   const card = async (list) => (on.card({ requests: list, sound: false, ding: true }), await wait());

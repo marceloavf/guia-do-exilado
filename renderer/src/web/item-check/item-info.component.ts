@@ -26,7 +26,7 @@ export class ItemInfoComponent implements AfterViewInit, OnDestroy {
     document.body.classList.add('hud-mode');
     inject(ItemArtService).load();
     // Read while the window is still hidden, so the first Portuguese item doesn't wait for the lists.
-    inject(GameTextService).prepare();
+    inject(GameTextService).keepReady();
     this.state.unsub = bridge.item.onShow((text) => {
       this.state.expanded.set(false);
       this.state.raw.set(text);

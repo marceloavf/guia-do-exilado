@@ -76,16 +76,16 @@ installTsHarness({
     ...Object.fromEntries(Object.entries(parts).map(([spec, name]) => [spec, { [name]: class {} }])),
   },
 });
-useAngularSignals();
+const { signal, flush } = useAngularSignals();
 const loads = useAngularResource();
 // Names the components import and the harness lacks: interfaces, and decorators it takes out.
 Object.assign(globalThis.__harnessModules['@angular/core'], { AfterViewInit: null, OnDestroy: null, HostListener: null, Pipe: null });
 const { ElementRef, inject } = await import('@angular/core');
 
-let names = '';
+const names = signal('');
 provide(ElementRef, {});
 provide(ConfigService, { config: () => ({ price: { listing: 'securable', bestMods: false }, itemInfo: {} }) });
-provide(DataService, { namesMode: () => names });
+provide(DataService, { namesMode: names });
 for (const service of [FollowArtService, FollowGemData, IconsService, ItemArtService]) provide(service, { load: async () => undefined });
 provide(MapInfoService, {});
 provide(I18n, { t: (k) => k, locale: () => 'pt-BR' });
@@ -110,10 +110,10 @@ const { ItemFiltersComponent } = await import(web + 'price-check/filters/item-fi
 const { ItemInfoComponent } = await import(web + 'item-check/item-info.component.ts');
 const { ItemInfoState } = await import(web + 'item-check/item-info.state.ts');
 // Everything faked here answers at once: one turn of the event loop is enough.
-const settle = () => new Promise((r) => setImmediate(r));
+const settle = () => (flush(), new Promise((r) => setImmediate(r)));
 // The app just opened, with the item and base names in the given language.
 const start = (language) => {
-  names = language;
+  names.set(language);
   downloads = 0;
   indexes = 0;
   const lang = new ItemLangService();
@@ -172,6 +172,11 @@ const openItemWindow = async (language) => {
   showItem('Classe do Item: Anéis\nRaridade: Raro\nFoo\nAnel de Rubi');
   await settle();
   t.same(en.ready(), true, 'item: um item copiado em português ainda carrega as listas na hora');
+
+  await openItemWindow('en');
+  names.set('pt');
+  await settle();
+  t.same(inject(GameTextService).label('Evasion Rating'), 'Evasão', 'item: os nomes trocados para português com o app aberto valem no próximo item, mesmo com o jogo em inglês');
 }
 
 // ---------- Tiers of the item ----------

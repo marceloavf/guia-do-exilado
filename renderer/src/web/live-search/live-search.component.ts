@@ -71,6 +71,7 @@ export class LiveSearchComponent {
   private noteTimer: ReturnType<typeof setTimeout> | null = null;
 
   constructor() {
+    this.game.keepReady();
     // Once the box is drawn its size is known: keep it beside the row and inside the window.
     afterRenderEffect(() => {
       const t = this.tip();

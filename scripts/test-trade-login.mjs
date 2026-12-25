@@ -283,11 +283,13 @@ virtual['../i18n/i18n'].TPipe = class {};
 installTsHarness({ virtual });
 const core = globalThis.__harnessModules['@angular/core'];
 core.afterRenderEffect = () => {};
-for (const name of Object.values(names)) provide(Object.values(virtual).find((m) => m[name])[name], {});
+let ready = 0;
+for (const name of Object.values(names)) provide(Object.values(virtual).find((m) => m[name])[name], { keepReady: () => ready++ });
 provide(core.DestroyRef, { onDestroy() {} });
 const { LiveSearchComponent } = await import('../renderer/src/web/live-search/live-search.component.ts');
 {
   const screen = new LiveSearchComponent();
+  same(ready, 1, 'busca ao vivo: a tela deixa prontas as listas em português da caixa do item');
   await screen.login();
   same([screen.error(), screen.authBusy()], ['The sign-in page did not open. Check your internet connection and try again.', false], 'entrar sem internet pela busca ao vivo: a tela diz o motivo e o botão volta');
   site.online = true;
