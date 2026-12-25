@@ -136,6 +136,9 @@ function jewelsOf(body, nodes) {
     .filter((j) => j.itemId && taken.has(j.nodeId));
 }
 
+// PoB used other class numbers with these trees before it wrote classInternalId: there the class comes from the build's name.
+const OLD_TREE = /^0_[123]$/;
+
 function parseTreeSpecs(xml) {
   const tree = block(xml, 'Tree');
   if (!tree) return [];
@@ -148,7 +151,7 @@ function parseTreeSpecs(xml) {
       title: a.title || '',
       active: i + 1 === activeId,
       treeVersion: a.treeVersion || '',
-      classId: numberOr(a.classId, 0),
+      classId: numberOr(a.classInternalId, OLD_TREE.test(a.treeVersion) ? 0 : numberOr(a.classId, 0)),
       ascendClassId: numberOr(a.ascendClassId, 0),
       nodes,
       jewels: jewelsOf(s.body, nodes),
@@ -275,4 +278,4 @@ function parseBuildData(xml) {
   return { meta: parseBuildMeta(xml), skillSets: parseSkillSets(xml), treeSpecs: parseTreeSpecs(xml) };
 }
 
-Object.assign(exports, { parseSkillSets, parseTreeSpecs, parseBuildMeta, parseBuildData, parseItem, parseItems, parseNotes, isPobXml });
+Object.assign(exports, { parseSkillSets, parseTreeSpecs, parseBuildMeta, parseBuildData, parseItem, parseItems, parseNotes, isPobXml, OLD_TREE });

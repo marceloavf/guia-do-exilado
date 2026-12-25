@@ -6,6 +6,7 @@ const crypto = require('node:crypto');
 const { FOLLOW_FORMAT, MAX_NODES, treeSets, gameIcon } = require('./follow-model.cjs');
 const { MAX_STAGES } = require('./follow-payloads.cjs');
 const { replaceOnDisk } = require('../host-files/store.cjs');
+const { OLD_TREE } = require('../pob/pob-build-data.cjs');
 
 const BUILDS_KEPT = 5;
 const MAX_FILE_BYTES = 5 * 1024 * 1024;
@@ -55,7 +56,7 @@ function cleanTree(t) {
   const nodes = list(t.nodes, MAX.nodes).filter((n) => Number.isInteger(n) && n >= 0);
   if (!nodes.length) return null;
   const out = { version: str(t.version), nodes };
-  if (Number.isInteger(t.classId)) out.classId = t.classId;
+  if (Number.isInteger(t.classId) && !OLD_TREE.test(out.version)) out.classId = t.classId;
   if (Number.isInteger(t.ascendClassId)) out.ascendClassId = t.ascendClassId;
   const taken = new Set(nodes);
   for (const [k, ids] of Object.entries(treeSets(t))) {

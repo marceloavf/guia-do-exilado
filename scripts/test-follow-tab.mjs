@@ -306,6 +306,29 @@ mock.timers.tick(8_000);
   await ask('follow:import', 'https://maxroll.gg/poe2/planner/exemplo1');
   const [spec] = app.followBuildData().data.treeSpecs;
   same([spec.treeVersion, spec.classId, spec.ascendClassId], ['0_5', 4, 2], 'Alt+T com build do Maxroll: a árvore da classe certa, que o site não diz');
+
+  // The tree files of 0.1 to 0.3 have no class numbers, and PoB numbered the classes in another way at the time.
+  const names = ['Ranger', 'Huntress', 'Warrior', 'Mercenary', 'Witch', 'Sorceress', 'Monk'];
+  const old = { classes: names.map((name) => ({ name, ascendancies: [] })), nodes: names.map((name, i) => ({ skill: 10 + i, classesStart: [name] })), groups: [] };
+  shared.config.pob = { pobPath: makePob(path.join(userData, 'PoB2 antigo'), { files: { 'TreeData/0_3/tree.json': JSON.stringify(old) } }) };
+  const { treeJson } = require('../main/src/pob/pob2-data.cjs');
+  const { classIds } = await import('../renderer/src/web/passive-tree/tree-diff.ts');
+  const starts = (build) => {
+    const { classes } = treeJson(shared.config.pob.pobPath, '0_3').data;
+    const ids = [app.followBuildData().data.treeSpecs[0].classId, classIds(classes, build.stages[0].tree, build.className, build.ascendancy).classId];
+    return ids.map((id) => classes.find((c) => c.id === id)?.name ?? null);
+  };
+  const huntress = (attrs) => code(pob(['']).replace('treeVersion="0_5" classId="2"', `treeVersion="0_3" ${attrs}`).replace('"Ranger" ascendClassName="Deadeye"', '"Huntress" ascendClassName="None"'));
+  const found = [];
+  for (const attrs of ['classId="1"', 'classId="8" classInternalId="8"']) found.push(starts((await ask('follow:import', huntress(attrs))).data));
+  same(found, [['Huntress', 'Huntress'], ['Huntress', 'Huntress']], 'PoB com a árvore 0.3: o começo da classe certa no Alt+T e na aba, salvo na época ou agora');
+  const file = path.join(userData, 'follow', saved.follow.activeId + '.json');
+  const kept = JSON.parse(fs.readFileSync(file, 'utf8'));
+  kept.stages[0].tree.classId = 1;
+  fs.writeFileSync(file, JSON.stringify(kept));
+  saved.pob = shared.config.pob;
+  app = startApp();
+  same(starts((await ask('follow:active')).data), ['Huntress', 'Huntress'], 'build com a árvore 0.3 que já estava salva: também');
 }
 
 // ---------- A PoB kept on Maxroll, edited in PoB2 ----------
