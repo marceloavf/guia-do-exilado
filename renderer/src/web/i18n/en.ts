@@ -2009,6 +2009,7 @@ export const EN: Record<string, string> = {
   'craft.err.fractureDesecrated': 'a desecrated modifier can\'t be {g:fractured:l}',
   'craft.err.alreadyFractured': 'the item already has a {g:fractured:l} modifier',
   'craft.err.sameFamily': 'the item already has a modifier of this kind',
+  'craft.err.noMix': 'this modifier never comes together with one the item already has',
   'craft.err.ilvlLow': 'the item needs level {n} or higher',
   'craft.class.Bows': 'Bows',
   'craft.class.Rings': 'Rings',

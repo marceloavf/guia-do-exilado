@@ -581,6 +581,15 @@ console.log('ok (runas presas)');
   const left = E.poolGroups(on(wands, 'Attuned Wand', { mods: [{ uid: 1, row: fire, vals: [1], src: 'explicit', fractured: false }] }), wands).groups;
   assert.deepEqual([...typesOf(left.filter((x) => x.chance > 0).flatMap((x) => x.lines.map((l) => l.row)))], ['Fire']);
   assert.equal(typesOf(left.flatMap((x) => x.lines.map((l) => l.row))).size, 4, 'os outros seguem na lista, com chance zero');
+  // By hand too: two types that keep each other out are refused, and a pair the game gives in one order is accepted in both.
+  for (const [d, base] of [[wands, 'Attuned Wand'], [staves, 'Chiming Staff']]) {
+    const mod = (re) => d.mods.find((r) => re.test(r.en)) ?? assert.fail(`${d.slug}: ${re}`);
+    const add = (...res) => res.reduce((r, re) => (r.ok ? E.addManual(r.item, mod(re), rnd) : r), { ok: true, item: on(d, base, { rarity: 'normal' }) });
+    const [cold, burn, chill] = [/all Cold Spell Skills/, /Flammability/, /Freeze Buildup/];
+    for (const two of [[cold, burn], [burn, cold]]) assert.equal(add(...two).key, 'craft.err.noMix', `${base}: ${two}`);
+    assert.ok(add(cold, chill).ok, `${base}: mesmo elemento`);
+    for (const two of [[/all Physical Spell Skills/, burn], [/Withered Magnitude/, burn]]) assert.deepEqual([add(...two).ok, add(...two.toReversed()).ok], [true, true], `${base}: ${two}`);
+  }
   // The normal modifiers share the weight of the reveal: with fewer of them, an Abyss one comes more often.
   const abyss = (name) => E.desecratedGroups(on(staves, name), staves).reduce((sum, x) => sum + x.chance, 0);
   assert.ok(abyss('Ashen Staff') > abyss('Chiming Staff'), 'peso só do que a base recebe');

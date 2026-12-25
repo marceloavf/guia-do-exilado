@@ -2003,6 +2003,7 @@ export const PT_BR: Record<string, string> = {
   'craft.err.fractureDesecrated': 'um modificador profanado não pode ser {g:fractured:l}',
   'craft.err.alreadyFractured': 'o item já tem um modificador {g:fractured:l}',
   'craft.err.sameFamily': 'o item já tem um modificador deste tipo',
+  'craft.err.noMix': 'este modificador não vem junto com outro que o item já tem',
   'craft.err.ilvlLow': 'o item precisa de nível {n} ou mais',
   'craft.class.Bows': 'Arcos',
   'craft.class.Rings': 'Anéis',

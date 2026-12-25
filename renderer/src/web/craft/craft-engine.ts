@@ -264,8 +264,9 @@ function aboveMinimum(rows: CraftRow[], min: number, ilvl: number): CraftRow[] {
 
 // A base that grants a skill of one damage type never rolls the spell modifiers of the others.
 const fitsBase = (item: CraftItem, r: CraftRow): boolean => !r.no?.some((t) => item.base.no?.includes(t));
+const keptOut = (r: CraftRow, by: CraftRow): boolean => !!r.no?.some((t) => by.adds?.includes(t));
 // On a base with no type, the first modifier of one type keeps the others out.
-const fitsItem = (item: CraftItem, r: CraftRow): boolean => fitsBase(item, r) && !r.no?.some((t) => item.mods.some((m) => m.row.adds?.includes(t)));
+const fitsItem = (item: CraftItem, r: CraftRow): boolean => fitsBase(item, r) && !item.mods.some((m) => keptOut(r, m.row));
 
 function eligibleRows(item: CraftItem, data: CraftClassData, opts: { minLvl?: number; side?: 1 | 2; rarity?: Rarity } = {}): CraftRow[] {
   const fams = new Set(item.mods.map((m) => m.row.fam));
@@ -567,6 +568,8 @@ export function addManual(src: CraftItem, row: CraftRow, rnd: () => number = Mat
   if (as === 'fractured' && row.lord) return fail('craft.err.fractureDesecrated');
   if (src.sanctified) return fail('craft.err.sanctified');
   if (src.mods.some((m) => m.row.fam === row.fam)) return fail('craft.err.sameFamily');
+  // Kept out only one way: the item exists, with the two rolled in the other order.
+  if (src.mods.some((m) => keptOut(row, m.row) && keptOut(m.row, row))) return fail('craft.err.noMix');
   if (row.lvl > src.ilvl) return fail('craft.err.ilvlLow', { n: row.lvl });
   const desecrated = as === 'desecrated' || !!row.lord;
   if (desecrated && src.mods.some((m) => m.src === 'desecrated')) return fail('craft.err.hasDesecrated');
