@@ -97,6 +97,17 @@ export function boneMaterials(data: CraftClassData): Material[] {
   ];
 }
 
+// PoE2DB describes the Infinite and Enhancement for every base at once ("+# to Strength, Dexterity or Intelligence"): the item gets the line
+// its own modifiers have. The Perfect one gives a percentage no other modifier has.
+const ONE_ATTRIBUTE: Record<string, [string, string]> = { PercentageStrength: ['Strength', 'Força'], PercentageDexterity: ['Dexterity', 'Destreza'], PercentageIntelligence: ['Intelligence', 'Inteligência'] };
+
+export function essenceRow(r: CraftRow, data: CraftClassData): CraftRow {
+  const same = data.mods.filter((m) => m.fam === r.fam && m.gen === r.gen && m.lvl === r.lvl);
+  const one = ONE_ATTRIBUTE[r.fam];
+  if (!same.length && one) return { ...r, en: r.en.replace('Strength, Dexterity or Intelligence', one[0]), pt: r.pt.replace('Força, Destreza ou Inteligência', one[1]) };
+  return !same.length || same.some((m) => m.en === r.en) ? r : { ...r, en: same[0].en, pt: same[0].pt };
+}
+
 export function essenceMaterials(data: CraftClassData): Material[] {
   const out: Material[] = [];
   const byName = new Map<string, CraftRow[]>();
@@ -115,7 +126,8 @@ export function essenceMaterials(data: CraftClassData): Material[] {
     const name = r.essence?.en ?? '';
     // Corrupted essences (Hysteria, Delirium, Abyss...) act like Perfect ones: they remove a modifier and guarantee the new one.
     const tier = /^Lesser /.test(name) ? 'lesser' : /^Greater /.test(name) ? 'greater' : /^Perfect /.test(name) || r.perfect ? 'perfect' : r.removes ? 'corrupted' : 'normal';
-    out.push({ id: 'essence:' + name + (r.gen === 2 ? ':s' : ''), action: 'essence', name, minLvl: 0, tier, row: r, ...(new Set(rows.map((x) => x.fam)).size > 1 ? { rows } : {}) });
+    const several = new Set(rows.map((x) => x.fam)).size > 1;
+    out.push({ id: 'essence:' + name + (r.gen === 2 ? ':s' : ''), action: 'essence', name, minLvl: 0, tier, row: several ? r : essenceRow(r, data), ...(several ? { rows: rows.map((x) => essenceRow(x, data)) } : {}) });
   }
   return out;
 }

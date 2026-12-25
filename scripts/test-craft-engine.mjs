@@ -87,6 +87,29 @@ for (let i = 0; i < 50; i++) { const x = E.apply(fresh(), data, cur('transmute:p
   assert.deepEqual(infinite('Boots_int').withInt, ['craft.err.sameFamily']);
   assert.deepEqual(infinite('Rings').all, ['Dexterity', 'Intelligence', 'Strength']);
   assert.deepEqual(infinite('Rings').withInt, ['Dexterity', 'Strength'], 'o atributo que o item já tem não é sorteado');
+  // The item gets one of them, or the defence of its own base, never the text that describes the essence for every base.
+  const lines = (slug, name) => {
+    const d = JSON.parse(fs.readFileSync(path.join(root, `renderer/public/data/craft/${slug}.json`), 'utf8'));
+    const mat = E.essenceMaterials(d).find((m) => m.name === name);
+    const it = { slug, base: d.bases.at(-1), ilvl: 82, rarity: 'magic', mods: [], sockets: 0, socketed: [] };
+    const got = Array.from({ length: 60 }, () => E.apply(it, d, mat, [], rnd).added[0]);
+    return { got: [...new Set(got.map((m) => m.row.en))].sort(), pt: [...new Set(got.map((m) => m.row.pt))].sort(), tier: E.tierOf(E.tierMap(d), got[0].row), shown: mat.row.en };
+  };
+  assert.deepEqual(lines('Body_Armours_dex', 'Lesser Essence of the Infinite'), { got: ['+(9—12) to Dexterity'], pt: ['+(9—12) à Destreza'], tier: 7, shown: '+(9—12) to Dexterity' });
+  assert.deepEqual(lines('Rings', 'Essence of the Infinite').got, ['+(17—20) to Dexterity', '+(17—20) to Intelligence', '+(17—20) to Strength']);
+  assert.equal(lines('Rings', 'Essence of the Infinite').shown, '+(17—20) to Strength, Dexterity or Intelligence', 'a descrição do material diz os três');
+  {
+    const d = JSON.parse(fs.readFileSync(path.join(root, 'renderer/public/data/craft/Amulets.json'), 'utf8'));
+    const mat = E.essenceMaterials(d).find((m) => m.name === 'Perfect Essence of the Infinite');
+    const life = d.mods.find((m) => m.fam === 'IncreasedLife');
+    const it = { slug: 'Amulets', base: d.bases[0], ilvl: 82, rarity: 'rare', mods: [{ row: life, vals: [15] }], sockets: 0, socketed: [] };
+    const got = Array.from({ length: 60 }, () => E.apply(it, d, mat, [], Math.random).added[0].row);
+    assert.deepEqual([...new Set(got.map((r) => r.en))].sort(), ['(7—10)% increased Dexterity', '(7—10)% increased Intelligence', '(7—10)% increased Strength']);
+    assert.deepEqual([...new Set(got.map((r) => r.pt))].sort(), ['Destreza aumentada em (7—10)%', 'Força aumentada em (7—10)%', 'Inteligência aumentada em (7—10)%']);
+  }
+  assert.deepEqual(lines('Body_Armours_dex', 'Essence of Enhancement').got, ['(56—67)% increased Evasion Rating']);
+  assert.deepEqual(lines('Helmets_str_int', 'Essence of Enhancement').got, ['(56—67)% increased Armour and Energy Shield']);
+  assert.deepEqual(lines('Body_Armours_str_dex_int', 'Essence of Enhancement').got, ['(56—67)% increased Armour, Evasion and Energy Shield']);
 }
 const mats = E.essenceMaterials(data);
 assert.ok(mats.length > 5, 'essências');

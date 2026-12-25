@@ -1,5 +1,5 @@
 import type { ItemMod, ModPart, ParsedItem } from '../../parser/item-parser';
-import { defaultSockets, newUid, rareCap, sideMax, tierMap, tierOf, unrevealedMod, variantOf } from './craft-engine';
+import { defaultSockets, essenceRow, newUid, rareCap, sideMax, tierMap, tierOf, unrevealedMod, variantOf } from './craft-engine';
 import type { CraftClassData, CraftItem, CraftMod, CraftRow, Rarity } from './craft-types';
 
 const RANGE = /\(([+-]?\d+(?:\.\d+)?)[—–-]([+-]?\d+(?:\.\d+)?)\)/g;
@@ -38,7 +38,8 @@ function pickRow(m: ItemMod, data: CraftClassData, ilvl: number, tm: Map<string,
   const gen = m.kind === 'prefix' ? 1 : m.kind === 'suffix' ? 2 : 0;
   if (!gen) return null;
   const key = lineKey(m);
-  const sources = m.origin === 'desecrated' ? [data.desecrated, data.mods] : m.origin === 'essence' || m.origin === 'crafted' ? [data.essences, data.mods] : [data.mods, data.desecrated, data.essences, ...(data.sources ?? []).map((s) => s.rows)];
+  const essences = data.essences.map((r) => essenceRow(r, data));
+  const sources = m.origin === 'desecrated' ? [data.desecrated, data.mods] : m.origin === 'essence' || m.origin === 'crafted' ? [essences, data.mods] : [data.mods, data.desecrated, essences, ...(data.sources ?? []).map((s) => s.rows)];
   const vals = rolled(m);
   const lists = sources.map((list) => list.filter((r) => r.gen === gen && variantOf(r) === key)).filter((rows) => rows.length);
   for (const rows of lists) {

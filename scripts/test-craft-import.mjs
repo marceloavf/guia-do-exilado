@@ -101,3 +101,12 @@ console.log('ok (item copiado no simulador)', dagger.r.missed, bow.r.missed);
   }
   console.log('ok (modificador profanado ainda escondido)');
 }
+{
+  // PoE2DB writes the three attributes in one line; the item has only its own.
+  const data = JSON.parse(fs.readFileSync(path.join(dataDir, 'Amulets.json'), 'utf8'));
+  for (const attr of ['Strength', 'Dexterity', 'Intelligence']) {
+    const r = importItem(parseItem(`Item Class: Amulets\nRarity: Rare\nTest Thing\nJade Amulet\n--------\nItem Level: 82\n--------\n{ Suffix Modifier "of the Essence" — Attribute }\n9(7-10)% increased ${attr}`), data);
+    assert.deepEqual([r.item.mods.map((m) => m.row.en), r.missed], [[`(7—10)% increased ${attr}`], 0]);
+  }
+  console.log('ok (essência perfeita de infinitude copiada do jogo)');
+}
