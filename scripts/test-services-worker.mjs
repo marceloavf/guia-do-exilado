@@ -582,7 +582,7 @@ await test('lista: liga obrigatória, memória de 60 s, cópia na borda só no W
   assert.equal(DB.stats.queries, q1, 'served from the memo');
   assert.equal(second.text, first.text);
   assert.deepEqual([cacheLog.match - c0.match, cacheLog.put - c0.put], [1, 1], 'one edge miss, then stored; the memo answers the second');
-  const stored = edge.get(`${BASE}/v1/services?kind=service&league=${L}`);
+  const stored = edge.get(`${BASE}/v1/services?kind=service&league=${L.toLowerCase()}`);
   assert.ok(stored && stored.until === clock + 60e3, 'edge copy keeps 60 s');
 
   // A write clears the memo at once.
@@ -1011,6 +1011,52 @@ await test('discord: /ligar, /personagem, /servico, /pedir, /vouch e /rep', asyn
   const repUser = await interact(slash(users.caio, 'rep', [{ name: 'usuario', type: 1, options: [o('usuario', users.ana.id, 6)] }], { locale: 'en-US' }));
   assert.equal(repUser.data.data.embeds[0].title, 'Ana');
   assert.match(repUser.data.data.embeds[0].description, /Bronze/);
+});
+
+await test('discord: liga digitada com outras maiúsculas aparece na lista do app, junto com os outros anúncios dela', async () => {
+  const league = 'Fate of the Vaal';
+  const listed = async () => (await call('GET', `/v1/services?league=${encodeURIComponent(league)}`)).data.services.map((s) => s.title);
+  const [rita, igor] = ['rita', 'igor'].map((username, i) => ({ id: `10000000000000007${i}`, username }));
+  const t = await login(igor);
+  await login(rita);
+  assert.deepEqual(await listed(), []);
+  const add = await interact(slash(rita, 'personagem', [{ name: 'adicionar', type: 1, options: [o('nome', 'RitaBoss'), o('conta', 'Rita#0001'), o('liga', 'fate of the vaal')] }]));
+  assert.match(add.data.data.content, /RitaBoss/);
+  const posted = await interact(slash(rita, 'servico', [o('tipo', 'boss'), o('titulo', 'Pelo Discord'), o('preco', 2, 10), o('moeda', 'exalted'), o('personagem', 'RitaBoss')]));
+  const id = Number(/ID (\d+)/.exec(posted.data.data.content)[1]);
+  assert.deepEqual(await listed(), ['Pelo Discord'], 'o app pede a liga pelo nome oficial');
+  const link = (await call('POST', '/v1/links', { token: t, body: { character: 'IgorBoss', account: 'Igor#0001', league } })).data.link;
+  advance(1000);
+  await call('POST', '/v1/services', { token: t, body: ad(link.id, { title: 'Pelo app' }) });
+  assert.deepEqual(await listed(), ['Pelo app', 'Pelo Discord'], 'o mais novo primeiro');
+  await interact(slash(users.staff, 'apagar', [o('servico_id', id, 4)], { roles: [STAFF_ROLE] }));
+  assert.deepEqual(await listed(), ['Pelo app'], 'apagado some na hora');
+  // D1 refuses a query with more than 100 values, and a made-up spelling must not push out the real one.
+  const invented = Array.from({ length: 120 }, (_, i) => [...league].map((ch, k) => ((i + 2) >> k) & 1 ? ch.toUpperCase() : ch.toLowerCase()).join(''));
+  const { prepare } = DB;
+  DB.prepare = (sql) => {
+    if ((sql.match(/\?/g) ?? []).length > 100) throw new Error('D1_ERROR: too many SQL variables');
+    return prepare(sql);
+  };
+  try {
+    const row = DB.raw.prepare('SELECT * FROM services WHERE title = ?').get('Pelo app');
+    const cols = Object.keys(row).filter((k) => k !== 'id');
+    const add2 = DB.raw.prepare(`INSERT INTO services (${cols.join(', ')}) VALUES (${cols.map(() => '?').join(', ')})`);
+    for (const l of [...invented, ...invented]) add2.run(...cols.map((k) => (k === 'league' ? l : k === 'title' ? `cópia ${l}` : row[k])));
+    advance(61e3);
+    const titles = await listed();
+    assert.ok(titles.includes('Pelo app') && titles.length <= 100, JSON.stringify(titles.slice(0, 5)));
+    advance(61e3);
+    await call('GET', `/v1/services?league=${encodeURIComponent(invented[0])}`);
+    assert.ok((await listed()).includes('Pelo app'), 'a list asked for with another spelling does not take the place of this one');
+    const q = DB.stats.queries;
+    assert.ok((await listed()).includes('Pelo app'));
+    assert.equal(DB.stats.queries, q, 'and it is still served from the memo');
+  } finally {
+    DB.prepare = prepare;
+    DB.raw.prepare("DELETE FROM services WHERE title LIKE 'cópia %'").run();
+    advance(61e3);
+  }
 });
 
 await test('discord: /conferir só equipe; botão aprovar marca conferido e dá o cargo', async () => {

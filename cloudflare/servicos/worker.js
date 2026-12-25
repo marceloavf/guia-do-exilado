@@ -645,9 +645,13 @@ async function dropVerifiedRole(c, userId) {
 // the app always gets no-store, so its own HTTP cache never hides a player's change.
 const listMemo = new Map();
 
-const memoKey = (league, kind) => `${kind}\n${league}`;
+// On Discord the player types the league: "standard" and "Standard" are one list.
+const leagueKey = (league) => league.toLowerCase();
+// With more spellings than are read, the list depends on the one asked for: `exact` keeps it apart.
+const memoKey = (league, kind, exact = false) => `${kind}\n${leagueKey(league)}${exact ? `\n${league}` : ''}`;
 // One canonical URL per list, so reordered or extra query parameters cannot dodge the edge copy.
-const edgeKey = (c, league, kind) => new Request(`${c.origin}/v1/services?kind=${kind}&league=${encodeURIComponent(league)}`);
+const edgeKey = (c, league, kind, exact = false) =>
+  new Request(`${c.origin}/v1/services?kind=${kind}&league=${encodeURIComponent(leagueKey(league))}${exact ? `&as=${encodeURIComponent(league)}` : ''}`);
 const edgeCache = () => (typeof caches !== 'undefined' && caches.default) || null;
 
 // Without a kind every list of that league goes (link moves and deletions touch all kinds).
@@ -655,8 +659,9 @@ const edgeCache = () => (typeof caches !== 'undefined' && caches.default) || nul
 function invalidate(c, league, kind) {
   const edge = edgeCache();
   for (const k of kind ? [kind] : KINDS) {
-    listMemo.delete(memoKey(league, k));
-    if (edge && c.origin) c.ctx.waitUntil(edge.delete(edgeKey(c, league, k)).catch(() => false));
+    const key = memoKey(league, k);
+    for (const saved of [...listMemo.keys()]) if (saved === key || saved.startsWith(`${key}\n`)) listMemo.delete(saved);
+    if (edge && c.origin) for (const exact of [false, true]) c.ctx.waitUntil(edge.delete(edgeKey(c, league, k, exact)).catch(() => false));
   }
 }
 
@@ -667,17 +672,21 @@ function noteLeague(league) {
   leagueMemo.set.add(league);
 }
 
-async function knownLeague(c, league) {
+// The spellings of this league in those ads: the asked one, then the most used. Anyone can invent spellings, so only a few are read.
+const MAX_SPELLINGS = 10;
+async function spellingsOf(c, league) {
   const allowed = String(c.env.LEAGUES || '')
     .split(',')
     .map((s) => s.trim())
     .filter(Boolean);
   if (allowed.length && !allowed.includes(league)) fail('bad_input');
   if (leagueMemo.until <= c.now) {
-    const rows = await c.env.DB.prepare('SELECT DISTINCT league FROM services WHERE expires_at > ? LIMIT 500').bind(c.now).all();
+    const rows = await c.env.DB.prepare('SELECT league, COUNT(*) AS n FROM services WHERE expires_at > ? GROUP BY league ORDER BY n DESC LIMIT 500').bind(c.now).all();
     leagueMemo = { until: c.now + LEAGUE_TTL, set: new Set(rows.results.map((r) => r.league)) };
   }
-  return leagueMemo.set.has(league);
+  const same = [...leagueMemo.set].filter((l) => leagueKey(l) === leagueKey(league));
+  const names = same.sort((a, b) => Number(b === league) - Number(a === league)).slice(0, MAX_SPELLINGS);
+  return { names, exact: same.length > names.length };
 }
 
 const listResponse = (body, cacheControl = 'no-store') =>
@@ -687,29 +696,37 @@ async function listServices(c, request, url) {
   const league = field(url.searchParams.get('league') || '', RE.league);
   const kind = url.searchParams.get('kind') || 'service';
   if (!KINDS.includes(kind)) fail('bad_input');
-  const key = memoKey(league, kind);
-  const memo = listMemo.get(key);
-  if (memo && memo.until > c.now) return listResponse(memo.body);
   // The list is the same for everyone; a request that carries credentials is still kept out of the shared copy.
   const edge = !request.headers.has('authorization') && !request.headers.has('cookie') ? edgeCache() : null;
-  if (edge) {
+  const copyOf = async (exact) => {
+    const memo = listMemo.get(memoKey(league, kind, exact));
+    if (memo && memo.until > c.now) return memo.body;
     try {
-      const hit = await edge.match(edgeKey(c, league, kind));
-      if (hit) return listResponse(await hit.text());
+      return (await (await edge?.match(edgeKey(c, league, kind, exact)))?.text()) ?? null;
     } catch (err) {
       console.error(`edge cache read failed: ${err && err.message}`);
+      return null;
     }
-  }
-  if (!(await knownLeague(c, league))) return listResponse(JSON.stringify({ services: [], at: c.now }));
-  const list = await c.env.DB.prepare(
-    `${SERVICE_SELECT} WHERE s.league = ? AND s.kind = ? AND s.expires_at > ? AND u.status = 'ok' AND l.verified_at IS NOT NULL ORDER BY s.expires_at DESC LIMIT ${LIST_MAX}`,
-  )
-    .bind(league, kind, c.now)
-    .all();
-  const body = JSON.stringify({ services: list.results.map((r) => serviceOut(r)), at: c.now });
+  };
+  const shared = await copyOf(false);
+  if (shared != null) return listResponse(shared);
+  const { names, exact } = await spellingsOf(c, league);
+  if (!names.length) return listResponse(JSON.stringify({ services: [], at: c.now }));
+  const own = exact ? await copyOf(true) : null;
+  if (own != null) return listResponse(own);
+  // One query per spelling: with several in one, the index no longer gives the order and every ad of the league is read.
+  const lists = await c.env.DB.batch(
+    names.map((l) =>
+      c.env.DB.prepare(
+        `${SERVICE_SELECT} WHERE s.league = ? AND s.kind = ? AND s.expires_at > ? AND u.status = 'ok' AND l.verified_at IS NOT NULL ORDER BY s.expires_at DESC LIMIT ${LIST_MAX}`,
+      ).bind(l, kind, c.now),
+    ),
+  );
+  const rows = lists.flatMap((l) => l.results).sort((a, b) => b.expires_at - a.expires_at).slice(0, LIST_MAX);
+  const body = JSON.stringify({ services: rows.map((r) => serviceOut(r)), at: c.now });
   if (listMemo.size >= 192) listMemo.delete(listMemo.keys().next().value);
-  listMemo.set(key, { until: c.now + LIST_CACHE_MS, body });
-  if (edge) c.ctx.waitUntil(edge.put(edgeKey(c, league, kind), listResponse(body, `public, max-age=${EDGE_MAX_AGE_S}`)).catch(() => {}));
+  listMemo.set(memoKey(league, kind, exact), { until: c.now + LIST_CACHE_MS, body });
+  if (edge) c.ctx.waitUntil(edge.put(edgeKey(c, league, kind, exact), listResponse(body, `public, max-age=${EDGE_MAX_AGE_S}`)).catch(() => {}));
   return listResponse(body);
 }
 
