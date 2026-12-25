@@ -170,8 +170,12 @@ function hudHitTick() {
   if (!shared.hudWin || shared.hudWin.isDestroyed() || shared.dragTimer || !shared.hudWin.isVisible()) return;
   const p = screen.getCursorScreenPoint();
   const b = shared.hudWin.getBounds();
+  // The zoom the page really has (button rectangles are in its CSS px).
+  const z = shared.hudWin.webContents.getZoomFactor();
   const NEAR = 200;
-  if (p.x >= b.x - NEAR && p.x <= b.x + b.width + NEAR && p.y >= b.y - NEAR && p.y <= b.y + b.height + NEAR) hudHitNear = true;
+  // From what is drawn: the empty top of the window reaches the middle of the screen, where the mouse is in most fights.
+  const top = b.y + Math.floor((hudEmpty ?? 0) * z);
+  if (p.x >= b.x - NEAR && p.x <= b.x + b.width + NEAR && p.y >= top - NEAR && p.y <= b.y + b.height + NEAR) hudHitNear = true;
   if (p.x < b.x - 20 || p.x > b.x + b.width + 20 || p.y < b.y - 20 || p.y > b.y + b.height + 20) {
     if (hudHit && !isKeyDown(0x01)) {
       hudHit = false;
@@ -179,8 +183,6 @@ function hudHitTick() {
     }
     return;
   }
-  // The zoom the page really has (button rectangles are in its CSS px).
-  const z = shared.hudWin.webContents.getZoomFactor();
   // Released a bit before reaching the button, so the first click is not lost.
   const m = 16;
   const inside = hudRects.some((r) => p.x >= b.x + r.x * z - m && p.x <= b.x + (r.x + r.w) * z + m && p.y >= b.y + r.y * z - m && p.y <= b.y + (r.y + r.h) * z + m);
