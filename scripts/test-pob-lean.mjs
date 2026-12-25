@@ -1,0 +1,96 @@
+// Real PoB2 engine (skipped without it): the frames without the window give the numbers of PoB itself.
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { createRequire } from 'node:module';
+import os from 'node:os';
+import path from 'node:path';
+
+const root = path.resolve(import.meta.dirname, '..');
+const pobPath = path.join(process.env.APPDATA || '', 'Path of Building Community (PoE2)');
+if (!fs.existsSync(path.join(pobPath, 'Launch.lua'))) {
+  console.log('cálculo enxuto do PoB2: PULADO (PoB2 não instalado)');
+  process.exit(77);
+}
+const { LuaHost } = createRequire(import.meta.url)('../main/src/pob/lua-host.cjs');
+
+const xml = fs.readFileSync(path.join(root, 'scripts/fixtures/follow/pob-zahduk.xml'), 'utf8');
+const gem = (name, level = 20) => `<Gem count="1" enableGlobal1="true" enableGlobal2="true" enabled="true" level="${level}" nameSpec="${name}" quality="0"/>`;
+const group = (names, attrs = '') => `<Skill enabled="true" includeInFullDPS="nil" label="" mainActiveSkill="1" mainActiveSkillCalcs="1" ${attrs}>${names.map((n) => gem(n)).join('')}</Skill>`;
+const withSkills = (...groups) => xml.replace(/<SkillSet id="1">[\s\S]*?<\/SkillSet>/, `<SkillSet id="1">${groups.join('')}</SkillSet>`).replace('mainSocketGroup="8"', 'mainSocketGroup="1"');
+const STAFF_ON_SWAP = '<Item id="90">\nRarity: RARE\nTest Staff\nAshen Staff\nItem Level: 82\nImplicits: 0\n120% increased Fire Damage\n</Item>';
+const builds = {
+  totem: xml,
+  'dano total': xml.replace('mainSocketGroup="8"', 'mainSocketGroup="10"').replaceAll('includeInFullDPS="nil"', 'includeInFullDPS="true"'),
+  lacaios: withSkills(group(['Skeletal Sniper']), group(['Raging Spirits']), group(['Flammability']), group(['Fireball'])),
+  gatilho: withSkills(group(['Cast on Critical', 'Comet']).replace('mainActiveSkill="1"', 'mainActiveSkill="2"'), group(['Arc']), group(['Blasphemy', 'Elemental Weakness'])),
+  'dois conjuntos de armas': withSkills(group(['Fireball'], 'set1="false" set2="true"'), group(['Spark'], 'set1="true" set2="false"'), group(['Frost Bomb']))
+    .replace('<ItemSet ', () => `${STAFF_ON_SWAP}<ItemSet `).replace('itemId="0" itemPbURL="" name="Weapon 1 Swap"', 'itemId="90" itemPbURL="" name="Weapon 1 Swap"'),
+};
+const text = (cls, base, ...mods) => `Item Class: ${cls}\nRarity: Rare\nTest Thing\n${base}\n--------\nItem Level: 82\n--------\n${mods.join('\n')}`;
+const items = [
+  ['Amulet', text('Amulets', 'Bloodstone Amulet', '+80 to maximum Life', '+3 to Level of all Spell Skills')],
+  ['Weapon 1', text('Staves', 'Ashen Staff', '100% increased Fire Damage')],
+  ['Weapon 2', text('Sceptres', 'Rattling Sceptre', '+3 to Level of all Minion Skills')],
+  ['Belt', text('Belts', 'Rawhide Belt', 'Has 1 Charm Slot', '+48 to maximum Life')],
+];
+
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gde-lean-'));
+const host = new LuaHost(pobPath);
+try {
+  host.boot();
+  const answers = (file, full) => {
+    host.dispatchBridge('unload_build');
+    const out = { load: host.dispatchBridge('load_build', { path: file, context: 'MAP', revision: `${file}${full}`, full_frames: full }) };
+    assert.equal(host.dispatchBridge('engine_info').lean, !full, `${path.basename(file)}: quadro enxuto em uso`);
+    delete out.load.revision;
+    for (const [slot, item_raw] of items) {
+      const { baseline, slots, restored } = host.dispatchBridge('evaluate_item_slots', { slots: [slot], item_raw });
+      out[slot] = { baseline, slots, restored, lines: host.dispatchTrader('compare_lines', { slot_name: slot, item_raw }) };
+    }
+    out.skills = host.dispatchBridge('measure_skills');
+    out.boss = host.dispatchBridge('set_context', { context: 'BOSS' });
+    return out;
+  };
+  for (const [name, content] of Object.entries(builds)) {
+    const file = path.join(dir, `${name}.xml`);
+    fs.writeFileSync(file, content);
+    let at = performance.now();
+    const full = answers(file, true);
+    const fullMs = performance.now() - at;
+    at = performance.now();
+    const lean = answers(file, false);
+    assert.ok(full.load.metrics.CombinedDPS > 0 || full.load.metrics['Minion.CombinedDPS'] > 0, `${name}: a build de teste causa dano`);
+    assert.deepEqual(lean, full, `${name}: mesmos números`);
+    console.log(`${name}: igual em ${Math.round(performance.now() - at)} ms, antes ${Math.round(fullMs)} ms`);
+  }
+
+  // A PoB that starts to use the other skills in a number of the build: the engine notices and keeps PoB's own frame.
+  host._withProgramCwd(() => host._dostring(`
+    local load = LoadModule
+    LoadModule = function(name, ...)
+      local module = load(name, ...)
+      if name == "Modules/Calcs" then
+        local build_output = module.buildOutput
+        module.buildOutput = function(...)
+          local env = build_output(...)
+          for _ in pairs(GlobalCache.cachedData.MAIN) do env.player.output.Life = env.player.output.Life + 100 end
+          return env
+        end
+      end
+      return module
+    end`, 'new PoB'));
+  const file = path.join(dir, 'totem.xml');
+  const life = (full) => {
+    host.dispatchBridge('unload_build');
+    return host.dispatchBridge('load_build', { path: file, context: 'MAP', revision: `new${full}`, full_frames: full }).metrics.Life;
+  };
+  const changed = life(true);
+  assert.ok(changed > 500);
+  assert.equal(life(false), changed, 'número novo do PoB');
+  assert.equal(host.dispatchBridge('engine_info').lean, false, 'quadro enxuto desligado nesta build');
+  console.log('cálculo enxuto do PoB2: OK');
+} finally {
+  host.close();
+  fs.rmSync(dir, { recursive: true, force: true });
+}
+process.exit(0);
