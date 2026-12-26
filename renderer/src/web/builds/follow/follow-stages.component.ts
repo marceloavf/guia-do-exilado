@@ -103,6 +103,8 @@ export class FollowStagesComponent {
     const starts = this.starts();
     const bases = this.bases();
     const lv = this.level();
+    // Act stages wait for the act: one that starts after the current stage was not entered, whatever the level.
+    const furthest = Math.min(lv ?? 0, starts[this.current()] ?? Infinity);
     return list.map((s, i) => {
       const start = starts[i] ?? null;
       const prev = list[bases[i]] ?? null;
@@ -115,7 +117,7 @@ export class FollowStagesComponent {
         summary: this.summary(prev, s),
         icon: this.icon(prev, s),
         here: this.reached() && lv != null && i === this.current(),
-        done: this.reached() && !s.skipped && lv != null && start != null && start <= lv && i !== this.current(),
+        done: this.reached() && !s.skipped && start != null && start <= furthest && i !== this.current(),
         skipped: !!s.skipped,
       };
     });

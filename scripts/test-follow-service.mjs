@@ -307,8 +307,7 @@ const PRICED = ['Endgame (50+ div)', 'Act 1', 'Act 2', 'Early maps (Level 65+)',
   const { FollowStagesComponent } = await import(web + 'builds/follow/follow-stages.component.ts');
   provide(I18n, { t: (key) => key });
   provide(FollowGemData, { load: () => undefined, icon: () => '' });
-  const build = buildOf(['Mapping (Level 65+)', 'Level 81+']);
-  const service = await start(build);
+  let service = await start(buildOf(['Mapping (Level 65+)', 'Level 81+']));
   // What the list on the page marks and the steps of the Alt+B card.
   const marks = () => {
     settle();
@@ -323,6 +322,14 @@ const PRICED = ['Endgame (50+ div)', 'Act 1', 'Act 2', 'Early maps (Level 65+)',
   same(marks(), [['você', ''], 0, 0], 'no nível 65 a etapa é a sua');
   game.event({ type: 'level', character: 'Brasa', className: 'Witch', level: 82, initial: false });
   same(marks(), [['feita', 'você'], 1, 1], 'no nível 82 a primeira está feita e a segunda é a sua');
+
+  service = await start(buildOf(['Act 1', 'Act 2', 'Act 3']));
+  game.event({ type: 'area', areaId: 'g2_1', areaLevel: 15, seed: null, initial: false });
+  game.event({ type: 'level', character: 'Brasa', className: 'Witch', level: 30, initial: false });
+  game.event({ type: 'area', areaId: 'g2_1', areaLevel: 15, seed: null, initial: false });
+  same(marks()[0], ['feita', 'você', ''], 'nível do ato 3 ainda no ato 2: o ato 3 não aparece como feito');
+  game.event({ type: 'area', areaId: 'g3_1', areaLevel: 28, seed: null, initial: false });
+  same(marks()[0], ['feita', 'feita', 'você'], 'e ao entrar nele o ato 2 fica feito');
 }
 
 // --- Import screen: a site the app reads but the screen does not name is one the player never tries
