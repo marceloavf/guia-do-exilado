@@ -67,12 +67,15 @@ for (const id of tabs) {
     const [, page, id] = /^([a-z]+)-(.+)\.png$/.exec(file) ?? [];
     if (id) pages.set(id, [...(pages.get(id) ?? []), page]);
   }
+  const { names } = JSON.parse(fs.readFileSync(path.join(root, 'renderer/public/data/icons.json'), 'utf8'));
+  const ownId = (s) => /\/ninja\/[a-z]+-(.+)\.png$/.exec(names[s.name] ?? '')?.[1] ?? s.ninjaId;
   let known = 0;
   for (const id of tabs) {
     const { slots, types } = data.tabs[id];
     const asked = types.map((t) => t.toLowerCase());
     const drawn = slots.filter((s) => pages.has(s.ninjaId));
     known += drawn.length;
+    same(slots.filter((s) => ownId(s) !== s.ninjaId).map((s) => s.name), [], `${id}: itens com o preço de outro`);
     same(drawn.filter((s) => !pages.get(s.ninjaId).some((p) => asked.includes(p))).map((s) => s.ninjaId), [], `${id}: itens sem preço, a página deles no poe.ninja não é pedida`);
   }
   ok(known > 300, `poucos itens com a página conhecida: ${known}`);
