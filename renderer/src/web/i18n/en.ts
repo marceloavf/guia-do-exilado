@@ -3962,6 +3962,8 @@ export const EN: Record<string, string> = {
   'rxl.f6.extra': 'Only the first 9 show in game',
   'rxl.star': 'Quick access ({key})',
   'rxl.starNoKey': 'Quick access',
+  'rxl.madeIn.en': 'Made with the game in English. Make it again to find items in Portuguese.',
+  'rxl.madeIn.pt': 'Made with the game in Portuguese. Make it again to find items in English.',
   'rxl.trade.busy': 'Opening…',
   'rxl.trade.fail': 'Could not open the trade site now. Try again.',
   'rxl.more': 'More options',

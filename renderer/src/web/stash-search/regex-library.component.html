@@ -99,6 +99,9 @@
       </div>
     </div>
 
+    @if (r.card?.madeIn; as lang) {
+      <div class="note bad">{{ 'rxl.madeIn.' + lang | t }}</div>
+    }
     @if (tradeNote(); as n) {
       @if (n.id === r.id) {
         <div class="note" [class.bad]="!n.ok" role="status">

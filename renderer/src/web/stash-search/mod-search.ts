@@ -5,9 +5,9 @@ import type { ModKind, ModSelection } from './mod-selection';
 import { VENDOR_GROUPS, type VendorOption, optPattern } from './vendor-regex';
 
 // "Item Class: Tablet" / "Classe do Item: Tábua": with no type chosen, mods alone also hit other items.
-const TABLET_CLASS: Record<ModLang, string> = { en: 's: tab', pt: 'm: t.bua' };
+export const TABLET_CLASS: Record<ModLang, string> = { en: 's: tab', pt: 'm: t.bua' };
 // "Item Class: Relics" / "Classe do Item: Relíquias", for the same reason.
-const RELIC_CLASS: Record<ModLang, string> = { en: 's: rel', pt: 'm: rel' };
+export const RELIC_CLASS: Record<ModLang, string> = { en: 's: rel', pt: 'm: rel' };
 
 export const MOD_RARITIES: Record<ModKind, string[]> = { tablet: ['rare', 'magic', 'normal'], relic: [], base: ['rare', 'magic', 'normal'] };
 

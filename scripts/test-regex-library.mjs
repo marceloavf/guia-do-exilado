@@ -378,7 +378,7 @@ const SAMPLE = [
 }
 // ---------- My searches: category, picture, boxes and hand-written text ----------
 {
-  const deps = { lang: 'en', t: (k) => k, data: () => null, selOf: (s) => s.sel };
+  const deps = { lang: 'en', t: (k) => k, data: () => null, selOf: (s) => s.sel, mapMods: () => [] };
   const mod = { cls: 'rings', bases: ['Ruby Ring'], attr: '', rarity: [], mods: {}, mode: 'any', minUses: 0, minItemLevel: 0, allMods: false };
   const card = (o) => libCard({ id: 'x', name: 'x', category: '', variants: ['"x"'], ...o }, deps);
   same(card({ category: 'Mapas' }).group, 'map', 'categoria: Mapas das versões antigas vai para Mapas');
@@ -518,6 +518,18 @@ for (const [label, text] of [
 
 // ---------- Waystones (map-regex.ts) ----------
 const mapDefs = JSON.parse(fs.readFileSync(path.join(ROOT, 'renderer', 'public', 'data', 'map-mods.json'), 'utf8')).mods;
+// Searches that do not follow the game language say in which one they were made; in doubt they say nothing.
+for (const [lang, other, base, tablet] of [['en', 'pt', '"s: ri" "m life"', '"s: tab" "irradi"'], ['pt', 'en', '"m: an" "vida m"', '"m: t.bua" "irradi"']]) {
+  const madeIn = (game, kind, ...variants) => libCard({ id: 'x', name: 'x', category: '', kind, variants }, { lang: game, t: (k) => k, data: () => null, selOf: () => undefined, mapMods: () => mapDefs }).madeIn;
+  const props = map.MAP_PROPS.map((p) => (lang === 'pt' ? p.ptPrefix : p.prefix) + map.atLeastNum(53) + '%');
+  const tokens = [...map.buildMapTokens(mapDefs, lang).values(), ...props];
+  const wrong = tokens.filter((t) => madeIn(lang, 'map', `"!${t}"`) !== null || ![lang, null].includes(madeIn(other, 'map', `"!${t}"`)));
+  same(wrong, [], `buscas de mapas (${lang}): nenhum trecho é tomado pelo outro idioma`);
+  const long = [`"!${tokens.slice(20, 40).join('|')}" "${props[0]}"`];
+  const texts = [['map', ...long], ['map', `"${props[0]}"`], ['base', base], ['tablet', tablet], [undefined, base], [undefined, '"minha"', base]];
+  same(texts.map(([kind, ...v]) => [madeIn(lang, kind, ...v), madeIn(other, kind, ...v)]), texts.map(() => [null, lang]), `buscas feitas com o jogo em ${lang}: só avisa quando o jogo está no outro idioma`);
+  same([madeIn(other, 'map', '"minha"'), madeIn(other, undefined, '"minha"'), madeIn(other, 'relic')], [null, null, null], 'escrita à mão, sem nada que diga o idioma: não avisa');
+}
 const MAP_COMMON = ['waystone tier', 'item quantity', 'item rarity', 'monster pack size', 'item level', 'corrupted'];
 for (const lang of ['en', 'pt']) {
   const tk = map.buildMapTokens(mapDefs, lang);
