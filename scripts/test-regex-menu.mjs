@@ -158,6 +158,16 @@ bridge.regex.pick = (id, variant) => desk.say(null, 'regex:pick', id, variant);
   same([await press('1'), menu.rows().map((r) => r.long)], [[], [true, false]], 'busca com mais de 250 letras: aparece apagada e não cola, porque o jogo cortaria no meio');
   same([await press('2', '1'), menu.rows().map((r) => r.long)], [[], [true, false]], 'e na lista dos textos dela também');
   same(await press('2', '2'), [FIND, '"curta"'], 'o texto que cabe continua valendo');
+  // The page already refuses it; the app must too.
+  setRegex({ saved: [search('fits', 'Cabe', ['x'.repeat(250)]), search('long', 'Longa', ['x'.repeat(251)])] });
+  shared.config = config();
+  const asked = async (id) => {
+    Object.assign(game, { clipboard: 'do jogador', pressed: [] });
+    bridge.regex.pick(id, 0);
+    await desk.wait(1000);
+    return [game.clipboard, game.pressed];
+  };
+  same([await asked('long'), await asked('fits')], [['do jogador', []], ['x'.repeat(250), [FIND, 'x'.repeat(250)]]], 'pedida direto ao app: 251 letras não vão para a área de transferência nem para o jogo, 250 vão');
   setRegex({ saved: before });
   shared.config = config();
 
