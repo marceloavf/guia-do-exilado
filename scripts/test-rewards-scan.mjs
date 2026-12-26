@@ -274,21 +274,28 @@ same(findInGrid(dull, shot.w, shot.h, { x: 10, y: 10, cell: 105.4, cols: 2, rows
 const sold = ninja.filter(([, rel]) => /^icons\/ninja\/(ritual|currency|idols)-/.test(rel));
 {
   const { findIconsOffThread, stopIconWorker } = require(path.join(dir, 'icon-search.cjs'));
-  // A Divine Orb, an Idol and a rune drawn as the game does in the free column of the real capture, 3 pixels off as a title can be.
-  const more = Buffer.from(shot.bgra);
-  ['divine orb', 'idol of eeshta', 'warding rune of hollowing'].forEach((name, r) => {
-    const icon = decodePng(fs.readFileSync(path.join(pub, Object.fromEntries(ninja)[name])));
-    const [x0, y0] = [Math.round(10 + 0.975 * 105.4) + 3, Math.round(10 + (r + 0.005) * 105.4)];
-    for (let y = 0; y < 101; y++)
-      for (let x = 0; x < 101; x++) {
-        const i = (((y * icon.h) / 101 | 0) * icon.w + ((x * icon.w) / 101 | 0)) * 4;
-        const a = icon.bgra[i + 3] / 255;
-        for (let c = 0; c < 3; c++) more[((y0 + y) * shot.w + x0 + x) * 4 + c] = icon.bgra[i + c] * a + [40, 4, 4][c] * (1 - a);
-      }
-  });
-  const r = await findIconsOffThread({ bitmap: more, imgW: shot.w, imgH: shot.h, grid: { x: 10, y: 10, cell: 105.4, cols: 2, rows: 5 }, rendererDir: pub, log: () => undefined });
+  // Items drawn as the game does in the free column of the real capture, 3 pixels off as a title can be.
+  const withMore = (...names) => {
+    const more = Buffer.from(shot.bgra);
+    names.forEach((name, r) => {
+      const icon = decodePng(fs.readFileSync(path.join(pub, Object.fromEntries(ninja)[name])));
+      const [x0, y0] = [Math.round(10 + 0.975 * 105.4) + 3, Math.round(10 + (r + 0.005) * 105.4)];
+      for (let y = 0; y < 101; y++)
+        for (let x = 0; x < 101; x++) {
+          const i = (((y * icon.h) / 101 | 0) * icon.w + ((x * icon.w) / 101 | 0)) * 4;
+          const a = icon.bgra[i + 3] / 255;
+          for (let c = 0; c < 3; c++) more[((y0 + y) * shot.w + x0 + x) * 4 + c] = icon.bgra[i + c] * a + [40, 4, 4][c] * (1 - a);
+        }
+    });
+    return more;
+  };
+  const search = (bitmap) => findIconsOffThread({ bitmap, imgW: shot.w, imgH: shot.h, grid: { x: 10, y: 10, cell: 105.4, cols: 2, rows: 5 }, rendererDir: pub, log: () => undefined });
+  const r = await search(withMore('divine orb', 'idol of eeshta', 'warding rune of hollowing'));
   ok(r.templates > 100 && r.templates <= sold.length, `só os itens do Ritual são comparados: ${r.templates} de ${ninja.length}`);
   same(r.items.map((h) => [h.name, h.cat]), [['omen of dextral crystallisation', 'ritual'], ['divine orb', 'currency'], ['omen of sinistral crystallisation', 'ritual'], ['idol of eeshta', 'idols'], ['omen of gambling', 'ritual']], 'moeda e ídolo ao lado dos Omens da foto real; a runa não vira ídolo');
+  const set = withMore('idol of alira', "lesser jeweller's orb");
+  for (let i = 0; i < set.length; i += 4) set[i] = set[i + 1] = set[i + 2] = 0.6 * (0.114 * set[i] + 0.587 * set[i + 1] + 0.299 * set[i + 2]);
+  same((await search(set)).items.map((h) => h.name), found.map((h) => h.name), 'sem cor, ídolo e moeda ficam sem nome em vez de virar um Omen');
   stopIconWorker();
 }
 // 113 uniques drawn on the slot, in colour and in grey: no piece of them gets the name of an orb or an idol.
