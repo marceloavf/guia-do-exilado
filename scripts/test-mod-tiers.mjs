@@ -43,6 +43,8 @@ const craft = (slug) => {
   same((await allClasses()).length, 0, 'poço: nenhuma tabela carregou');
   globalThis.fetch = online;
   ok((await classTiers('Rings')) !== null, 'e o próximo anel tenta de novo e mostra os tiers');
+  const traps = await classTiers('Traps');
+  same([mt.tierCount(traps, ['+2 to Trap Limit'], 1), mt.tierCount(traps, ['+1 to Trap Limit'], 2)], [2, 2], 'o mod profanado com o mesmo texto não conta como mais um tier');
   const index = JSON.parse(fs.readFileSync(path.join(root, 'renderer/public/data/craft/index.json'), 'utf8'));
   same((await allClasses()).length, index.classes.length, 'todas as classes');
   same(asked.length, index.classes.length + 1, 'cada arquivo uma vez');
@@ -105,6 +107,22 @@ const regrowth = view.tierView(parseItem(daggerRaw), daggerRaw, daggers).rows.fi
 same([regrowth?.tier, regrowth?.tiers], [2, 4], 'card: valor fixo com o total de tiers');
 same(mt.lookupLine(daggers, 'Grants 4 Life per Enemy Hit')?.tier, 2, 'cópia sem tier: valor fixo acha o tier');
 same(mt.lookupLine(daggers, 'Grants 9 Life per Enemy Hit'), null, 'valor fixo fora dos tiers');
+// One family writes the same line in several modifiers, each with its own tiers: "+# to Armour" alone or in a hybrid, a normal or a desecrated one.
+{
+  const card = (cls, slug, label, tier, ...lines) => {
+    const raw = [`Item Class: ${cls}`, 'Rarity: Rare', 'Test Name', 'Test Base', '--------', `${label}: 100`, '--------', 'Item Level: 82', '--------', `{ Prefix Modifier "Test" (Tier: ${tier}) }`, ...lines].join('\n');
+    const [row] = view.tierView(parseItem(raw), raw, mt.buildIndex([craft(slug)])).rows;
+    return [row.tier, row.tiers];
+  };
+  const armour = (tier, ...lines) => card('Body Armours', 'Body_Armours_str_dex_int', 'Armour', tier, ...lines);
+  same(armour(8, '+10(9-16) to Armour', '+6(5-8) to maximum Energy Shield'), [8, 8], 'card: armadura com escudo de energia, pior tier');
+  same(armour(8, '+10(9-16) to Armour', '+8(6-10) to Evasion Rating'), [8, 8], 'card: armadura com evasão');
+  same(armour(11, '+20(16-27) to Armour'), [11, 11], 'card: só armadura');
+  const mace = (tier, ...lines) => card('One Hand Maces', 'One_Hand_Maces', 'Physical Damage', tier, ...lines);
+  same(mace(8, '45(40-49)% increased Physical Damage'), [8, 8], 'card: dano físico da maça, sem contar o mod profanado');
+  same(mace(1, '130(110-154)% increased Physical Damage', '15% reduced Attack Speed'), [1, 1], 'card: e o profanado sem contar os outros');
+  same(card('Jewels', 'Time-Lost_Diamond', 'Radius', 1, 'Upgrades Radius to Large', '25% reduced Effect of Small Passive Skills in Radius'), [1, 1], 'card: primeira linha sem número');
+}
 // The card text drops "— Unscalable Value" like the parser (Gale Wound jewel, debug log #100).
 same(view.rawModBlocks('Item Class: Jewels\n--------\n{ Prefix Modifier "Gale" }\nUpgrades Radius to Large — Unscalable Value\n10(8-12)% increased Damage'), [['Upgrades Radius to Large', '10% increased Damage']], 'card: sem "Unscalable Value"');
 same(view.rawModBlocks('Classe do Item: Joias\n--------\n{ Modificador Prefixo }\nAumenta o Raio para Grande — Valor não escalável'), [['Aumenta o Raio para Grande']], 'card: sem "Valor não escalável"');

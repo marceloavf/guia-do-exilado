@@ -45,8 +45,8 @@ interface Summed {
   rolls: number[];
 }
 
-// How many tiers a mod line has on this item; null = unknown.
-export type TierCounter = (text: string, tier: number) => number | null;
+// How many tiers the mod with these lines has on this item; null = unknown.
+export type TierCounter = (lines: string[], tier: number) => number | null;
 
 // tiersOf given = each mod also gets its score.
 export function createStatFilters(item: ParsedItem, data: PriceDataService, range: number, isWaystone: boolean, tiersOf?: TierCounter): { stats: StatFilter[]; unmatched: string[] } {
@@ -62,8 +62,7 @@ export function createStatFilters(item: ParsedItem, data: PriceDataService, rang
   const scoreOf = (mod: ItemMod, key: string): number | undefined => {
     if (!weights || !tiersOf || mod.kind === 'implicit' || mod.kind === 'rune' || mod.kind === 'enchant') return undefined;
     const { tier } = mod;
-    // The tables are kept per line; any line of a hybrid mod tells how many tiers it has.
-    const tiers = tier ? (mod.lines.map((l) => tiersOf(lineText(l), tier)).find((n) => n !== null) ?? null) : null;
+    const tiers = tier ? tiersOf(mod.lines.map(lineText), tier) : null;
     return modScore({ key, tags: mod.tags, tier, tiers, roll: mod.roll }, weights);
   };
   const ctx = { itemClass: item.itemClass, rarity: item.rarity, name: item.name, base: item.base || item.name };

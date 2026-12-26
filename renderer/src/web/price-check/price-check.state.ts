@@ -251,7 +251,7 @@ export class PriceCheckState {
   private async loadTiers(item: ParsedItem): Promise<TierCounter | undefined> {
     if (this.cfg.config().price.bestMods === false || item.rarity !== 'Rare') return undefined;
     const index = await classTiers(craftSlug(modifiersPage(item)));
-    return (text, tier) => (index ? tierCount(index, text, tier) : null);
+    return (lines, tier) => (index ? tierCount(index, lines, tier) : null);
   }
 
   private planFor(item: ParsedItem, preset: 'pseudo' | 'base'): PricePlan {
