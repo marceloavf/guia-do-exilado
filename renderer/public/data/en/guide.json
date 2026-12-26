@@ -65,7 +65,10 @@
   ]
  },
  "a1-17": {
-  "title": "Talk to Una and go to Hunting Grounds"
+  "title": "Talk to Una and go to Hunting Grounds",
+  "notes": [
+   "The way is in the Cemetery of the Eternals, past Lachlann. If he is still alive, go back and defeat him first."
+  ]
  },
  "a1-18": {
   "title": "Defeat The Crowbell and head to Freythorn",

@@ -232,7 +232,10 @@
           "area": "g1_town",
           "kind": "quest",
           "title": "Fale com Una e vá para Hunting Grounds",
-          "target": "g1_11"
+          "target": "g1_11",
+          "notes": [
+            "O caminho fica no Cemetery of the Eternals, depois de Lachlann. Se ele ainda está vivo, volte e derrote-o antes."
+          ]
         },
         {
           "id": "a1-18",
