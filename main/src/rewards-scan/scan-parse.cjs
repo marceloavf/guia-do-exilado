@@ -27,6 +27,9 @@ const LIST = { left: 0.02, right: 0.52, top: 0.12, bottom: 0.66 };
 const NAMES = { left: 0.13, right: 0.51, top: 0.13, bottom: 0.68 };
 const REWARD = /^\W{0,3}(\d{1,2}|[il|t!])\s?[x×]\s+\S{3}/i;
 const MIN_REWARDS = 2;
+// The game aligns the names to the right: they end here (534 to 536 pixels in a real 1080p capture).
+const NAMES_END = 0.495;
+const OFF_END = 0.01;
 
 const compact = (t) => String(t).toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
 const midX = (l) => l.x + l.w / 2;
@@ -65,8 +68,10 @@ function classifyScreen(lines, imgH, left = 0, onItem = false) {
   if (well) return { kind: 'well', header: well, lines: wellLines(list, well, imgH) };
   const inList = list.filter((l) => l.x - left >= LIST.left * imgH && l.x + l.w - left <= LIST.right * imgH && midY(l) >= LIST.top * imgH && midY(l) <= LIST.bottom * imgH);
   const named = list.some((l) => REMNANT_TITLE.test(compact(l.t)) && midX(l) - left < LIST.right * imgH);
-  const rewards = inList.filter((l) => REWARD.test(l.t)).length;
-  if (rewards >= (named ? 1 : MIN_REWARDS)) return { kind: 'remnant', header: null, lines: inList };
+  const rewards = inList.filter((l) => REWARD.test(l.t));
+  // The chat is drawn over the list's lower part: a lone line only counts in line with the names.
+  const inLine = (named ? inList : rewards).some((l) => Math.abs((l.x + l.w - left) / imgH - NAMES_END) <= OFF_END);
+  if (inLine || rewards.length >= (named ? 1 : MIN_REWARDS)) return { kind: 'remnant', header: null, lines: inList };
   return { kind: 'none', header: null, lines: [] };
 }
 

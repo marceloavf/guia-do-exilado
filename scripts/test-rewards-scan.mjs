@@ -74,6 +74,12 @@ same([rem.kind, rem.lines.length], ['remnant', 3], 'Remnant: a lista da esquerda
 // Real screen (22/12/2026), names only: the title is not read and a gem comes without its level.
 const fire = [["2x Gemcutter's Prism", 355, 164, 180, 15], ["2x Glassblower's Bauble", 334, 211, 202, 16], ["IX Lesser Jeweller's Orb", 338, 259, 198, 18], ['Uncut Spirit Gem', 388, 308, 147, 18], ['2x Orb of Transmutation', 326, 354, 209, 15], ['2x Orb of Augmentation', 330, 401, 204, 20]].map((l) => L(...l));
 same([classifyScreen(fire, 1080).kind, classifyScreen(fire, 1080).lines.length], ['remnant', 6], 'Remnant: tela real');
+// One numbered reward: only the place where the game ends the names tells it from the chat, unless the title was read.
+const single = L('1x Orb of Annulment', 366, 164, 169, 16);
+const kindOf = (...ls) => classifyScreen(ls, 1080).kind;
+same([kindOf(single), kindOf({ ...single, x: 200 }), kindOf(L('1x Divine Orb please', 200, 690, 150, 15))], ['remnant', 'none', 'none'], 'Remnant sem título: uma recompensa só, no alinhamento da lista');
+same(classifyScreen([{ ...single, x: single.x + 320 }], 1080, 320).kind, 'remnant', 'Remnant sem título: uma recompensa só no ultrawide');
+same([kindOf(L('Runeshape Combinations', 230, 122, 210, 20), L('Uncut Spirit Gem', 388, 164, 147, 18)), kindOf(L('Runeshape Combinations', 230, 122, 210, 20))], ['remnant', 'none'], 'Remnant com título: só gemas também é a janela dele');
 const nr = namesRegion(1920, 1080);
 ok(fire.every((l) => l.x > nr.x && l.x + l.w < nr.x + nr.width && l.y > nr.y && l.y + l.h < nr.y + nr.height), 'Remnant: a segunda leitura cobre todos os nomes');
 same(namesRegion(5120, 2160, 640).x - 640, namesRegion(3840, 2160).x, 'Remnant: ultrawide');
