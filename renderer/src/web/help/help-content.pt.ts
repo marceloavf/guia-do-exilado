@@ -84,7 +84,7 @@ export const HELP_PT: HelpSection[] = [
       { t: 'h', text: 'Layouts da área' },
       {
         t: 'p',
-        text: 'No objetivo atual, **Ver layouts da área** mostra os desenhos possíveis do mapa. Clique no desenho igual ao seu minimapa: o Guia lembra a escolha. No jogo, o mesmo painel abre por cima da tela com [[hk:zoneLayouts]].',
+        text: 'No objetivo atual, **Ver layouts da área** mostra os desenhos possíveis do mapa. Clique no desenho igual ao seu minimapa para ver só ele. No jogo, o mesmo painel abre por cima da tela com [[hk:zoneLayouts]] e lembra a escolha naquele mapa.',
       },
       { t: 'h', text: 'Recompensas' },
       {
@@ -94,7 +94,7 @@ export const HELP_PT: HelpSection[] = [
       { t: 'h', text: 'Desempenho e cronômetro' },
       {
         t: 'p',
-        text: 'A visão **Desempenho** mostra o tempo de cada ato, o recorde, a diferença e as mortes da run. Em **Exportar** você salva tudo numa planilha, copia um resumo pronto para colar no Discord ou salva um arquivo de dados. O cronômetro pausa sozinho quando o jogo perde o foco, quando o personagem fica parado e na tela de login. As regras ficam em **Configurações → Campanha**.',
+        text: 'A visão **Desempenho** mostra o tempo de cada ato, o recorde, a diferença e as mortes da run. Em **Exportar** você salva tudo numa planilha, copia um resumo pronto para colar no Discord ou salva um arquivo de dados. O cronômetro pausa sozinho com o jogo fechado e depois de 10 s parado (10 min no controle). As regras ficam em **Configurações → Campanha**.',
       },
       { t: 'h', text: 'HUD' },
       {
@@ -441,7 +441,7 @@ export const HELP_PT: HelpSection[] = [
         t: 'list',
         items: [
           '**Placar**: quantos castelos cada facção tem, a parte do atlas e quanto mudou hoje.',
-          '**Ranking e conquistas**: os jogadores com mais castelos e os castelos que trocaram de dono desde que você abriu o app.',
+          '**Ranking e conquistas**: os jogadores com mais castelos e os castelos que trocaram de dono nas últimas 24 h.',
           '**Mapa da guerra**: cada castelo com o emblema da facção. O tracejado dourado marca a fronteira entre facções.',
         ],
       },

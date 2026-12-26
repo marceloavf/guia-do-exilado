@@ -84,7 +84,7 @@ export const HELP_EN: HelpSection[] = [
       { t: 'h', text: 'Area layouts' },
       {
         t: 'p',
-        text: 'In the current objective, **View area layouts** shows the possible maps of the area. Click the one that matches your minimap: the Guide remembers the choice. In the game, the same panel opens on top of the screen with [[hk:zoneLayouts]].',
+        text: 'In the current objective, **View area layouts** shows the possible maps of the area. Click the one that matches your minimap to see only that one. In the game, the same panel opens on top of the screen with [[hk:zoneLayouts]] and remembers the choice for that map.',
       },
       { t: 'h', text: 'Rewards' },
       {
@@ -94,7 +94,7 @@ export const HELP_EN: HelpSection[] = [
       { t: 'h', text: 'Performance and timer' },
       {
         t: 'p',
-        text: 'The **Performance** view shows the time of each act, the record, the difference and the deaths of the run. **Export** saves it all to a spreadsheet, copies a summary ready to paste on Discord or saves a data file. The timer pauses on its own when the game loses focus, when the character stands still and on the login screen. The rules are in **Settings → Campaign**.',
+        text: 'The **Performance** view shows the time of each act, the record, the difference and the deaths of the run. **Export** saves it all to a spreadsheet, copies a summary ready to paste on Discord or saves a data file. The timer pauses on its own when the game is closed and after 10 s idle (10 min on a controller). The rules are in **Settings → Campaign**.',
       },
       { t: 'h', text: 'HUD' },
       {
@@ -441,7 +441,7 @@ export const HELP_EN: HelpSection[] = [
         t: 'list',
         items: [
           '**Scoreboard**: how many castles each faction holds, its share of the atlas and how much it changed today.',
-          '**Ranking and conquests**: the players with the most castles and the castles that changed hands since you opened the app.',
+          '**Ranking and conquests**: the players with the most castles and the castles that changed hands in the last 24 h.',
           '**War map**: every castle with its faction emblem. The dashed gold line marks the border between factions.',
         ],
       },
