@@ -161,6 +161,18 @@ test('Bloodvial: só sufixo, um por item, item nível 65, junto com Forgemark', 
   assert.equal(seen.size, d.sources.find((s) => s.id === 'bloodmark').rows.length);
 });
 
+test('elmo: a maldição do Bloodvial of Eldra sai sempre entre 30 e 50% menor', () => {
+  const d = load('Helmets_int');
+  const vial = mark('Helmets_int', 'Bloodvial of Eldra');
+  const vals = [];
+  for (let i = 0; i < RUNS * 2; i++) {
+    const it = full(rare('Helmets_int'));
+    const { row, vals: v } = ok(E.reforge(ok(use(it, vial, [], side(it, 2)[0].uid)), d, rnd)).mods.find((m) => m.row.vials);
+    if (/^Curse Skills have/.test(row.en)) vals.push(...v);
+  }
+  assert.ok(vals.length > 20 && vals.every((v) => v >= 30 && v <= 50), vals.join());
+});
+
 test('amuleto: cada Bloodvial dá só os mods dele', () => {
   const d = load('Amulets');
   const got = {};

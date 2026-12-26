@@ -162,6 +162,9 @@ function fixedEn(pt) {
 // No site has the weight of the Otherworldly modifiers: a guess, about twice a common one.
 const OTHERWORLDLY_WEIGHT = 2500;
 
+// PoE2DB writes "(30—-50)% reduced" for a range from 30 to 50.
+const noStrayMinus = (t) => t.replace(/\((\d+(?:\.\d+)?)—-(?=\d)/g, '($1—');
+
 export function modRow(r, pt, src) {
   const out = {
     id: r.hover ? idOf(r.hover) : r.Code ?? '',
@@ -170,8 +173,8 @@ export function modRow(r, pt, src) {
     lvl: Number(r.Level),
     w: Number(r.DropChance),
     tags: tagsOf(r).filter((t) => !/_mod$/.test(t)),
-    en: noInternal(text(r.str)),
-    pt: pt ? noInternal(text(pt.str)) : '',
+    en: noStrayMinus(noInternal(text(r.str))),
+    pt: pt ? noStrayMinus(noInternal(text(pt.str))) : '',
   };
   if (!out.en) out.en = fixedEn(out.pt);
   // PoE2DB has one with no family: on its own, not sharing an empty one.

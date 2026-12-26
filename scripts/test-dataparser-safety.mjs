@@ -101,6 +101,12 @@ await test('craft importer keeps an Abyss modifier PoE2DB gives no weight for', 
   assert.equal(modRow(row, null, 'desecrated').w, 1);
   assert.equal(modRow({ ...row, DropChance: '250' }, null, 'desecrated').w, 250);
 });
+await test('craft importer drops the stray minus of a range', () => {
+  const row = (str) => ({ ModFamilyList: ['CurseDuration'], ModGenerationTypeID: '2', Level: '65', DropChance: '1', Name: 'of Blood', str });
+  const out = modRow(row('Curse Skills have (30—-50)% reduced Skill Effect Duration'), row('Duração reduzida em (30—-50)%'), 'source');
+  assert.deepEqual([out.en, out.pt], ['Curse Skills have (30—50)% reduced Skill Effect Duration', 'Duração reduzida em (30—50)%']);
+  assert.equal(modRow(row('(-20—-10)% to Cold Resistance'), null, 'source').en, '(-20—-10)% to Cold Resistance');
+});
 await test('craft importer reads from PoB2 which modifiers a wand cannot get', () => {
   const wand = () => ({ slug: 'Wands', kind: 'wand', bases: [{ name: 'Withered Wand' }, { name: 'Attuned Wand' }], mods: [{ gen: 2, lvl: 5, name: { en: 'of Coals' } }, { gen: 1, lvl: 1, name: { en: 'Beryl' } }] });
   const reqs = new Map([['Withered Wand', [{ tags: ['chaos_implicit_skill', 'no_fire_spell_mods', 'onehand', 'wand'] }]], ['Attuned Wand', [{ tags: ['wand'] }]]]);
