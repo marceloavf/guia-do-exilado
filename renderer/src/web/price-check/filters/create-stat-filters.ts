@@ -23,10 +23,12 @@ type StatMatch = NonNullable<ReturnType<PriceDataService['matchStat']>>;
 
 // Like EE2 (linesToStatStrings): some site stats span several lines ("Alternating every 5 seconds:\n#% increased Armour\n…").
 // Tried longest first, so a first line that also exists alone does not take the mod; only lines of one mod (or of a plain-text item) are joined.
+// Runes have no header even in the advanced text, so each of their lines is a mod of its own.
 function matchJoined(lines: ModLine[], at: number, advanced: boolean, types: string[], data: PriceDataService, ctx: StatContext): { match: StatMatch; parts: ModPart[]; count: number } | null {
   const mod = lines[at].mod;
+  const headed = advanced && mod.kind !== 'rune';
   let last = at;
-  while (last + 1 < lines.length && last + 1 - at < MAX_JOINED_LINES && (advanced ? lines[last + 1].mod === mod : lines[last + 1].mod.kind === mod.kind)) last++;
+  while (last + 1 < lines.length && last + 1 - at < MAX_JOINED_LINES && (headed ? lines[last + 1].mod === mod : lines[last + 1].mod.kind === mod.kind)) last++;
   for (let end = last; end > at; end--) {
     const group = lines.slice(at, end + 1);
     const parts = group.flatMap((l, i) => (i ? [{ text: '\n' }, ...l.parts] : l.parts));

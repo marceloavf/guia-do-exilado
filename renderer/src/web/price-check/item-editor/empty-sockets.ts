@@ -28,14 +28,28 @@ function fewest(line: number[], runes: number[][], from = 0, left = MAX_RUNES): 
   return best;
 }
 
+// An effect the game writes in two lines counts as one.
+function runeLines(item: ParsedItem, pool: Line[][]): Line[] {
+  const keys = new Set(pool.flat().map((e) => e.key));
+  const texts = item.mods.filter((m) => m.kind === 'rune').flatMap((m) => m.lines.map(lineText));
+  const out: Line[] = [];
+  for (let i = 0; i < texts.length; i++) {
+    const two = i + 1 < texts.length ? normalizeStat(`${texts[i]}\n${texts[i + 1]}`) : null;
+    const joined = !!two && keys.has(two.key);
+    out.push(joined ? two : normalizeStat(texts[i]));
+    if (joined) i++;
+  }
+  return out;
+}
+
 // The game sums runes with the same effect in one line, and a rune with several effects fills several lines.
 function socketedCount(item: ParsedItem, augments: Augment[]): number {
   const cats = augCategoryOf(item.itemClass);
-  let lines: Line[] = item.mods.filter((m) => m.kind === 'rune').flatMap((m) => m.lines.map((parts) => normalizeStat(lineText(parts))));
   const pool = augments.map((a) =>
     // The data has ranges (min, max): only the first numbers, one per "#" of the text, count.
     a.effects.filter((e) => e.cats.some((c) => cats?.includes(c))).map((e): Line => ({ key: normalizeStat(e.text).key, values: e.values.slice(0, (e.text.match(/#/g) ?? []).length) })),
   );
+  let lines = runeLines(item, pool);
   let count = 0;
   for (const effects of pool.filter((e) => e.length > 1).sort((a, b) => b.length - a.length)) {
     for (let k = MAX_RUNES; k > 0; k--) {
