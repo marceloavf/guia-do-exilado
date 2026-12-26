@@ -56,6 +56,16 @@ const lineCases = [
   ['defmods', 'mana', 'en', ['+40 to maximum Mana', '12% increased maximum Mana'], ['20% of Damage is taken from Mana before Life']],
   ['skills', 'trap', 'en', ['+1 to Level of all Trap Skills'], ['+2 to Level of all Projectile Skills', '+1 to Level of all Skills']],
   ['skills', 'trap', 'pt', ['+2 ao nível de todas as habilidades de armadilha'], ['+2 ao nível de todas as habilidades', '+1 ao nível de todas as habilidades de projétil']],
+  ['skills', 'anyskill', 'pt', ['+1 ao nível de todas as habilidades', '+2 ao nível de todas as habilidades de magia de fogo', '+1 ao nível de todas as habilidades corpo a corpo'], ['+1 ao nível de Bola de Fogo']],
+  ['skills', 'spell', 'pt', ['+2 ao nível de todas as habilidades de magia'], ['+2 ao nível de todas as habilidades de magia de fogo', '+2 ao nível de todas as habilidades']],
+  ['skills', 'fire', 'pt', ['+2 ao nível de todas as habilidades de magia de fogo'], ['+2 ao nível de todas as habilidades de magia de frio', 'Adiciona de 53 a 83 de dano de fogo']],
+  ['skills', 'cold', 'pt', ['+2 ao nível de todas as habilidades de magia de frio'], ['+2 ao nível de todas as habilidades de magia', '+30% à resistência a dano de frio']],
+  ['skills', 'light', 'pt', ['+2 ao nível de todas as habilidades de magia elétrica'], ['+2 ao nível de todas as habilidades de magia de caos', '+30% à resistência a dano elétrico']],
+  ['skills', 'chaos', 'pt', ['+2 ao nível de todas as habilidades de magia de caos'], ['+2 ao nível de todas as habilidades de magias físicas', '+13% à resistência a dano de caos']],
+  ['skills', 'phys', 'pt', ['+2 ao nível de todas as habilidades de magias físicas'], ['+2 ao nível de todas as habilidades de magia']],
+  ['skills', 'melee', 'pt', ['+2 ao nível de todas as habilidades corpo a corpo'], ['+2 ao nível de todas as habilidades de projétil']],
+  ['skills', 'proj', 'pt', ['+2 ao nível de todas as habilidades de projétil'], ['+2 ao nível de todas as habilidades corpo a corpo']],
+  ['skills', 'minion', 'pt', ['+2 ao nível de todas as habilidades de lacaio'], ['+2 ao nível de todas as habilidades']],
   // Lines copied on the Portuguese client (21/12/2026, scripts/fixtures/itens-pt-21-12.txt).
   ['speed', 'crit', 'pt', ['+15% à chance de golpe crítico', 'Chance de golpe crítico aumentada em 44%'], ['Chance de Golpe Crítico: 20.00% (augmented)', 'Mutila ao causar golpe crítico — Valor não escalável']],
   ['defence', 'ar', 'pt', ['Armadura: 1200 (augmented)'], ['Armadura de Placas Maji', 'Armadura e evasão aumentadas em 230(200-260)%', 'Armadura, evasão e escudo de energia aumentados em 18% (rune)']],
@@ -81,6 +91,14 @@ assert.deepEqual(recoverVendorSel('"m: arc" "^armad"')?.options, ['defence:ar'],
 assert.deepEqual(recoverVendorSel('"m: va" "dano m.gico"')?.options, ['damage:spelldmg'], 'busca antiga de dano de feitiço em português');
 assert.deepEqual(recoverVendorSel('"s: ri" "re res|ld res"')?.options, ['res:fire', 'res:cold'], 'busca antiga de resistências');
 assert.deepEqual(recoverVendorSel('"m: an" "ia a dano de fogo|ia a dano de frio|ia a dano el.trico"')?.options, ['res:fire', 'res:cold', 'res:light'], 'busca antiga de resistências em português');
+const oldSkill = '\\+\\d+ ao n.vel de todas as habilidades';
+assert.equal(
+  refreshSavedText(`"m: va" "${oldSkill}|${oldSkill} de magia$|${oldSkill} de magias f.sicas$"`),
+  buildVendorRegex({ classes: new Set(['wands']), options: new Set(['skills:anyskill', 'skills:spell', 'skills:phys']), modMode: 'any', moveSpeed: 0, minItemLevel: 0, maxReqLevel: 0, lang: 'pt' }).text,
+  'busca antiga de nível de habilidades em português fica curta',
+);
+for (const [tail, id] of [['', 'anyskill'], [' de magia$', 'spell'], [' de magia de fogo$', 'fire'], [' de magia de frio$', 'cold'], [' de magia el.trica$', 'light'], [' de magia de caos$', 'chaos'], [' de magias f.sicas$', 'phys'], [' corpo a corpo$', 'melee'], [' de proj.til$', 'proj'], [' de lacaio$', 'minion'], [' de armadilha$', 'trap']])
+  assert.deepEqual(recoverVendorSel(`"m: va" "${oldSkill}${tail}"`)?.options, [`skills:${id}`], `busca antiga de skills:${id} em português`);
 assert.equal(refreshSavedText('"m: arc" "golpe cr.tico( |$)" "^eva"'), '"m: arc" "nce de golpe cr.tico( |$)" "^eva"', 'busca antiga em português ganha o crítico novo; "^eva" do inglês fica');
 assert.ok(hits(optPattern(VENDOR_CLASSES.flatMap((g) => g.options).find((x) => x.id === 'bows'), 'pt'), 'Classe do Item: Arcos'), 'classe Arcos');
 assert.equal(refreshSavedText('"s: cr|s: bow" "l hit c"'), '"s: cro|s: bow" "(d|o) critical hit c"', 'busca escrita à mão troca só os trechos antigos');

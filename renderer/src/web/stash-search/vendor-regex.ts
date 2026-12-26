@@ -57,6 +57,18 @@ export const LEGACY_CLASS_PATTERNS: Record<string, string> = {
   'ia a dano (de fogo|de frio|el.trico)': 'ia a dano.*(fogo|frio|el.trico)',
   // Hit "Bônus de dano mágico crítico" and "Dano mágico ignora".
   'dano m.gico': 'dano m.gico( a|$)',
+  // Five or more of them together passed the 250 characters.
+  '\\+\\d+ ao n.vel de todas as habilidades': '^\\+\\d+ .*as as hab',
+  '\\+\\d+ ao n.vel de todas as habilidades de magia$': '^\\+.*de magia$',
+  '\\+\\d+ ao n.vel de todas as habilidades de magia de fogo$': '^\\+\\d+ .*gia de fogo$',
+  '\\+\\d+ ao n.vel de todas as habilidades de magia de frio$': '^\\+.*gia de frio$',
+  '\\+\\d+ ao n.vel de todas as habilidades de magia el.trica$': '^\\+.*gia el.trica$',
+  '\\+\\d+ ao n.vel de todas as habilidades de magia de caos$': '^\\+.*gia de caos$',
+  '\\+\\d+ ao n.vel de todas as habilidades de magias f.sicas$': '^\\+.*gias f.sicas$',
+  '\\+\\d+ ao n.vel de todas as habilidades corpo a corpo$': '^\\+.*des corpo a corpo$',
+  '\\+\\d+ ao n.vel de todas as habilidades de proj.til$': '^\\+.*de proj.til$',
+  '\\+\\d+ ao n.vel de todas as habilidades de lacaio$': '^\\+.*de lacaio$',
+  '\\+\\d+ ao n.vel de todas as habilidades de armadilha$': '^\\+.*armadilha$',
 };
 
 // Bases de itens keeps one shield file (regex/shields.json, split by attribute), so its class matches every shield class.
@@ -225,17 +237,17 @@ export const VENDOR_GROUPS: VendorGroup[] = [
     en: '+# to level of skills',
     pt: '+# nível de habilidades',
     options: [
-      o('anyskill', 'Any skills', 'Qualquer habilidade', '^\\+.*ills$', '\\+\\d+ ao n.vel de todas as habilidades'),
-      o('spell', 'All spell skills', 'Todos os feitiços', '^\\+.*all sp.*ls$', '\\+\\d+ ao n.vel de todas as habilidades de magia$'),
-      o('fire', 'Fire spell skills', 'Feitiços de fogo', '^\\+.*re sp.*ls$', '\\+\\d+ ao n.vel de todas as habilidades de magia de fogo$'),
-      o('cold', 'Cold spell skills', 'Feitiços de gelo', '^\\+.*ld sp.*ls$', '\\+\\d+ ao n.vel de todas as habilidades de magia de frio$'),
-      o('light', 'Lightning spell skills', 'Feitiços de raio', '^\\+.*ng sp.*ls$', '\\+\\d+ ao n.vel de todas as habilidades de magia el.trica$'),
-      o('chaos', 'Chaos spell skills', 'Feitiços de caos', '^\\+.*os sp.*ls$', '\\+\\d+ ao n.vel de todas as habilidades de magia de caos$'),
-      o('phys', 'Physical spell skills', 'Feitiços físicos', '^\\+.*al sp.*ls$', '\\+\\d+ ao n.vel de todas as habilidades de magias f.sicas$'),
-      o('melee', 'Melee skills', 'Habilidades corpo a corpo', '^\\+.*ee sk.*ls$', '\\+\\d+ ao n.vel de todas as habilidades corpo a corpo$'),
-      o('proj', 'Projectile skills', 'Habilidades de projétil', '^\\+.*ile sk.*ls$', '\\+\\d+ ao n.vel de todas as habilidades de proj.til$'),
-      o('minion', 'Minion skills', 'Habilidades de lacaios', '^\\+.*ion sk.*ls$', '\\+\\d+ ao n.vel de todas as habilidades de lacaio$'),
-      o('trap', 'Trap skills', 'Habilidades de armadilha', '^\\+.*ap sk.*ls$', '\\+\\d+ ao n.vel de todas as habilidades de armadilha$'),
+      o('anyskill', 'Any skills', 'Qualquer habilidade', '^\\+.*ills$', '^\\+\\d+ .*as as hab'),
+      o('spell', 'All spell skills', 'Todos os feitiços', '^\\+.*all sp.*ls$', '^\\+.*de magia$'),
+      o('fire', 'Fire spell skills', 'Feitiços de fogo', '^\\+.*re sp.*ls$', '^\\+\\d+ .*gia de fogo$'),
+      o('cold', 'Cold spell skills', 'Feitiços de gelo', '^\\+.*ld sp.*ls$', '^\\+.*gia de frio$'),
+      o('light', 'Lightning spell skills', 'Feitiços de raio', '^\\+.*ng sp.*ls$', '^\\+.*gia el.trica$'),
+      o('chaos', 'Chaos spell skills', 'Feitiços de caos', '^\\+.*os sp.*ls$', '^\\+.*gia de caos$'),
+      o('phys', 'Physical spell skills', 'Feitiços físicos', '^\\+.*al sp.*ls$', '^\\+.*gias f.sicas$'),
+      o('melee', 'Melee skills', 'Habilidades corpo a corpo', '^\\+.*ee sk.*ls$', '^\\+.*des corpo a corpo$'),
+      o('proj', 'Projectile skills', 'Habilidades de projétil', '^\\+.*ile sk.*ls$', '^\\+.*de proj.til$'),
+      o('minion', 'Minion skills', 'Habilidades de lacaios', '^\\+.*ion sk.*ls$', '^\\+.*de lacaio$'),
+      o('trap', 'Trap skills', 'Habilidades de armadilha', '^\\+.*ap sk.*ls$', '^\\+.*armadilha$'),
     ],
   },
   {

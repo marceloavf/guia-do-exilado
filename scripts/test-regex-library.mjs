@@ -76,6 +76,11 @@ for (const lang of ['en', 'pt']) {
     const r = buildVendorRegex(sel({ lang, options: [o] }));
     ok(r.text.length <= SEARCH_LIMIT && !r.over && quoted(r.text).every(compiles), `vendor ${lang}: opção ${o} cabe e compila (${r.text})`);
   }
+  // Regression: "Todas" on the Portuguese skill levels was 585 characters.
+  for (const g of VENDOR_GROUPS) {
+    const r = buildVendorRegex(sel({ lang, options: g.options.map((o) => `${g.id}:${o.id}`) }));
+    ok(!r.over, `vendor ${lang}: todas as opções de ${g.id} juntas cabem (${r.text.length})`);
+  }
 }
 
 // The over flag always matches the length (random selections).
@@ -185,6 +190,10 @@ same(optionAllowed(new Set(['wands', 'sceptres']), 'defmods', 'spirit'), true, '
       // Regression: lib-spellskills in Portuguese was 337 characters (six generator patterns side by side); copying was refused.
       ok(text && text.length <= SEARCH_LIMIT, `biblioteca ${e.id} ${lang}: tem texto e cabe (${text.length})`);
       ok(quoted(text).length > 0 && quoted(text).every(compiles) && text.replace(/"[^"]*"/g, '').trim() === '', `biblioteca ${e.id} ${lang}: só termos entre aspas válidos`);
+    }
+    for (const lang of ['en', 'pt']) {
+      const r = buildVendorRegex(sel({ lang, classes: e.sel.classes, options: e.sel.mods, moveSpeed: e.sel.moveSpeed ? 10 : 0 }));
+      ok(!r.over, `biblioteca ${e.id} ${lang}: aberta no Criar também cabe (${r.text.length})`);
     }
     ok(e.pt.name && e.en.name && e.pt.desc && e.en.desc, `biblioteca ${e.id}: nome e descrição nos dois idiomas`);
     ok(['essentials', 'class'].includes(e.section), `biblioteca ${e.id}: seção conhecida`);
