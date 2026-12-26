@@ -1606,6 +1606,7 @@ export const EN: Record<string, string> = {
   'set.upd.mode.check.d': 'Tells you when a new version is out, and you click to update.',
   'set.upd.mode.off.d': 'Only checks when you click Check now.',
   'set.upd.mode.portable.d': 'On the portable version, it tells you and you click to update.',
+  'set.upd.mode.allUsers.d': 'When installed for all users of the PC, it tells you and you click to update.',
   'set.upd.version': 'Version {v}',
   'set.upd.error': 'Could not check right now.',
   'fs.autoAdvance.d': 'Moves to the next step when you reach the destination.',

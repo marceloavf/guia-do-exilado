@@ -22,6 +22,8 @@ export interface UpdateStatus {
   state: 'idle' | 'checking' | 'available' | 'none' | 'downloading' | 'ready' | 'installing' | 'error';
   current: string;
   kind: 'installed' | 'portable' | 'dev';
+  // Installed for every user of the PC: never updates by itself.
+  allUsers?: boolean;
   latest?: string;
   url?: string;
   notes?: string;

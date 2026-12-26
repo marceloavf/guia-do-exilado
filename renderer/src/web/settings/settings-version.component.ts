@@ -26,10 +26,12 @@ export class SettingsVersionComponent {
     { value: 'check', label: this.i18n.t('set.upd.mode.check') },
     { value: 'off', label: this.i18n.t('set.upd.mode.off') },
   ]);
-  // The portable EXE cannot replace itself: there "by itself" only warns.
+  // The portable EXE cannot replace itself, and an install for all users asks for the administrator: there "by itself" only warns.
   protected readonly modeText = computed(() => {
     const mode = this.cfg.config().updates.mode;
-    return mode === 'auto' && this.updates.status()?.kind === 'portable' ? 'set.upd.mode.portable.d' : `set.upd.mode.${mode}.d`;
+    const up = this.updates.status();
+    if (mode === 'auto' && up?.kind === 'portable') return 'set.upd.mode.portable.d';
+    return mode === 'auto' && up?.allUsers ? 'set.upd.mode.allUsers.d' : `set.upd.mode.${mode}.d`;
   });
 
   // An install that fails every time can still be downloaded by hand.

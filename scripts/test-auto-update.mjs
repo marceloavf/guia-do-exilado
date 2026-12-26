@@ -163,6 +163,20 @@ for (const [name, opts, state, downloads] of [
   up.installOnQuit();
   same([up.status.state, asked.filter((u) => u.endsWith('.exe')).length, spawned.length], [state, downloads, 0], `${name}: nada é baixado nem instalado sozinho`);
 }
+// Settings only says "installs when you quit" to who gets it; nothing new is out in these.
+{
+  const told = async (opts, change) => {
+    reset();
+    publish('0.14.0');
+    const { up, set } = start(opts);
+    await up.tick();
+    if (change) set.mode = change;
+    await up.modeChanged();
+    return [up.status.state, !!up.status.allUsers];
+  };
+  same([await told({ perUser: false }), await told({})], [['none', true], ['none', false]], 'instalado para todos os usuários: o app diz que ali a atualização não é sozinha');
+  same(await told({ perUser: false, mode: 'check' }, 'auto'), ['none', true], 'instalado para todos os usuários: diz também quando o jogador escolhe automático depois');
+}
 for (const [name, sig] of [
   ['de outra chave', sign('0.15.0', thief)],
   ['de outra versão', sign('0.13.0')],

@@ -1600,6 +1600,7 @@ export const PT_BR: Record<string, string> = {
   'set.upd.mode.check.d': 'Avisa quando sai uma versão nova e você clica para atualizar.',
   'set.upd.mode.off.d': 'Só procura quando você clicar em Verificar agora.',
   'set.upd.mode.portable.d': 'Na versão portátil, avisa e você clica para atualizar.',
+  'set.upd.mode.allUsers.d': 'No app instalado para todos os usuários do PC, avisa e você clica para atualizar.',
   'set.upd.version': 'Versão {v}',
   'set.upd.error': 'Não foi possível verificar agora.',
   'fs.autoAdvance.d': 'Passa para a próxima etapa ao chegar ao destino.',
