@@ -32,7 +32,7 @@ const bridge = {
   },
   price: {
     leagues: async () => ({ ok: true, data: { list: [{ id: 'Standard', text: 'Standard' }], suggested: 'Standard' } }),
-    ninja: async () => ({ ok: false }),
+    ninja: async () => (server.prices ? { ok: true, data: server.prices } : { ok: false }),
   },
 };
 installTsHarness({ virtual: { '../background/config.service': { ConfigService }, '../background/bridge': { bridge }, '../i18n/i18n': { I18n } } });
@@ -115,6 +115,31 @@ async function open() {
   table.clear();
   table.sort.set('price');
   same([ids(), groups()], [[1, 2, 3], []], 'limpar volta tudo e mantém a ordem escolhida; os títulos são só dos Recomendados');
+}
+
+// --- Prices in different currencies
+{
+  const { ServicesChoices, listingsTable } = await import('../renderer/src/web/services/services-table.ts');
+  const ad = (amount, currency) => ({ id: `${amount} ${currency}`, type: 'boss', title: 'Chefe', character: 'Ana', owner: { id: '1', name: 'ana' }, rep: { tier: 'none' }, amount, currency, schedule: null });
+  const ads = [ad(1, 'mirror'), ad(300, 'chaos'), ad(1, 'divine'), ad(50, 'exalted')];
+  // As poe.ninja gives them: how many of each make one Divine, and the Mirror as a line with its value.
+  const priced = async (prices) => {
+    server.prices = prices;
+    const state = await open();
+    state.lists.set({ service: ads, sell: null });
+    const table = listingsTable(state, new ServicesChoices(), 'service');
+    table.sort.set('price');
+    return { state, table, ids: () => table.rows().map((r) => r.s.id) };
+  };
+  const rates = { exalted: 341.9, chaos: 25.7 };
+  const cheapestFirst = ['50 exalted', '1 divine', '300 chaos', '1 mirror'];
+  const { state, table, ids } = await priced({ lines: { mirror: { value: 2000 } }, rates });
+  same(state.rates(), { divine: 1, exalted: 1 / 341.9, chaos: 1 / 25.7, mirror: 2000 }, 'quanto vale cada moeda em Divine');
+  same(ids(), cheapestFirst, 'Menor preço compara as moedas pelo valor');
+  table.patch({ max: 1, currency: 'divine' });
+  same(ids(), ['50 exalted', '1 divine'], 'até 1 Divine: entra o que vale menos em outra moeda');
+  same((await priced({ lines: {}, rates })).ids(), cheapestFirst, 'Mirror ainda sem cotação: fica no fim, e as outras continuam pelo valor');
+  same((await priced(null)).ids(), ['50 exalted', '300 chaos', '1 divine', '1 mirror'], 'sem cotação nenhuma: agrupa por moeda, da que vale menos para a que vale mais');
 }
 
 done();

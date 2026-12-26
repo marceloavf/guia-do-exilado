@@ -153,14 +153,16 @@ export function hoursText(i18n: I18n, h: ViewerHours): string {
   return `${daysText(i18n, h.days)} · ${time}`;
 }
 
-// Value of one of each currency in Divine (poe.ninja). Without it: Chaos < Exalted < Divine < Mirror, then the amount.
+// Value of one of each currency in Divine (poe.ninja).
 export type DivRates = Partial<Record<ServiceCurrency, number>>;
-const CURRENCY_RANK: Record<ServiceCurrency, number> = { chaos: 0, exalted: 1, divine: 2, mirror: 3 };
+// Place of a currency with no value yet, before (< 0) or after the ones that have it: Exalted < Chaos < Divine < Mirror.
+const UNPRICED_PLACE: Record<ServiceCurrency, number> = { exalted: -2, chaos: -1, divine: 0, mirror: 1 };
 
-export function priceCompare(rates: DivRates | null, items: readonly ServiceItem[]): (a: ServiceItem, b: ServiceItem) => number {
-  const r = rates && items.every((s) => (rates[s.currency] ?? 0) > 0) ? rates : null;
-  if (r) return (a, b) => a.amount * r[a.currency]! - b.amount * r[b.currency]!;
-  return (a, b) => CURRENCY_RANK[a.currency] - CURRENCY_RANK[b.currency] || a.amount - b.amount;
+export function priceCompare(rates: DivRates | null): (a: ServiceItem, b: ServiceItem) => number {
+  const rate = (s: ServiceItem) => rates?.[s.currency] ?? 0;
+  const place = (s: ServiceItem) => (rate(s) > 0 ? 0 : UNPRICED_PLACE[s.currency]);
+  const value = (s: ServiceItem) => s.amount * (rate(s) || 1);
+  return (a, b) => place(a) - place(b) || value(a) - value(b);
 }
 
 // Tier first, then the number of good vouches and the average.
@@ -191,7 +193,7 @@ export type SortBy = 'best' | 'rep' | 'price' | 'new' | 'qty';
 
 export function sortItems(items: readonly ServiceItem[], by: SortBy, rates: DivRates | null, now: number): ServiceItem[] {
   if (by === 'best') return recommended(items, now);
-  if (by === 'price') return [...items].sort(priceCompare(rates, items));
+  if (by === 'price') return [...items].sort(priceCompare(rates));
   if (by === 'new') return [...items].sort((a, b) => b.createdAt - a.createdAt);
   if (by === 'qty') return [...items].sort((a, b) => (b.qty ?? 0) - (a.qty ?? 0));
   return [...items].sort(repCompare);
