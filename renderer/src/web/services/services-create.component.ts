@@ -22,6 +22,8 @@ const toMin = (hhmm: string): number => {
 };
 // "0,5" or "0.5", up to 2 places: "1.500" may mean a thousand, so it is refused instead of going out as 1.5.
 const priceOf = (text: string): number => (/^\d*[.,]?\d{0,2}$/.test(text.trim()) ? Number(text.trim().replace(',', '.')) : NaN);
+// On Discord the player types the league, and the server takes any case.
+const sameLeague = (a: string, b: string): boolean => a.toLowerCase() === b.toLowerCase();
 
 // The "new listing" window: service or bulk sale, always from a verified character.
 @Component({
@@ -47,7 +49,8 @@ export class ServicesCreateComponent {
 
   protected readonly kind = signal<ServiceKind>(this.state.view() === 'market' ? 'sell' : 'service');
   protected readonly type = signal<string>('');
-  protected readonly linkId = signal(0);
+  // Chosen by hand; until then, the character of the league on screen.
+  protected readonly pickedLink = signal(0);
   protected readonly title = signal('');
   // The fields keep the text as typed: writing the number back would erase it halfway ("0.").
   protected readonly qtyText = signal('100');
@@ -70,6 +73,19 @@ export class ServicesCreateComponent {
   protected readonly publishing = computed(() => this.state.busy() === 'create');
   protected readonly full = computed(() => this.state.fullKinds()[this.kind()]);
   protected readonly links = computed(() => this.state.verifiedLinks());
+  private readonly link = computed(() => {
+    const links = this.links();
+    return links.find((l) => l.id === this.pickedLink()) ?? links.find((l) => sameLeague(l.league, this.state.league())) ?? links[0];
+  });
+  protected readonly linkId = computed(() => this.link()?.id ?? 0);
+  // The listing goes to the character's league, which may have ended.
+  protected readonly leagueWarning = computed(() => {
+    const league = this.link()?.league;
+    const shown = this.state.league();
+    const leagues = this.state.leagues();
+    if (!league || !shown || sameLeague(league, shown)) return null;
+    return { key: leagues.length && !leagues.some((o) => sameLeague(String(o.value), league)) ? 'svc.new.league.gone' : 'svc.new.league.other', league };
+  });
   protected readonly typeOptions = computed<SelectOption[]>(() => typesOf(this.kind()).map((t) => ({ value: t, label: this.i18n.t(typeKey(this.kind(), t)) })));
   protected readonly linkOptions = computed<SelectOption[]>(() => this.links().map((l) => ({ value: l.id, label: `${l.character} · ${l.league}` })));
   protected readonly etaOptions = computed<SelectOption[]>(() => ETAS.map((e) => ({ value: e, label: this.i18n.t('svc.eta.' + e) })));
@@ -96,10 +112,6 @@ export class ServicesCreateComponent {
     effect(() => {
       const types = typesOf(this.kind());
       if (!types.includes(this.type())) this.type.set(types[0]);
-    });
-    effect(() => {
-      const links = this.links();
-      if (!links.some((l) => l.id === this.linkId())) this.linkId.set(links[0]?.id ?? 0);
     });
   }
 

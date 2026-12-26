@@ -3884,6 +3884,8 @@ export const PT_BR: Record<string, string> = {
   'svc.new.kind.sell': 'Vender em quantidade',
   'svc.new.category': 'Categoria',
   'svc.new.character': 'Personagem (conferido)',
+  'svc.new.league.gone': 'A liga {league} não está na lista de ligas: provavelmente ninguém vai ver este anúncio.',
+  'svc.new.league.other': 'O anúncio vai aparecer só na liga {league}, que não é a da tela.',
   'svc.new.name': 'Nome do serviço',
   'svc.new.name.ph': 'Ex.: 4ª Ascensão (Trial of the Sekhemas)',
   'svc.new.item': 'Item',

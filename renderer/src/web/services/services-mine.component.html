@@ -63,7 +63,7 @@
         </p>
         <app-svc-hours [schedule]="s.schedule" />
         <p class="muted small char">
-          {{ s.character }}
+          {{ s.character }} · {{ s.league }}
         </p>
         <div class="foot">
           <span class="muted small"><app-icon name="clock" [size]="12" /> {{ s.expiresAt > state.now() ? ('svc.expires' | t: { t: expires(s) }) : ('svc.expired' | t) }}</span>

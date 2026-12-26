@@ -275,6 +275,42 @@ function typeIn(run, label, text, source = page) {
   for (const qty of ['1.5', '15.00', '0', 'mil']) same(await sale(qty, '1'), [], `criar anúncio: quantidade "${qty}" não é publicada como outro número`);
 }
 
+// --- League of the new listing
+{
+  const OLD = { id: 7, character: 'AnaVelha', league: 'Rise of the Abyssal', verified: true };
+  const HARDCORE = { id: 8, character: 'AnaHC', league: 'Hardcore', verified: true };
+  const NOW = { id: 9, character: 'AnaBoss', league: 'Standard', verified: true };
+  const { state, win, run } = await openCreate();
+  const LEAGUES = ['Standard', 'Hardcore'].map((id) => ({ value: id, label: id }));
+  const show = (links, league, leagues = LEAGUES) => {
+    state.me.set({ ...ME, links });
+    state.leagues.set(leagues);
+    state.league.set(league);
+    flush();
+    return [win.linkId(), win.leagueWarning?.()?.key];
+  };
+  const [select] = /<app-select [^>]*linkOptions[^>]*>/.exec(page);
+  const pick = (id) => (run(attr(select, '(valueChange)'), String(id)), flush());
+  const [GONE, OTHER] = ['svc.new.league.gone', 'svc.new.league.other'];
+
+  same([show([OLD, HARDCORE, NOW], '', []), show([OLD, HARDCORE, NOW], 'Standard')], [[7, null], [9, null]], 'criar anúncio: começa no personagem da liga da tela, e não no mais antigo');
+  same(show([OLD, HARDCORE, NOW], 'Hardcore'), [8, null], 'criar anúncio: trocar a liga da tela troca o personagem');
+  same(show([OLD, { ...NOW, league: 'standard' }], 'Standard'), [9, null], 'criar anúncio: liga digitada em minúsculas no Discord é a mesma');
+  pick(9);
+  same(show([OLD, HARDCORE, NOW], 'Hardcore'), [9, OTHER], 'criar anúncio: o personagem escolhido fica, com o aviso de que é outra liga');
+  pick(7);
+  same(show([OLD, HARDCORE, NOW], 'Standard'), [7, GONE], 'criar anúncio: liga que acabou, avisa que ninguém vai ver');
+  same([win.leagueWarning?.()?.league, ...[PT_BR, EN].flatMap((text) => [GONE, OTHER].map((key) => !!text[key]?.includes('{league}')))], [OLD.league, true, true, true, true], 'criar anúncio: o aviso diz qual é a liga');
+  same(show([OLD, HARDCORE], 'Standard'), [7, GONE], 'criar anúncio: sem personagem na liga da tela, também avisa');
+  same([show([HARDCORE], 'Standard'), show([HARDCORE], 'Standard', [])], [[8, OTHER], [8, OTHER]], 'criar anúncio: sem a lista de ligas, não diz que a liga acabou');
+  win.title.set('Carrego Arbiter');
+  await win.publish();
+  same(server.published.map((d) => d.linkId), [8], 'criar anúncio: o aviso não impede de publicar');
+
+  const [, card] = /class="muted small char">([^]*?)<\/p>/.exec(html('services-mine'));
+  same(card.replace(/\{\{(.*?)\}\}/g, (_, expression) => evaluate({ s: { character: 'AnaBoss', league: 'Standard' } }, expression)).trim(), 'AnaBoss · Standard', 'meus anúncios: cada anúncio mostra a liga');
+}
+
 // --- Buying in bulk, through the ad's own detail
 {
   const market = html('services-market');

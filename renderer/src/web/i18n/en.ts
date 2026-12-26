@@ -3890,6 +3890,8 @@ export const EN: Record<string, string> = {
   'svc.new.kind.sell': 'Sell in bulk',
   'svc.new.category': 'Category',
   'svc.new.character': 'Character (verified)',
+  'svc.new.league.gone': '{league} is not in the league list, so probably nobody will see this listing.',
+  'svc.new.league.other': 'The listing will show only in {league}, which is not the league on screen.',
   'svc.new.name': 'Service name',
   'svc.new.name.ph': 'E.g. 4th Ascendancy (Trial of the Sekhemas)',
   'svc.new.item': 'Item',
