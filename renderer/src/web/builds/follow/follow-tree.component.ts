@@ -102,6 +102,9 @@ const DEMO_VERSION = 'demo';
           @if (set2().size) {
             <i class="dot set2"></i>{{ 'follow.tree.set2' | t }}
           }
+          @if (set3().size) {
+            <i class="dot set3"></i>{{ 'follow.tree.set3' | t }}
+          }
         </span>
       }
     </div>
@@ -120,7 +123,7 @@ const DEMO_VERSION = 'demo';
               <i class="dot {{ ti.state === 'added' ? 'new' : ti.state }}"></i>{{ STATE_KEY[ti.state] | t }}
             }
             @if (ti.set) {
-              <i class="dot set{{ ti.set }}"></i>{{ (ti.set === 1 ? 'follow.tree.set1' : 'follow.tree.set2') | t }}
+              <i class="dot set{{ ti.set }}"></i>{{ 'follow.tree.set' + ti.set | t }}
             }
           </span>
         }
@@ -169,6 +172,7 @@ export class FollowTreeComponent {
   private readonly before = computed(() => (this.own() ? this.nodes() : new Set(this.prevTree()?.nodes ?? [])));
   protected readonly set1 = computed(() => new Set(this.tree().set1 ?? []));
   protected readonly set2 = computed(() => new Set(this.tree().set2 ?? []));
+  protected readonly set3 = computed(() => new Set(this.tree().set3 ?? []));
   private readonly attrs = computed(() => {
     const own = this.nodes();
     const all = attrMap(this.tree());
@@ -206,7 +210,7 @@ export class FollowTreeComponent {
     const n = id != null ? nodeFor(this.loaded(), id, this.cls().classId, this.cls().ascendClassId) : undefined;
     if (id == null || !n || (!n.name && !n.stats?.length)) return null;
     const state = this.own() ? null : (this.states().get(id) ?? null);
-    const set = state === 'removed' ? 0 : this.set1().has(id) ? 1 : this.set2().has(id) ? 2 : 0;
+    const set = state === 'removed' ? 0 : this.set1().has(id) ? 1 : this.set2().has(id) ? 2 : this.set3().has(id) ? 3 : 0;
     return { name: n.name, stats: n.stats ?? [], state, set, attr: state === 'removed' ? undefined : this.attrs().get(id) };
   });
   protected readonly added = computed(() => {
@@ -242,7 +246,7 @@ export class FollowTreeComponent {
       const startNode = asc ? ascendancyStartOf(tree, asc) : (tree.classes.find((c) => c.id === classId)?.startNode ?? null);
       const bar = this.bar()?.nativeElement;
       const inset = bar ? bar.offsetTop + bar.offsetHeight + BAR_GAP : 0;
-      const paint = { tree, nodes: this.nodes(), before: this.before(), startNode, set1: this.set1(), set2: this.set2(), attrs: this.attrs(), ascendancy: asc };
+      const paint = { tree, nodes: this.nodes(), before: this.before(), startNode, set1: this.set1(), set2: this.set2(), set3: this.set3(), attrs: this.attrs(), ascendancy: asc };
       this.frame = paintStageTree(cv, w, box.clientHeight, paint, this.view(), inset);
     });
     // Once drawn its size is known: beside the mouse and inside the window.

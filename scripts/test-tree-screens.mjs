@@ -113,8 +113,9 @@ const web = '../renderer/src/web/';
       c.hover.set({ id, left: 0, top: 0, x: 0, y: 0 });
       return [c.tipInfo()?.name, c.tipInfo()?.stats[0]];
     };
+    const setOf = (id) => (tip(id), c.tipInfo()?.set);
     // Of the two class starts, only the build's own is drawn.
-    return { tips: [10, 11, 12].map(tip), start: [-1000, 1000].filter((x) => drawn.has(x)), ascendancy: c.ascLabel() };
+    return { tips: [10, 11, 12].map(tip), start: [-1000, 1000].filter((x) => drawn.has(x)), ascendancy: c.ascLabel(), sets: [10, 11, 12].map(setOf) };
   };
   const lich = [['Lacaios', '10% de dano de lacaio'], ['Mana do Lich', '10% de mana'], ['Força', '+10 de Força']];
   const common = [['Vida', '10% de vida'], ['Mana', '10% de mana'], ['Força', '+10 de Força']];
@@ -126,6 +127,7 @@ const web = '../renderer/src/web/';
   t.same(site.tips, lich, 'build do Maxroll ou do Mobalytics: a classe vem do nome da build');
   t.same(site.start, [-1000], 'build de site: a árvore marca o começo da classe da build');
   t.same(site.ascendancy, 'Lich', 'build de site sem ponto de ascendência: o botão da ascendência aparece');
+  t.same((await open({ set1: [10], set3: [12] }, 'Witch')).sets, [1, 0, 3], 'o ponto diz de qual conjunto de arma ele é, também o 3º');
   const ranger = await open({}, 'Ranger', 'Deadeye');
   t.same([ranger.tips, ranger.start, ranger.ascendancy], [common, [1000], 'Deadeye'], 'outra classe: textos comuns e o começo dela');
   const unknown = await open({});

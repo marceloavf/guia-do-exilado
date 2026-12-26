@@ -175,6 +175,8 @@ same(sceneMod.buildScene(toy, diffMod.diffSpecs([2, 6], []), null, null).nodes.m
 const sets = sceneMod.buildScene(toy, diffMod.diffSpecs([2, 3, 4], [2, 5, 6]), null, 1, { set1: [3], set2: [4, 5] });
 same(sets.nodes.map((n) => `${n.id}:${n.set}`).sort(), ['1:0', '2:0', '3:1', '4:2', '5:0'], 'conjuntos de arma: 3 no 1, 4 no 2, removido sem conjunto');
 same(sets.edges.map((e) => `${e.state}:${e.set}`).sort(), ['added:1', 'added:1', 'kept:0', 'removed:0'], 'linhas de um ponto do conjunto levam a cor dele');
+const third = sceneMod.buildScene(toy, diffMod.diffSpecs([2, 3, 4], [2, 5, 6]), null, 1, { set2: [4], set3: [3] });
+same(third.nodes.map((n) => `${n.id}:${n.set}`).sort(), ['1:0', '2:0', '3:3', '4:2', '5:0'], '3º conjunto de arma do Master at Arms');
 const attrs = sceneMod.buildScene(toy, diffMod.diffSpecs([2, 3, 4], [2, 5, 6]), null, 1, { str: [2], dex: [5], int: [4] });
 same(attrs.nodes.filter((n) => n.attr).map((n) => `${n.id}:${n.attr}`).sort(), ['2:str', '4:int'], 'atributo escolhido no ponto, removido sem marca');
 

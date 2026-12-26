@@ -588,6 +588,13 @@ same(
   'Maxroll: guia com várias variantes usa o planner do embed, não o do link de item',
 );
 
+// Levels the author gave (or not) to each part of a planner, with what each stage starts at and the stage a character is on.
+const profileOf = (name, minLevel, skills = [['s', null]], trees = [['t', null]], gear = []) => {
+  const meta = (lv) => (lv == null ? {} : { buildMetadata: { minLevel: lv } });
+  const gems = { skills: [{ gems: [{ id: 'Metadata/Items/Gems/SkillGemSpark', level: 9 }] }] };
+  const row = (extra) => ([title, lv, more]) => ({ name: title, ...meta(lv), ...extra, ...more });
+  return { name, ...meta(minLevel), skills: { steps: skills.map(row(gems)) }, passives: { variants: trees.map(row({ history: [1, 2] })) }, equipment: { variants: gear.map(row({ items: {} })) } };
+};
 // Newer planners: tree history as { add, remove } steps, unnamed rares and uniques by game id.
 const newer = maxroll.buildFromMaxrollPlanner({
   name: 'Novo formato',
@@ -619,6 +626,18 @@ same(newer.stages[0].tree?.nodes, [10, 30, 40, 50, 60], 'Maxroll: árvore em pas
 same([newer.stages[0].tree?.set1, newer.stages[0].tree?.set2], [[50], [60]], 'Maxroll: pontos dos conjuntos de arma 1 e 2');
 const pobSets = pobFollowSets();
 same(pobSets, [21, 21], 'PoB: pontos dos conjuntos de arma 1 e 2 chegam na build seguida e no Alt+T');
+{
+  // Master at Arms has a third weapon set.
+  const { buildFromPlan } = require('../main/src/follow/import-poevault.cjs');
+  const spec = '<Spec nodes="4,5,6"><WeaponSet3 nodes="5,6"/></Spec>';
+  const builds = [
+    maxroll.buildFromMaxrollPlanner({ data: JSON.stringify({ profiles: [profileOf('A', 1, [['s', 1]], [['t', 1, { history: [4, { id: 5, set: 3 }, { id: 6, set: 3 }] }]])] }) }, { id: 'a-1' }),
+    require('../main/src/follow/pob-follow.cjs').buildFromPobXml(`<PathOfBuilding2><Build className="Duelist"/><Tree activeSpec="1">${spec}</Tree></PathOfBuilding2>`, { id: 'a-1' }),
+    buildFromPlan({ vs: [{ n: 'A', t: { ts: [{ n: 'A', an: [[4, 0], [5, 3], [6, 3]] }] } }] }, new Map(), { id: 'a-1' }),
+  ].map(store.cleanBuild);
+  same(builds.map((b) => [b.stages[0].tree.nodes, b.stages[0].tree.set3]), builds.map(() => [[4, 5, 6], [5, 6]]), 'pontos do 3º conjunto de arma: Maxroll, PoB e PoE Vault');
+  same(require('../main/src/follow/follow-pob.cjs').toBuildData(builds[0], 0, String).treeSpecs[0].set3, [5, 6], 'pontos do 3º conjunto de arma chegam no Alt+T');
+}
 {
   const xml = fs.readFileSync(path.join(fixtures, 'pob-zahduk.xml'), 'utf8');
   const mine = require('../main/src/follow/pob-follow.cjs').activeStageFromPobXml(xml);
@@ -690,13 +709,6 @@ same(newer.className, 'Witch', 'Maxroll: classe do formato novo');
   ok(ice.stages.every((s) => s.tree), 'Maxroll: toda etapa ganha uma árvore mesmo com contagens diferentes');
   same([ice.className, ice.ascendancy], ['Huntress', 'Amazon'], 'Maxroll: ascendência pelo número da classe');
 }
-// Levels the author gave (or not) to each part of a planner, with what each stage starts at and the stage a character is on.
-const profileOf = (name, minLevel, skills = [['s', null]], trees = [['t', null]], gear = []) => {
-  const meta = (lv) => (lv == null ? {} : { buildMetadata: { minLevel: lv } });
-  const gems = { skills: [{ gems: [{ id: 'Metadata/Items/Gems/SkillGemSpark', level: 9 }] }] };
-  const row = (extra) => ([title, lv, more]) => ({ name: title, ...meta(lv), ...extra, ...more });
-  return { name, ...meta(minLevel), skills: { steps: skills.map(row(gems)) }, passives: { variants: trees.map(row({ history: [1, 2] })) }, equipment: { variants: gear.map(row({ items: {} })) } };
-};
 const stagesFrom = (...profiles) => maxroll.buildFromMaxrollPlanner({ name: 'x', data: JSON.stringify({ profiles }) }).stages;
 const levelsFrom = (...profiles) => stagesFrom(...profiles).map((s) => s.level);
 {

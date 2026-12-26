@@ -119,9 +119,10 @@ export interface FollowTree {
   classId?: number;
   ascendClassId?: number;
   nodes: number[];
-  // Points that only count with weapon set 1 or 2 (also listed in nodes).
+  // Points that only count with weapon set 1, 2 or 3 (also listed in nodes).
   set1?: number[];
   set2?: number[];
+  set3?: number[];
   // Attribute picked on attribute points (Path of Building only).
   str?: number[];
   dex?: number[];

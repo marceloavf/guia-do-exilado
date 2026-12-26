@@ -54,10 +54,10 @@ function groupsOf(step) {
 const nodeId = (n) => (typeof n === 'number' ? n : Number(n?.id));
 
 // History is either a flat node list or steps of { add: [...], remove: [...] } replayed in order.
-// A point given as { id, set: 1 | 2 } only counts with that weapon set.
+// A point given as { id, set: 1 | 2 | 3 } only counts with that weapon set.
 function treeOf(variant) {
   const nodes = new Map();
-  const add = (n) => nodes.set(nodeId(n), n?.set === 1 || n?.set === 2 ? n.set : 0);
+  const add = (n) => nodes.set(nodeId(n), [1, 2, 3].includes(n?.set) ? n.set : 0);
   for (const h of arr(variant?.history)) {
     if (h && typeof h === 'object' && (Array.isArray(h.add) || Array.isArray(h.remove))) {
       for (const n of arr(h.add)) add(n);
@@ -66,7 +66,7 @@ function treeOf(variant) {
   }
   const ids = (want) => [...nodes].filter(([n, set]) => Number.isInteger(n) && n > 0 && (want == null || set === want)).map(([n]) => n);
   const list = ids(null);
-  return list.length ? { version: '', nodes: list, ...model.treeSets({ set1: ids(1), set2: ids(2) }) } : null;
+  return list.length ? { version: '', nodes: list, ...model.treeSets({ set1: ids(1), set2: ids(2), set3: ids(3) }) } : null;
 }
 
 // "(65-74)% increased Spell Damage" + { spell_damage_+%: 70 } → "70% increased Spell Damage"; a range with no rolled value stays.
