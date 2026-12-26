@@ -262,13 +262,49 @@ for (let i = 0; i < dull.length; i += 4) dull[i] = dull[i + 1] = dull[i + 2] = 0
 same(findInGrid(dull, shot.w, shot.h, { x: 10, y: 10, cell: 105.4, cols: 2, rows: 5 }, real).map((h) => h.name), found.map((h) => h.name), 'foto sem cor: os mesmos três Omens');
 
 // Pieces of uniques look like orbs, runes and idols: only what the Ritual sells is compared.
+const sold = ninja.filter(([, rel]) => /^icons\/ninja\/(ritual|currency|idols)-/.test(rel));
 {
   const { findIconsOffThread, stopIconWorker } = require(path.join(dir, 'icon-search.cjs'));
-  const omens = ninja.filter(([, rel]) => rel.startsWith('icons/ninja/ritual-')).length;
-  const r = await findIconsOffThread({ bitmap: shot.bgra, imgW: shot.w, imgH: shot.h, grid: { x: 10, y: 10, cell: 105.4, cols: 2, rows: 5 }, rendererDir: pub, log: () => undefined });
-  ok(r.templates > 30 && r.templates <= omens, `só os itens do Ritual são comparados: ${r.templates} de ${ninja.length}`);
-  same(r.items.map((h) => h.name), found.map((h) => h.name), 'só com eles, os mesmos três Omens da foto real');
+  // A Divine Orb, an Idol and a rune drawn as the game does in the free column of the real capture, 3 pixels off as a title can be.
+  const more = Buffer.from(shot.bgra);
+  ['divine orb', 'idol of eeshta', 'warding rune of hollowing'].forEach((name, r) => {
+    const icon = decodePng(fs.readFileSync(path.join(pub, Object.fromEntries(ninja)[name])));
+    const [x0, y0] = [Math.round(10 + 0.975 * 105.4) + 3, Math.round(10 + (r + 0.005) * 105.4)];
+    for (let y = 0; y < 101; y++)
+      for (let x = 0; x < 101; x++) {
+        const i = (((y * icon.h) / 101 | 0) * icon.w + ((x * icon.w) / 101 | 0)) * 4;
+        const a = icon.bgra[i + 3] / 255;
+        for (let c = 0; c < 3; c++) more[((y0 + y) * shot.w + x0 + x) * 4 + c] = icon.bgra[i + c] * a + [40, 4, 4][c] * (1 - a);
+      }
+  });
+  const r = await findIconsOffThread({ bitmap: more, imgW: shot.w, imgH: shot.h, grid: { x: 10, y: 10, cell: 105.4, cols: 2, rows: 5 }, rendererDir: pub, log: () => undefined });
+  ok(r.templates > 100 && r.templates <= sold.length, `só os itens do Ritual são comparados: ${r.templates} de ${ninja.length}`);
+  same(r.items.map((h) => [h.name, h.cat]), [['omen of dextral crystallisation', 'ritual'], ['divine orb', 'currency'], ['omen of sinistral crystallisation', 'ritual'], ['idol of eeshta', 'idols'], ['omen of gambling', 'ritual']], 'moeda e ídolo ao lado dos Omens da foto real; a runa não vira ídolo');
   stopIconWorker();
+}
+// 112 uniques drawn on the slot, in colour and in grey: no piece of them gets the name of an orb or an idol.
+{
+  const templates = sold.flatMap(([name, rel]) => {
+    const png = decodePng(fs.readFileSync(path.join(pub, rel)));
+    const f = png && iconFeature(png.bgra, png.w, png.h);
+    return f ? [{ name, cat: rel.slice(12).split('-')[0], ...f }] : [];
+  });
+  const sheet = decodePng(fs.readFileSync(path.join(root, 'scripts/fixtures/rewards/unique-art.png')));
+  const named = (grey) =>
+    JSON.parse(fs.readFileSync(path.join(root, 'scripts/fixtures/rewards/unique-art.json'), 'utf8')).flatMap(([unique, sx, sy, cols, rows]) => {
+      const [w, h] = [cols * 28 + 8, rows * 28 + 8];
+      const px = Buffer.alloc(w * h * 4, 10);
+      for (let y = 0; y < rows * 28; y++)
+        for (let x = 0; x < cols * 28; x++) {
+          const i = ((sy + (y >> 1)) * sheet.w + sx + (x >> 1)) * 4;
+          const a = sheet.bgra[i + 3] / 255;
+          const over = [40, 4, 4].map((b, c) => sheet.bgra[i + c] * a + b * (1 - a));
+          px.set(grey ? over.map(() => 0.114 * over[0] + 0.587 * over[1] + 0.299 * over[2]) : over, ((y + 4) * w + x + 4) * 4);
+        }
+      return findInGrid(px, w, h, { x: 4, y: 4, cell: 28, cols, rows }, templates).map((hit) => `${unique}: ${hit.cat} ${hit.name} ${hit.score}`);
+    });
+  same(named(false), [], 'pedaços de únicos: nenhum nome errado');
+  same(named(true).filter((n) => !/: ritual /.test(n)), [], 'pedaços de únicos sem cor: nenhuma moeda e nenhum ídolo');
 }
 // A weak match leaves the cell free for the unique that may be there.
 {

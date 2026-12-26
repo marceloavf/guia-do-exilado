@@ -16,6 +16,9 @@ const TIE = 0.03;
 // Mean colour spread (0-255) of such a cell is 12 at most; the blue behind any other item gives 21 or more.
 const GREY_SPREAD = 16;
 const GREY_TIE = 0.06;
+// Pieces of other items look like orbs and idols up to 0.84 in colour, and too much in grey.
+const PLAIN = ['currency', 'idols'];
+const PLAIN_SCORE = 0.85;
 // The title's position can be a few pixels off.
 const NUDGES = [-0.03, 0, 0.03];
 // Where the game draws an icon in its cell, in cells (real captures).
@@ -114,7 +117,7 @@ function matchCell(viewAt, colours, greys) {
       best = { t, score };
     } else second = Math.max(second, score);
   }
-  return best && best.score >= MIN_SCORE && best.score - second >= (grey ? GREY_TIE : TIE) ? best : null;
+  return best && best.score >= (PLAIN.includes(best.t.cat) ? PLAIN_SCORE : MIN_SCORE) && best.score - second >= (grey ? GREY_TIE : TIE) ? best : null;
 }
 
 // grid = { x, y, cell, cols, rows } in pixels of the image. Hits: { name, cat, score, x, y, size }.
@@ -123,7 +126,7 @@ function findInGrid(bgra, imgW, imgH, grid, templates) {
   const side = Math.round(DRAWN.size * grid.cell);
   const hits = [];
   if (!(side >= N) || !templates.length) return hits;
-  const greys = templates.filter((t) => t.grey).map((t) => ({ name: t.name, cat: t.cat, ...t.grey }));
+  const greys = templates.filter((t) => t.grey && !PLAIN.includes(t.cat)).map((t) => ({ name: t.name, cat: t.cat, ...t.grey }));
   for (let r = 0; r < grid.rows; r++)
     for (let c = 0; c < grid.cols; c++) {
       const x = Math.round(grid.x + c * grid.cell);
