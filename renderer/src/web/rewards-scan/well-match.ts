@@ -266,6 +266,9 @@ export function bestChoice(choices: readonly WellChoice[]): WellChoice | null {
   return rest.every((c) => beats(c.info)) ? first : null;
 }
 
+// The three options were read and no class has any of them: another reading would not help.
+export const nobodyHas = (options: readonly WellOption[], fits: readonly ClassFit[]): boolean => options.length === PLACES.length && !fits.length;
+
 // What to ask of the player, '' for nothing. With item set the mouse was already on it: asking for that again would not help. plain = plainOptions.
 export function askKey(choices: readonly WellChoice[], item: string | undefined, plain = 0): string {
   if (choices.some((c) => !c.info.sure)) return item === undefined ? 'rscan.hover' : 'rscan.noCopy';

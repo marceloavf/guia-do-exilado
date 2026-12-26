@@ -16,8 +16,8 @@ import { addPrice, failKey, frac, pagesFor, progressSteps, ritualCardBox, ritual
 import { findUniques, toItems, uniqueArts } from './ritual-art';
 import { narrowByArt } from './well-art';
 import { isPtItemText } from '../../parser/item-lang';
-import { classesFor, wellItem, type PtNames } from './well-item';
-import { askKey, bestChoice, classFits, classesDisagree, plainOptions, wellChoices, wellOptions, type WellChoice } from './well-match';
+import { classesFor, isWaystone, wellItem, type PtNames } from './well-item';
+import { askKey, bestChoice, classFits, classesDisagree, nobodyHas, plainOptions, wellChoices, wellOptions, type WellChoice } from './well-match';
 
 const DIVINE = 'Divine Orb';
 const EXALTED = 'Exalted Orb';
@@ -67,6 +67,7 @@ export class RewardsOverlayComponent implements OnDestroy {
   // How many options were read but have no tier.
   private readonly plain = signal(0);
   private readonly unique = signal(false);
+  private readonly noTiers = signal(false);
   // Base of the item copied from the Well.
   protected readonly base = signal('');
   private readonly uniques = signal<RewardsScanItem[]>([]);
@@ -132,7 +133,7 @@ export class RewardsOverlayComponent implements OnDestroy {
   protected readonly steps = computed<StepView[]>(() => progressSteps(this.scan()?.step ?? 'tiers'));
   protected readonly failText = computed(() => {
     const s = this.scan();
-    return s ? failKey(s.kind, s.error) : '';
+    return s ? failKey(s.kind, s.error, this.noTiers()) : '';
   });
 
   protected readonly time = computed(() => {
@@ -201,15 +202,21 @@ export class RewardsOverlayComponent implements OnDestroy {
   private async readWell(p: RewardsScanPayload, my: number): Promise<void> {
     const options = wellOptions(p.lines, { imgH: p.imgH, left: p.left ?? 0 });
     const item = wellItem(p.item, p.item && isPtItemText(p.item) ? await this.ptNames() : undefined);
-    const lang = item?.lang ?? (this.cfg.config().ui.gameNames === 'pt' ? 'pt' : 'en');
     const classes = await allClasses();
     const own = classesFor(item, classes);
-    const fits = classFits(options, own, lang, classes);
+    let lang = item?.lang ?? (this.cfg.config().ui.gameNames === 'pt' ? 'pt' : 'en');
+    let fits = classFits(options, own, lang, classes);
+    // The names in the app can be in another language than the game.
+    if (!item && !fits.length) {
+      lang = lang === 'pt' ? 'en' : 'pt';
+      fits = classFits(options, own, lang, classes);
+    }
     const choices = wellChoices(options, classesDisagree(fits) ? await narrowByArt(fits, p.slot).catch(() => fits) : fits);
     if (my !== this.shown) return;
     this.base.set(item && own !== classes ? item.base : '');
     this.plain.set(plainOptions(options, classes, lang));
     this.unique.set(!!item?.unique);
+    this.noTiers.set(isWaystone(item) ? options.length > 0 : !item && !!classes.length && nobodyHas(options, fits));
     this.choices.set(choices);
   }
 

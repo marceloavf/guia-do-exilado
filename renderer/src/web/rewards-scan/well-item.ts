@@ -31,9 +31,12 @@ export function wellItem(text: string | undefined, names: PtNames = {}): WellIte
   return { slug, base: item.base || item.name, lang: isPtItemText(text) ? 'pt' : 'en', gen: pre === suf ? 0 : pre ? PREFIX : SUFFIX, unique: item.rarity === 'Unique' || undefined };
 }
 
-// The one class the item has, with only the modifiers that fit the hidden side. Every class when there is no item, none for a unique.
+// The Well reveals their modifiers too, but the app has no tiers for them.
+export const isWaystone = (item: WellItem | null): boolean => item?.slug === 'Waystones';
+
+// The one class the item has, with only the modifiers that fit the hidden side. Every class when there is no item, none for a unique or a waystone.
 export function classesFor(item: WellItem | null, classes: readonly ClassMods[]): readonly ClassMods[] {
-  if (item?.unique) return [];
+  if (item?.unique || isWaystone(item)) return [];
   const own = item && classes.find((c) => c.slug === item.slug);
   if (!own) return classes;
   return [item.gen ? { ...own, rows: own.rows.filter((r) => r.gen === item.gen) } : own];

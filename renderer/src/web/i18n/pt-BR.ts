@@ -158,6 +158,7 @@ export const PT_BR: Record<string, string> = {
   'rscan.err.ocr': 'O Windows não conseguiu ler o texto da tela.',
   'rscan.err.noOcr': 'O Windows não tem o leitor de texto desse idioma.',
   'rscan.err.failed': 'Não deu para ler a tela agora. Aperte de novo.',
+  'rscan.err.noTiers': 'Li as opções, mas ainda não tenho os tiers deste item.',
   'rscan.hint': 'Lido às {time} · {key} fecha',
   'rscan.hintNoKey': 'Lido às {time}',
   // --- slot: beginners + class wheel ---

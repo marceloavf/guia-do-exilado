@@ -274,6 +274,18 @@ const release = async (list) => {
     await wait(50);
     same([c.mode(), c.choices(), c.ask()], ['well', [], 'rscan.unique'], 'poço: Heart of the Well tem mods próprios, sem tier de Diamond nem erro de leitura');
   }
+  // The app has no tiers for waystones: pressing again cannot help.
+  const waystone = 'Item Class: Waystones\nRarity: Rare\nGrim Path\nWaystone (Tier 15)\n--------\nItem Level: 79\n--------\nDesecrated Prefix\n';
+  const fail = async (item, ...texts) => {
+    // Centred for any length.
+    scan('well', { item, lines: texts.map((t, i) => ({ t, x: 628 - t.length * 4, y: [517, 598, 679][i], w: t.length * 8, h: 30 })) });
+    await wait(50);
+    return [c.mode(), c.failText()];
+  };
+  const area = ['AREA CONTAINS 2 ADDITIONAL ABYSSES', 'ABYSSES SPAWN 80% INCREASED MONSTERS', '15% INCREASED RARITY OF ITEMS FOUND'];
+  same([await fail(waystone, ...area), await fail(undefined, ...area.slice(0, 2), 'AREA CONTAINS 1 ADDITIONAL INCUBATOR QUEEN')], [['fail', 'rscan.err.noTiers'], ['fail', 'rscan.err.noTiers']], 'poço: waystone lida, com ou sem o mouse nela, avisa que não tem os tiers');
+  same([await fail(tiara, ...area.slice(0, 2)), await fail(undefined, area[0]), await fail(waystone)], [['fail', 'rscan.err.failed'], ['fail', 'rscan.err.failed'], ['fail', 'rscan.err.failed']], 'poço: com opções que não deu para ler, continua pedindo outra leitura');
+  same((await read(undefined, 'RARIDADE DE ITENS ENCONTRADOS AUMENTADA EM 17%', '+28 DE MANA MÁXIMO', '+30 DE PRECISÃO'))[0].length, 3, 'poço: jogo em português sem o item e com o app em inglês, as três opções');
   scan('well', { lines: [option('+28 TO MAXIMUM MANA', 517)] });
   same(c.mode(), 'progress', 'poço: outra leitura não mostra os tiers da anterior enquanto calcula');
 

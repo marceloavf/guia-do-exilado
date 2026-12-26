@@ -158,6 +158,7 @@ export const EN: Record<string, string> = {
   'rscan.err.ocr': 'Windows could not read the text on the screen.',
   'rscan.err.noOcr': 'Windows has no text reader for this language.',
   'rscan.err.failed': 'Could not read the screen this time. Press again.',
+  'rscan.err.noTiers': 'The options were read, but there are no tiers for this item yet.',
   'rscan.hint': 'Read at {time} · {key} closes',
   'rscan.hintNoKey': 'Read at {time}',
   // --- slot: beginners + class wheel ---
