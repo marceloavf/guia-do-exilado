@@ -103,17 +103,23 @@ const text = (html) =>
     .replace(/[ \t]+/g, ' ')
     .trim();
 
+// PoE2DB writes only the name of these stats: the text is the one other modifiers have (the Idol of Silk, on the other shields and in PoB2).
+const STAT_TEXT = [
+  [/^minion area of effect \+% \[(\d+),(\d+)\]$/, { en: 'Minions have ($1—$2)% increased Area of Effect', pt: 'Lacaios têm a área de efeito aumentada em ($1—$2)%' }],
+  [/^companions gain onslaught when you parry \[1\]$/, { en: '15% increased Block chance while your Companion is in your Presence', pt: 'Chance de bloqueio aumentada em 15% enquanto seu companheiro estiver em sua presença' }],
+];
+
 // PoE2DB leaves internal stat lines in some effects.
-const noInternal = (t) =>
+const noInternal = (t, lang) =>
   t
     .split(/\r?\n/)
-    .map((l) => l.trim())
+    .map((l) => STAT_TEXT.reduce((s, [name, to]) => s.replace(name, to[lang]), l.trim()))
     .filter((l) => !/^(local |display )/i.test(l))
     .join('\n');
 
 // ... and "[Shown|Link]" markup in the augments.
-const cleanEffect = (t) =>
-  noInternal(t)
+const cleanEffect = (t, lang) =>
+  noInternal(t, lang)
     .replace(/\[([^\]|]+)\|[^\]]+\]/g, '$1')
     .trim();
 
@@ -173,8 +179,8 @@ export function modRow(r, pt, src) {
     lvl: Number(r.Level),
     w: Number(r.DropChance),
     tags: tagsOf(r).filter((t) => !/_mod$/.test(t)),
-    en: noStrayMinus(noInternal(text(r.str))),
-    pt: pt ? noStrayMinus(noInternal(text(pt.str))) : '',
+    en: noStrayMinus(noInternal(text(r.str), 'en')),
+    pt: pt ? noStrayMinus(noInternal(text(pt.str), 'pt')) : '',
   };
   if (!out.en) out.en = fixedEn(out.pt);
   // PoE2DB has one with no family: on its own, not sharing an empty one.
@@ -232,7 +238,7 @@ export function bases(html) {
       const img = /<img[^>]*src="([^"]+)"/.exec(card)?.[1] ?? '';
       const props = [...card.matchAll(/<div class="property">(.*?)<\/div>/g)].map((m) => wholeDamage(text(m[1])));
       const req = text(/<div class="requirements">(.*?)<\/div>/.exec(card)?.[1] ?? '');
-      const implicit = [...card.matchAll(/<div class="implicitMod">(.*?)<\/div>/g)].flatMap((m) => text(m[1]).split('\n')).filter(Boolean);
+      const implicit = [...card.matchAll(/<div class="implicitMod">(.*?)<\/div>/g)].flatMap((m) => text(m[1]).split('\n')).filter((l) => l && !/^parry cant dash \[/.test(l));
       const lvl = Number(/Level (\d+)/.exec(req)?.[1] ?? /Nível (\d+)/.exec(req)?.[1] ?? 0);
       return { name: text(name), img, props, req, lvl, implicit };
     })
@@ -347,8 +353,8 @@ function socketRows(en, pt) {
   return en.map((r, i) => ({
     name: { en: linkName(r.Name), pt: pt[i] ? linkName(pt[i].Name) : linkName(r.Name) },
     fam: (r.ModFamilyList ?? [])[0] ?? '',
-    en: cleanEffect(text(r.str)),
-    pt: pt[i] ? cleanEffect(text(pt[i].str)) : '',
+    en: cleanEffect(text(r.str), 'en'),
+    pt: pt[i] ? cleanEffect(text(pt[i].str), 'pt') : '',
   }));
 }
 
@@ -426,8 +432,8 @@ async function missingAugments(kind, have) {
     out.push({
       name: { en: a.name, pt: a.pt.name || a.name },
       fam: a.name.replace(/^(Lesser|Greater|Perfect) /, '').replace(/[^A-Za-z]/g, ''),
-      en: cleanEffect(idx.map((i) => effectOf(a.imp[i])).join(', ')),
-      pt: cleanEffect(idx.map((i) => effectOf(a.pt.imp[i])).join(', ')),
+      en: idx.map((i) => cleanEffect(effectOf(a.imp[i]), 'en')).filter(Boolean).join(', '),
+      pt: idx.map((i) => cleanEffect(effectOf(a.pt.imp[i]), 'pt')).filter(Boolean).join(', '),
     });
   }
   return out;

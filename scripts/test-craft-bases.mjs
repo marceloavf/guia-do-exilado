@@ -48,8 +48,11 @@ const setup = new CraftSetupComponent();
 const picked = () => [state.item().base.name, ...state.item().base.implicit];
 const bodyOf = ({ name, implicit, props, req }) => JSON.stringify([name, implicit, props, req]);
 
-// ---------- Augment texts ----------
+// ---------- Texts ----------
 same([...new Set([...classes.values()].flatMap((d) => d.sockets.flatMap((s) => [s.en, s.pt])))].filter((t) => /, .*\[\d+\]$/.test(t)), [], 'nenhum augment mostra o nome interno de uma linha escondida');
+const textsOf = (d) => [...d.bases.flatMap((b) => [...b.implicit, ...b.ptImplicit]), ...[d.mods, d.essences, d.alloys ?? [], d.liquids ?? [], d.desecrated, d.sockets, ...d.sources.map((s) => s.rows)].flat().flatMap((r) => [r.en, r.pt])];
+// The "hidden" ones stay in the data and the screen leaves them out.
+same([...new Set([...classes.values()].flatMap(textsOf).flatMap((t) => t.split('\n')))].filter((l) => /^[a-z][^A-Z]*\[[-\d,.]+\]$/.test(l) && !/hidden/.test(l)), [], 'nenhum texto do craft é o nome interno de um atributo do jogo');
 
 // ---------- The list ----------
 await state.pickClass('Rings');

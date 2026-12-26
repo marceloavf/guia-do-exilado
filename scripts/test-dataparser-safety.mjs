@@ -132,6 +132,13 @@ await test('craft importer drops the stray minus of a range', () => {
   assert.deepEqual([out.en, out.pt], ['Curse Skills have (30—50)% reduced Skill Effect Duration', 'Duração reduzida em (30—50)%']);
   assert.equal(modRow(row('(-20—-10)% to Cold Resistance'), null, 'source').en, '(-20—-10)% to Cold Resistance');
 });
+await test('craft importer writes the text of the stats PoE2DB only names', () => {
+  const row = (str) => ({ ModFamilyList: ['AbyssJewelMod'], ModGenerationTypeID: '1', Level: '1', DropChance: '1', Name: 'Lightless', str });
+  const out = modRow(row('Minions have (4—8)% increased maximum Life<br>minion area of effect +% [3,6]'), row('Vida máxima dos lacaios aumentada em (4—8)%<br>minion area of effect +% [3,6]'), 'desecrated');
+  assert.deepEqual([out.en, out.pt], ['Minions have (4—8)% increased maximum Life\nMinions have (3—6)% increased Area of Effect', 'Vida máxima dos lacaios aumentada em (4—8)%\nLacaios têm a área de efeito aumentada em (3—6)%']);
+  const targe = tab('TargesItem', 'Runeforged Soaring Targe', 'Block chance: 25%', 'Requires: Level 75').replace('<div class="requirements">', '<div class="implicitMod">Maintain Ready Stance when you Parry<br>parry cant dash [1]<br>local weapon implicit hidden % base damage is fire [35]</div>$&');
+  assert.deepEqual(bases(targe)[0].implicit, ['Maintain Ready Stance when you Parry', 'local weapon implicit hidden % base damage is fire [35]']);
+});
 await test('craft importer reads from PoB2 which modifiers a wand cannot get', () => {
   const wand = () => ({ slug: 'Wands', kind: 'wand', bases: [{ name: 'Withered Wand' }, { name: 'Attuned Wand' }], mods: [{ gen: 2, lvl: 5, name: { en: 'of Coals' } }, { gen: 1, lvl: 1, name: { en: 'Beryl' } }] });
   const reqs = new Map([['Withered Wand', [{ tags: ['chaos_implicit_skill', 'no_fire_spell_mods', 'onehand', 'wand'] }]], ['Attuned Wand', [{ tags: ['wand'] }]]]);
