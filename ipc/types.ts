@@ -2007,6 +2007,8 @@ export interface PatrimonyPoint {
   div: number;
   // Value of every tab, unchecked ones included; missing in old points.
   tabs?: [string, number][];
+  // Exalted per Divine at that time; missing in old points.
+  ex?: number;
 }
 
 export interface PatrimonySaved {

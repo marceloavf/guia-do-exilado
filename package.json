@@ -39,6 +39,7 @@
     "test:tracked-stash": "node --no-warnings scripts/test-tracked-stash.mjs",
     "test:stash-setup": "node --no-warnings scripts/test-stash-setup.mjs",
     "test:patrimony-read": "node --no-warnings scripts/test-patrimony-read.mjs",
+    "test:patrimony-screen": "node --no-warnings scripts/test-patrimony-screen.mjs",
     "test:services": "node --no-warnings scripts/test-services.mjs",
     "test:vouch-reminders": "node --no-warnings scripts/test-vouch-reminders.mjs",
     "test:services-worker": "node --no-warnings scripts/test-services-worker.mjs",

@@ -14,6 +14,11 @@ export class PatrimonyService {
   private readonly failure = signal<Extract<PatrimonyResult, { ok: false }> | 'failed' | null>(null);
   // Built when shown, so it follows the interface language.
   readonly error = computed(() => this.errorText(this.failure()));
+  // The trade site wants the player to pass its check: the screen offers the button that opens it.
+  readonly needsCheck = computed(() => {
+    const f = this.failure();
+    return !!f && f !== 'failed' && f.code === 'blocked';
+  });
 
   // The setup under way, the same one as the card over the game; null = none.
   readonly setup = signal<StashSetupCard | null>(null);
@@ -24,6 +29,8 @@ export class PatrimonyService {
   readonly showUnpriced = signal(false);
   readonly kind = signal('');
   readonly tab = signal('');
+  // Change and chart in Exalted instead of Divine.
+  readonly inEx = signal(false);
   private tabSeq = 0;
 
   constructor() {
@@ -116,6 +123,10 @@ export class PatrimonyService {
   actSetup(action: StashSetupAction): void {
     this.setupProblem.set('');
     bridge.stashSetup.act(action);
+  }
+
+  openCheck(): void {
+    bridge.price.openCheck();
   }
 
   fail(): void {

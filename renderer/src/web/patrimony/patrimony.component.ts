@@ -7,7 +7,7 @@ import { IconsService } from '../background/icons.service';
 import { plainText } from '../background/plain-text';
 import { I18n, TPipe } from '../i18n/i18n';
 import { IconComponent } from '../ui/icon.component';
-import { ACCOUNT_RE, CHART_H, type TabRow, UNPRICED, activeKind, chartNote, chips, sparkPoints, tabRows, valueDelta, valueHistory, visibleItems } from './patrimony-view';
+import { ACCOUNT_RE, CHART_H, type TabRow, UNPRICED, activeKind, chartNote, chips, inExalted, nearestPoint, sparkPoints, tabRows, valueDelta, valueHistory, visibleItems } from './patrimony-view';
 import { PatrimonyService } from './patrimony.service';
 import { StashSetupListComponent } from './stash-setup-list.component';
 
@@ -37,6 +37,7 @@ export class PatrimonyComponent {
   protected readonly error = this.svc.error;
   protected readonly setup = this.svc.setup;
   protected readonly setupProblem = this.svc.setupProblem;
+  protected readonly needsCheck = this.svc.needsCheck;
   protected readonly query = this.svc.query;
   protected readonly showUnpriced = this.svc.showUnpriced;
   protected readonly kind = this.svc.kind;
@@ -74,7 +75,11 @@ export class PatrimonyComponent {
   protected readonly activeKind = computed(() => activeKind(this.kind(), this.sums()));
   protected readonly exTotal = computed(() => this.sums().total * (this.saved()?.exPerDiv ?? 0));
 
-  private readonly values = computed(() => valueHistory(this.saved()?.history ?? [], this.off()));
+  private readonly divValues = computed(() => valueHistory(this.saved()?.history ?? [], this.off()));
+  private readonly exValues = computed(() => inExalted(this.divValues()));
+  protected readonly canSwitch = computed(() => this.exValues().length > 1);
+  protected readonly exMode = computed(() => this.svc.inEx() && this.canSwitch());
+  private readonly values = computed(() => (this.exMode() ? this.exValues() : this.divValues()));
 
   protected readonly delta = computed(() => valueDelta(this.values(), this.saved()?.at ?? 0));
   protected readonly chartNote = chartNote;
@@ -83,7 +88,19 @@ export class PatrimonyComponent {
     const h = this.values();
     const points = sparkPoints(h.map((p) => p.div));
     if (!points) return null;
-    return { points, lastY: (Number(points.slice(points.lastIndexOf(',') + 1)) / CHART_H) * 100, from: h[0].at, to: h[h.length - 1].at };
+    const values = h.map((p) => p.div);
+    const dots = points.split(' ').map((p) => Number(p.slice(p.indexOf(',') + 1)) / CHART_H);
+    return { points, dots, lastY: dots[dots.length - 1] * 100, from: h[0].at, to: h[h.length - 1].at, high: this.amount(Math.max(...values)), low: this.amount(Math.min(...values)) };
+  });
+
+  // The update under the mouse.
+  private readonly looking = signal(-1);
+  protected readonly point = computed(() => {
+    const p = this.values()[this.looking()];
+    const c = this.chart();
+    if (!p || !c) return null;
+    const x = (this.looking() / (this.values().length - 1)) * 100;
+    return { x, y: c.dots[this.looking()] * 100, value: this.amount(p.div), when: this.when(p.at) };
   });
 
   protected readonly MAX_ROWS = MAX_ROWS;
@@ -138,6 +155,20 @@ export class PatrimonyComponent {
 
   protected update(): void {
     void this.svc.update();
+  }
+
+  protected toggleUnit(): void {
+    this.svc.inEx.update((on) => !on);
+  }
+
+  // Marks the point nearest to the mouse; null = the mouse left the chart.
+  protected look(e: MouseEvent | null): void {
+    const width = (e?.currentTarget as HTMLElement | null)?.clientWidth;
+    this.looking.set(e && width ? nearestPoint(this.values().length, e.offsetX / width) : -1);
+  }
+
+  protected openCheck(): void {
+    this.svc.openCheck();
   }
 
   // Short notice when the last reading stopped early on a site error.
@@ -220,6 +251,11 @@ export class PatrimonyComponent {
     if (!p || p.stage === 'prices') return this.i18n.t('pat.prog.prices');
     if (p.stage === 'search') return this.i18n.t('pat.prog.search', { cat: this.i18n.t('pat.cat.' + p.cat) });
     return this.i18n.t('pat.prog.fetch');
+  }
+
+  // A value of the chart, in the currency it is showing.
+  protected amount(v: number): string {
+    return this.exMode() ? this.int(v) : this.num(v);
   }
 
   protected num(v: number, digits = 1): string {
