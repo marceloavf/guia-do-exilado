@@ -64,14 +64,14 @@ for (const [name, base, rarity, dir] of real) {
 }
 for (const [k, img] of Object.entries(realMaps.uniques)) ok(fs.existsSync(path.join(pub, img)), `imagem do único ${k} existe`);
 
-// Every gem the catalog knows has art (except the two poe2db has no page for).
+// Every gem the catalog knows has art and a Portuguese name, spelled as PoB2 spells it (npm run icons:gems and gems:names).
 const gemIcons = data('gem-icons.json').names;
-const NO_ART = new Set(["morrigan's insight", "oisin's oath"]);
+const gemsPt = data('gem-names-pt.json').gems;
 const tier = / (I|II|III|IV|V)$/;
 const appIcon = (name) => gemIcons[name.toLowerCase()] ?? gemIcons[name.toLowerCase().replace(tier, '').trim()];
 for (const name of Object.keys(data('gem-catalog.json').gems)) {
-  const k = name.toLowerCase();
-  if (/[{}]/.test(name) || NO_ART.has(k)) continue;
+  if (/[{}]/.test(name)) continue;
+  ok(gemsPt[name] ?? gemsPt[name.replace(tier, '')], `gema sem nome em português: ${name}`);
   const img = appIcon(name);
   ok(img && fs.existsSync(path.join(pub, img)), `gema sem arte: ${name}`);
 }
