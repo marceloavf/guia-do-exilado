@@ -362,6 +362,15 @@ export interface VendorSelection {
   lang?: RegexLang;
 }
 
+export const HAS_LEVEL: Record<RegexLang, string> = { en: 'm level:|s: level', pt: 'l do item:|r: n.vel' };
+
+// Items without a requirement have no such line, so the higher levels are hidden. Alone, the item level (or, on gems and runes, the requirement) keeps currency out.
+export function maxReqTerms(n: number, lang: RegexLang, alone: boolean): string[] {
+  const above = atLeast(Math.min(n, 98) + 1);
+  const term = lang === 'pt' ? `!r: n.vel ${above}` : `!s: level ${above}`;
+  return alone ? [HAS_LEVEL[lang], term] : [term];
+}
+
 const MOD_GROUPS = new Set(['res', 'defmods', 'damage', 'speed', 'skills', 'attr', 'other']);
 
 export function buildVendorRegex(sel: VendorSelection): { terms: string[]; text: string; over: boolean } {
@@ -387,7 +396,7 @@ export function buildVendorRegex(sel: VendorSelection): { terms: string[]; text:
   }
   if (modPieces.length) terms.push(modPieces.join('|'));
   if (sel.minItemLevel > 0) terms.push(pt ? `do item: ${atLeast(sel.minItemLevel)}` : `m level: ${atLeast(sel.minItemLevel)}`);
-  if (sel.maxReqLevel > 0) terms.push(pt ? `r: n.vel ${atMost(sel.maxReqLevel)}\\b` : `s: level ${atMost(sel.maxReqLevel)}\\b`);
+  if (sel.maxReqLevel > 0) terms.push(...maxReqTerms(sel.maxReqLevel, lang, !terms.length));
 
   const text = terms.map((t) => `"${t}"`).join(' ');
   return { terms, text, over: text.length > SEARCH_LIMIT };

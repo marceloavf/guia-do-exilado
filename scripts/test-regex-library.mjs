@@ -119,7 +119,7 @@ for (const [label, s, want] of [
   ['velocidade NaN', { moveSpeed: NaN }, ''],
   ['nível de item 1000', { minItemLevel: 1000 }, '"m level: 99"'],
   ['requisito 0', { maxReqLevel: 0 }, ''],
-  ['requisito 500', { maxReqLevel: 500 }, '"s: level ([1-9]|[1-8]\\d|9[0-9])\\b"'],
+  ['requisito 500', { maxReqLevel: 500 }, '"m level:|s: level" "!s: level 99"'],
 ]) {
   const r = buildVendorRegex(sel(s));
   same(r.text, want, `vendor: ${label}`);
@@ -138,6 +138,28 @@ for (const [label, s, want] of [
     }
   }
   same(bad, 0, 'vendor: atLeast/atMost certos de 0 a 99');
+}
+// Maximum required level: an item anyone can wear has no "Requires" line, and currency must stay dark.
+for (const [lang, cls, rarity, req, ilvl, orb] of [
+  ['en', 'Item Class: Amulets', 'Rarity: Magic', 'Requires: Level', 'Item Level: 8', 'Item Class: Stackable Currency\nRarity: Currency\nChaos Orb\nStack Size: 1/20'],
+  ['pt', 'Classe do Item: Amuletos', 'Raridade: Mágico', 'Requer: Nível', 'Nível do Item: 8', 'Classe do Item: Moedas Empilháveis\nRaridade: Moeda\nOrbe do Caos\nTamanho da Pilha: 1/20'],
+]) {
+  const finds = (text, item) => quoted(text).every((t) => (t[0] === '!' ? !new RegExp(t.slice(1), 'i').test(item) : new RegExp(t, 'i').test(item)));
+  const item = (level) => [cls, rarity, ...(level ? [`${req} ${level}, 20 Des`] : []), ilvl].join('\n');
+  let bad = 0;
+  for (let n = 1; n <= 98; n++) {
+    for (const classes of [[], ['amulets']]) {
+      const s = { lang, classes, maxReqLevel: n };
+      const { text } = buildVendorRegex(sel(s));
+      for (const level of [0, 1, n, n + 1, 99]) if (finds(text, item(level)) !== level <= n) bad++;
+      if (finds(text, orb)) bad++;
+      // A gem or a rune has a requirement and no item level.
+      for (const level of [1, n, n + 1, 99]) if (!classes.length && finds(text, [rarity, `${req} ${level}`].join('\n')) !== level <= n) bad++;
+      const old = [...(classes.length ? [`"${lang === 'pt' ? 'm: am' : 's: am'}"`] : []), `"${lang === 'pt' ? 'r: n.vel' : 's: level'} ${atMost(n)}\\b"`].join(' ');
+      if (refreshSavedText(old) !== text || recoverVendorSel(old)?.maxReqLevel !== n || recoverVendorSel(text)?.maxReqLevel !== n) bad++;
+    }
+  }
+  same(bad, 0, `vendor ${lang}: requisito máximo acha também o item sem requisito, a gema e a runa, e as buscas já salvas passam a achar`);
 }
 
 // Portuguese and English class names: each pattern finds its own class line.

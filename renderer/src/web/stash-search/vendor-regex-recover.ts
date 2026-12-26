@@ -2,7 +2,7 @@
 import type { SavedString, SavedVendorSel } from '../background/models';
 import { SEARCH_LIMIT } from './regex';
 import { REGEX_LIBRARY } from './regex-library';
-import { LEGACY_CLASS_PATTERNS, type RegexLang, VENDOR_CLASSES, VENDOR_GROUPS, atLeast, atMost, buildVendorRegex, optPattern, optionAllowed } from './vendor-regex';
+import { HAS_LEVEL, LEGACY_CLASS_PATTERNS, type RegexLang, VENDOR_CLASSES, VENDOR_GROUPS, atLeast, atMost, buildVendorRegex, maxReqTerms, optPattern, optionAllowed } from './vendor-regex';
 
 /** Longer texts are not vendor searches made by Create (the game limit is 250). */
 const MAX_TEXT = 400;
@@ -48,10 +48,10 @@ function readTerms(terms: string[], lang: RegexLang): Omit<SavedVendorSel, 'modM
   const sel = { classes: [] as string[], options: [] as string[], moveSpeed: 0, minItemLevel: 0, maxReqLevel: 0 };
   for (const term of terms) {
     const ilvl = term.match(pt ? /^do item: (.+)$/ : /^m level: (.+)$/);
-    const req = term.match(pt ? /^r: n\.vel (.+)\\b$/ : /^s: level (.+)\\b$/);
+    const req = term.match(pt ? /^!r: n\.vel (.+)$/ : /^!s: level (.+)$/);
     if (ilvl) sel.minItemLevel = numberOf(ilvl[1], atLeast);
-    else if (req) sel.maxReqLevel = numberOf(req[1], atMost);
-    else
+    else if (req) sel.maxReqLevel = numberOf(req[1], (n) => atLeast(n + 1));
+    else if (term !== HAS_LEVEL[lang])
       for (const p of pieces(term)) {
         const ms = p.match(pt ? /^movimento aumentada em (.+)%$/ : /^(.+)% i\.\*mov$/);
         const known = table.get(p);
@@ -66,9 +66,16 @@ function readTerms(terms: string[], lang: RegexLang): Omit<SavedVendorSel, 'modM
 
 const escapeRx = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
+// The maximum required level hid the items that ask for no level.
+const upgradeMaxReq = (text: string): string =>
+  text.replace(/"(s: level|r: n\.vel) ([^"]+)\\b"/g, (term, start: string, levels: string) => {
+    const n = numberOf(levels, atMost);
+    return n ? maxReqTerms(n, start[0] === 'r' ? 'pt' : 'en', term === text).map((t) => `"${t}"`).join(' ') : term;
+  });
+
 /** Old patterns become the current ones (each whole "a|b" piece of a quoted term), so the saved search reopens and pastes right. */
 const upgradeLegacy = (text: string): string =>
-  Object.entries(LEGACY_CLASS_PATTERNS).reduce((t, [from, to]) => t.replace(new RegExp(`(?<=["|])${escapeRx(from)}(?=["|])`, 'g'), to), text);
+  Object.entries(LEGACY_CLASS_PATTERNS).reduce((t, [from, to]) => t.replace(new RegExp(`(?<=["|])${escapeRx(from)}(?=["|])`, 'g'), to), upgradeMaxReq(text));
 
 export function recoverVendorSel(text: string): SavedVendorSel | null {
   const clean = upgradeLegacy(text.trim());
