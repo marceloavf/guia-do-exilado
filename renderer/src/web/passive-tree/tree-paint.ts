@@ -1,5 +1,5 @@
 // Lines of one state go in a single path: a whole build is a handful of strokes.
-import { LINE_WIDTH, NODE_RADIUS, type Segment } from './tree-geometry';
+import { LINE_WIDTH, NODE_RADIUS, addSegment } from './tree-geometry';
 import type { NodeState } from './tree-diff';
 import type { Scene } from './tree-scene';
 import { paintAttrBadge, type AttrLetters } from './tree-attr';
@@ -43,16 +43,6 @@ const MIN_NODE_PX = 3.5;
 const OUTLINE_PX = 1;
 // Halo as a wider translucent stroke: cheaper than shadowBlur on every repaint.
 const GLOW_PX = 5;
-
-function addSegment(ctx: CanvasRenderingContext2D, s: Segment): void {
-  if (s.kind === 'line') {
-    ctx.moveTo(s.x1, s.y1);
-    ctx.lineTo(s.x2, s.y2);
-    return;
-  }
-  ctx.moveTo(s.cx + s.r * Math.cos(s.start), s.cy + s.r * Math.sin(s.start));
-  ctx.arc(s.cx, s.cy, s.r, s.start, s.end, s.ccw);
-}
 
 // Diagonal across the visible screen, in tree units.
 function addedGradient(ctx: CanvasRenderingContext2D, scene: Scene, vp: Viewport): CanvasGradient {

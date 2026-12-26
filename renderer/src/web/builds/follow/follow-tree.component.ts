@@ -4,6 +4,7 @@ import { bridge, type Pob2Tree } from '../../background/bridge';
 import { PobService } from '../../background/pob.service';
 import { TPipe } from '../../i18n/i18n';
 import { IconComponent } from '../../ui/icon.component';
+import { placeTip } from '../../ui/tip-place';
 import { demoTree } from '../../passive-tree/tree-demo';
 import { attrLabels, attrMap } from '../../passive-tree/tree-attr';
 import { DataService } from '../../background/data.service';
@@ -26,7 +27,6 @@ interface HoverTip {
 
 const STATE_KEY: Readonly<Record<NodeState, string>> = { added: 'follow.tree.tip.added', kept: 'follow.tree.tip.kept', removed: 'follow.tree.tip.removed' };
 const TIP_GAP = 14;
-const SCREEN_MARGIN = 8;
 // Below the corner buttons, so the fitted view does not hide points under them.
 const BAR_GAP = 4;
 
@@ -250,11 +250,7 @@ export class FollowTreeComponent {
       const h = this.hover();
       const el = this.tipEl()?.nativeElement;
       if (!h || !el) return;
-      if (!el.matches(':popover-open')) el.showPopover();
-      const { width, height } = el.getBoundingClientRect();
-      const roomRight = window.innerWidth - h.x - TIP_GAP - SCREEN_MARGIN;
-      const left = width <= roomRight ? h.x + TIP_GAP : Math.max(SCREEN_MARGIN, h.x - TIP_GAP - width);
-      const top = Math.max(SCREEN_MARGIN, Math.min(h.y + TIP_GAP, window.innerHeight - height - SCREEN_MARGIN));
+      const { left, top } = placeTip(el, { left: h.x, right: h.x, top: h.y + TIP_GAP }, TIP_GAP);
       if (left !== h.left || top !== h.top) this.hover.set({ ...h, left, top });
     });
   }

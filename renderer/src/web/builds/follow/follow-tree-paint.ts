@@ -1,6 +1,6 @@
 // Whole tree in grey with the stage's points on top: white = taken before, orange = new in this stage. Pure, no Angular.
 import { paintAttrBadge, type Attr, type AttrLetters } from '../../passive-tree/tree-attr';
-import { LINE_WIDTH, NODE_RADIUS, connector, nodeKind, nodePosition, visibleIn, type GeoNode, type GeoTree, type Point, type Segment } from '../../passive-tree/tree-geometry';
+import { LINE_WIDTH, NODE_RADIUS, addSegment, connector, nodeKind, nodePosition, visibleIn, type GeoNode, type GeoTree, type Point } from '../../passive-tree/tree-geometry';
 
 export interface TreeStagePaint {
   tree: GeoTree;
@@ -29,16 +29,6 @@ const SET2 = '#45d483';
 const MIN_SPAN = 5000;
 const MIN_SPAN_ASC = 1500;
 const PAD = 0.12;
-
-function addSegment(ctx: CanvasPath, s: Segment): void {
-  if (s.kind === 'line') {
-    ctx.moveTo(s.x1, s.y1);
-    ctx.lineTo(s.x2, s.y2);
-    return;
-  }
-  ctx.moveTo(s.cx + s.r * Math.cos(s.start), s.cy + s.r * Math.sin(s.start));
-  ctx.arc(s.cx, s.cy, s.r, s.start, s.end, s.ccw);
-}
 
 const shown = (n: GeoNode | undefined, asc: string | null): n is GeoNode => !!n && visibleIn(n, asc);
 
