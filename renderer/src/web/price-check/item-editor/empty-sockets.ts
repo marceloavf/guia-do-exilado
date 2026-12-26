@@ -2,9 +2,9 @@ import type { ParsedItem } from '../../../parser/item-parser';
 import { augCategoryOf } from '../filters/item-classes';
 import { lineText } from '../filters/util';
 import type { Augment } from '../trade/price-data.service';
-import { normalizeStat } from '../trade/stat-match';
+import { normalizeStat, statCandidates, tradeKey } from '../trade/stat-match';
 
-interface Line {
+export interface RuneLine {
   key: string;
   values: number[];
 }
@@ -28,16 +28,19 @@ function fewest(line: number[], runes: number[][], from = 0, left = MAX_RUNES): 
   return best;
 }
 
-// An effect the game writes in two lines counts as one.
-function runeLines(item: ParsedItem, pool: Line[][]): Line[] {
-  const keys = new Set(pool.flat().map((e) => e.key));
+// One value per "#" of the text (an effect without "#" has a number too).
+export const effectLine = (e: Augment['effects'][number]): RuneLine => ({ key: tradeKey(e.text), values: e.values.slice(0, (e.text.match(/#/g) ?? []).length) });
+
+// The rune lines of the item, written like the effects of `pool` ("20% less" is "#% more" with -20). An effect the game writes in two lines counts as one.
+export function runeLines(item: ParsedItem, pool: RuneLine[]): RuneLine[] {
+  const keys = new Set(pool.map((e) => e.key));
+  const known = (text: string) => statCandidates(text).find((c) => keys.has(c.key));
   const texts = item.mods.filter((m) => m.kind === 'rune').flatMap((m) => m.lines.map(lineText));
-  const out: Line[] = [];
+  const out: RuneLine[] = [];
   for (let i = 0; i < texts.length; i++) {
-    const two = i + 1 < texts.length ? normalizeStat(`${texts[i]}\n${texts[i + 1]}`) : null;
-    const joined = !!two && keys.has(two.key);
-    out.push(joined ? two : normalizeStat(texts[i]));
-    if (joined) i++;
+    const two = i + 1 < texts.length ? known(`${texts[i]}\n${texts[i + 1]}`) : undefined;
+    out.push(two ?? known(texts[i]) ?? normalizeStat(texts[i]));
+    if (two) i++;
   }
   return out;
 }
@@ -45,11 +48,8 @@ function runeLines(item: ParsedItem, pool: Line[][]): Line[] {
 // The game sums runes with the same effect in one line, and a rune with several effects fills several lines.
 function socketedCount(item: ParsedItem, augments: Augment[]): number {
   const cats = augCategoryOf(item.itemClass);
-  const pool = augments.map((a) =>
-    // The data has ranges (min, max): only the first numbers, one per "#" of the text, count.
-    a.effects.filter((e) => e.cats.some((c) => cats?.includes(c))).map((e): Line => ({ key: normalizeStat(e.text).key, values: e.values.slice(0, (e.text.match(/#/g) ?? []).length) })),
-  );
-  let lines = runeLines(item, pool);
+  const pool = augments.map((a) => a.effects.filter((e) => e.cats.some((c) => cats?.includes(c))).map(effectLine));
+  let lines = runeLines(item, pool.flat());
   let count = 0;
   for (const effects of pool.filter((e) => e.length > 1).sort((a, b) => b.length - a.length)) {
     for (let k = MAX_RUNES; k > 0; k--) {
@@ -62,9 +62,12 @@ function socketedCount(item: ParsedItem, augments: Augment[]): number {
   }
   const single = pool.flat();
   for (const line of lines) {
-    const runes = single.filter((e) => e.key === line.key && e.values.length === line.values.length && e.values.some((v) => v > 0)).map((e) => e.values);
+    // Negative effects add up the same way, turned around.
+    const sign = line.values.some((v) => v < 0) ? -1 : 1;
+    const turn = (values: number[]) => values.map((v) => v * sign);
+    const runes = single.filter((e) => e.key === line.key && e.values.length === line.values.length).map((e) => turn(e.values)).filter((l) => l.some((v) => v > 0));
     // An unknown line, or one without a number, is one rune.
-    count += (line.values.length ? fewest(line.values, runes) : null) ?? 1;
+    count += (line.values.length ? fewest(turn(line.values), runes) : null) ?? 1;
   }
   return count;
 }

@@ -337,6 +337,11 @@ test('encaixes vazios: runas iguais ou somadas numa linha contam uma a uma, e um
   const two = augments.find((a) => a.kind === 'rune' && a.effects.length === 2 && a.effects.every((e) => e.cats.includes('Gloves')));
   const lines = two.effects.map((e) => { let i = 0; return e.text.replace(/#/g, () => e.values[i++]); });
   assert.equal(empty('Gloves', 'S S', ...lines), 1, two.name);
+  assert.equal(empty('Bows', 'S S', '50% increased Attack Speed', '20% less Attack Damage'), 1, 'Legacy of Quill Rain');
+  assert.equal(empty('Body Armours', 'S S', '+20% to all Elemental Resistances', '-10% to all Maximum Elemental Resistances'), 1, 'Rune of the Prism');
+  assert.equal(empty('Helmets', 'S S', 'Enemies you Curse have -5% to Chaos Resistance'), 1, "Tacati's Soul Core of Affliction");
+  assert.equal(empty('Helmets', 'S S', 'Enemies you Curse have -10% to Chaos Resistance'), 0, "duas Tacati's Soul Core of Affliction");
+  assert.equal(empty('Boots', 'S S S', '30% reduced Slowing Potency of Debuffs on You'), 1, 'duas Soul Core of Quipolatl');
   assert.equal(empty('Two Hand Swords', 'J'), 0, 'encaixe de joia');
   for (const cls of ['Tower Shields', 'Crest Shields', 'Targes']) {
     assert.equal(empty(cls, 'S S', '30% increased Block chance'), 0, `${cls}: dois Ox Idol, que só servem em escudos`);
