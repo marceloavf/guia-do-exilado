@@ -187,6 +187,23 @@ const openItemWindow = async (language) => {
   t.same((await added('S S', 'Greater Storm Rune'))[0], [LIGHTNING, 31, null, true, 'Adds 2 to 60 Lightning Damage (Greater Storm Rune)'], 'e o dobro da média com dois encaixes');
   t.same((await added('S', 'Greater Iron Rune', 'Greater Storm Rune')).map((s) => s[0]), [LIGHTNING], 'outra runa troca o filtro');
   t.same(await added('S', 'Greater Storm Rune', 'Greater Storm Rune'), [], 'a mesma de novo tira');
+
+  // Values as the game shows them: life per second, seconds and metres.
+  const pick = async (cls, name, kind = 'rune') => {
+    await state.start(`Item Class: ${cls}\nRarity: Rare\nDoom Song\nTest Base\n--------\nSockets: S \n--------\nItem Level: 80`);
+    const editor = new AugmentEditorComponent();
+    editor.augKind.set(kind);
+    state.augQuery.set(name);
+    editor.pickAug(editor.augRows().find((r) => r.name === name));
+    state.augQuery.set('');
+    const { tradeId, min, text } = state.plan().stats.find((s) => s.tag === 'rune');
+    return [tradeId, min, text];
+  };
+  t.same(await pick('Body Armours', 'Rebirth Rune'), ['rune.stat_836936635', 0.4, 'Regenerate 0.4% of maximum Life per second (Rebirth Rune)'], 'vida por segundo, não por minuto');
+  t.same((await pick('Body Armours', 'Perfect Rebirth Rune'))[1], 0.5, 'e a melhor delas');
+  t.same((await pick('Boots', "Guatelitzi's Thesis", 'soulcore')).slice(1), [5, "Lose 5% of maximum Life per second while Sprinting (Guatelitzi's Thesis)"], 'vida perdida por segundo');
+  t.same((await pick('Boots', 'Rune of Liberation')).slice(1), [0.3, '0.3 metres to Dodge Roll distance (Rune of Liberation)'], 'distância em metros');
+  t.same((await pick('Gloves', 'Carved Majesty')).slice(1), [4, 'Companions gain Onslaught for 4 seconds on Hitting your Marked targets (Carved Majesty)'], 'duração em segundos');
   t.same((await added('S S', "Tacati's Soul Core of Affliction"))[0].slice(0, 3), ['rune.stat_1772929282', null, -10], 'inimigos com -10% de resistência: quanto menor, melhor, então é um máximo');
 }
 
