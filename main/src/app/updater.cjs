@@ -396,7 +396,8 @@ class Updater {
       if (!ready) await this.download(asset, dest);
       this.set({ state: 'installing' });
       this.log('update instalando', { kind: this.kind, file: asset.name });
-      const args = this.kind === 'installed' ? ['/S', '--force-run'] : [];
+      // --updated: the shortcuts stay as the player left them.
+      const args = this.kind === 'installed' ? ['/S', '--updated', '--force-run'] : [];
       const child = spawn(dest, args, { detached: true, stdio: 'ignore' });
       // Only closes the app once the new EXE really started (a blocked or removed file fails here).
       await new Promise((resolve, reject) => child.once('spawn', resolve).once('error', reject));

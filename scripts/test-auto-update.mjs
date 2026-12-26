@@ -257,7 +257,7 @@ for (const [name, sig] of [
   const { up } = start();
   await up.tick();
   await up.install();
-  same([spawned, up.status.state, asked.filter((u) => u.endsWith('.exe')).length], [[['Guia-do-Exilado-0.15.0-instalador.exe', '/S', '--force-run']], 'installing', 1], 'instalar agora: usa o que já baixou e reabre');
+  same([spawned, up.status.state, asked.filter((u) => u.endsWith('.exe')).length], [[['Guia-do-Exilado-0.15.0-instalador.exe', '/S', '--updated', '--force-run']], 'installing', 1], 'instalar agora: usa o que já baixou, reabre e deixa os atalhos como o jogador quer');
   up.installOnQuit();
   same(spawned.length, 1, 'instalar agora: não abre o instalador duas vezes ao fechar');
 }
