@@ -266,6 +266,31 @@ const tapCtrlC = async (text) => {
   ok(pc.wakeUps < 50, `omnikey: sem cópia do jogo, a procura rápida acaba sozinha (${pc.wakeUps})`);
 }
 
+// ---------- Waystone rating with the item card turned off ----------
+{
+  await goTo('game');
+  const waystones = [
+    'Item Class: Waystones\r\nRarity: Rare\r\nStained Charge\r\nWaystone (Tier 15)\r\n',
+    'Classe do Item: Pedras-guia\r\nRaridade: Raro\r\nExpedição Pesadelo\r\nPedra-guia (Nível 15)\r\n',
+  ];
+  // As when a switch changes in the settings: the watch starts or stops by itself.
+  const opened = async (itemInfo, mapInfo) => {
+    shared.config = { itemInfo: { enabled: itemInfo }, mapInfo: { enabled: mapInfo }, price: { enabled: false } };
+    startClipboardWatch();
+    pc.popups = [];
+    for (const text of [item('Gale Loop'), ...waystones]) {
+      await tapCtrlC(text);
+      await pass(1200);
+    }
+    return pc.popups;
+  };
+  same(await opened(false, true), waystones, 'waystone: com o card do item desligado, só a waystone copiada abre o painel');
+  same(await opened(false, false), [], 'waystone: com os dois desligados, nada abre');
+  same(await opened(true, false), [item('Gale Loop'), ...waystones], 'waystone: só com o card do item ligado, ela abre como qualquer item');
+  shared.config = {};
+  startClipboardWatch();
+}
+
 // ---------- Chat macro during a price check ----------
 // With and without the clipboard counter of Windows.
 for (const counts of [true, false]) {

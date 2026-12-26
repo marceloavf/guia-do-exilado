@@ -53,6 +53,9 @@ export class ItemInfoState {
   // Same options as the stash search of the Maps tab.
   private readonly prefs = computed(() => this.maps.searchPrefs());
 
+  // Off, this window only opens for a Waystone rating.
+  readonly itemCard = computed(() => this.cfg.config().itemInfo.enabled !== false);
+
   readonly mapInfo = computed(() => {
     const it = this.item();
     if (!it || !this.cfg.config().mapInfo.enabled || !this.maps.isMap(it)) return null;

@@ -51,6 +51,12 @@ same(hk.hotkeyState(cfg, 'zoneLayouts').state, 'unset', 'tecla vazia');
 same(hk.hotkeyState(cfg, 'next'), { keys: 'F2', state: 'on' }, 'tecla comum');
 same(hk.hotkeyState({ ...cfg, itemInfo: { enabled: true, omnikey: false } }, 'omnikey').state, 'off', 'omnikey desligada');
 {
+  const omnikey = (itemInfo, mapInfo, gems, on = true) =>
+    hk.hotkeyState({ ...cfg, itemInfo: { enabled: itemInfo, omnikey: on }, mapInfo: { enabled: mapInfo }, gems: { enabled: gems } }, 'omnikey').state;
+  same([omnikey(true, false, false), omnikey(false, true, false), omnikey(false, false, true)], ['on', 'on', 'on'], 'omnikey: ligada enquanto abre o card do item, a waystone ou as gemas da build');
+  same([omnikey(false, false, false), omnikey(true, true, true, false)], ['off', 'off'], 'omnikey: desligada sem nada para abrir, ou pela chave dela');
+}
+{
   const guide = (escMenu) => ({ hotkeys: { guideHold: 'Escape', openGuide: '' }, window: { escMenu } });
   same(hk.hotkeyState(guide(true), 'guideHold'), { keys: 'Escape', state: 'on' }, 'segurar para abrir o Guia: ligado');
   same(['guideHold', 'openGuide'].map((id) => hk.hotkeyState(guide(false), id).state), ['off', 'off'], 'abrir o Guia pelas teclas desligado: a Ajuda diz que está desligado');
