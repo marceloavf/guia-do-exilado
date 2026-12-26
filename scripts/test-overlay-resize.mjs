@@ -158,6 +158,31 @@ for (const [kind, getWin, open, close, sizeChannel, posKey] of cards) {
   close();
 }
 
+// ---------- Castles: the first size is of the capsule still empty ----------
+for (const pos of [null, { x: 2560 - 550, y: 300 }]) {
+  const where = pos ? 'lugar salvo' : 'lugar padrão';
+  shared.config = { ...freshConfig(), castles: { card: true, pos } };
+  desk.say(shared.castlesWin, 'castles:card-size', 46, 58);
+  mods['castles-window'].updateCastlesCard({ status: 'ok' });
+  await desk.wait(200);
+  const win = shared.castlesWin;
+  desk.say(win, 'castles:card-size', 430, 58);
+  ok(win.isVisible() && lastSide(win), `castelos no ${where}: a cápsula cheia encosta na direita e o canto vai para a esquerda`);
+  mods['castles-window'].updateCastlesCard({ status: 'no-war' });
+}
+{
+  shared.config = { ...freshConfig(), castles: { card: true, pos: { x: 2560 - 730, y: 300 } } };
+  mods['castles-window'].updateCastlesCard({ status: 'ok' });
+  await desk.wait(200);
+  const win = shared.castlesWin;
+  moveBy(press(win, { left: lastSide(win) }), 160, 0);
+  await desk.wait(20, 4);
+  await release();
+  desk.say(win, 'castles:card-size', 431, 58);
+  ok(sizeOf('castles') > 1.2 && !lastSide(win), 'castelos: puxado até perto da borda, o canto não troca de lado');
+  mods['castles-window'].updateCastlesCard({ status: 'no-war' });
+}
+
 // ---------- The mouse: nothing may stick ----------
 mods['runes-window'].toggleRunes();
 await desk.wait(700);

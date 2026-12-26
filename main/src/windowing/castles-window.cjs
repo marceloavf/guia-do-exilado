@@ -20,6 +20,8 @@ const PLACE_FX = 0.985;
 const PLACE_FY = 0.58;
 const MIN_SIZE = 40;
 const MAX_SIZE = 1000;
+// Less than this is the same content measured at another size of the window.
+const NEW_CONTENT_PX = 8;
 // dismissed = closed by the player: stays hidden until the card is turned on again or one of their castles needs attention.
 const cardState = { visible: false, booting: false, dismissed: false, failedAt: 0, width: 300, height: 58, payload: null };
 // After a failed start the focus poll would retry (and log) every tick.
@@ -163,11 +165,15 @@ function registerCastlesWindowIpc() {
   ipcMain.on('castles:card-drag-end', () => drag.end());
   ipcMain.on('castles:card-pin', (_e, on) => overlayDrag.setPinned(KIND, on === true));
   ipcMain.on('castles:card-size', (_e, width, height) => {
+    const before = cardState.width;
     cardState.width = Math.max(MIN_SIZE, Math.min(MAX_SIZE, Math.round(Number(width) || cardState.width)));
     cardState.height = Math.max(MIN_SIZE, Math.min(MAX_SIZE, Math.round(Number(height) || cardState.height)));
     if (!shared.castlesWin || shared.castlesWin.isDestroyed() || drag.isDragging() || resize.refit()) return;
-    if (cardState.visible) placeCastlesWindow();
-    else {
+    if (cardState.visible) {
+      placeCastlesWindow();
+      // It opens while the capsule is still empty, much narrower than it gets.
+      if (Math.abs(cardState.width - before) > NEW_CONTENT_PX) resize.sendSide();
+    } else {
       const b = shared.castlesWin.getBounds();
       shared.castlesWin.setBounds({ x: b.x, y: b.y, ...windowSize() });
     }
