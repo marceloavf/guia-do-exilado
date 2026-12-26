@@ -47,6 +47,7 @@ class PriceDataService {}
 class PriceService {}
 // Components drawn inside the windows: only their templates use them.
 const parts = {
+  '../../ui/click-outside.directive': 'ClickOutsideDirective',
   '../../ui/icon.component': 'IconComponent',
   '../filters/num-field.component': 'NumFieldComponent',
   '../header/item-title.component': 'ItemTitleComponent',
@@ -80,6 +81,7 @@ installTsHarness({
     './item-art.service': { ItemArtService },
     '../map-check/map-info.service': { MapInfoService },
     './trade/price-data.service': { PriceDataService },
+    '../trade/price-data.service': { PriceDataService },
     './trade/price.service': { PriceService },
     '../trade/price.service': { PriceService },
     ...Object.fromEntries(Object.entries(parts).map(([spec, name]) => [spec, { [name]: class {} }])),
@@ -118,6 +120,7 @@ const { GameTextService } = await import(web + 'price-check/game-text.service.ts
 const { PriceCheckState } = await import(web + 'price-check/price-check.state.ts');
 const { PriceCheckComponent } = await import(web + 'price-check/price-check.component.ts');
 const { ActionBarComponent } = await import(web + 'price-check/action-bar/action-bar.component.ts');
+const { AugmentEditorComponent } = await import(web + 'price-check/item-editor/augment-editor.component.ts');
 const { ItemFiltersComponent } = await import(web + 'price-check/filters/item-filters.component.ts');
 const { ItemInfoComponent } = await import(web + 'item-check/item-info.component.ts');
 const { ItemInfoState } = await import(web + 'item-check/item-info.state.ts');
@@ -160,6 +163,28 @@ const openItemWindow = async (language) => {
   t.same(chips(), ['ilvl', 'quality', 'sockets'], 'apagar o número para digitar outro também não');
   await state.start(item('breach-ring.txt'));
   t.same(chips(), ['ilvl'], 'o item seguinte mostra só os filtros dele');
+}
+
+// ---------- Rune picked for the empty sockets ----------
+{
+  start('en');
+  const state = inject(PriceCheckState);
+  provide(PriceDataService, { ...EMPTY_DATA, augments: async () => (await fetch('data/augments.json')).json() });
+  const added = async (sockets, ...runes) => {
+    await state.start(`Item Class: Bows\nRarity: Rare\nDoom Song\nObliterator Bow\n--------\nPhysical Damage: 100-200\n--------\nSockets: ${sockets} \n--------\nItem Level: 80`);
+    const editor = new AugmentEditorComponent();
+    state.augOpen.set(false);
+    await editor.toggleAug();
+    for (const name of runes) editor.pickAug(editor.augRows().find((r) => r.name === name));
+    return state.plan().stats.filter((s) => s.tag === 'rune').map((s) => [s.tradeId, s.min, s.max, s.enabled, s.text]);
+  };
+  const LIGHTNING = 'rune.stat_3336890334';
+  t.same(await added('S', 'Greater Iron Rune'), [['rune.stat_1509134228', 18, null, true, '18% increased Physical Damage (Greater Iron Rune)']], 'runa num encaixe vazio: o filtro dela com o valor dela');
+  t.same((await added('S S', 'Greater Iron Rune'))[0].slice(0, 2), ['rune.stat_1509134228', 36], 'dois encaixes vazios: o dobro');
+  t.same((await added('S', 'Greater Storm Rune'))[0], [LIGHTNING, 15.5, null, true, 'Adds 1 to 30 Lightning Damage (Greater Storm Rune)'], 'dano de um número a outro: a média, como o site compara');
+  t.same((await added('S S', 'Greater Storm Rune'))[0], [LIGHTNING, 31, null, true, 'Adds 2 to 60 Lightning Damage (Greater Storm Rune)'], 'e o dobro da média com dois encaixes');
+  t.same((await added('S', 'Greater Iron Rune', 'Greater Storm Rune')).map((s) => s[0]), [LIGHTNING], 'outra runa troca o filtro');
+  t.same(await added('S', 'Greater Storm Rune', 'Greater Storm Rune'), [], 'a mesma de novo tira');
 }
 
 // ---------- Live search of the item on screen ----------

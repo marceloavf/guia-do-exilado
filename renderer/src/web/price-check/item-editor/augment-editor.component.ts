@@ -3,6 +3,7 @@ import { plainText } from '../../background/plain-text';
 import { TPipe } from '../../i18n/i18n';
 import { GamePipe } from '../game-text.service';
 import { ClickOutsideDirective } from '../../ui/click-outside.directive';
+import { value } from '../filters/util';
 import { PriceCheckState } from '../price-check.state';
 import { startTyping, stopTyping } from '../text-focus';
 import { PriceDataService } from '../trade/price-data.service';
@@ -32,10 +33,11 @@ export class AugmentEditorComponent {
       if (a.kind !== kind) continue;
       const e = a.effects.find((x) => x.cats.some((c) => p.augCategory!.includes(c)));
       if (!e) continue;
+      // One value per "#" of the text; "Adds # to #" is searched by the average.
       let i = 0;
       const text = e.text.replace(/#/g, () => String((e.values[i++] ?? 0) * n));
       if (q && !plainText(a.name).includes(q) && !plainText(text).includes(q)) continue;
-      rows.push({ name: a.name, icon: a.icon, tier: a.tier, text, id: e.id, value: (e.values[0] ?? 0) * n });
+      rows.push({ name: a.name, icon: a.icon, tier: a.tier, text, id: e.id, value: (value(e.values.slice(0, i)) ?? e.values[0] ?? 0) * n });
     }
     return rows.slice(0, 60);
   });
