@@ -21,7 +21,11 @@ const localFile = (url) => {
   const json = JSON.parse(fs.readFileSync(path.join(ROOT, 'renderer/public', url), 'utf8'));
   return url.endsWith('index.json') ? { ...json, classes: json.classes.filter((c) => ['Helmets_int', 'Rings', 'Quivers', 'Diamond'].includes(c.slug)) } : json;
 };
-globalThis.fetch = async (url) => ({ ok: true, json: async () => localFile(url) });
+// One unique, two cells wide and tall, stands for the app's art list. RGBA at 14 pixels per cell, as the page draws it.
+const drawing = Array.from({ length: 28 * 28 }, (_, k) => [37, 91, 53].map((n) => 60 + ((n * ((k >> 1) % 14) * ((k / 56) | 0)) % 180)).concat(255)).flat();
+globalThis.Image = class { naturalWidth = 212; naturalHeight = 212; async decode() {} };
+globalThis.OffscreenCanvas = class { getContext = () => ({ drawImage() {}, getImageData: () => ({ data: drawing }) }); };
+globalThis.fetch = async (url) => ({ ok: true, json: async () => (url === 'data/unique-icons.json' ? { names: { "obern's bastion": 'obern.webp' } } : localFile(url)) });
 
 // ---------- poe.ninja ----------
 // In Divine. Rates: how many of each currency a Divine is worth.
@@ -30,11 +34,13 @@ const market = {
   Standard: { exalted: 1000, vaal: 1.5, 'Adaptive Alloy': 0.001, "Arcanist's Etcher": 3 },
   'Minha Liga (PL123)': { exalted: 100, vaal: 7 },
 };
+// The same unique on its plain base and on the one a rune improves, as poe.ninja lists them.
+const boots = [['Stacked Sabatons', 0.003], ['Runemastered Stacked Sabatons', 0.28]].map(([base, value]) => [base, { name: "Obern's Bastion", base, value, image: '' }]);
 const net = { online: true, list: true, broken: [], waiting: [], hold: false };
 const page = (league, cat) => {
   if (!net.online || net.broken.includes(cat)) return { ok: false, error: 'sem internet' };
   const { exalted, ...lines } = market[league];
-  const list = cat === 'Currency' ? Object.entries(lines).map(([name, value]) => [name, { name, value, image: '' }]) : [];
+  const list = cat === 'Currency' ? Object.entries(lines).map(([name, value]) => [name, { name, value, image: '' }]) : cat === 'UniqueArmours' ? boots : [];
   return { ok: true, data: { rates: { exalted }, lines: Object.fromEntries(list) } };
 };
 const calls = [];
@@ -214,6 +220,17 @@ const release = async (list) => {
   await wait(50);
   same([shown().length, c.loading()], [2, false], 'ritual: sem internet mostra os itens lidos e para de carregar');
   net.online = true;
+
+  // The grid's picture: a named Omen in the first cell and a unique at column 3, row 1.
+  setLeague('Aldur');
+  const picture = { w: 336, h: 280, cols: 12, rows: 10, bgra: new Uint8Array(336 * 280 * 4).fill(10) };
+  const dot = (x, y, bgr) => picture.bgra.set(bgr, (y * picture.w + x) * 4);
+  for (let y = 0; y < 28; y++) for (let x = 0; x < 28; x++) dot(x, y, [90, 40, 40]);
+  for (let y = 0; y < 56; y++) for (let x = 0; x < 56; x++) dot(84 + x, 28 + y, drawing.slice(((y >> 1) * 28 + (x >> 1)) * 4).slice(0, 3).reverse());
+  const omen = { name: 'omen of light', cat: 'ritual', x: 548, y: 267, size: 50 };
+  scan('ritual', { items: [omen], picture, grid: { x: 548, y: 267, cell: 50, cols: 12, rows: 10 } });
+  await wait(50);
+  same(c.rows().map((r) => [r.name, r.item.x, r.item.y, r.div]), [["Obern's Bastion", 698, 317, 0.003], ['Omen of Light', 548, 267, null]], 'ritual: o único achado na foto fica no lugar dele, com o preço da base comum, e o Omen conta uma vez só');
 
   // Centred, at the places of the first two options.
   const option = (t, y) => ({ ...line(t, y), x: 478 });
