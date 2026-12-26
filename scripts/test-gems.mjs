@@ -104,6 +104,13 @@ const info = {
 const infoOf = (n) => info[n] ?? null;
 same(gl.gemTypeOf({ name: 'Ice Shot', support: false }, info['Ice Shot']), 'skill', 'gema de habilidade');
 same(gl.gemTypeOf({ name: 'Herald of Ice', support: false }, info['Herald of Ice']), 'spirit', 'gema espiritual (persistente)');
+// Both reserve Spirit; PoB2's tier says which uncut gem they come from.
+const minion = (tier) => ({ support: false, color: 'blue', tags: ['minion', 'persistent'], tier });
+same([3, 13, 4, 14].map((tier) => gl.gemTypeOf({ name: 'Skeletal Arsonist', support: false }, minion(tier))), ['skill', 'skill', 'spirit', 'spirit'], 'lacaio cortado da gema bruta de habilidade não é gema espiritual');
+{
+  const entry = (id, tier) => `\n\t["${id}"] = {\n\t\tname = "Skeletal Sniper",\n\t\tgameId = "${id}",\n\t\ttags = {\n\t\t\tpersistent = true,\n\t\t},\n\t\tTier = ${tier},\n\t},`;
+  same(gl.gemTypeOf({ name: 'Skeletal Sniper', support: false }, parseGemsLua(`return {${entry('Old', 0)}${entry('New', 1)}\n}`)['Skeletal Sniper']), 'skill', 'gema que o PoB2 lista duas vezes, a antiga sem o nível');
+}
 same(gl.gemTypeOf({ name: 'Fork', support: true }, null), 'support', 'reforço pelo arquivo da build');
 same(gl.gemTypeOf({ name: 'Unknown', support: false }, null), 'skill', 'sem dados do PoB2: habilidade');
 
@@ -134,6 +141,7 @@ if (fs.existsSync(gemsLua)) {
   same(['Herald of Ice', 'Raging Spirits', 'Cast on Critical', 'Archmage', 'Skeletal Warrior', 'Blink'].map(typeOf), Array(6).fill('spirit'), 'PoB2: gemas espirituais');
   same(['Ice Shot', 'Arc', 'Ball Lightning', 'Tornado Shot'].map(typeOf), Array(4).fill('skill'), 'PoB2: gemas de habilidade');
   same(typeOf('Shock Conduction I'), 'support', 'PoB2: reforço');
+  same(['Skeletal Arsonist', 'Skeletal Sniper', 'Skeletal Storm Mage', 'Tame Beast'].map(typeOf), Array(4).fill('skill'), 'PoB2: esqueletos e Tame Beast saem da gema bruta de habilidade');
 } else console.log('(PoB2 não instalado: parte com o Gems.lua real pulada)');
 
 same(gl.gameGemName('Ice Shot', 'en', ptByEn), 'Ice Shot', 'jogo em inglês');
