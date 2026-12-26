@@ -235,7 +235,7 @@ await test('resposta: lista suja vira só anúncios válidos', () => {
   assert.deepEqual(s.rep, { count: 3, average: null, tier: 'none' });
   assert.ok(r.at > 0);
   assert.deepEqual(m.cleanServices('lixo').services, []);
-  assert.equal(m.cleanServices({ services: Array.from({ length: 300 }, (_, i) => ({ ...good, id: i + 1 })) }).services.length, 100);
+  assert.equal(m.cleanServices({ services: Array.from({ length: 300 }, (_, i) => ({ ...good, id: i + 1 })) }).services.length, 180);
 });
 
 await test('resposta: anúncio cheio de emoji chega inteiro, e o corte nunca deixa meio emoji', () => {
@@ -410,11 +410,11 @@ await test('lista grande do servidor cabe, e resposta sem fim continua recusada'
   let body = '';
   const headers = { date: 'Thu, 24 Dec 2026 12:00:00 GMT' };
   const client = requireMain('services/services-client.cjs', { electron: { net: { fetch: async () => new Response(body, { headers }) }, session: {} }, real: ['services/services-model.cjs'] });
-  // 100 listings with every field full, in letters that take 3 bytes.
+  // The longest list, with every field full, in letters that take 3 bytes.
   const full = { id: 123456789, kind: 'service', type: 'ascendancy', title: '€'.repeat(60), needs: '€'.repeat(80), details: '€'.repeat(300), owner: { id: '1'.repeat(20), name: '€'.repeat(80) }, character: '€'.repeat(23), amount: 999999.99, currency: 'exalted', extra: 'x'.repeat(400) };
-  body = JSON.stringify({ services: Array(100).fill(full) });
+  body = JSON.stringify({ services: Array(180).fill(full) });
   assert.ok(body.length > 64 * 1024);
-  assert.equal((await client.call('GET', '/v1/services')).services.length, 100);
+  assert.equal((await client.call('GET', '/v1/services')).services.length, 180);
   body = JSON.stringify({ x: 'x'.repeat(1024 * 1024) });
   await assert.rejects(client.call('GET', '/v1/services'), (e) => e.code === 'server');
 });

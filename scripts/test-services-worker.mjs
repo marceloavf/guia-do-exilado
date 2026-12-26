@@ -641,6 +641,33 @@ await test('lista: com mais anúncios do que cabem, renovar traz o anúncio de v
   DB.raw.exec('DROP TABLE newer');
 });
 
+await test('lista: além dos 100 mais novos vão os mais bem avaliados, sem passar do tamanho que o app aceita', async () => {
+  const league = 'L'.repeat(40);
+  const insert = (table, row) => DB.raw.prepare(`INSERT INTO ${table} (${Object.keys(row)}) VALUES (${Object.keys(row).map(() => '?')})`).run(...Object.values(row)).lastInsertRowid;
+  // Every text full, in letters of 4 bytes.
+  const post = (n, good, times, expires) => {
+    const discord_id = `1000000000000080${String(n).padStart(2, '0')}`;
+    insert('users', { discord_id, name: '𝐀'.repeat(32), rep_total: good, rep_good: good, rep_sum: good * 5, created_at: 1, updated_at: 1 });
+    const character = '𝐀'.repeat(20) + n;
+    const link_id = insert('links', { discord_id, character, character_key: character, account: 'x#0001', league, verified_at: 1, created_at: 1 });
+    const texts = { title: '𝐀'.repeat(60), needs: '𝐀'.repeat(80), details: '𝐀'.repeat(300), league };
+    for (let i = 0; i < times; i++) insert('services', { link_id, discord_id, kind: 'service', type: 'ascendancy', amount: 999999.99, currency: 'exalted', eta: '30m', days: 127, from_min: 1111, to_min: 1111, tz: -180, created_at: expires, expires_at: expires + i, ...texts });
+    return discord_id;
+  };
+  const newest = post(0, 200, 100, clock + 5 * DAY);
+  const unrated = post(1, 4, 1, clock + 4 * DAY);
+  for (let n = 10; n < 95; n++) post(n, n, 1, clock + DAY);
+  advance(61e3);
+  const { text, data } = await call('GET', `/v1/services?league=${league}`);
+  const owners = data.services.map((s) => s.owner.id);
+  assert.ok(owners.slice(0, 100).every((id) => id === newest), 'app 0.13.0 reads only the first 100: still the newest');
+  assert.deepEqual([owners.length, data.services[100].rep.count, data.services.at(-1).rep.count], [180, 94, 15], 'the best rated of the others');
+  assert.ok(!owners.includes(unrated));
+  assert.ok(Buffer.byteLength(text) < 512 * 1024, `${Buffer.byteLength(text)} bytes`);
+  assert.equal(new Set(data.services.map((s) => s.id)).size, 180, 'no ad twice');
+  DB.raw.exec(`DELETE FROM services WHERE league = '${league}'; DELETE FROM links WHERE league = '${league}'; DELETE FROM users WHERE created_at = 1`);
+});
+
 await test('mercado: lista por kind, memória separada por kind, bulk vai para CHANNEL_MARKET', async () => {
   tokens.duda = await login(users.duda);
   const link = (await call('POST', '/v1/links', { token: tokens.duda, body: { character: 'DudaMerc', account: 'Duda#0001', league: 'Standard' } })).data.link;
