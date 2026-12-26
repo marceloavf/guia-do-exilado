@@ -151,8 +151,10 @@ const act = (action, id = ids()[0], sender = cardPage) => click('treq:act', [id,
   const WHISPER = '@Vendedor_1 Hi, I would like to buy your Grim Reach listed for 5 divine in Standard';
   const sold = [`${WHISPER}\n/kick Vendedor_1`, '/kick Alguem', '@Vendedor_2 Hi', '@Vendedor_3 Hi\x16'];
   const hex = (n) => String(n).padStart(32, '0');
-  const listing = (id) => ({ id, item: { name: 'Grim Reach' }, listing: { whisper: sold[Number(id)], price: { amount: 5, currency: 'divine' } } });
-  shared.trade = { liveBlockedUntil: () => 0, data: async () => ({ static: [] }), fetchListings: async (list) => list.map(listing) };
+  const listing = (id) => ({ id, item: { name: 'Grim Reach' }, listing: { whisper: sold[Number(id)], hideout_token: 'convite-do-vendedor', price: { amount: 5, currency: 'divine' } } });
+  const trips = [];
+  const travelToHideout = async (token) => (trips.push(token), { success: true });
+  shared.trade = { liveBlockedUntil: () => 0, data: async () => ({ static: [] }), fetchListings: async (list) => list.map(listing), travelToHideout };
   const live = load('trade/trade-live-ipc.cjs');
   live.registerTradeLiveIpc();
   await click('live:add-link', [`${SITE}/trade/search/poe2/Standard/abcd1234`, 'Arco']);
@@ -163,6 +165,7 @@ const act = (action, id = ids()[0], sender = cardPage) => click('treq:act', [id,
   };
   await socket.onmessage({ data: JSON.stringify({ new: [0, 1, 2, 3].map(hex) }) });
   same(await whisper(0), ['O anúncio acabou de aparecer: clique de novo.', []], 'busca ao vivo: clique que caiu no anúncio que acabou de aparecer não sussurra');
+  same([(await handlers['live:travel']({}, hex(3))).error, trips], ['O anúncio acabou de aparecer: clique de novo.', []], 'busca ao vivo: nem leva o jogador ao hideout de um estranho');
   await pass(1000);
   pc.front = 'browser';
   same(await whisper(0), ['Abra o jogo para sussurrar.', []], 'busca ao vivo: fora do jogo não digita nada');
@@ -174,6 +177,7 @@ const act = (action, id = ids()[0], sender = cardPage) => click('treq:act', [id,
   same(pc.live.rows.map((r) => r.key), [1, 2, 3].map(hex), 'busca ao vivo: o anúncio já respondido sai do card');
   same(await whisper(2), ['Aguarde um instante.', []], 'busca ao vivo: dois sussurros seguidos esperam');
   same([pc.live.rows.map((r) => r.canWhisper), await whisper(1), await whisper(3)], [[false, true, false], ...Array(2).fill(['Esse anúncio não tem sussurro.', []])], 'busca ao vivo: anúncio com um comando ou tecla escondida no lugar do sussurro nunca é digitado');
+  same([(await handlers['live:travel']({}, hex(3))).ok, trips.length, pc.live.rows.map((r) => r.key)], [true, 1, [1, 2].map(hex)], 'busca ao vivo: clique de verdade vai ao hideout uma vez, e o anúncio sai do card');
   live.stopTradeLive();
 }
 
