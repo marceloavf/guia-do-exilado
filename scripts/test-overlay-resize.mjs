@@ -146,6 +146,15 @@ for (const [kind, getWin, open, close, sizeChannel, posKey] of cards) {
   same(win.getBounds(), after, `${kind}: abre de novo igual`);
   desk.say(win, 'overlay:resize-reset');
   ok(sizeOf(kind) === 1 && near(win.getBounds().width, b0.width, 2) && win.getBounds().x === b0.x, `${kind}: dois cliques voltam para 100% no mesmo lugar`);
+  // A long list: what does not fit the screen would be cut, the corner included. Only the build card scrolls.
+  desk.say(win, sizeChannel, 400, 900);
+  moveBy(press(win, { left: false }), 9000, 9000);
+  await desk.wait(20, 4);
+  await release();
+  const tall = Math.round(win.webContents.getZoomFactor() * 900);
+  if (kind === 'follow') ok(sizeOf(kind) === 2, 'follow: com rolagem, chega a 200%');
+  else ok(sizeOf(kind) > 1.1 && near(win.getBounds().height, tall, 1) && isInside(win.getBounds(), MONITOR), `${kind}: conteúdo comprido para de crescer quando chega na altura da tela (${tall} de ${win.getBounds().height})`);
+  desk.say(win, 'overlay:resize-reset');
   close();
 }
 

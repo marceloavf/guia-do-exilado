@@ -85,7 +85,7 @@ function placeFollowWindow() {
 }
 
 const savePlace = (b) => overlayDrag.savePos('follow', b);
-const resize = createCardResize('follow', { getWin: () => shared.followWin, size: windowSize, onResized: savePlace });
+const resize = createCardResize('follow', { getWin: () => shared.followWin, size: windowSize, onResized: savePlace, scrolls: true });
 const drag = overlayDrag.createWindowDrag({
   getWin: () => shared.followWin,
   onMoved: (b) => {
