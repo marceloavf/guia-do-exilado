@@ -222,6 +222,20 @@ test('Vaal Orb: corrompe e trava; com Omen of Corruption sempre muda; fraturado 
   assert.ok(!always.has('nothing') && always.size === 3);
 });
 
+test('soquete vazio de item corrompido aceita runa, até o que a Vaal Orb abriu', () => {
+  const S = 'Boots_int';
+  const rune = E.socketMaterials(load(S)).find((m) => m.name === 'Desert Rune');
+  const it = ok(use(rare(S), rune));
+  no(use(it, rune), 'craft.err.socketsFull');
+  let r = use(it, cur('vaal'));
+  while (r.outcome !== 'special') r = use(it, cur('vaal'));
+  const two = ok(use(r.item, rune));
+  assert.ok(two.corrupted && two.socketed.length === 2);
+  no(use(two, rune), 'craft.err.socketsFull');
+  no(use(two, cur('exalt')), 'craft.err.corrupted');
+  no(use({ ...fresh(S), sanctified: true }, rune), 'craft.err.sanctified');
+});
+
 test("Architect's Orb: destrói ou dá o segundo encantamento; Orb of Sacrifice melhora um e tira um mod", () => {
   const d = load('Rings');
   no(use(rare('Rings'), cur('architect')), 'craft.err.needCorrupted');

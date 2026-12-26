@@ -151,7 +151,7 @@ function expected(st, d, mat) {
   const it = st.item;
   if (mat.action === 'architect') return !!it.corrupted;
   if (mat.action === 'sacrifice') return it.corrupted && it.enchants ? undefined : false;
-  if (it.corrupted || it.sanctified) return false;
+  if ((it.corrupted && mat.action !== 'socket') || it.sanctified) return false;
   const r = it.rarity;
   switch (mat.action) {
     case 'transmute':

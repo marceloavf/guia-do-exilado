@@ -2192,7 +2192,7 @@ export const EN: Record<string, string> = {
   'craft.desc.upgrade': 'Marks the modifier you pick. At the {g:craft.bench} it goes up one tier and becomes {g:fractured:l}.',
   'craft.desc.liquid': 'Removes a random modifier from a {g:rarity.rare:l} jewel and guarantees this one:',
   'craft.desc.liquidOr': 'or',
-  'craft.desc.vaal': 'Corrupts the item: it may change nothing, swap modifiers, add an enchantment or a bonus. The item cannot change after that.',
+  'craft.desc.vaal': 'Corrupts the item: it may change nothing, swap modifiers, add an enchantment or a bonus. After that, common currency no longer works, but an empty {g:socket:l} still takes a {g:rune:l}.',
   'craft.desc.architect': 'On a {g:corrupted:l} item: adds another enchantment or destroys the item.',
   'craft.desc.sacrifice': 'On a {g:corrupted:l} {g:rarity.rare:l} item: improves the enchantment and removes a random modifier.',
   'craft.desc.lock': 'Shows what the next currency will do before you use it.',
