@@ -16,6 +16,7 @@ import {
   cutGroups,
   findGem,
   gameGemName,
+  gemIcon,
   gemTypeOf,
   gemsOfType,
   groupGemNames,
@@ -23,7 +24,6 @@ import {
   matchRank,
   reverseNames,
   stepSet,
-  stripTier,
   type GemType,
   type GroupLike,
 } from './gem-logic';
@@ -284,8 +284,7 @@ export class GemsOverlayComponent implements AfterViewInit, OnDestroy {
   }
 
   private iconOf(en: string): string {
-    const icons = this.icons();
-    return icons[en.toLowerCase()] ?? icons[stripTier(en).toLowerCase()] ?? '';
+    return gemIcon(this.icons(), en);
   }
 
   private groupView(g: GroupLike, index: number, isHit: (name: string) => boolean, searchNames: string[]): GroupView {

@@ -1,6 +1,6 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { DataService } from '../../../background/data.service';
-import { gameGemName, stripTier } from '../../../gems/gem-logic';
+import { catalogGem, gameGemName, gemIcon } from '../../../gems/gem-logic';
 import { gemColor, type GemColor } from './follow-card-view';
 
 interface CatalogGem {
@@ -40,7 +40,7 @@ export class FollowGemData {
   }
 
   color(en: string): GemColor {
-    return gemColor(this.catalog()[en]?.color);
+    return gemColor(catalogGem(this.catalog(), en)?.color);
   }
 
   isSupport(en: string, fallback = false): boolean {
@@ -48,8 +48,7 @@ export class FollowGemData {
   }
 
   icon(en: string): string {
-    const icons = this.icons();
-    return icons[en.toLowerCase()] ?? icons[stripTier(en).toLowerCase()] ?? '';
+    return gemIcon(this.icons(), en);
   }
 
   name(en: string): string {

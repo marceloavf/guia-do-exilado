@@ -533,6 +533,24 @@ same(
   const byId = Object.groupBy(catalog.flatMap(([, g]) => [g.id, ...(g.also ?? [])].map((id) => ({ id, old: g.old }))), (g) => g.id);
   same(Object.keys(byId).filter((id) => id && byId[id].filter((g) => !g.old).length !== 1), [], 'catálogo de gemas: um só nome atual para cada id do jogo');
 }
+{
+  // "Spectre: {0}" and "Companion: {0}" in the catalog: the planner says which monster the gem is bound to, when the author picked one.
+  const gem = (id, minion) => ({ id: `Metadata/Items/Gems/${id}`, ...(minion ? { minion } : {}) });
+  const bound = [gem('SkillGemSummonSpectre', 'Vaal Guard'), gem('SkillGemSummonSpectre'), gem('SkillGemSummonBeast', 'Quill Crab'), gem('SkillGemSummonBeast')];
+  const names = (b) => b.stages[0].groups[0].gems.map((g) => g.name);
+  same(
+    names(maxroll.buildFromMaxrollPlanner({ data: JSON.stringify({ profiles: [{ name: 'A', skills: { steps: [{ skills: [{ gems: bound }] }] } }] }) })),
+    ['Spectre: Vaal Guard', 'Spectre', 'Companion: Quill Crab', 'Companion'],
+    'Maxroll: espectro e companheiro com o monstro que o autor escolheu',
+  );
+  const { buildFromPlan } = require('../main/src/follow/import-poevault.cjs');
+  same(names(buildFromPlan({ vs: [{ n: 'A', s: [{ name: 'A', slots: [bound.map((g) => g.id)] }] }] }, new Map())), ['Spectre', 'Spectre', 'Companion', 'Companion'], 'PoE Vault: espectro sem o texto {0}');
+  const active = (gemSlug) => ({ activeSkill: { gemSlug } });
+  const mobaDoc = { data: { buildVariants: { values: [{ id: 'a', skillGems: { gems: [active('spectre-0'), active('companion-0')] } }] } } };
+  same(mobalytics.buildFromMobalyticsDoc(mobaDoc).stages[0].groups.map((g) => g.gems[0].name), ['Spectre', 'Companion'], 'Mobalytics: espectro sem o texto {0}');
+  const pobXml = '<PathOfBuilding2><Build className="Witch"/><Skills><SkillSet id="1"><Skill enabled="true"><Gem nameSpec="Spectre: {0}" gemId="Metadata/Items/Gems/SkillGemSummonSpectre"/><Gem nameSpec="Spectre: Rust Skeleton" gemId="Metadata/Items/Gems/SkillGemSummonSpectre"/></Skill></SkillSet></Skills></PathOfBuilding2>';
+  same(names(require('../main/src/follow/pob-follow.cjs').buildFromPobXml(pobXml)), ['Spectre', 'Spectre: Rust Skeleton'], 'PoB: espectro sem monstro escolhido fica sem o texto {0}');
+}
 same(
   [grim.className, grim.name, grim.source.kind],
   ['Druid', 'Build de exemplo (Maxroll)', 'maxroll'],

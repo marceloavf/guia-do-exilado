@@ -170,6 +170,19 @@ export function gameGemName(en: string, mode: 'en' | 'pt', ptByEn: Record<string
   return base ? base + tier : en;
 }
 
+// "Spectre: Vaal Guard" and "Spectre" are "Spectre: {0}" in the catalog; the picture is the one of the gem that binds the monster.
+const boundTo = (en: string): string => en.split(':')[0];
+const BINDING_GEM: Record<string, string> = { spectre: 'bind spectre', companion: 'tame beast' };
+
+export function catalogGem<T>(catalog: Record<string, T>, en: string): T | undefined {
+  return catalog[en] ?? catalog[`${boundTo(en)}: {0}`];
+}
+
+export function gemIcon(icons: Record<string, string>, en: string): string {
+  const name = en.toLowerCase();
+  return icons[name] ?? icons[stripTier(en).toLowerCase()] ?? icons[BINDING_GEM[boundTo(name)]] ?? '';
+}
+
 // The game splits words on spaces, so spaces become ".".
 export function searchTerm(name: string): string {
   return normName(name)

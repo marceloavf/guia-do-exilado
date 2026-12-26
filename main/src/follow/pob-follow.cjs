@@ -2,6 +2,7 @@
 // PoB2 build XML → followed build. Stages are the build's skill sets, trees and item sets matched by title.
 const pobData = require('../pob/pob-build-data.cjs');
 const model = require('./follow-model.cjs');
+const { gemLabel } = require('./import-common.cjs');
 const { MAX_STAGES } = require('./follow-payloads.cjs');
 
 // The PoB XML a build came from (not saved in the build file): with it the build is also the Upgrader's.
@@ -22,7 +23,7 @@ function groupsOf(skillSet) {
     .map((g) => ({
       label: g.label,
       enabled: g.enabled,
-      gems: g.gems.filter((x) => x.name).map((x) => ({ name: x.name, support: x.support, level: x.level, gameId: x.gemId || '' })),
+      gems: g.gems.filter((x) => x.name).map((x) => ({ name: gemLabel(x), support: x.support, level: x.level, gameId: x.gemId || '' })),
     }))
     .filter((g) => g.gems.length);
 }

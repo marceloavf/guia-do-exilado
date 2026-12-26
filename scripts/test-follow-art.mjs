@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { itemArt } from '../renderer/src/web/builds/follow/follow-art-lookup.ts';
+import { catalogGem, gemIcon } from '../renderer/src/web/gems/gem-logic.ts';
 import { changedSlots, fallbackIcon, itemLabel, labelOf, slotKind } from '../renderer/src/web/builds/follow/follow-doll-layout.ts';
 
 const require = createRequire(import.meta.url);
@@ -75,6 +76,14 @@ for (const name of Object.keys(data('gem-catalog.json').gems)) {
   const img = appIcon(name);
   ok(img && fs.existsSync(path.join(pub, img)), `gema sem arte: ${name}`);
 }
+// A gem bound to a monster takes the picture of the gem that binds it, and the colour of "Spectre: {0}".
+for (const [g, img, color] of [
+  ['Spectre: Vaal Guard', 'bind spectre', 'blue'],
+  ['Companion', 'tame beast', 'green'],
+]) {
+  ok(gemIcon(gemIcons, g) === gemIcons[img] && catalogGem(data('gem-catalog.json').gems, g)?.color === color, `arte e cor de ${g}`);
+}
+ok(gemIcon(gemIcons, 'Fork IV') === gemIcons.fork && gemIcon(gemIcons, 'Unknown: Gem') === '', 'gema de outro nível usa a arte da base; desconhecida fica sem arte');
 for (const g of ["Cadigan's Masterwork", 'Blazing Vortex', 'Projected Mirage', 'Durability II', 'Projectile Acceleration', 'Heavy Projectiles II']) {
   ok(Boolean(gemIcons[g.toLowerCase()]), `gema nova com arte: ${g}`);
 }

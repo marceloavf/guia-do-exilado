@@ -74,7 +74,7 @@ function groupsOf(skillSet, gemIndex) {
           if (!gem) return null;
           const known = common.gemById(gem.gameId);
           return {
-            name: known?.name || common.humanizeGameId(gem.gameId),
+            name: common.gemLabel(known) || common.humanizeGameId(gem.gameId),
             support: known ? known.support : i > 0,
             level: gem.level,
             gameId: gem.gameId,

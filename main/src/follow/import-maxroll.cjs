@@ -32,7 +32,7 @@ const minLevel = (o) =>
 function gemOf(g) {
   const known = common.gemById(g?.id);
   return {
-    name: known?.name || common.humanizeGameId(g?.id),
+    name: common.gemLabel(known, g?.minion) || common.humanizeGameId(g?.id),
     support: known ? known.support : /SupportGem/.test(String(g?.id)),
     level: Number.isInteger(g?.level) && g.level > 0 ? g.level : null,
     gameId: String(g?.id || ''),
