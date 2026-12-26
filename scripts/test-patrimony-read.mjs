@@ -256,9 +256,19 @@ same([...site.priced].filter((t) => t.startsWith('Unique')).sort(), [...NINJA_UN
   shared.config.price.accountName = smith;
   same((await ask('state')).saved.partial, { code: 'prices', retry: 0 }, 'o aviso continua depois de reabrir');
   same([(await read({})).partial, points(await ask('state')).at(-1)], [null, 29], 'os preços voltaram: a leitura conta de novo');
+  await read({ Forgemarks: 503 }, 8 * day);
+  const still = await read({ Forgemarks: 503 });
+  same([still.partial?.code, points({ saved: still }).at(-1)], ['prices', 29], 'a página continua fora na leitura seguinte: o gráfico ainda não mostra uma perda');
+  await read({});
+  site.leagues.list.push({ id: 'Hardcore' });
+  const hardcore = async () => (openApp(), (shared.config.price = { accountName: smith, league: 'Hardcore' }), update(31));
+  await hardcore();
+  const back = await read({ Forgemarks: 503 });
+  same([back.partial?.code, points({ saved: back }).at(-1)], ['prices', 29], 'olhou outra liga e voltou com a página fora: também não');
+  await read({});
   const gone = await read({ Forgemarks: 404 });
   same([gone.partial, gone.history.at(-1).div], [null, 20], 'o poe.ninja não tem mais essa página: o item fica sem preço e o gráfico continua');
-  same((await read({ Currency: 404 }))?.history.length, 6, 'sem a página das moedas: a leitura não conta');
+  same((await read({ Currency: 404 }))?.history.length, 8, 'sem a página das moedas: a leitura não conta');
   site.down = {};
 }
 done();

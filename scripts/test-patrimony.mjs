@@ -150,7 +150,12 @@ await test('página de preços que falhou: só os itens dela ficam com o preço 
   const r = p.fillPrices(now, ['UniqueAccessories'], last, 2000);
   assert.deepEqual(r, { items: [last.items[0], now[1], now[2], now[3]], used: true, lost: false }, 'o Flux sem preço é da página que veio');
   assert.deepEqual(p.fillPrices(now, ['UniqueAccessories'], last, 1000 + 8 * 24 * 60 * 60 * 1000), { items: now, used: false, lost: true }, 'preço de mais de uma semana não vale');
-  assert.deepEqual(p.fillPrices(now, ['UniqueAccessories'], null, 2000), { items: now, used: false, lost: false }, 'primeira leitura da liga');
+  // Nothing to tell whether a price is missing: the first reading of the league, or one that stopped early itself.
+  const lost = (items, failed, before = null) => p.fillPrices(items, failed, before, 2000).lost;
+  const ring = { ...flux(null), name: 'Sapphire Ring', base: 'Sapphire Ring', gear: true };
+  assert.deepEqual([lost(now, ['UniqueAccessories']), lost(now, ['UniqueAccessories'], { ...last, partial: { code: 'wait' } })], [true, true], 'um único sem preço pode ser da página que falhou');
+  assert.deepEqual([lost([flux(null)], ['Runes']), lost([flux(null)], ['UniqueAccessories']), lost([ring], ['Runes']), lost(now, [])], [true, false, false, false]);
+  assert.deepEqual(p.fillPrices([ring], ['Runes'], null, 2000).items, [{ ...flux(null), name: 'Sapphire Ring', base: 'Sapphire Ring' }], 'a marca de equipamento não vai para o disco');
 });
 
 await test('leitura: buscas por tipo, segunda busca só passando de 100, anúncios de 10 em 10', async () => {

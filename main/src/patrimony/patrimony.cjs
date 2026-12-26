@@ -157,23 +157,31 @@ function aggregate(listings, index) {
       continue;
     }
     const p = priceFor(index, l);
-    rows.set(key, { name: l.name, base: l.base, icon: l.icon, qty: l.qty, price: p ? p.div : null, tab: l.tab, kind: p ? p.kind : l.unique ? 'unique' : '', unique: l.unique });
+    // Equipment that is not unique never has a price on poe.ninja.
+    const gear = !p && !l.unique && /^(normal|magic|rare)$/i.test(l.rarity);
+    rows.set(key, { ...(gear && { gear }), name: l.name, base: l.base, icon: l.icon, qty: l.qty, price: p ? p.div : null, tab: l.tab, kind: p ? p.kind : l.unique ? 'unique' : '', unique: l.unique });
   }
   return [...rows.values()];
 }
 
 // Some price pages did not come (`failed`): their items keep the price of `last`, the previous reading of the same league.
-// lost = an item had a price there, too old to stand in now.
+// lost = an item had a price there, too old to stand in now, or may have one that `last` cannot tell: it is of another league or
+// stopped early itself.
 function fillPrices(items, failed, last, now = Date.now()) {
   const kinds = new Set(failed.map((type) => (type.startsWith('Unique') ? 'unique' : type)));
   const key = (it) => `${it.unique ? 'u' : ''}\u0001${it.name}\u0001${it.base}`;
   const before = new Map((last?.items ?? []).filter((it) => it.price != null && kinds.has(it.kind)).map((it) => [key(it), it]));
   const recent = now - (last?.pricesAt ?? 0) <= OLD_PRICE_MS;
+  const unsure = failed.length > 0 && (!last || !!last.partial);
+  const mayHavePrice = (it) => (it.unique ? kinds.has('unique') : !it.gear && failed.some((type) => !type.startsWith('Unique')));
   let used = false;
   let lost = false;
-  const filled = items.map((it) => {
+  const filled = items.map(({ gear, ...it }) => {
     const old = it.price == null ? before.get(key(it)) : null;
-    if (!old) return it;
+    if (!old) {
+      if (unsure && it.price == null && mayHavePrice({ ...it, gear })) lost = true;
+      return it;
+    }
     if (recent) used = true;
     else lost = true;
     return recent ? { ...it, price: old.price, kind: old.kind } : it;
