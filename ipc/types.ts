@@ -491,6 +491,8 @@ export interface PobTraderSearchResult {
   queryId: string;
   total: number;
   fetchedCount: number;
+  // Listings left out because the site stopped answering halfway.
+  missedCount?: number;
   league: string;
   fullTradeUrl: string;
   usedAnonymousFallback: boolean;

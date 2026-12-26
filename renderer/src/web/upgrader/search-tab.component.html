@@ -14,6 +14,9 @@
 @if (search.result(); as r) {
   <div class="res-head">
     <small>{{ 'pob.up.r.summary' | t: { n: search.fmtNum(r.evaluatedCount, 0), total: search.fmtNum(r.total, 0), league: r.league } }}</small>
+    @if (r.missedCount) {
+      <small class="warn">{{ 'pob.up.r.missed' | t: { n: r.fetchedCount, total: r.fetchedCount + r.missedCount } }}</small>
+    }
     @if (r.sessionExpired) {
       <small class="warn">{{ 'pob.up.r.expired' | t }}</small>
     } @else if (r.usedAnonymousFallback) {

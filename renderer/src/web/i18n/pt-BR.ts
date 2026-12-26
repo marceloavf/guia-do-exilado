@@ -2389,6 +2389,7 @@ export const PT_BR: Record<string, string> = {
   'pob.up.r.weightsSub': 'Quanto cada mod melhora a build. Os destacados entraram na busca.',
   'pob.up.r.copyLink': 'Copiar link da busca',
   'pob.up.r.openSite': 'Abrir no site',
+  'pob.up.r.missed': 'O site de trade parou de responder no meio: {n} de {total} anúncios lidos. Busque de novo em instantes para ver todos.',
   'pob.up.r.expired': 'O login do site expirou, então a busca foi feita sem conta. Entre de novo para ter resultados melhores.',
   'pob.up.r.anonWeapon': 'Sem login: a busca procurou as armas com mais dano.',
   'pob.up.r.anonOther': 'Sem login: a busca procurou itens com os mods mais importantes, sem os pesos.',

@@ -2395,6 +2395,7 @@ export const EN: Record<string, string> = {
   'pob.up.r.weightsSub': 'How much each mod improves the build. Highlighted ones went into the search.',
   'pob.up.r.copyLink': 'Copy search link',
   'pob.up.r.openSite': 'Open on site',
+  'pob.up.r.missed': 'The trade site stopped answering halfway: {n} of {total} listings read. Search again in a moment to see them all.',
   'pob.up.r.expired': 'The site login expired, so the search ran without an account. Sign in again for better results.',
   'pob.up.r.anonWeapon': 'Not signed in: the search looked for the weapons with the most damage.',
   'pob.up.r.anonOther': 'Not signed in: the search looked for items with the most important mods, without the weights.',
