@@ -385,7 +385,8 @@ if (!trade) {
   if (!translate) note('Sem trade-data-pt.json: itens em português pulados.');
   const plans = new Map();
   for (const f of usable) for (const range of [EXACT, BROAD]) for (const preset of ['pseudo', 'base']) plans.set(`${f.name}|${range}|${preset}`, buildPlan(read(f.name), data, range, preset));
-  const plan = (n, range = BROAD, preset = 'pseudo') => plans.get(`${n}|${range}|${preset}`);
+  // byName skips the test when the item is only in the missing docs/EXEMPLOS_ITENS.md.
+  const plan = (n, range = BROAD, preset = 'pseudo') => (byName(n), plans.get(`${n}|${range}|${preset}`));
 
   for (const f of usable) {
     test(`${f.name}: filtros criados nos 4 modos (exato/amplo x pseudo/base) com faixas válidas`, () => {
