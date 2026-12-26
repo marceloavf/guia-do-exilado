@@ -65,12 +65,15 @@ function fakeD1(schema) {
   return {
     raw: db,
     stats,
+    // ms the answer of a batch takes, for two calls at the same moment.
+    lag: 0,
     prepare: (sql) => stmt(sql),
     async batch(list) {
       db.exec('BEGIN');
       try {
         const out = list.map((s) => s._exec());
         db.exec('COMMIT');
+        if (this.lag) await new Promise((r) => setTimeout(r, this.lag));
         return out;
       } catch (err) {
         db.exec('ROLLBACK');
@@ -577,6 +580,11 @@ await test('lista: liga obrigatória, memória de 60 s, cópia na borda só no W
   assert.equal(first.headers.get('cache-control'), 'no-store');
   assert.equal(first.data.services.length, 2);
   assert.ok(first.data.services.every((s) => s.owner.id === users.ana.id));
+  // Anyone reads this list, without signing in: a new field here must be on purpose.
+  const [shown] = first.data.services;
+  const open = 'id,kind,type,title,amount,currency,qty,minQty,eta,needs,details,schedule,league,character,verified,owner,rep,createdAt,expiresAt';
+  assert.deepEqual([Object.keys(shown).join(), Object.keys(shown.owner).join()], [open, 'id,name']);
+  assert.ok(!first.text.includes(anaLink.account), 'the game account never goes');
   assert.equal(DB.stats.queries - q0, 2, 'the list (rep comes from users, no vouches scan) and the known leagues refresh');
   const q1 = DB.stats.queries;
   const second = await call('GET', `/v1/services?league=${L}`);
@@ -737,7 +745,10 @@ await test('serviços: o mesmo anúncio mandado de novo (a resposta se perdeu) n
   const post = (extra) => call('POST', '/v1/services', { token, body: ad(link.id, extra) });
   const cards = () => discordCalls(/channels\/800000000000000001\/messages$/, 'POST').length;
   const before = cards();
+  DB.lag = 5;
   const [first, twin] = await Promise.all([post(), post()]);
+  DB.lag = 0;
+  assert.equal(DB.raw.prepare('SELECT COUNT(*) AS n FROM services WHERE link_id = ?').get(link.id).n, 1, 'both at the same moment: one ad');
   const again = await post();
   assert.deepEqual([first.status, twin.status, again.status], [200, 200, 200]);
   assert.deepEqual([twin.data.service.id, again.data.service.id], [first.data.service.id, first.data.service.id]);
