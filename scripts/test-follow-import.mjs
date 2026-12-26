@@ -606,12 +606,17 @@ const newer = maxroll.buildFromMaxrollPlanner({
         name: 'Endgame',
         ascendancy: 'Witch3',
         skills: { steps: [] },
-        passives: { variants: [{ name: 'Endgame', history: [{ add: [10, 20, 30] }, { remove: [20] }, { add: [40, { id: 50, set: 1 }, { id: 60, set: 2 }] }] }] },
-        equipment: { variants: [{ name: 'Endgame', items: { Weapon: 1, Helm: 2, Gloves: 3 } }] },
+        passives: { variants: [{ name: 'Endgame', attributes: { 10: 1, 30: 0, 40: 2, 50: 4, 20: 0 }, jewels: { 30: 3, 40: 99 }, history: [{ add: [10, 20, 30] }, { remove: [20] }, { add: [40, { id: 50, set: 1 }, { id: 60, set: 2 }] }] }] },
+        equipment: { variants: [{ name: 'Endgame', items: { Weapon: 1, Helm: 2, Gloves: 3, Weapon2: 1 } }] },
       },
     ],
   }),
 });
+same([newer.stages[0].tree?.str, newer.stages[0].tree?.dex, newer.stages[0].tree?.int], [[30], [10], [40]], 'Maxroll: atributo escolhido em cada ponto da árvore');
+{
+  const [saved] = store.cleanBuild({ ...newer, id: 'maxroll' }).stages;
+  same([saved.jewelCount, saved.secondWeapon, saved.items.length], [1, true, 2], 'Maxroll: joias e segunda arma ficam contadas na etapa');
+}
 same(newer.stages[0].tree?.nodes, [10, 30, 40, 50, 60], 'Maxroll: árvore em passos add/remove');
 same([newer.stages[0].tree?.set1, newer.stages[0].tree?.set2], [[50], [60]], 'Maxroll: pontos dos conjuntos de arma 1 e 2');
 const pobSets = pobFollowSets();
@@ -745,9 +750,29 @@ same(
   'poe.ninja: personagem sem código do PoB',
 );
 
-// --- Update button: only a poe.ninja character changes over time ---
+// --- Update button: a poe.ninja character and the guides of the build sites change over time ---
 const withSource = (kind, url) => ({ source: { kind, url } });
 ok(input.canRefresh(withSource('ninja', 'https://poe.ninja/poe2/profile/Conta-1/standard/character/Boneco')), 'personagem do poe.ninja pode atualizar');
+{
+  const { isLiveLink } = await import('../renderer/src/web/builds/follow/follow-link.ts');
+  const links = {
+    'https://poe.ninja/poe2/profile/Conta-1/standard/character/Boneco': true,
+    'https://maxroll.gg/poe2/build-guides/ice-shot-deadeye-build-guide': true,
+    'https://maxroll.gg/poe2/planner/ab12cd34': true,
+    'https://mobalytics.gg/poe-2/builds/chaos-dot-lich-starter': true,
+    'https://mobalytics.gg/poe-2/profile/autor/builds/1-0-cyclone-knight': true,
+    'https://www.poe-vault.com/poe2/ranger/deadeye/ice-shot': true,
+    'https://www.poe-vault.com/poe2/tools/build-planner?uid=abcDEF123': true,
+    // The whole build was in the address, or a PoB code kept on a site: nothing to look for again.
+    'https://www.poe-vault.com/poe2/tools/build-planner': false,
+    'https://maxroll.gg/poe2/pob/abc123': false,
+    'https://poe.ninja/poe2/pob/abc': false,
+    'https://pobb.in/abc': false,
+    'https://evil.com/poe2/build-guides/x': false,
+    '': false,
+  };
+  for (const [url, live] of Object.entries(links)) same([input.canRefresh(withSource('paste', url)), isLiveLink(url), url && live ? input.classifyInput(url).url : url], [live, live, url], `botão Atualizar: ${url || 'sem link'}`);
+}
 ok(!input.canRefresh(withSource('ninja', 'https://poe.ninja/poe2/pob/abc')), 'código do PoB no poe.ninja não muda: sem atualizar');
 ok(!input.canRefresh(withSource('pobbin', 'https://pobb.in/abc')), 'pobb.in não atualiza');
 ok(!input.canRefresh(withSource('ninja', 'https://evil.com/poe2/profile/C/l/character/x')), 'site de fora não atualiza');

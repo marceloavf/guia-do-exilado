@@ -175,7 +175,7 @@ export class FollowTreeComponent {
   protected readonly set2 = computed(() => new Set(this.tree().set2 ?? []));
   private readonly attrs = computed(() => {
     const own = this.nodes();
-    const all = attrMap(this.tree());
+    const all = attrMap(this.tree(), this.loaded()?.nodes ?? {});
     return new Map([...all].filter(([id]) => own.has(id)));
   });
   protected readonly attr = computed(() => attrLabels((k) => this.data.term(k)));

@@ -9,6 +9,7 @@ import { FollowHowDialogComponent } from './follow-how-dialog.component';
 import { FollowHowtoComponent } from './follow-howto.component';
 import { FollowImportComponent } from './follow-import.component';
 import { FollowImportStore } from './follow-import.store';
+import { isLiveLink } from './follow-link';
 import { FollowNotesComponent } from './follow-notes.component';
 import { sharesTree } from './follow-stage';
 import { FollowStagesComponent } from './follow-stages.component';
@@ -16,8 +17,6 @@ import { FollowSwapDialogComponent } from './follow-swap-dialog.component';
 import { FollowTreeComponent } from './follow-tree.component';
 import { SavedBuildsComponent } from './saved-builds.component';
 import { FollowService } from './follow.service';
-
-const NINJA_CHARACTER = /^https:\/\/poe\.ninja\/poe2\/profile\/[^/]+\/[^/]+\/character\/[^/]+$/;
 
 type Popup = 'how' | 'change' | null;
 
@@ -70,11 +69,8 @@ export class FollowPageComponent {
       .join(' · ');
   });
 
-  // Same rule as canRefresh in main/src/follow/import-input.cjs: only a poe.ninja character link changes over time.
-  protected readonly canRefresh = computed(() => {
-    const src = this.build()?.source;
-    return src?.kind === 'ninja' && NINJA_CHARACTER.test(src.url);
-  });
+  protected readonly canRefresh = computed(() => isLiveLink(this.build()?.source.url ?? ''));
+  protected readonly site = computed(() => ({ src: this.i18n.t('follow.src.' + (this.build()?.source.kind ?? 'ninja')) }));
 
   protected readonly imported = computed(() => {
     const b = this.build();

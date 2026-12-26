@@ -66,7 +66,10 @@ function treeOf(variant) {
   }
   const ids = (want) => [...nodes].filter(([n, set]) => Number.isInteger(n) && n > 0 && (want == null || set === want)).map(([n]) => n);
   const list = ids(null);
-  return list.length ? { version: '', nodes: list, ...model.treeSets({ set1: ids(1), set2: ids(2) }) } : null;
+  // Attribute picked on each attribute point (0 = Strength, 1 = Dexterity, 2 = Intelligence). The same map also holds the choices of other
+  // points: the tree view keeps only the attribute points.
+  const picked = (want) => Object.entries(variant?.attributes ?? {}).filter(([n, v]) => v === want && nodes.has(Number(n))).map(([n]) => Number(n));
+  return list.length ? { version: '', nodes: list, ...model.treeSets({ set1: ids(1), set2: ids(2), str: picked(0), dex: picked(1), int: picked(2) }) } : null;
 }
 
 // "(65-74)% increased Spell Damage" + { spell_damage_+%: 70 } → "70% increased Spell Damage"; a range with no rolled value stays.
@@ -121,6 +124,15 @@ function itemsOf(variant, items, read) {
   return out;
 }
 
+// Not listed with the gear: jewels put in the tree and the second weapon set.
+function leftOutOf(spec, itemSet, items) {
+  const known = (id) => Boolean(items && Object.hasOwn(items, id));
+  return {
+    jewelCount: Object.values(spec?.jewels ?? {}).filter(known).length,
+    secondWeapon: ['Weapon2', 'Offhand2'].some((slot) => known(itemSet?.items?.[slot])),
+  };
+}
+
 function profileNotes(profile) {
   const w = profile?.widgetNotes || {};
   return common.joinNotes([
@@ -152,6 +164,7 @@ function stagesOfProfile(profile, index, items, read) {
       groups: groups(p.skills),
       tree: tree(p.spec),
       items: equip(p.itemSet),
+      ...leftOutOf(p.spec, p.itemSet, items),
       notes: i === 0 ? profileNotes(profile) : '',
     });
   });

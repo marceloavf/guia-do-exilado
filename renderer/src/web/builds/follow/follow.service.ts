@@ -173,7 +173,7 @@ export class FollowService {
     return r;
   }
 
-  // Update button: the poe.ninja character read again.
+  // Update button: the build read again from its link.
   async refresh(): Promise<FollowReply<{ build: FollowBuild; changed: boolean }>> {
     const r = await bridge.follow.refresh();
     if (r.ok) this.saved.set(r.data.build);

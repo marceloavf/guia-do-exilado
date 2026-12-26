@@ -212,7 +212,7 @@ async function checkOnStart() {
   }
 }
 
-// Update button (poe.ninja character): the same link imported again; changed = the PoB the site gives is different now.
+// Update button: the same link imported again; changed = the PoB the site gives, or the build itself when it has none, is different now.
 async function refreshActive() {
   const before = activeBuild();
   if (!before) fail('not-found');
@@ -223,7 +223,7 @@ async function refreshActive() {
   const oldXml = (before.pob && readPob(before.pob.xmlPath)?.xml) || '';
   const build = await importAndFollow(before.source.url);
   const newXml = (build.pob && readPob(build.pob.xmlPath)?.xml) || '';
-  return { build, changed: !oldXml || oldXml !== newXml };
+  return { build, changed: oldXml && newXml ? oldXml !== newXml : contentOf(store.cleanBuild(build)) !== contentOf(before) };
 }
 
 // Trocar build › Builds salvas: picking a build follows it (the same saved build when it was followed before).

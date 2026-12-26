@@ -158,8 +158,19 @@ function makeStage(fields) {
     groups: Array.isArray(fields.groups) ? fields.groups.filter((g) => g && Array.isArray(g.gems) && g.gems.length) : [],
     tree,
     items: Array.isArray(fields.items) ? fields.items.filter((i) => i && i.slot && (i.name || i.base || i.mods?.length)) : [],
+    ...leftOut(fields),
     notes: String(fields.notes || '').trim(),
   };
+}
+
+const MAX_JEWELS = 99;
+
+// What the stage uses and the gear list does not have, kept only when present.
+function leftOut(s) {
+  const out = {};
+  if (Number.isInteger(s?.jewelCount) && s.jewelCount > 0) out.jewelCount = Math.min(s.jewelCount, MAX_JEWELS);
+  if (s?.secondWeapon === true) out.secondWeapon = true;
+  return out;
 }
 
 function hasContent(stage) {
@@ -181,4 +192,4 @@ function makeBuild(fields) {
   };
 }
 
-Object.assign(exports, { MAX_NODES, once, FOLLOW_FORMAT, fold, cleanTitle, levelHints, startAfterUntil, slotOf, SLOT_ORDER, treeSets, gameIcon, makeStage, makeBuild });
+Object.assign(exports, { MAX_NODES, once, FOLLOW_FORMAT, fold, cleanTitle, levelHints, startAfterUntil, slotOf, SLOT_ORDER, treeSets, leftOut, gameIcon, makeStage, makeBuild });

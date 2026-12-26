@@ -137,6 +137,7 @@ function buildFromPobXml(xml, opts = {}) {
       groups: groups(p.skills),
       tree: tree(p.spec),
       items: gear(p.itemSet),
+      ...leftOutOf(p.itemSet, p.spec, items.byId),
     }),
   );
   const build = model.makeBuild({
@@ -168,8 +169,14 @@ function activeStageFromPobXml(xml, itemSetId = '', treeSetId = '') {
     groups: groupsOf(pick(data.skillSets, '')),
     tree: treeOf(spec),
     items: itemsOf(set, items.byId),
+    ...leftOutOf(set, spec, items.byId),
   });
   return { ...stage, jewels: jewelsOf(set, spec, items.byId), otherWeapons: otherWeaponsOf(set, items.byId) };
+}
+
+// Not listed with the gear: how many jewels, and whether there is a second weapon set.
+function leftOutOf(set, spec, byId) {
+  return { jewelCount: jewelsOf(set, spec, byId).length, secondWeapon: otherWeaponsOf(set, byId).length > 0 };
 }
 
 // Weapon sets 2 and 3, with PoB2's slot names: the engine tells which one the main skill uses.

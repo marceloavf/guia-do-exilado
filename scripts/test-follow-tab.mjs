@@ -256,6 +256,18 @@ mock.timers.tick(8_000);
   same([same1.data.changed, (await ask('follow:refresh')).code, requests], [false, 'wait', 0], 'atualizar: diz que nada mudou, e o clique logo depois não vai ao site');
   mock.timers.tick(30_000);
   same((await ask('follow:refresh')).data?.changed, true, 'atualizar 30 segundos depois: o personagem mudou');
+
+  const PLANNER = 'https://maxroll.gg/poe2/planner/abc12345';
+  const planner = (...nodes) => JSON.stringify({ name: 'Guia', data: JSON.stringify({ items: {}, profiles: [{ name: 'Mapas', ascendancy: 'Witch3', passives: { variants: [{ name: 'Mapas', history: nodes }] } }] }) });
+  sites['https://planners.maxroll.gg/profiles/poe2/abc12345'] = planner(10, 20);
+  await ask('follow:import', PLANNER);
+  await ask('follow:stage-level', '1.1', 65);
+  mock.timers.tick(30_000);
+  const guide = await ask('follow:refresh');
+  sites['https://planners.maxroll.gg/profiles/poe2/abc12345'] = planner(10, 20, 30);
+  mock.timers.tick(30_000);
+  const edited = await ask('follow:refresh');
+  same([guide.data?.changed, edited.data?.changed, edited.data?.build.stages[0].tree.nodes, edited.data?.build.stages[0].userLevel], [false, true, [10, 20, 30], 65], 'atualizar um guia do Maxroll: diz se mudou e guarda o nível digitado');
 }
 
 // ---------- Change build > saved builds ----------
