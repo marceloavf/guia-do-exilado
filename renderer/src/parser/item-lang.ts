@@ -277,8 +277,8 @@ export const LABELS: Record<string, string> = {
   'Tempo de Recarga': 'Reload Time',
 };
 
-// Classes missing from names-pt.json.
-const CLASSES: Record<string, string> = { Moeda: 'Coin' };
+// Classes missing from names-pt.json. PoE2DB writes the Crest Shields both ways.
+const CLASSES: Record<string, string> = { Moeda: 'Coin', 'Escudo-brasão': 'Crest Shields' };
 
 const RARITY: Record<string, string> = { Normal: 'Normal', Mágico: 'Magic', Raro: 'Rare', Único: 'Unique', Gema: 'Gem', Moeda: 'Currency' };
 

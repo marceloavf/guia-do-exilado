@@ -1,6 +1,7 @@
 // Usage: node scripts/test-vendor-classes.mjs
 // Each vendor class pattern must find its own "Item Class:" line and no other (1.0 shield split, Crossbows/Talismans).
 import assert from 'node:assert/strict';
+import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { registerHooks } from 'node:module';
 
@@ -12,6 +13,7 @@ const { VENDOR_CLASSES, ANY_SHIELD, optPattern } = await import('../renderer/src
 const { recoverVendorSel } = await import('../renderer/src/web/stash-search/vendor-regex-recover.ts');
 const { CLASS_TO_CATEGORY, augCategoryOf, baseRuneSockets, canonicalClass } = await import('../renderer/src/web/price-check/filters/item-classes.ts');
 const { modifiersPage } = await import('../renderer/src/parser/item-parser.ts');
+const { buildDicts, translateItemText } = await import('../renderer/src/parser/item-lang.ts');
 
 const options = VENDOR_CLASSES.flatMap((g) => g.options);
 const gameName = (opt) => (opt.id === 'shields' ? 'Shields' : opt.en);
@@ -94,8 +96,10 @@ assert.deepEqual(fixed?.map((s) => s.variants[0]), ['"s: cro" "adds.*phy"', '"s:
 assert.equal(fixed?.[1], saved[1], 'busca sem trecho antigo fica igual');
 assert.equal(refreshSavedSearches([saved[1]]), null, 'nada a corrigir');
 
-for (const [cls, category, runes] of [['Tower Shields', 'armour.towershield', 'TowerShield'], ['Crest Shields', 'armour.crestshield', 'CrestShield'], ['Targes', 'armour.targe', 'Targe']]) {
+const ptDicts = buildDicts(JSON.parse(readFileSync(new URL('../renderer/public/data/names-pt.json', import.meta.url), 'utf8')), new Map());
+for (const [cls, category, runes, ptClass] of [['Tower Shields', 'armour.towershield', 'TowerShield', 'Escudos Torreões'], ['Crest Shields', 'armour.crestshield', 'CrestShield', 'Escudos-brasão'], ['Targes', 'armour.targe', 'Targe', 'Tarjas']]) {
   assert.equal(CLASS_TO_CATEGORY[canonicalClass(cls)], category, `${cls}: categoria do trade`);
+  assert.equal(translateItemText(`Classe do Item: ${ptClass}\nRaridade: Raro`, ptDicts).split('\n')[0], `Item Class: ${cls}`, `${ptClass}: jogo em português`);
   assert.deepEqual(augCategoryOf(cls), ['Shield', runes], `${cls}: runas de todo escudo e as da própria classe`);
   assert.equal(baseRuneSockets(cls), 1, `${cls}: soquetes normais`);
 }
@@ -107,7 +111,6 @@ assert.equal(modifiersPage(shield('Shields', ['Armour'])), 'Shields_str');
 
 // Every class shows a real item picture that ships with the app (Claws has no base in the game data yet).
 const { CLASS_ITEM } = await import('../renderer/src/web/stash-search/regex.ts');
-const { readFileSync, existsSync } = await import('node:fs');
 const publicDir = new URL('../renderer/public/', import.meta.url);
 const iconNames = (file) => JSON.parse(readFileSync(new URL(`data/${file}`, publicDir), 'utf8')).names;
 const art = { ...iconNames('equipment-icons.json'), ...iconNames('base-icons.json') };

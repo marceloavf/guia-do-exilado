@@ -97,6 +97,12 @@ const elmo = 'Classe do Item: Elmos\r\nRaridade: Raro\r\nOblívio Guardião\r\nT
 same(wellItem.wellItem(elmo, names), { slug: 'Helmets_int', base: 'Kamasan Tiara', lang: 'pt', gen: 2 }, 'item copiado em português, sem internet');
 const arco = 'Classe do Item: Arcos\nRaridade: Raro\nBrisa Mágoa\nArco Obliterador\n--------\nDano Físico: 49-91\n--------\nNível do Item: 80\n--------\nPrefixo Profanado\n';
 same(wellItem.wellItem(arco, names), { slug: 'Bows', base: 'Obliterator Bow', lang: 'pt', gen: 1 }, 'arco em português');
+const escudo = (cls, base, props) => wellItem.wellItem(`Classe do Item: ${cls}\nRaridade: Raro\nOblívio Guardião\n${base}\n--------\n${props}\n--------\nNível do Item: 81\n--------\nSufixo Profanado\n`, names);
+same(
+  [['Escudos Torreões', 'Escudo Torreão Lascado', 'Armadura: 40'], ['Escudos-brasão', 'Escudo-brasão Heráldico', 'Armadura: 20\nEscudo de Energia: 8'], ['Escudo-brasão', 'Escudo-brasão Heráldico', 'Armadura: 20\nEscudo de Energia: 8'], ['Tarjas', 'Tarja de Madeira Nobre', 'Armadura: 20\nEvasão: 18']].map((e) => escudo(...e)?.slug),
+  ['Tower_Shields', 'Crest_Shields', 'Crest_Shields', 'Targes'],
+  'os três tipos de escudo em português',
+);
 const classes = ['Helmets_int', 'Boots_int'].map((slug) => ({ slug, art: [], rows: [{ gen: 1, en: 'a' }, { gen: 2, en: 'b' }] }));
 same(wellItem.classesFor(w, classes).map((c) => [c.slug, c.rows.map((r) => r.en)]), [['Helmets_int', ['a']]], 'só a classe do item, só prefixos');
 same(wellItem.classesFor({ ...w, gen: 0 }, classes)[0].rows.length, 2, 'lado desconhecido: os dois');
