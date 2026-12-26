@@ -110,3 +110,19 @@ console.log('ok (item copiado no simulador)', dagger.r.missed, bow.r.missed);
   }
   console.log('ok (essência perfeita de infinitude copiada do jogo)');
 }
+
+const read = (slug) => JSON.parse(fs.readFileSync(path.join(dataDir, slug + '.json'), 'utf8'));
+// What a rare item with these lines becomes in the simulator.
+const paste = (slug, lines, { base = read(slug).bases[0].name, extra = '', end = '' } = {}) =>
+  importItem(parseItem(`Item Class: ${read(slug).title.en}\nRarity: Rare\nTest Thing\n${base}\n${extra}--------\nItem Level: 82\n--------\n${lines}${end}`), read(slug));
+{
+  // Corruption enchantments: the basic one and the one the Orbs of Sacrifice raise differ only by the number.
+  const enchants = (slug, line) => paste(slug, `{ Corruption Enhancement }\n${line}`, { end: '\n--------\nCorrupted' }).item.enchants?.map((m) => modText(m, 'en'));
+  for (const [slug, ...lines] of [
+    ['Bows', '7(6-8)% increased Attack Speed', 'Bow Attacks fire 1 additional Arrows', 'Bow Attacks fire 2 additional Arrows'],
+    ['Staves', '+1 to Level of all Cold Spell Skills', '+2 to Level of all Cold Spell Skills'],
+    ['Amulets', 'Leech 3% of Physical Attack Damage as Life', 'Leech 9% of Physical Attack Damage as Life'],
+  ])
+    assert.deepEqual(lines.map((l) => enchants(slug, l)), lines.map((l) => [l.replace(/\(.*?\)/, '')]), slug);
+  console.log('ok (encantamento de corrupção com o valor dele)');
+}

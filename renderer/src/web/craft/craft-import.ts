@@ -26,12 +26,17 @@ export const canImport = (p: ParsedItem): boolean => !!RARITY[p.rarity] && !!p.b
 export const canSimulate = (p: ParsedItem, classes: Parameters<typeof importCandidates>[1]): boolean => canImport(p) && importCandidates(p, classes).length > 0;
 
 const partText = (p: ModPart): string => p.text ?? p.shown ?? String(p.value ?? '');
-const lineKey = (m: ItemMod): string => m.lines.map((l) => l.map(partText).join('')).join('\n').replace(/\d+(?:\.\d+)?/g, '#');
+const lineText = (l: ModPart[]): string => l.map(partText).join('');
+const modLine = (m: ItemMod): string => m.lines.map(lineText).join('\n');
+const lineKey = (m: ItemMod): string => modLine(m).replace(/\d+(?:\.\d+)?/g, '#');
+const numbers = (t: string): string => (t.match(/\d+(?:\.\d+)?/g) ?? []).map(Number).join();
 const rolled = (m: ItemMod): number[] => m.lines.flat().filter((p) => p.min !== undefined && p.value !== undefined).map((p) => p.value!);
 
-function fits(row: CraftRow, vals: number[]): boolean {
+function fits(row: CraftRow, m: ItemMod): boolean {
+  const vals = rolled(m);
   const rs = [...row.en.matchAll(RANGE)].map((x) => [Number(x[1]), Number(x[2])]);
-  if (!rs.length || rs.length !== vals.length) return false;
+  if (!rs.length) return numbers(row.en) === numbers(modLine(m));
+  if (rs.length !== vals.length) return false;
   return rs.every(([a, b], i) => vals[i] >= Math.min(a, b) && vals[i] <= Math.max(a, b));
 }
 
@@ -42,10 +47,9 @@ function pickRow(m: ItemMod, data: CraftClassData, ilvl: number, tm: Map<string,
   const key = lineKey(m);
   const essences = data.essences.map((r) => essenceRow(r, data));
   const sources = m.origin === 'desecrated' ? [data.desecrated, data.mods] : m.origin === 'essence' || m.origin === 'crafted' ? [essences, data.mods] : [data.mods, data.desecrated, essences, ...(data.sources ?? []).map((s) => s.rows)];
-  const vals = rolled(m);
   const lists = sources.map((list) => list.filter((r) => r.gen === gen && variantOf(r) === key)).filter((rows) => rows.length);
   for (const rows of lists) {
-    const hit = rows.find((r) => m.tier && tierOf(tm, r) === m.tier && fits(r, vals)) ?? rows.find((r) => fits(r, vals));
+    const hit = rows.find((r) => m.tier && tierOf(tm, r) === m.tier && fits(r, m)) ?? rows.find((r) => fits(r, m));
     if (hit) return hit;
   }
   const rows = lists[0];
@@ -69,8 +73,6 @@ function toMod(m: ItemMod, row: CraftRow, mods: CraftMod[]): CraftMod {
 }
 
 const bare = (t: string): string => t.toLowerCase().replace(/^(grants skill: )level \d+ /, '$1').replace(RANGE, '0').replace(/[+-]?\d+(?:\.\d+)?/g, '#').replace(/\s+/g, ' ').trim();
-const lineText = (l: ModPart[]): string => l.map(partText).join('');
-const numbers = (t: string): string => (t.match(/\d+(?:\.\d+)?/g) ?? []).map(Number).join();
 const DEFENCES = ['Armour', 'Evasion Rating', 'Energy Shield'];
 
 // A name can belong to several bases (Two-Stone Ring, the Runemastered ones). The implicit, the kind of defence and the attributes asked
@@ -99,7 +101,7 @@ export function importItem(p: ParsedItem, cls: CraftClassData): ImportResult | n
   const mods: CraftMod[] = [];
   const enchants = p.mods.flatMap((m) => {
     const rows = m.kind === 'enchant' ? (data.sources ?? []).filter((s) => s.id === 'corrupted' || s.id === 'sacrifice').flatMap((s) => s.rows.filter((r) => variantOf(r) === lineKey(m))) : [];
-    const row = rows.find((r) => fits(r, rolled(m))) ?? rows[0];
+    const row = rows.find((r) => fits(r, m)) ?? rows[0];
     return row ? [toMod(m, row, [])] : [];
   });
   let missed = 0;
