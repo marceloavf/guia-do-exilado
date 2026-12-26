@@ -20,10 +20,10 @@ const test = (name, fn) => {
   }
 };
 
-// One app session: saved step, then the history area the log sends when it opens (if any).
-function open({ step = null, finished = false, initial, config, guide, areas } = {}) {
+// One app session: saved step (or what another session saved), then the history area the log sends when it opens (if any).
+function open({ step = null, finished = false, after, initial, config, guide, areas } = {}) {
   clock.now += 60_000;
-  const app = createApp({ config, guide, areas, saved: { guide: { stepId: step, finished }, timer: { run: null, currentAct: 1, manualPause: false }, history: [] } });
+  const app = createApp({ config, guide, areas, saved: after?.state.get() ?? { guide: { stepId: step, finished }, timer: { run: null, currentAct: 1, manualPause: false }, history: [] } });
   const e = app.engine();
   e.init();
   if (initial) app.area(initial, true);
@@ -390,6 +390,55 @@ test('a forward jump to an act area with no step of its own goes to the start of
   const { go, id } = open({ step: 'a1-09', initial: 'g1_4' });
   go('g2_13');
   assert.equal(id(), 'a2-01');
+});
+
+// Each area and the step the guide shows there.
+function walk({ go, id }, ...stops) {
+  for (const [area, step] of stops) {
+    go(area);
+    assert.equal(id(), step, area);
+  }
+}
+
+test('Act 1: a look into The Grim Tangle for its waypoint does not lose The Red Vale and the seals', () => {
+  walk(open({ step: 'a1-06', initial: 'g1_4' }), ['g1_6', 'a1-11'], ['g1_4', 'a1-06'], ['g1_5', 'a1-07'], ['g1_town', 'a1-08'], ['g1_4', 'a1-09'], ['g1_6', 'a1-11'], ['g1_7', 'a1-12']);
+});
+
+test('Act 1: a look into Ogham Farmlands does not lose Freythorn, even with the Farmlands finished first', () => {
+  walk(open({ step: 'a1-18', initial: 'g1_11' }), ['g1_13_1', 'a1-20'], ['g1_11', 'a1-18'], ['g1_12', 'a1-19'], ['g1_13_1', 'a1-20'], ['g1_13_2', 'a1-21']);
+  walk(open({ step: 'a1-18', initial: 'g1_11' }), ['g1_13_1', 'a1-20'], ['g1_13_2', 'a1-21'], ['g1_12', 'a1-19'], ['g1_13_2', 'a1-21'], ['g1_12', 'a1-21']);
+});
+
+test('Act 1: Mausoleum before the Tomb: the guide asks for the Tomb next and then for the gate', () => {
+  walk(open({ step: 'a1-12', initial: 'g1_7' }), ['g1_8', 'a1-15'], ['g1_7', 'a1-12'], ['g1_9', 'a1-13'], ['g1_7', 'a1-16'], ['g1_8', 'a1-16'], ['g1_9', 'a1-16']);
+});
+
+test('a skipped step is still remembered after closing the app or going to the character selection', () => {
+  const first = open({ step: 'a1-06', initial: 'g1_4' });
+  first.go('g1_6');
+  const s = open({ after: first.app, initial: 'g1_town' });
+  assert.equal(s.id(), 'a1-11');
+  s.app.login();
+  walk(s, ['g1_town', 'a1-11'], ['g1_4', 'a1-06'], ['g1_5', 'a1-07']);
+});
+
+test('steps that are not coming back: left by the main route, before a step picked by hand, or in a finished act', () => {
+  // Lachlann dead and straight on to Hunting Grounds, without the town.
+  walk(open({ step: 'a1-16', initial: 'g1_7' }), ['g1_11', 'a1-18'], ['g1_7', 'a1-18']);
+  const picked = open({ step: 'a1-06', initial: 'g1_4' });
+  picked.go('g1_6');
+  picked.e.goTo('a1-16');
+  walk(picked, ['g1_5', 'a1-16'], ['g1_9', 'a1-16']);
+  walk(open({ step: 'a1-18', initial: 'g1_11' }), ['g1_13_1', 'a1-20'], ['g2_1', 'a2-01'], ['g1_12', 'a2-01']);
+});
+
+test('a skipped step is not lost when the arrows of the panel only look at the next one', () => {
+  const s = open({ step: 'a1-06', initial: 'g1_4' });
+  s.go('g1_6');
+  s.e.next();
+  s.e.prev();
+  assert.equal(s.id(), 'a1-11');
+  walk(s, ['g1_5', 'a1-07']);
 });
 
 // ---------- going backward ----------

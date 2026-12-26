@@ -509,6 +509,8 @@ export interface TimerRun {
 export interface GuideProgress {
   stepId: string | null;
   finished?: boolean;
+  // Steps done ahead of the current one, or skipped behind it; every other one follows the order of the guide.
+  outOfOrder?: string[];
 }
 
 export interface TimerProgress {

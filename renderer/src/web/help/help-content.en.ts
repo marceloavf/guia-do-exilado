@@ -76,7 +76,7 @@ export const HELP_EN: HelpSection[] = [
         t: 'list',
         items: [
           'Entering the step destination moves the guide to the next step.',
-          'Skipping steps is fine: entering an area further ahead catches the guide up.',
+          'Skipping steps is fine: the guide follows the area you enter and goes back to a skipped step when you go do it.',
           'Dying or going back to a checkpoint does not count as progress.',
           'Optional content (extra bosses, chests) shows with the step, without changing the route.',
         ],
