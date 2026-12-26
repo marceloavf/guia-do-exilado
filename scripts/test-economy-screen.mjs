@@ -29,11 +29,12 @@ class DataService {}
 class PriceDataService {}
 class ActivatedRoute {}
 // The parts drawn inside the tab: only the template uses them.
-const source = fs.readFileSync(path.join(ROOT, 'renderer/src/web/economy/economy.component.ts'), 'utf8');
+const source = ['economy', 'economy-gamble'].map((f) => fs.readFileSync(path.join(ROOT, `renderer/src/web/economy/${f}.component.ts`), 'utf8')).join('\n');
 const parts = {};
 for (const [, names, from] of source.matchAll(/^import \{([^}]+)\} from '(\.[^']+\.component)'/gm)) parts[from] = Object.fromEntries(names.split(',').map((n) => [n.trim(), class {}]));
 delete parts['./economy-table.component'];
 delete parts['./economy-converter.component'];
+delete parts['./economy-gamble.component'];
 installTsHarness({
   virtual: {
     ...parts,
@@ -61,6 +62,7 @@ const { EconomyHistoryState } = await import(web + 'economy/economy-history.stat
 const { EconomyComponent } = await import(web + 'economy/economy.component.ts');
 const { EconomyTableComponent } = await import(web + 'economy/economy-table.component.ts');
 const { EconomyConverterComponent } = await import(web + 'economy/economy-converter.component.ts');
+const { EconomyGambleComponent } = await import(web + 'economy/economy-gamble.component.ts');
 
 const line = (name, value, more = {}) => ({ name, value, change: 0, volume: 1, detailsId: name, image: '/x.png', spark: [], ...more });
 // 1 Divine costs `ex` Exalted, so each league has its own numbers.
@@ -298,6 +300,33 @@ for (const failed of [false, true]) {
   same([next.state.view(), kinds(), next.table.rows().map((r) => [r.name, r.noPrice])], ['fav', ['Dawn:Currency', 'Dawn:Ritual'], [['Omen of Light', true], ['Omen of Gambling', true]]], 'app aberto de novo: abre nos favoritos, e os que ficaram sem preço continuam na lista');
   next.state.toggleFav(next.table.rows()[0]);
   same(next.table.rows().map((r) => r.name), ['Omen of Gambling'], 'tirar a estrela tira da lista');
+}
+
+// ---------- Gamble ----------
+// A tab inside the screen: opened with its effect run, as Angular does.
+async function openPart(Part) {
+  const from = effects.length;
+  const part = new Part();
+  for (const run of effects.slice(from)) run(() => undefined);
+  await part.ngOnInit();
+  await settle();
+  return part;
+}
+{
+  const on = (name, base, value) => [`${name} ${base}`, line(name, value, { base })];
+  const uniques = {
+    UniqueArmours: [on('Temporalis', 'Silk Robe', 699), on('Cloak of Flame', 'Silk Robe', 0.04), on('Loreweave', 'Ornate Ringmail', 5), on('Morior Invictus', 'Grand Regalia', 4)],
+    UniqueAccessories: [on('The Gnashing Sash', 'Wide Belt', 274), on('Headhunter', 'Heavy Belt', 240), on('Mageblood', 'Utility Belt', 100), on('Ingenuity', 'Utility Belt', 120)],
+    UniqueWeapons: [on("Runeseeker's Call", 'Runic Fork', 300), on("Atziri's Contempt", 'Pronged Spear', 8)],
+    UniqueJewels: [on('From Nothing', 'Diamond', 30)],
+  };
+  const { state, ready } = open();
+  await ready;
+  main.ninja = (l, k) => ({ ok: true, data: { at: now, rates: { exalted: 200 }, unpriced: {}, lines: Object.fromEntries(uniques[k] ?? []) } });
+  state.mode.set('gamble');
+  const gamble = await openPart(EconomyGambleComponent);
+  same(gamble.rows().map((r) => [r.base, r.best, r.uniques[0].name]), [['Heavy Belt', 240, 'Headhunter'], ['Utility Belt', 100, 'Mageblood'], ['Silk Robe', 0.04, 'Cloak of Flame']], 'gamble: único que só cai de um chefe não conta, e base que não cai branca não aparece');
+  same(gamble.rows().find((r) => r.base === 'Utility Belt').uniques.some((u) => u.name === 'Ingenuity'), false, 'gamble: nem como "+1 outro"');
 }
 
 // ---------- Hourly history ----------
