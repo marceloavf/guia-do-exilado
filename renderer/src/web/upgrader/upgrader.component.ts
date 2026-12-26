@@ -122,7 +122,7 @@ export class UpgraderComponent implements OnInit {
     this.compare()?.test(raw, false);
   }
 
-  protected findBetter(raw: string): void {
-    this.pob.requestTradeUpgradeFromItem(raw);
+  protected findBetter(item: { raw: string; slotName: string }): void {
+    this.pob.requestTradeUpgradeFromItem(item.raw, Date.now(), item.slotName);
   }
 }

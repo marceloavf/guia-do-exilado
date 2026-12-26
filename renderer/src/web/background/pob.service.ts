@@ -85,10 +85,10 @@ export class PobService implements OnDestroy {
   }
 
   // Picked up and cleared by the upgrade search.
-  readonly pendingTradeItem = signal<{ raw: string; at: number } | null>(null);
+  readonly pendingTradeItem = signal<{ raw: string; at: number; slotName: string } | null>(null);
 
-  requestTradeUpgradeFromItem(raw: string, at = Date.now()): void {
-    this.pendingTradeItem.set({ raw: String(raw || ''), at });
+  requestTradeUpgradeFromItem(raw: string, at = Date.now(), slotName = ''): void {
+    this.pendingTradeItem.set({ raw: String(raw || ''), at, slotName });
   }
 
   clearPendingTradeItem(): void {

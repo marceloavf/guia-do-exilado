@@ -220,6 +220,17 @@ try {
   for (const { filters } of await queries({ includeCorrupted: false, includeMirrored: true })) assert.deepEqual(filters.misc_filters.filters, { corrupted: { option: 'false' } });
   for (const { filters } of await queries({ includeCorrupted: true, includeMirrored: true })) assert.equal(filters.misc_filters, undefined, 'com as duas marcadas, nada fica de fora');
 
+  // An item sent from the comparison is searched for the slot it was compared with, when it fits there.
+  const slotFor = async (itemRaw, slotName) => {
+    const found = must(await worker.traderDetectSlot({ ...build, itemRaw, slotName }));
+    return [found.slot_name, found.node_id ?? null, found.needs_temp_baseline];
+  };
+  assert.deepEqual(await slotFor(text('Rings', 'Gold Ring', '+30 to maximum Life'), 'Ring 2'), ['Ring 2', null, true]);
+  assert.deepEqual(await slotFor(text('Jewels', 'Emerald', '10% increased Attack Speed'), 'Jewel 21984'), ['Jewel 21984', 21984, true]);
+  assert.deepEqual(await slotFor(text('Rings', 'Gold Ring', '+30 to maximum Life'), 'Belt'), ['Ring 1', null, true], 'onde não cabe, vale o espaço encontrado');
+  const ring1 = xml.match(/<Item id="8">\s*([^<]*)/)[1];
+  assert.deepEqual([await slotFor(ring1, 'Ring 1'), await slotFor(ring1, 'Ring 2')], [['Ring 1', null, false], ['Ring 2', null, true]], 'o anel 1 só é novidade no espaço do anel 2');
+
   // A main skill without damage: the player picks another one, and every number comes from it.
   const mute = path.join(dir, 'mute.xml');
   const muteXml = fs.readFileSync(buildPath, 'utf8').replace('mainSocketGroup="8"', 'mainSocketGroup="11"');

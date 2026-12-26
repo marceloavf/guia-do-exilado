@@ -284,6 +284,13 @@ for (const [lang, text] of [['pt-BR', 'Não deu para buscar agora. Detalhe: sem 
 }
 {
   const s = await open();
+  site.detectSlot = (o) => good({ matched: true, slot_name: o.slotName ?? 'Helmet', item: { name: 'Anel' }, needs_temp_baseline: true });
+  s.pob.requestTradeUpgradeFromItem('Item Class: Rings', 1, 'Ring 1');
+  await update();
+  same([s.activeSlot().slot_name, calls('searchUpgrades').map((o) => o.slotName)], ['Ring 1', ['Ring 1']], 'item vindo da comparação: busca para o espaço comparado');
+}
+{
+  const s = await open();
   const item = { name: 'Estrela Hipnotica', base_name: 'Iron Crown' };
   site.detectSlot = () => good({ matched: true, slot_name: 'Helmet', item, needs_temp_baseline: true });
   s.pob.requestTradeUpgradeFromItem(PT_RARE.replace('Fronte Vingança', 'Estrela Hipnótica'));

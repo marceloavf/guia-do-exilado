@@ -873,6 +873,13 @@ function M.detect_slot_for_item(params)
 			chosen = best_cand
 		end
 	end
+	-- Sent from the comparison: the slot it was compared with.
+	if params.slot_name then
+		local compared = gde_active_weapon_slot and gde_active_weapon_slot(params.slot_name) or params.slot_name
+		for _, c in ipairs(pool) do
+			if c.slot_name == compared then chosen = c end
+		end
+	end
 
 	local needs_temp_baseline = true
 	if chosen.existing and item_signature(chosen.existing) == item_signature(item) then

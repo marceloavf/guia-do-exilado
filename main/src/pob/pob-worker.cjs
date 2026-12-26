@@ -396,6 +396,7 @@ class PobWorker {
       loadout: opts.loadout ?? undefined,
       skill: opts.skill ?? undefined,
       item_raw: String(opts.itemRaw || ''),
+      slot_name: opts.slotName || undefined,
     });
   }
 
