@@ -30,7 +30,7 @@ globalThis.fetch = async (url) => ({ ok: true, json: async () => (url === 'data/
 // ---------- poe.ninja ----------
 // In Divine. Rates: how many of each currency a Divine is worth.
 const market = {
-  Aldur: { exalted: 300, vaal: 0.5, 'Adaptive Alloy': 2, "Arcanist's Etcher": 0.01, "Armourer's Scrap": 0.02 },
+  Aldur: { exalted: 300, vaal: 0.5, 'Adaptive Alloy': 2, "Arcanist's Etcher": 0.01, "Armourer's Scrap": 0.02, 'Rune of Tomorrow': 0.05 },
   Standard: { exalted: 1000, vaal: 1.5, 'Adaptive Alloy': 0.001, "Arcanist's Etcher": 3 },
   'Minha Liga (PL123)': { exalted: 100, vaal: 7 },
 };
@@ -193,6 +193,18 @@ const release = async (list) => {
   same(c.mode(), 'progress', 'recompensas: mostra que está lendo até a lista carregar');
   await wait(50);
   same([c.mode(), c.remnant().map((r) => [r.name, r.qty, r.div]), c.bestRemnant()?.name], ['remnant', [['Adaptive Alloy', 6, 12], ["Arcanist's Etcher", 4, 0.04]], 'Adaptive Alloy'], 'recompensas: preço pela quantidade e a melhor');
+  setLeague('Standard');
+  scan('remnant', { lines: [line('1x Rune of Tomorrow', 100)] });
+  await wait(50);
+  const unlisted = c.mode();
+  net.hold = true;
+  setLeague('Aldur');
+  scan('remnant', { lines: [line('1x Rune of Tomorrow', 100)] });
+  await wait(50);
+  const early = c.mode();
+  net.hold = false;
+  await release(net.waiting);
+  same([unlisted, early, c.mode(), c.remnant().map((r) => [r.name, r.div])], ['fail', 'progress', 'remnant', [['Rune of Tomorrow', 0.05]]], 'recompensas: runa mais nova que a lista do app vale pelo nome que vem com os preços');
   ritual();
   await wait(50);
   same([shown(), c.topRow()?.name], [[['Adaptive Alloy', '2', true], ["Arcanist's Etcher", '3', false]], 'Adaptive Alloy'], 'ritual: o que vale mais primeiro, com destaque só acima do mínimo');

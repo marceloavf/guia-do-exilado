@@ -367,6 +367,7 @@ same(rm.bestReward(rrw.slice(0, 1)), null, 'remnant: uma só não ganha destaque
   same(mixed.map((r) => [r.name, r.div]), [['Chaos Orb', 0.02], ['', null], ['Exalted Orb', 0.002], ['', null]], 'remnant: recompensa que o app não conhece aparece sem preço');
   same([rm.bestReward(mixed).name, rm.bestWord(mixed), rm.bestWord(mixed.filter((r) => r.name)), rm.bestWord(rrw)], ['Chaos Orb', 'rscan.top', 'rscan.best', 'rscan.top'], 'remnant: com uma linha sem preço, a mais cara não é chamada de melhor');
   same(remnant([L('2x Chaos Orb', 385, 164, 150, 18), L('Alguém no chat', 40, 600, 300, 18)]).length, 1, 'remnant: texto fora do alinhamento da lista não vira recompensa');
+  same(list('1x Rune of Liberation')[0].name, 'Rune of Liberation', 'remnant: runa nova do 1.0');
 }
 
 const pt = mt.buildIndex([craft('Rings')], 'pt');

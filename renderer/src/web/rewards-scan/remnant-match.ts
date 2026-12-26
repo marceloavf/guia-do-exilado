@@ -51,6 +51,12 @@ export function closestName(text: string, names: readonly string[]): string | nu
   return best && !tie ? best.name : null;
 }
 
+// How the game writes each reward → its English name. priced = what came with the prices: rewards newer than the app's list.
+export function rewardNames(list: readonly string[], priced: readonly string[], gameName: (en: string) => string): Map<string, string> {
+  const known = new Set(list.map((n) => n.toLowerCase()));
+  return new Map([...list, ...priced.filter((n) => !known.has(n.toLowerCase()))].map((n) => [gameName(n), n]));
+}
+
 // Top to bottom, as in the game. A reward whose amount was not read keeps its name and gets no price.
 // names: how the game writes each reward → its English name. left = where the 16:9 area starts in the picture.
 export function remnantRows(lines: readonly RewardsScanLine[], names: ReadonlyMap<string, string>, prices: ReadonlyMap<string, { div: number }>, place: { imgH: number; left: number }): RemnantRow[] {
