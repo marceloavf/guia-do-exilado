@@ -642,7 +642,7 @@ class TradeClient {
 
   downloadPrices(entry) {
     entry.loading ??= this.fetchPrices(entry.league, entry.type)
-      .then((value) => (entry.value = value))
+      .then((value) => (entry.value = { ...value, league: entry.league }))
       .finally(() => (entry.loading = null));
     return entry.loading;
   }

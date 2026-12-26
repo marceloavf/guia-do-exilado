@@ -72,7 +72,7 @@ await test('toda categoria de únicos do poe.ninja abre com os preços, relíqui
 await test('liga privada, que o poe.ninja não tem: vêm os preços da liga pública atual, moedas e únicos', async () => {
   const t = client(PAGE);
   t.leagues = async () => ({ suggested: 'Conquerors of Wraeclast', list: [] });
-  for (const type of ['Currency', 'UniqueArmours']) assert.ok((await t.ninja('Amigos (PL12345)', type)).lines, type);
+  for (const type of ['Currency', 'UniqueArmours']) assert.equal((await t.ninja('Amigos (PL12345)', type)).league, 'Conquerors of Wraeclast', type);
   assert.deepEqual(t.urls.map((u) => new URL(u).searchParams.get('league')), ['Conquerors of Wraeclast', 'Conquerors of Wraeclast']);
   await t.ninja('Conquerors of Wraeclast', 'UniqueArmours');
   assert.equal(t.urls.length, 2, 'as duas ligas usam a mesma página');

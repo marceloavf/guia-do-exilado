@@ -179,6 +179,12 @@ const offer = (account, currency, pay, get, more = []) => ({ listing: { indexed:
   same(svc.bulk().map((r) => r.account), ['Barato', 'Meio', 'Caro'], 'buscar de novo, já com os preços: a mesma ordem');
 }
 {
+  const svc = await open({ price: { league: 'Amigos (PL12345)' }, answers: { ninja: (_league, type) => ({ ok: true, data: { ...PRICES[type], league: 'Dawn' } }) } });
+  await check(svc, ORB('Orb of Alchemy'));
+  await settle();
+  ok(svc.reference()?.url.startsWith('https://poe.ninja/poe2/economy/dawn/currency/'), 'liga privada: o cartão abre a liga pública de onde veio o preço: ' + svc.reference()?.url);
+}
+{
   const svc = await open({ answers: { ninja: (_league, type) => (type === 'Ritual' ? { ok: false, error: 'fora' } : { ok: true, data: { rates: {}, lines: type === 'Fragments' ? { 'omen-of-light': line('Omen of Light', 12) } : {} } }) } });
   await check(svc, ORB('Omen of Light'));
   await settle();
