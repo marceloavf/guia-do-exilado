@@ -50,16 +50,19 @@ const bridge = {
 installTsHarness({ virtual: { '../background/config.service': { ConfigService }, '../background/bridge': { bridge }, '../i18n/i18n': { I18n, TPipe: null } } });
 const { flush, signal } = useAngularSignals();
 class ElementRef {}
-Object.assign(globalThis.__harnessModules['@angular/core'], { ElementRef, HostListener: null, Directive: null, Injector: null, afterNextRender: () => undefined, model: () => null });
+class Injector {}
+Object.assign(globalThis.__harnessModules['@angular/core'], { ElementRef, HostListener: null, Directive: null, Injector, afterNextRender: () => undefined, model: () => null });
 provide(ConfigService, { config: () => ({ price: { league: '' } }) });
 provide(I18n, { t: (k) => k });
 provide(ElementRef, {});
+provide(Injector, {});
 const { ServicesState } = await import('../renderer/src/web/services/services.state.ts');
 const { ServicesCreateComponent } = await import('../renderer/src/web/services/services-create.component.ts');
 const { PT_BR } = await import('../renderer/src/web/i18n/pt-BR.ts');
 const { EN } = await import('../renderer/src/web/i18n/en.ts');
 const { ServicesMarketComponent } = await import('../renderer/src/web/services/services-market.component.ts');
-const { ServicesChoices } = await import('../renderer/src/web/services/services-table.ts');
+const { ServicesChoices, listingsTable } = await import('../renderer/src/web/services/services-table.ts');
+const { ServicesFiltersComponent } = await import('../renderer/src/web/services/services-filters.component.ts');
 const { ServicesRequestsComponent } = await import('../renderer/src/web/services/services-requests.component.ts');
 const { VouchRemindersService } = await import('../renderer/src/web/services/vouch-reminders.service.ts');
 
@@ -320,6 +323,24 @@ for (const up of [true, false]) {
     win.close();
     same(closed, [false], 'criar anúncio: e volta a fechar no Cancelar');
   }
+}
+
+// --- Price filter
+{
+  const state = await open();
+  provide(ServicesState, state);
+  const win = new ServicesFiltersComponent();
+  win.table.set(listingsTable(state, new ServicesChoices(), 'service'));
+  const says = (currency, rates) => {
+    state.rates.set(rates);
+    win.table().patch({ currency });
+    return win.priceHint();
+  };
+  // The first days of a league: poe.ninja has no price of the Divine yet, and the app only knows that 1 Divine is 1 Divine.
+  const early = { divine: 1, exalted: undefined, chaos: undefined, mirror: undefined };
+  const known = { ...early, exalted: 1 / 300, chaos: 1 / 25 };
+  same([says('exalted', null), says('exalted', early), says('divine', early), says('mirror', known)], Array(4).fill('svc.filter.sameCur'), 'filtro de preço: sem ter como comparar, diz que só mostra anúncios na mesma moeda');
+  same([says('exalted', known), says('divine', known)], Array(2).fill('svc.filter.anyCur'), 'filtro de preço: com cotação, diz que vale para qualquer moeda');
 }
 
 // --- History
