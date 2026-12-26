@@ -4,6 +4,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { EventEmitter } from 'node:events';
 import { createRequire } from 'node:module';
 import { fakeDesktop, isInside, rect } from './fixtures/fake-desktop.mjs';
 import { collector, requireMain } from './fixtures/test-harness.mjs';
@@ -35,6 +36,7 @@ const logged = () => fs.readFileSync(path.join(userData, 'debug.log'), 'utf8').t
 let sitePage = null;
 let cleanings = 0;
 let updaterMode = null;
+const updates = { quit: 0, changed: 0 };
 const calls = [];
 requireMain('main.cjs', {
   electron: { ...desk.electron, globalShortcut, session: { defaultSession } },
@@ -42,7 +44,7 @@ requireMain('main.cjs', {
   stubs: {
     'app/win32.cjs': desk.win32,
     'host-files/config-items.cjs': { openConfig: () => config },
-    'app/updater.cjs': { Updater: class { constructor(_emit, _log, opts) { updaterMode = opts.mode; } async dropWithdrawn() {} installOnStart() {} tick() {} installOnQuit() {} cleanTemp() { cleanings++; } } },
+    'app/updater.cjs': { Updater: class { constructor(_emit, _log, opts) { updaterMode = opts.mode; } async dropWithdrawn() {} installOnStart() {} tick() {} modeChanged() { updates.changed++; } installOnQuit() { updates.quit++; } cleanTemp() { cleanings++; } } },
     'trade/trade-check-window.cjs': { isCheckContents: (wc) => wc === sitePage },
   },
   calls,
@@ -83,6 +85,37 @@ ok(page(shared.hudWin)?.state === 'ready' && isInside(shared.hudWin.getBounds(),
   const mode = (updates) => ((shared.config.updates = updates), updaterMode());
   same([mode({ autoCheck: false }), mode({ mode: 'off', autoCheck: true }), mode({ mode: 'check' }), mode(undefined)], ['off', 'off', 'check', 'auto'], 'atualização: o app segue a escolha das configurações, também a de uma versão antiga');
   delete shared.config.updates;
+
+  const save = (updates) => desk.ask(shared.mainWin, 'config:set', { ...shared.config, updates });
+  await save({ mode: 'check' });
+  same([updaterMode(), updates.changed], ['check', 1], 'atualização: mudar a escolha nas configurações vale na hora');
+  await save({ mode: 'check' });
+  same(updates.changed, 1, 'atualização: salvar as configurações com a mesma escolha não conta como mudança');
+  await save(undefined);
+}
+
+// ---------- An update that goes in at the start: this app leaves, or it would hold the files being replaced ----------
+{
+  const start = async (install) => {
+    delete require.cache[require.resolve('../main/src/main.cjs')];
+    const calls = [];
+    const exits = [];
+    const { commandLine, requestSingleInstanceLock, whenReady, getPath, getVersion } = desk.electron.app;
+    const electronApp = Object.assign(new EventEmitter(), { commandLine, requestSingleInstanceLock, whenReady, getPath, getVersion, exit: (code) => void exits.push(code) });
+    requireMain('main.cjs', {
+      electron: { ...desk.electron, app: electronApp, globalShortcut, session: { defaultSession } },
+      stubs: { 'app/win32.cjs': desk.win32, 'host-files/store.cjs': { JsonStore: class {} }, 'app/updater.cjs': { Updater: class { async dropWithdrawn() {} installOnStart() { return install; } cleanTemp() {} tick() {} } } },
+      calls,
+    });
+    for (const ev of ['uncaughtException', 'unhandledRejection']) process.removeAllListeners(ev);
+    await desk.wait(300);
+    const early = exits.length;
+    await desk.wait(300);
+    const made = (fn) => calls.filter((c) => c[1] === fn).length;
+    return { opened: [made('createMainWindow'), made('registerHotkeys')], notices: made('notify'), early, exits };
+  };
+  same(await start(''), { opened: [1, 1], notices: 0, early: 0, exits: [] }, 'início sem atualização para instalar: o app abre');
+  for (const install of ['started', 'running']) same(await start(install), { opened: [0, 0], notices: 1, early: 0, exits: [0] }, `início com a atualização entrando (${install}): o app avisa e sai sem abrir`);
 }
 
 // ---------- The opening screen covers the middle of the app: a click ends it, and without one it plays to the end ----------
@@ -458,7 +491,9 @@ for (const [name, win] of [['janela principal', shared.mainWin], ['HUD', shared.
   same(onDisk('state'), { step: 3 }, 'fechar o app: a última gravação da tela, já com o app fechando, entra na hora');
   await desk.until(pending);
   same(onDisk('state'), { step: 3 }, 'fechar o app: uma gravação antiga no meio do caminho não volta por cima');
+  same(updates.quit, 0, 'atualização pronta: não entra com o app aberto');
   desk.electron.app.emit('will-quit');
+  same(updates.quit, 1, 'fechar o app: a atualização pronta é instalada, uma vez');
   same(logged().at(-1), 'fim', 'fechar o app: o log registra o fim');
 }
 
