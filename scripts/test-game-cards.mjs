@@ -271,11 +271,11 @@ const release = async (list) => {
   same([shown(), c.message()], [['vaal orb 150 ex'], ''], 'baú: liga escolhida que acabou, usa a atual');
   setLeague('Minha Liga (PL123)');
   await open();
-  same(shown(), ['vaal orb 7 div'], 'baú: liga privada fica, mesmo fora da lista do site');
+  same([shown(), c.message()], [['vaal orb 7 div'], 'stashov.public'], 'baú: liga privada fica, mesmo fora da lista do site, e avisa que o preço é da pública');
   net.list = false;
   setLeague('Standard');
   await open();
-  same(shown(), ['vaal orb 1.5 div'], 'baú: sem a lista de ligas, fica a escolhida');
+  same([shown(), c.message()], [['vaal orb 1.5 div'], ''], 'baú: sem a lista de ligas, fica a escolhida');
   net.list = true;
   c.ngOnDestroy();
 }

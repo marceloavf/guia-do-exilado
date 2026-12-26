@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, ElementRef, OnDestroy, computed, effect, inject, signal, untracked } from '@angular/core';
 import { bridge, type StashShow } from '../background/bridge';
 import { ConfigService } from '../background/config.service';
+import { isPrivateLeague } from '../background/private-league';
 import { I18n, TPipe } from '../i18n/i18n';
 import { TAB_ICON, UNIT_ICON } from './stash-art';
 import { bestIds, formatPrice, layoutTab, passesMin, tabIds, validTab, type CoreCurrency, type PriceText, type StashTabsData } from './stash-layout';
@@ -122,11 +123,13 @@ export class StashOverlayComponent implements OnDestroy {
     return this.demo && p ? p.slots.map((s) => ({ key: s.name, left: s.x * k, top: s.y * k, size: s.size * k })) : [];
   });
 
+  private readonly fromPublic = signal(false);
   protected readonly message = computed(() => {
     const st = this.status();
     if (st === 'loading') return 'stashov.loading';
     if (st === 'offline') return 'stashov.offline';
     if (st === 'ready' && this.placed() && !this.tags().length) return 'stashov.empty';
+    if (st === 'ready' && this.fromPublic()) return 'stashov.public';
     return '';
   });
 
@@ -206,6 +209,7 @@ export class StashOverlayComponent implements OnDestroy {
         this.status.set('loading');
       }
       this.pricesLeague = league;
+      this.fromPublic.set(isPrivateLeague(league));
       const replies = await Promise.all(types.map((t) => bridge.price.ninja(league, t)));
       if (my !== this.loadToken) return;
       const map = new Map<string, number>();
@@ -228,7 +232,7 @@ export class StashOverlayComponent implements OnDestroy {
     const wanted = this.cfg.config().price.league;
     const l = await bridge.price.leagues();
     // Same rule as the price check: only a league that ended gives way to the current one.
-    if (wanted && (!l.ok || !l.data.list.length || /\(PL\d+\)$/.test(wanted) || l.data.list.some((x) => x.id === wanted))) return wanted;
+    if (wanted && (!l.ok || !l.data.list.length || isPrivateLeague(wanted) || l.data.list.some((x) => x.id === wanted))) return wanted;
     if (l.ok) this.league = l.data.suggested;
     else if (!this.league) throw new Error(l.error);
     return this.league;

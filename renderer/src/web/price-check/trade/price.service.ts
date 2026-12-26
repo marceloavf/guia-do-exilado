@@ -11,6 +11,7 @@ import { type Listing, type PricePlan } from '../filters/interfaces';
 import type { BulkRow, ExchangeResult, FetchedItem, ListingRow, NinjaRef } from './price.models';
 import { DIV_FROM, PAGE_SIZE, fullDate, groupListings, needMorePages, normalizedPrice, sellerStatus, timeAgo, toListingRows } from './listing-rows';
 import { ninjaLeagueSlug } from '../../background/ninja-slug';
+import { isPrivateLeague } from '../../background/private-league';
 
 export type { BulkRow, ListingRow, NinjaRef } from './price.models';
 
@@ -85,7 +86,7 @@ export class PriceService {
     if (this.cfg.config().price.league !== wanted) return this.resolveLeague();
     if (wanted) {
       // An ended league goes back to automatic; offline, or a private league "(PL12345)" the public list never shows, keeps the saved one.
-      if (!r.ok || !r.data.list.length || /\(PL\d+\)$/.test(wanted) || r.data.list.some((l) => l.id === wanted)) {
+      if (!r.ok || !r.data.list.length || isPrivateLeague(wanted) || r.data.list.some((l) => l.id === wanted)) {
         this.league.set(wanted);
         this.autoLeague.set(false);
         return null;
