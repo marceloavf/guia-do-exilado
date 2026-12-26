@@ -738,6 +738,22 @@ test('panel over the game: the level difference is + when the character is above
   assert.deepEqual([diff(2), diff(-3), diff(0)], ['+2', '-3', '0']);
 });
 
+test('panel over the game: the color of the level follows the experience range of the game, the same above and below the area', () => {
+  const { app, shown } = openHud({ step: 'a2-15', initial: 'g2_5_2' });
+  // Characters below level 16, up to 31 and up to 47: 3, 4 and 5 levels of difference are safe.
+  for (const [char, safe] of [[10, 3], [21, 4], [40, 5]]) {
+    app.level('Zed', char);
+    const state = (diff) => {
+      app.emit({ type: 'area', areaId: 'g2_5_2', areaLevel: char - diff, seed: null, time: null, initial: false });
+      return shown().level.state;
+    };
+    for (const side of [1, -1]) {
+      const got = [1, 2, safe - 1, safe, safe + 1, safe + 2].map((n) => state(n * side));
+      assert.deepEqual(got, ['ok', 'ok', 'ok', 'edge', 'warn', 'danger'], `level ${char}, ${side > 0 ? 'above' : 'below'}`);
+    }
+  }
+});
+
 // ---------- guide style: which optionals of the real guide show ----------
 
 const realSteps = realGuide.acts.flatMap((a) => a.steps.map((s) => ({ ...s, act: a.act, draft: false })));

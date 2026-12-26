@@ -101,7 +101,7 @@ export const HELP_PT: HelpSection[] = [
         t: 'p',
         text: 'A etapa atual também aparece por cima do jogo, num painel pequeno chamado **HUD**. O clique atravessa o painel: só os botões pegam o mouse. Dá para arrastar pela imagem do ato e fechar no X.',
       },
-      { t: 'demo', demo: 'hud', caption: 'HUD no Ato 2: chefe da área, bônus permanente, próximo destino, tempos e nível (em vermelho quando abaixo do nível da área).' },
+      { t: 'demo', demo: 'hud', caption: 'HUD no Ato 2: chefe da área, bônus permanente, próximo destino, tempos e nível (verde perto do nível da área, vermelho longe demais).' },
       { t: 'goto', label: 'Abrir a Campanha', route: '/campanha' },
     ],
   },

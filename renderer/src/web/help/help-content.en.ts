@@ -101,7 +101,7 @@ export const HELP_EN: HelpSection[] = [
         t: 'p',
         text: 'The current step also shows on top of the game, in a small panel called the **HUD**. Clicks go through the panel: only the buttons take the mouse. Drag it by the picture of the act and close it with the X.',
       },
-      { t: 'demo', demo: 'hud', caption: 'HUD in Act 2: area boss, permanent bonus, next destination, times and level (red when below the area level).' },
+      { t: 'demo', demo: 'hud', caption: 'HUD in Act 2: area boss, permanent bonus, next destination, times and level (green when close to the area level, red when too far).' },
       { t: 'goto', label: 'Open the Campaign', route: '/campanha' },
     ],
   },
