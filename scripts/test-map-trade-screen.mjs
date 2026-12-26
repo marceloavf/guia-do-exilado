@@ -78,6 +78,7 @@ const { ModRegexStore } = await import(web + 'stash-search/mod-regex.store.ts');
 const { ModTradeService } = await import(web + 'stash-search/mod-trade.service.ts');
 const { RegexSearchPanelComponent } = await import(web + 'stash-search/regex-search-panel.component.ts');
 const { emptySelection } = await import(web + 'stash-search/mod-selection.ts');
+const { parseItem } = await import('../renderer/src/parser/item-parser.ts');
 
 // Same list as data.service.ts: the properties, then the mods of the game.
 const MODS = [...MAP_PROP_MODS.map((p) => ({ id: p.id, type: 'props', patterns: [], prop: p.key, legacy: p.legacy })), ...readJson('data', 'map-mods.json').mods.map((m) => ({ ...m, legacy: m.id !== '000' && !CURRENT_WAYSTONE_MODS.has(m.id) }))];
@@ -171,6 +172,43 @@ function searched(url) {
   same(JSON.stringify(config()), before, 'e não muda nada');
   maps.importFarm('{"kind":"farm-profile","name":"Antigo","interest":{"303":2,"p-pack":1,"027":7},"mins":{"pack":40,"rarity":900,"x":1}}');
   same([config().mapInfo.interest, config().mapInfo.mins], [{ [ABYSS]: 3, 'p-pack': 2 }, { pack: 40 }], 'perfil exportado por uma versão antiga entra na escala de hoje');
+}
+
+// ---------- The Waystone card and the search text use the marks of the player ----------
+const realWaystones = (...files) =>
+  files.flatMap((f) => fs.readFileSync(path.join(ROOT, 'scripts/fixtures', f), 'utf8').replace(/\r/g, '').split(/^=====$/m).map((b) => b.trim())).filter((b) => /^(Item Class: Waystones|Classe do Item: Pedras-guia)/.test(b));
+const [BLEED, CRIT, ARMOURED] = ['038', '031', '034'];
+{
+  const { maps } = open();
+  const item = parseItem(realWaystones('waystones-en.txt').find((b) => b.includes('Item Rarity: +16%') && b.includes('inflict Bleeding')));
+  const card = () => {
+    const mp = maps.parse(item);
+    return [mp.mods.filter((m) => m.rank >= 2).map((m) => m.id), mp.summary.find((s) => s.prop === 'Item Rarity').ok];
+  };
+  maps.clearMarks();
+  const calm = card();
+  maps.setMark(BLEED, 'avoid');
+  maps.setMark('p-rarity', 'want');
+  maps.setMin('rarity', 50);
+  const below = card();
+  maps.setMin('rarity', 16);
+  same([calm, below, card()], [[[], null], [[BLEED], false], [[BLEED], true]], 'cartão da Pedra-guia: mostra o que você evita e se a raridade chega ao seu mínimo');
+}
+{
+  const { maps, screen } = open({ gameNames: 'pt' });
+  const stash = realWaystones('itens-pt.txt', 'itens-pt-21-12.txt');
+  // As the game does: every quoted part must be in the item, and one with "!" must not.
+  const lit = () => stash.filter((b) => [...screen.search().text.matchAll(/"(!?)([^"]+)"/g)].every(([, not, t]) => new RegExp(t, 'im').test(b) !== !!not)).map(nameOf);
+  const nameOf = (b) => b.split('\n')[2];
+  for (const [id, line] of [[CRIT, 'Monstros têm uma chance de golpe crítico'], [ARMOURED, 'Monstros são blindados']]) {
+    const having = stash.filter((b) => b.includes(line));
+    ok(having.length > 0 && having.length < stash.length, `pedras-guia de verdade com e sem "${line}"`);
+    maps.clearMarks();
+    maps.setMark(id, 'avoid');
+    const avoided = lit();
+    maps.setMark(id, 'want');
+    same([avoided, lit()], [stash.filter((b) => !having.includes(b)), having].map((list) => list.map(nameOf)), `jogo em português: a busca apaga ou acende as pedras-guia com "${line}"`);
+  }
 }
 
 // ---------- Trade search of the marked waystone ----------
