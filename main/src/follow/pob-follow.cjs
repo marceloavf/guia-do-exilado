@@ -108,6 +108,7 @@ function pairStages(allSkills, allSpecs, allItems) {
     const prev = out[index - 1];
     const stage = {
       title: row.title,
+      lead: row,
       skills: lead.kind === 'skills' ? row : pick(skillSets, row, index, prev?.skills),
       spec: lead.kind === 'tree' ? row : pick(specs, row, index, prev?.spec),
       itemSet: lead.kind === 'items' ? row : pick(itemSets, row, index, prev?.itemSet),

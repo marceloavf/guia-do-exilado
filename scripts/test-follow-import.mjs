@@ -713,6 +713,17 @@ const levelsFrom = (...profiles) => stagesFrom(...profiles).map((s) => s.level);
     same(at(endFirst, [5, 1], [70, 9]), ['Leveling', 'Endgame'], `Maxroll: criador que lista o endgame primeiro, no nível ${lv}, continua certo`);
   }
 }
+same(
+  levelsFrom(profileOf('A', 1, [['s1', 1], ['s2', 15]], [['t1', 1], ['t2', 14], ['t3', 40]])),
+  [1, 14, 40],
+  'Maxroll: perfil dividido pelas árvores usa o nível que o autor deu a cada árvore',
+);
+same(
+  levelsFrom(profileOf('Leveling', 1, [['s1', 1]]), profileOf('A', 1, [['s1', 1], ['s2', 30]], [['t1', 20]], [['g1', 25], ['g2', 33], ['g3', 42]])),
+  [1, 25, 33, 42],
+  'Maxroll: perfil dividido pelo equipamento usa o nível de cada conjunto, também na primeira etapa',
+);
+same(levelsFrom(profileOf('A', 30, [['s1', 14], ['s2', 40]])), [30, 40], 'Maxroll: o nível do perfil continua valendo na primeira etapa');
 const oddItems = (items, map) =>
   maxroll.buildFromMaxrollPlanner({
     name: 'x',

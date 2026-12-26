@@ -140,10 +140,12 @@ function stagesOfProfile(profile, index, items, read) {
   const name = String(profile?.name || '');
   const [groups, tree, equip] = [model.once(groupsOf), model.once(treeOf), model.once((set) => itemsOf(set, items, read))];
   return pairs.map((p, i) => {
-    // The profile's level starts its first sub-step; the others use the skill step level, then the equipment's
-    // (a gear set shared with the stage before says nothing about this stage).
+    // The profile's level starts its first sub-step (a level 1 only when the row that splits the profile has none); the others use
+    // that row's level, then the skill step's and the equipment's (a gear set shared with the stage before says nothing about this stage).
+    const ofProfile = i === 0 ? minLevel(profile) : null;
+    const ofRow = minLevel(p.lead);
     const ownGear = pairs[i - 1]?.itemSet !== p.itemSet ? minLevel(p.itemSet) : null;
-    const level = (i === 0 ? minLevel(profile) : null) ?? minLevel(p.skills) ?? ownGear;
+    const level = (ofProfile > 1 || ofRow == null ? ofProfile : null) ?? ofRow ?? minLevel(p.skills) ?? ownGear;
     const sub = pairs.length > 1 ? p.title : '';
     return {
       id: `${index + 1}.${i + 1}`,
