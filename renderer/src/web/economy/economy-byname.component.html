@@ -24,7 +24,7 @@
 } @else if (loading() && typing()) {
   <p class="muted small">{{ 'eco2.loading' | t }}</p>
 } @else if (typing()) {
-  <p class="muted small">{{ 'eco.none' | t }}</p>
+  <p class="muted small">{{ (failed() ? 'eco2.byname.failed' : 'eco.none') | t }}</p>
 }
 
 @if (picked(); as p) {
@@ -103,5 +103,7 @@
         </section>
       }
     </div>
+  } @else {
+    <p class="empty">{{ 'eco2.byname.failed' | t }}</p>
   }
 }

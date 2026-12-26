@@ -94,6 +94,7 @@ export const PT_BR: Record<string, string> = {
   'eco2.verdict.steady': 'Estável',
   'eco2.verdict.falling': 'Caindo',
   'eco2.verdict.risky': 'Arriscado, sobe e desce muito',
+  'eco2.byname.failed': 'Não deu para carregar os preços agora. Clique em Atualizar para tentar de novo.',
   'eco2.byname.up': 'Subindo em 7 dias',
   'eco2.byname.down': 'Caindo em 7 dias',
   'eco2.byname.top': 'Mais caros',

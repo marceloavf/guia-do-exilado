@@ -94,6 +94,7 @@ export const EN: Record<string, string> = {
   'eco2.verdict.steady': 'Steady',
   'eco2.verdict.falling': 'Falling',
   'eco2.verdict.risky': 'Risky, swings a lot',
+  'eco2.byname.failed': "Couldn't load the prices right now. Click Refresh to try again.",
   'eco2.byname.up': 'Rising in 7 days',
   'eco2.byname.down': 'Falling in 7 days',
   'eco2.byname.top': 'Most expensive',

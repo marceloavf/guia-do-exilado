@@ -46,7 +46,9 @@ export class EconomyBynameComponent implements OnInit {
     const { kind, id } = p.row;
     return { ...p, row: this.eco.data()[kind]?.find((r) => r.id === id) ?? p.row };
   });
-  protected readonly loading = signal(true);
+  private readonly fetching = signal(true);
+  // Without internet the league list does not come, and nothing is fetched.
+  protected readonly loading = computed(() => this.fetching() && (!!this.eco.league() || this.eco.busy()));
   private readonly bases = signal<string[]>([]);
 
   protected readonly watchOpen = signal(false);
@@ -68,6 +70,8 @@ export class EconomyBynameComponent implements OnInit {
       { label: 'eco2.byname.top', rows: m.top },
     ];
   });
+
+  protected readonly failed = computed(() => !this.loading() && !this.lists().length);
 
   protected readonly suggestions = computed<Pick[]>(() => {
     const q = fold(this.text());
@@ -103,11 +107,11 @@ export class EconomyBynameComponent implements OnInit {
   }
 
   private async loadKinds(): Promise<void> {
-    this.loading.set(true);
+    this.fetching.set(true);
     try {
       await this.eco.loadKinds(ALL_KINDS);
     } finally {
-      this.loading.set(false);
+      this.fetching.set(false);
     }
   }
 

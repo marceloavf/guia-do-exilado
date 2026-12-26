@@ -34,7 +34,9 @@ export class EconomyGambleComponent implements OnInit {
 
   private readonly catalog = signal<CatalogUnique[]>([]);
   private readonly uniqueOnlyBases = signal<string[]>([]);
-  protected readonly loading = signal(true);
+  private readonly fetching = signal(true);
+  // Without internet the league list does not come, and nothing is fetched.
+  protected readonly loading = computed(() => this.fetching() && (!!this.eco.league() || this.eco.busy()));
   private readonly catalogFailed = signal(false);
   // Derived, so a Refresh that brings the prices also clears it.
   protected readonly failed = computed(() => this.catalogFailed() || !UNIQUE_KINDS.some((k) => this.eco.data()[k]?.length));
@@ -79,11 +81,11 @@ export class EconomyGambleComponent implements OnInit {
   }
 
   private async loadUniques(): Promise<void> {
-    this.loading.set(true);
+    this.fetching.set(true);
     try {
       await this.eco.loadKinds(UNIQUE_KINDS);
     } finally {
-      this.loading.set(false);
+      this.fetching.set(false);
     }
   }
 
