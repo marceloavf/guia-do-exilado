@@ -139,6 +139,7 @@ export const EN: Record<string, string> = {
   'rscan.hover': 'For the exact tier, keep the mouse on the item and press {key}.',
   'rscan.noCopy': 'The item could not be read. Press {key} again.',
   'rscan.unread': 'One option could not be read. Keep the mouse on the item and press {key} again.',
+  'rscan.unique': 'The options of this unique have no tiers to compare.',
   'rscan.more': '+ {n} cheaper items',
   'rscan.more.one': '+ 1 cheaper item',
   'rscan.step.capture': 'Capture',

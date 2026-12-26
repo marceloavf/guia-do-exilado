@@ -107,6 +107,8 @@ const classes = ['Helmets_int', 'Boots_int'].map((slug) => ({ slug, art: [], row
 same(wellItem.classesFor(w, classes).map((c) => [c.slug, c.rows.map((r) => r.en)]), [['Helmets_int', ['a']]], 'só a classe do item, só prefixos');
 same(wellItem.classesFor({ ...w, gen: 0 }, classes)[0].rows.length, 2, 'lado desconhecido: os dois');
 same(wellItem.classesFor(null, classes).length, 2, 'sem item: todas as classes');
+const heart = wellItem.wellItem(fs.readFileSync(path.join(root, 'scripts/fixtures/items/heart-of-the-well-unrevealed.txt'), 'utf8'));
+same([heart.unique, wellItem.classesFor(heart, [...classes, { ...classes[0], slug: 'Diamond' }])], [true, []], 'Heart of the Well: os mods são só dele, nenhuma classe serve');
 
 console.log(errors ? `${errors} erro(s)` : `únicos do Ritual e item do Well: ${checked} conferências OK`);
 process.exit(errors ? 1 : 0);

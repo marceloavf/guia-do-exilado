@@ -66,6 +66,7 @@ export class RewardsOverlayComponent implements OnDestroy {
   protected readonly choices = signal<WellChoice[] | null>(null);
   // How many options were read but have no tier.
   private readonly plain = signal(0);
+  private readonly unique = signal(false);
   // Base of the item copied from the Well.
   protected readonly base = signal('');
   private readonly uniques = signal<RewardsScanItem[]>([]);
@@ -84,7 +85,7 @@ export class RewardsOverlayComponent implements OnDestroy {
   protected readonly tagWidth = TAG_WIDTH;
   protected readonly tagChars = TAG_CHARS;
 
-  protected readonly ask = computed(() => askKey(this.choices() ?? [], this.scan()?.item, this.plain()));
+  protected readonly ask = computed(() => (this.unique() ? 'rscan.unique' : askKey(this.choices() ?? [], this.scan()?.item, this.plain())));
   protected readonly highlight = computed(() => bestChoice(this.choices() ?? []));
   protected readonly wellX = computed(() => this.left(wellCenter((this.choices() ?? []).map((c) => c.option), this.scan()?.header)));
 
@@ -120,7 +121,7 @@ export class RewardsOverlayComponent implements OnDestroy {
     if (s.kind === 'progress') return 'progress';
     if (s.kind === 'error') return 'fail';
     if (s.kind === 'ritual') return 'ritual';
-    if (s.kind === 'well') return this.choices() === null ? 'progress' : this.choices()?.length ? 'well' : 'fail';
+    if (s.kind === 'well') return this.choices() === null ? 'progress' : this.choices()?.length || this.unique() ? 'well' : 'fail';
     if (s.kind === 'remnant') return this.rewards() === null ? 'progress' : this.remnant().length ? 'remnant' : 'fail';
     return 'fail';
   });
@@ -205,6 +206,7 @@ export class RewardsOverlayComponent implements OnDestroy {
     if (my !== this.shown) return;
     this.base.set(item && own !== classes ? item.base : '');
     this.plain.set(plainOptions(options, classes, lang));
+    this.unique.set(!!item?.unique);
     this.choices.set(choices);
   }
 

@@ -19,7 +19,7 @@ globalThis.requestAnimationFrame = (fn) => setTimeout(fn, 16);
 // Local files; the class list is cut short to keep the test fast.
 const localFile = (url) => {
   const json = JSON.parse(fs.readFileSync(path.join(ROOT, 'renderer/public', url), 'utf8'));
-  return url.endsWith('index.json') ? { ...json, classes: json.classes.filter((c) => ['Helmets_int', 'Rings', 'Quivers'].includes(c.slug)) } : json;
+  return url.endsWith('index.json') ? { ...json, classes: json.classes.filter((c) => ['Helmets_int', 'Rings', 'Quivers', 'Diamond'].includes(c.slug)) } : json;
 };
 globalThis.fetch = async (url) => ({ ok: true, json: async () => localFile(url) });
 
@@ -226,6 +226,12 @@ const release = async (list) => {
   scan('well', { item: quiver, lines: [option('+30 TO ACCURACY RATING', 517), option('INCREASES AND REDUCTIONS TO PROJECTILE SPEED ALSO APPLY TO DAMAGE WITH BOWS', 598), option('22% INCREASED PROJECTILE SPEED', 679)] });
   await wait(50);
   same([c.choices().length, c.ask()], [2, ''], 'poço: opção sem número não pede outra leitura');
+  const heart = fs.readFileSync(path.join(ROOT, 'scripts/fixtures/items/heart-of-the-well-unrevealed.txt'), 'utf8');
+  for (const lines of [['5% INCREASED SKILL SPEED', '12% INCREASED MANA COST EFFICIENCY', '12% INCREASED SKILL EFFECT DURATION'], ['4% INCREASED SKILL EFFECT DURATION', '7% INCREASED LIFE REGENERATION RATE', '+1% TO MAXIMUM FIRE RESISTANCE']]) {
+    scan('well', { item: heart, lines: lines.map((t, i) => option(t, [517, 598, 679][i])) });
+    await wait(50);
+    same([c.mode(), c.choices(), c.ask()], ['well', [], 'rscan.unique'], 'poço: Heart of the Well tem mods próprios, sem tier de Diamond nem erro de leitura');
+  }
   scan('well', { lines: [option('+28 TO MAXIMUM MANA', 517)] });
   same(c.mode(), 'progress', 'poço: outra leitura não mostra os tiers da anterior enquanto calcula');
 
