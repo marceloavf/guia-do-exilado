@@ -553,7 +553,6 @@ const md = (s) => String(s).replace(/[\\*_~`|>#<[\]]/g, '\\$&');
 
 const priceText = (s) => `${s.amount} ${CURRENCIES[s.currency]}`;
 const DAY_NAMES = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
-const hhmm = (m) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 
 function utcLabel(tz) {
   const a = Math.abs(tz);
