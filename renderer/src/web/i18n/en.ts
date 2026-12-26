@@ -1813,7 +1813,7 @@ export const EN: Record<string, string> = {
   'price.foil.yes': 'Foil: only',
   'price.mutated.any': 'Cultivated: any',
   'price.mutated.yes': 'Cultivated: only',
-  'price.mutatedHint': 'Click to switch the search: only copies changed by the Vaal Cultivation Orb, or any copy.',
+  'price.mutatedHint': 'Click to switch the search: only copies changed by the {n:Vaal Cultivation Orb}, or any copy.',
   'price.gemSockets': 'Support sockets',
   'price.unidTier': 'Unidentified tier',
   'price.areaLevel': 'Area level',

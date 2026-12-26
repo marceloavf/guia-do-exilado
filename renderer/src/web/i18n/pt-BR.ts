@@ -1807,7 +1807,7 @@ export const PT_BR: Record<string, string> = {
   'price.foil.yes': 'Foil: só foil',
   'price.mutated.any': 'Cultivado: qualquer',
   'price.mutated.yes': 'Cultivado: só cultivado',
-  'price.mutatedHint': 'Clique para alternar a busca: só cópias mudadas pelo Orbe de Cultivo Vaal ou qualquer cópia.',
+  'price.mutatedHint': 'Clique para alternar a busca: só cópias mudadas pelo {n:Vaal Cultivation Orb} ou qualquer cópia.',
   'price.gemSockets': 'Soquetes de suporte',
   'price.unidTier': 'Tier não identificado',
   'price.areaLevel': 'Nível da área',
