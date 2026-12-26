@@ -146,7 +146,9 @@ async function vouch(requestId, stars, text) {
   try {
     await client.call('POST', '/v1/vouches', { body, auth: true });
   } catch (err) {
-    if (reminders.FINAL_CODES.has(err?.code)) updateReminders((s) => reminders.dismiss(s, body.requestId));
+    // Maybe another purchase from the same seller was rated in the last day: then this one can be rated later.
+    const later = err?.code === 'already' && (await myRequests().catch(() => [])).find((r) => r.id === body.requestId)?.ratedSeller;
+    if (!later && reminders.FINAL_CODES.has(err?.code)) updateReminders((s) => reminders.dismiss(s, body.requestId));
     throw err;
   }
   updateReminders((s, now) => reminders.finish(s, body.requestId, '', now));

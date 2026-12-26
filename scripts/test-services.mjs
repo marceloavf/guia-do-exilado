@@ -743,6 +743,27 @@ await test('já avaliou o vendedor: o histórico e os lembretes não pedem outra
   assert.deepEqual(await answers({ tells: false, ...history }), { waiting: [3, 4], history: [3, 4], sent: both });
 });
 
+await test('"já avaliado" no cartão de lembrete: se foi outra compra do mesmo vendedor, dá para avaliar esta no dia seguinte', async () => {
+  // The ratings went in on Discord. `server`: what the history says of the purchase still on the card.
+  const nextDay = async (server) => {
+    const purchase = { id: 1, character: 'Brasa', title: 't', createdAt: Date.now() - 2 * 60 * 60 * 1000, canVouch: true, vouched: false };
+    const answers = async (method) => (method === 'POST' ? refuse('already') : { requests: [purchase] });
+    const handlers = openServices(fs.mkdtempSync(path.join(userData, 'conta-')), { token: 'T' }, answers);
+    const waiting = () => handlers['services:reminders']({}).length;
+    await handlers['services:requests']({});
+    assert.equal(waiting(), 1);
+    Object.assign(purchase, server);
+    assert.equal((await handlers['services:reminder-rate']({}, 1, 5, '')).code, 'already');
+    assert.equal(waiting(), 0, 'o cartão recusado sai da tela');
+    Object.assign(purchase, 'ratedSeller' in server && { ratedSeller: false });
+    await handlers['services:requests']({});
+    return waiting();
+  };
+  assert.equal(await nextDay({ ratedSeller: true }), 1, 'avaliou outro personagem do vendedor');
+  assert.equal(await nextDay({ ratedSeller: true, vouched: true }), 0, 'avaliou esta mesma compra');
+  assert.equal(await nextDay({}), 0, 'servidor antigo, que não diz por que recusou');
+});
+
 await test('a ação deu certo e só a leitura da conta depois dela falhou: não é erro, e tentar de novo não repete', async () => {
   class Discord {
     constructor() {
