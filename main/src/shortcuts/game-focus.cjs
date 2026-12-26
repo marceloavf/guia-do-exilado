@@ -29,6 +29,7 @@ function awayHide(name, win, pinnedOpen, gameHere) {
 }
 // --- slot: gems ---
 const gemsWindow = require('../windowing/gems-window.cjs');
+const hudWindow = require('../windowing/hud-window.cjs');
 
 // --- slot: tree ---
 const treeWindow = require('../windowing/tree-window.cjs');
@@ -360,8 +361,11 @@ function pollEnv() {
     const key = String(visible);
     if (key !== shared.lastEnvKey) {
       shared.lastEnvKey = key;
-      if (visible) showOverlay(shared.hudWin);
-      else hideOverlay(shared.hudWin);
+      if (visible) {
+        // Never moved: it opens on the screen the game is on now.
+        if (!hudWindow.hudPlaced()) hudWindow.refitHud();
+        showOverlay(shared.hudWin);
+      } else hideOverlay(shared.hudWin);
     }
   }
 }

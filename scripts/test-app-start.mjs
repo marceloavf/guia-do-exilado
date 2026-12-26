@@ -310,6 +310,30 @@ ok(page(shared.hudWin)?.state === 'ready' && isInside(shared.hudWin.getBounds(),
   same([hud().x, hud().y], [x, y], 'HUD que o jogador moveu: de volta ao tamanho, no mesmo lugar');
 }
 
+// ---------- Never moved, with the game on the second monitor: they open there ----------
+{
+  const inside = (win, area) => isInside(win.getBounds(), area);
+  desk.plugMonitor([BIG, SIDE]);
+  await desk.wait(1000);
+  const running = [{ id: 'a', state: 'running' }];
+  const show = async (list) => {
+    desk.say(shared.mainWin, 'widgets:state', { alarmOverlay: true, alarms: list, notes: list });
+    await desk.wait(1000);
+  };
+  desk.say(shared.mainWin, 'widget:reset-position', 'alarm');
+  desk.say(shared.mainWin, 'hud:reset-position');
+  await show(running);
+  const { alarm, note } = shared.widgetWins;
+  same([alarm, note, shared.hudWin].map((w) => inside(w, BIG)), [true, true, true], 'sem o jogo aberto: alarme, nota e HUD no monitor principal');
+  desk.gameWindow = { ...SIDE };
+  await show([]);
+  await show(running);
+  same([shared.widgetWins.alarm, shared.widgetWins.note].map((w) => inside(w, SIDE)), [true, true], 'jogo no segundo monitor: alarme e nota abrem nele');
+  desk.say(shared.mainWin, 'hud:reset-position');
+  ok(inside(shared.hudWin, SIDE), 'jogo no segundo monitor: o Restaurar do HUD leva para ele');
+  desk.gameWindow = null;
+}
+
 // ---------- Crashed page ----------
 for (const [name, win] of [['janela principal', shared.mainWin], ['HUD', shared.hudWin], ['cápsula do alarme', shared.widgetWins.alarm]]) {
   const url = page(win).getURL();
@@ -346,6 +370,34 @@ for (const [name, win] of [['janela principal', shared.mainWin], ['HUD', shared.
     await desk.wait(300);
     same([isOpen(), [...keys.keys()].filter((k) => /^\d$/.test(k))], [false, []], `menu de ${name} travado: as teclas de número voltam para o jogo`);
   }
+}
+
+// ---------- Macro menu with "{last}": it shows who gets the command ----------
+{
+  const { openMacroMenu, isMacroOpen } = require('../main/src/windowing/macro-menu.cjs');
+  // The menu loads this one only when it opens, after the stubs above.
+  const { fillLastWhisper } = require('../main/src/trade/whisper-parse.cjs');
+  let lastWhisper = '';
+  const id = require.resolve('../main/src/trade/trade-requests-ipc.cjs');
+  require.cache[id] = { id, filename: id, loaded: true, exports: { withLastWhisper: (command) => fillLastWhisper(command, lastWhisper) } };
+  shared.config.macros = { items: [{ label: 'Sair', command: '/exit' }, { label: 'Convidar', command: '/invite {last}' }] };
+  const sent = () => calls.filter(([file, fn]) => file === 'shortcuts/chat.cjs' && fn === 'sendChatCommand').map(([, , [line]]) => line);
+  const open = async () => {
+    void openMacroMenu();
+    await desk.wait(300);
+    return page(shared.macroWin).heardOn('macros:show').at(-1);
+  };
+  const press = async (key) => (keys.get(key)(), await desk.wait(50));
+  same(await open(), [{ label: 'Sair', command: '/exit' }, { label: 'Convidar', command: '/invite {last}', who: null }], 'menu de macros sem sussurro: a linha diz que não há ninguém');
+  await press('2');
+  same([sent(), isMacroOpen()], [[], true], 'menu de macros sem sussurro: a tecla não envia nada e o menu continua aberto');
+  await press('1');
+  same([sent(), isMacroOpen()], [['/exit'], false], 'menu de macros: as outras linhas funcionam');
+  lastWhisper = 'Comprador';
+  same((await open())[1], { label: 'Convidar', command: '/invite Comprador', who: 'Comprador' }, 'menu de macros: mostra o nome de quem sussurrou por último');
+  lastWhisper = 'Amigo';
+  await press('2');
+  same(sent().at(-1), '/invite Comprador', 'menu de macros: outro sussurro com o menu aberto não troca quem recebe o comando');
 }
 
 // The cards the focus poll shows by itself: a page that always crashes must not open a new window every second.

@@ -526,7 +526,7 @@ export const HELP_EN: HelpSection[] = [
       { t: 'h', text: 'Macros' },
       {
         t: 'p',
-        text: 'Macros send chat commands without you having to type. Press [[hk:hideout]] to go straight to your hideout or [[hk:macroMenu]] to open a menu with your commands, such as /exit, /dnd and /played. Pick one with the mouse or with the numbers 1 to 9.',
+        text: 'Macros send chat commands without you having to type. Press [[hk:hideout]] to go straight to your hideout or [[hk:macroMenu]] to open a menu with your commands, such as /exit, /dnd and /played. Pick one with the mouse or with the numbers 1 to 9. The Guide opens the chat with [[k:Enter]]: if you changed that key in the game, the commands are not sent.',
       },
       { t: 'demo', demo: 'macros', caption: 'Macro menu with the saved chat commands.' },
       { t: 'h', text: 'Craft simulator' },
@@ -546,6 +546,11 @@ export const HELP_EN: HelpSection[] = [
           '**Alarms**: create a timer or pick a time. The alert plays a sound and shows up on top of the game.',
           '**Notes**: a notebook with templates and a goal list. You can pin a note on top of the game.',
         ],
+      },
+      { t: 'h', text: 'Whiteboard' },
+      {
+        t: 'p',
+        text: 'Draw on top of the game with a marker, arrows and shapes, and save it as an image. The drawing also shows up in OBS. It comes without a key: pick one in **Settings → General & interface → Whiteboard**.',
       },
       { t: 'goto', label: 'Open Macros', route: '/ferramentas' },
     ],

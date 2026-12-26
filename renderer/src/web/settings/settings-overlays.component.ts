@@ -5,6 +5,7 @@ import { bridge } from '../background/bridge';
 import { ConfigService, OVERLAY_SCALE_MAX, OVERLAY_SCALE_MIN, OVERLAY_SIZE_MAX, OVERLAY_SIZE_MIN, clampOverlayScale } from '../background/config.service';
 import { IconComponent } from '../ui/icon.component';
 import { SelectComponent, type SelectOption } from '../ui/select.component';
+import { HotkeyFieldComponent } from '../ui/hotkey-field.component';
 import { I18n, TPipe } from '../i18n/i18n';
 import { SettingsState } from './settings.state';
 import { FollowService } from '../builds/follow/follow.service';
@@ -69,7 +70,7 @@ const NOTICE_TEST_MS = 13_000;
 
 @Component({
   selector: 'app-settings-overlays',
-  imports: [TPipe, IconComponent, SelectComponent, NgTemplateOutlet, SettingsAppearanceComponent, SettingsBehaviorComponent, SettingsDisplayComponent, RewardsScanSettingsComponent],
+  imports: [TPipe, IconComponent, SelectComponent, HotkeyFieldComponent, NgTemplateOutlet, SettingsAppearanceComponent, SettingsBehaviorComponent, SettingsDisplayComponent, RewardsScanSettingsComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { style: 'display: contents' },
   templateUrl: './settings-overlays.component.html',

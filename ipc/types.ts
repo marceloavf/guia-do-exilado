@@ -6,6 +6,7 @@ import type {
   HudSnapshot,
   LayoutArea,
   LogEvent,
+  MacroRow,
   PersistedState,
   PobContext,
   WidgetCommand,
@@ -882,7 +883,7 @@ export interface ExiladoBridge {
     onStatus(cb: (s: UpdateStatus) => void): Unsub;
   };
   macros: {
-    onShow(cb: (items: { label: string; command: string; icon?: string }[]) => void): Unsub;
+    onShow(cb: (rows: MacroRow[]) => void): Unsub;
     run(index: number): void;
     close(): void;
     size(height: number): void;

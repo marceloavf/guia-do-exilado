@@ -9,10 +9,11 @@ const layoutWindow = require('./layout-window.cjs');
 const overlays = require('./overlays.cjs');
 const { createResize } = require('./overlay-resize.cjs');
 const { reloadOnCrash } = require('./crash-reload.cjs');
+const { gameDisplay } = require('./game-place.cjs');
 const { emptyAbove, drawnPart, fitDrawn } = require('./widget-place.cjs');
 
 function defaultHudPosition() {
-  const { bounds } = screen.getPrimaryDisplay();
+  const { bounds } = gameDisplay();
   return {
     x: Math.round(bounds.x + (bounds.width - hudSize().width) / 2),
     y: Math.round(bounds.y + bounds.height - hudSize().height),

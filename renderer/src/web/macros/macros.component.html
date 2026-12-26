@@ -51,6 +51,9 @@
           <label>{{ 'macros.label' | t }} <input #nameEl type="text" [ngModel]="draft().label" (ngModelChange)="patch('label', $event)" maxlength="60" (keydown.enter)="commit()" /></label>
           <label>{{ 'macros.command' | t }} <input type="text" [ngModel]="draft().command" (ngModelChange)="patch('command', $event)" maxlength="200" spellcheck="false" (keydown.enter)="commit()" /></label>
         </div>
+        @if (draft().command.trim() && !isCommand(draft().command)) {
+          <p class="note">{{ 'macros.commandHint' | t: { last: LAST } }}</p>
+        }
         <label class="fl">{{ 'macros.descLabel' | t }} <input type="text" [ngModel]="draft().desc" (ngModelChange)="patch('desc', $event)" maxlength="80" (keydown.enter)="commit()" /></label>
         @if (!isVisit(draft().command)) {
           <span class="fl">{{ 'macros.iconLabel' | t }}</span>
@@ -86,6 +89,7 @@
         <app-hotkey-field name="hideout" [label]="'macros.hideoutCard' | t" />
       </div>
     </section>
+    <p class="note"><app-icon name="keyboard" [size]="16" /> {{ 'macros.chatKey' | t }}</p>
     <p class="note"><app-icon name="shield" [size]="16" /> {{ 'macros.safetyShort' | t }}</p>
   </div>
 </div>

@@ -232,8 +232,8 @@ for (const [lang, d] of [['pt', rawDict('pt-BR.ts')], ['en', rawDict('en.ts')]])
   for (const k of ['craft.actions']) ok(!/\(s\)/.test(d[k] ?? ''), `${lang}: ${k} com (s)`);
   for (const k of ['craft.action', 'help.hk.movedTo', 'help.hk.movedNone', 'tools.removeSure', 'help.st.log', 'help.st.logWait', 'help.st.noLog', 'log.error']) ok(!!d[k], `${lang}: falta ${k}`);
   ok(/Upgrader/.test(d['pob.up.fromItem.noBuild'] ?? ''), `${lang}: item sem personagem aponta para o Upgrader`);
-  ok(/Comece aqui|Start here/.test(d['wb.set.noKey'] ?? ''), `${lang}: Lousa aponta para Comece aqui`);
 }
+ok(/<app-hotkey-field name="whiteboard"/.test(src('web/settings/settings-overlays.component.html')), 'Lousa, que vem sem tecla: dá para escolher a tecla nas configurações dela');
 
 // Regression: with the game closed the Start here badge said "not found" and the footer said "following the game".
 const { shownLogStatus } = await import(web + 'background/log-status.ts');
