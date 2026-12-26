@@ -300,6 +300,9 @@ function browserFallback(): ExiladoBridge {
           return { ok: true as const, data: build };
         },
         fromProfile: async () => ({ ok: false as const, code: 'unsupported' as const, error: 'browser' }),
+        siteBuilds: async () => ({ ok: true as const, data: [] }),
+        useSiteBuild: async () => ({ ok: false as const, code: 'unsupported' as const, error: 'browser' }),
+        removeSiteBuild: async () => ({ ok: false as const, code: 'unsupported' as const, error: 'browser' }),
         stop: async () => {
           build = null;
           write(OFF, true);

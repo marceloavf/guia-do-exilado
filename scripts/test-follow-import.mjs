@@ -1308,10 +1308,10 @@ try {
     same(fs.readdirSync(tmp).filter((f) => f.startsWith('cortada')), [], 'apagar a build apaga a cópia');
   }
   for (const f of ['quebrada', 'antiga', 'editada']) store.removeBuild(f);
-  for (let i = 0; i < 7; i++) store.saveBuild({ ...saved, id: `b${i}` });
+  for (let i = 0; i <= store.BUILDS_KEPT; i++) store.saveBuild({ ...saved, id: `b${i}` });
   const left = fs.readdirSync(tmp).filter((f) => f.endsWith('.json'));
   same(left.length, store.BUILDS_KEPT, 'guarda só as últimas builds');
-  ok(left.includes('b6.json'), 'a última build salva fica');
+  ok(left.includes(`b${store.BUILDS_KEPT}.json`), 'a última build salva fica');
   ok(!fs.readdirSync(tmp).some((f) => f.endsWith('.tmp')), 'sem arquivo temporário sobrando');
 } finally {
   fs.rmSync(tmp, { recursive: true, force: true });

@@ -252,6 +252,24 @@ function followProfile(profileId) {
   return follow(renamed ? { ...build, name: profile.name } : build);
 }
 
+// Builds followed before that came without a PoB (site guides): the saved builds list has no profile for them.
+function siteBuilds() {
+  const listed = new Set(pobProfiles().map((p) => p?.id));
+  return store
+    .listBuilds()
+    .map((b) => store.loadBuild(b.id))
+    .filter((b) => b && !b.pob && !listed.has(b.id))
+    .map(({ id, name, className, ascendancy, source, importedAt }) => ({ id, name, className, ascendancy, kind: source.kind, importedAt }));
+}
+
+const siteBuild = (id) => siteBuilds().find((b) => b.id === String(id || '')) ?? fail('not-found');
+
+function removeSiteBuild(id) {
+  const build = siteBuild(id);
+  if (activeId() === build.id) stop();
+  store.removeBuild(build.id);
+}
+
 const unlink = (build) => {
   const unlinked = { ...build, pob: null };
   store.saveBuild(unlinked);
@@ -395,6 +413,10 @@ function registerFollowIpc() {
   ipcMain.handle('follow:from-profile', (e, profileId) =>
     fromMain(e) ? reply(async () => followProfile(profileId)) : reply(() => fail('invalid')),
   );
+  ipcMain.handle('follow:site-builds', (e) => (fromMain(e) ? reply(async () => siteBuilds()) : reply(() => fail('invalid'))));
+  // The saved copy, not the site: it works offline and keeps the levels typed.
+  ipcMain.handle('follow:site-build', (e, id) => (fromMain(e) ? reply(async () => follow(store.loadBuild(siteBuild(id).id))) : reply(() => fail('invalid'))));
+  ipcMain.handle('follow:remove-site-build', (e, id) => (fromMain(e) ? reply(async () => removeSiteBuild(id)) : reply(() => fail('invalid'))));
   ipcMain.handle('follow:stop', (e) => {
     if (fromMain(e)) stop();
   });

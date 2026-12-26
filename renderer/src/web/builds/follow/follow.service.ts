@@ -1,5 +1,5 @@
 import { Injectable, computed, effect, inject, linkedSignal, signal, untracked } from '@angular/core';
-import { bridge, type FollowCardState, type FollowNotice, type FollowReply } from '../../background/bridge';
+import { bridge, type FollowCardState, type FollowNotice, type FollowReply, type FollowSiteBuild } from '../../background/bridge';
 import { ConfigService } from '../../background/config.service';
 import { DataService } from '../../background/data.service';
 import { PobService } from '../../background/pob.service';
@@ -156,6 +156,24 @@ export class FollowService {
       this.pob.fillClass(profileId, r.data.className, r.data.ascendancy);
     }
     return r;
+  }
+
+  // Saved builds that came without a PoB (site guides).
+  async siteBuilds(): Promise<FollowSiteBuild[]> {
+    const r = await bridge.follow.siteBuilds();
+    return r.ok ? r.data : [];
+  }
+
+  async followSiteBuild(id: string): Promise<FollowReply<FollowBuild>> {
+    const r = await bridge.follow.useSiteBuild(id);
+    if (r.ok) this.saved.set(r.data);
+    return r;
+  }
+
+  async removeSiteBuild(id: string): Promise<void> {
+    const followed = this.build()?.id === id;
+    const r = await bridge.follow.removeSiteBuild(id);
+    if (r.ok && followed) this.saved.set(null);
   }
 
   // Deleting the followed build's PoB also stops following it.

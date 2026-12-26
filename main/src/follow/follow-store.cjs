@@ -8,7 +8,7 @@ const { MAX_STAGES } = require('./follow-payloads.cjs');
 const { replaceOnDisk } = require('../host-files/store.cjs');
 const { OLD_TREE, gemName } = require('../pob/pob-build-data.cjs');
 
-const BUILDS_KEPT = 5;
+const BUILDS_KEPT = 20;
 const MAX_FILE_BYTES = 5 * 1024 * 1024;
 const MAX_LEVEL = 100;
 // Caps so a huge build cannot grow past what loadBuild accepts.
