@@ -649,6 +649,54 @@ test('guide not loaded yet: no current step and area events do nothing', () => {
   assert.equal(e.current(), null);
 });
 
+// ---------- the campaign panel over the game ----------
+
+const web = (file) => import(pathToFileURL(path.resolve('renderer/src/web', file)).href);
+const ng = await import('@angular/core');
+const { HudSyncService } = await web('leveling/hud-sync.service.ts');
+const { LevelService } = await web('leveling/level.service.ts');
+const { ToolsService } = await web('tools/tools.service.ts');
+const bonuses = JSON.parse(fs.readFileSync(path.join(import.meta.dirname, '../renderer/public/data/campaign-bonuses.json'), 'utf8')).bonuses;
+
+// `press`: a button of the panel. `shown`: what the panel gets.
+function openHud(opts) {
+  const s = open({ ...opts, config: { ...defaultConfig(), hud: {}, regex: { saved: [] }, hotkeys: {} } });
+  s.app.data.bonusesPt.set(bonuses);
+  const hud = { onCommand: (fn) => (hud.press = (type) => fn({ type })), onRequestState: (fn) => (hud.ask = fn), sendState: (state) => (hud.state = state) };
+  globalThis.__gdeBridge.hud = hud;
+  const providers = [
+    { provide: ToolsService, useValue: { hudAlarms: () => [] } },
+    { provide: ng.ɵChangeDetectionScheduler, useValue: { notify: () => undefined } },
+    { provide: ng.ɵEffectScheduler, useValue: { add: () => undefined, schedule: () => undefined, flush: () => undefined, remove: () => undefined } },
+    ...[LevelService, HudSyncService].map((service) => ({ provide: service, useFactory: () => new service(), deps: [] })),
+  ];
+  ng.Injector.create({ parent: s.app.injector, providers }).get(HudSyncService).init();
+  return { ...s, press: hud.press, shown: () => (hud.ask(), hud.state) };
+}
+
+test('panel over the game: the right arrow goes to the next step and the left one comes back', () => {
+  const { press, id } = openHud({ step: 'a2-03' });
+  press('next');
+  assert.equal(id(), 'a2-04');
+  press('prev');
+  press('prev');
+  assert.equal(id(), 'a2-02');
+});
+
+test('panel over the game: shows the permanent bonus of the step, and nothing on a step without one', () => {
+  const { shown, press } = openHud({ step: 'a5-05b' });
+  assert.deepEqual(shown().bonuses.map((b) => b.title), ['+2 pontos passivos']);
+  press('next');
+  assert.deepEqual([shown().stepTitle.startsWith('Fale com Innocence'), shown().bonuses], [true, []]);
+});
+
+test('panel over the game: the level difference is + when the character is above the area', () => {
+  const { app, shown } = openHud({ step: 'a5-05', initial: 'g5_5' });
+  const area = app.data.area('g5_5').levelMin;
+  const diff = (over) => (app.level('Zed', area + over), shown().level.diff);
+  assert.deepEqual([diff(2), diff(-3), diff(0)], ['+2', '-3', '0']);
+});
+
 // ---------- guide style: which optionals of the real guide show ----------
 
 const realSteps = realGuide.acts.flatMap((a) => a.steps.map((s) => ({ ...s, act: a.act, draft: false })));

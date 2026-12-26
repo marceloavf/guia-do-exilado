@@ -109,7 +109,7 @@ export function defaultConfig(over = {}) {
 // `intervals` collects what the services schedule, so tests drive ticks by hand.
 export function createApp({ config = defaultConfig(), areas = realAreas, guide = realGuide, saved = null } = {}) {
   const cfg = { config: ng.signal(config) };
-  const i18n = { t: (k) => k, actLabel: (n) => `Ato ${n}`, locale: () => 'pt-BR' };
+  const i18n = { t: (k) => k, lang: () => 'pt-BR', actLabel: (n) => `Ato ${n}`, locale: () => 'pt-BR' };
   const injector = ng.Injector.create({
     providers: [
       { provide: ConfigService, useValue: cfg },
