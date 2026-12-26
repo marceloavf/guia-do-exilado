@@ -5,7 +5,7 @@ import { I18n, TPipe } from '../i18n/i18n';
 import { IconComponent } from '../ui/icon.component';
 import { addManual, chaosPoolItem, desecratedGroups, essenceType, genericText, modText, poolGroups, sideMax, sideOf, tierOf, variantOf } from './craft-engine';
 import type { PoolGroup } from './craft-engine';
-import { held } from './craft-core';
+import { held, variantKey } from './craft-core';
 import { catalysedWeight } from './craft-quality';
 import type { CraftRow, Material, Rarity } from './craft-types';
 import { CraftState, MAX_HISTORY } from './craft.state';
@@ -241,8 +241,8 @@ export class CraftPoolComponent {
     return (d.sources ?? []).map((s) => {
       const fams = new Map<string, { key: string; gen: number; text: string; row: CraftRow }>();
       for (const r of s.rows) {
-        const k = r.fam + '|' + r.gen;
-        if (!fams.has(k)) fams.set(k, { key: k, gen: r.gen, text: genericText(r, this.state.lang()), row: r });
+        const k = variantKey(r);
+        if (r.w > 0 && !fams.has(k)) fams.set(k, { key: k, gen: r.gen, text: genericText(r, this.state.lang()), row: r });
       }
       const rows = [...fams.values()].filter((g) => !q || plainText(g.text).includes(q)).sort((a, b) => a.gen - b.gen || a.text.localeCompare(b.text));
       return { id: s.id, title: s.title[this.state.lang()] || s.title.en, rows };

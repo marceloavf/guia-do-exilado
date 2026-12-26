@@ -74,4 +74,14 @@ const make = (slug) => {
   t.ok(mats.sections().length === mats.tabs().length, 'materiais: "todos" continua mostrando todas as abas');
 }
 
+// ---------- Modifiers: the ones of other origins ----------
+{
+  const state = make('Bows');
+  const pool = await open('craft-pool.component', 'CraftPoolComponent');
+  const found = (id, q) => (state.query.set(q), pool.otherList().find((s) => s.id === id)?.rows.map((r) => r.text) ?? []);
+  t.same(['Fire', 'Lightning', 'Cold'].flatMap((x) => found('destruction', `Explicit ${x} Modifier`)), ['Fire', 'Lightning', 'Cold'].map((x) => `#% increased Explicit ${x} Modifier magnitudes`), 'outras origens: a busca acha o modificador de cada elemento, não só o primeiro da família');
+  state.classData.set(cls('Body_Armours_dex'));
+  t.same([found('soul', 'Evasion').map((x) => x.replace('\n', ' | ')), found('soul', 'Armour')], [['#% increased Evasion Rating | +# to maximum Mana', '#% increased Evasion Rating | +# to Spirit'], []], 'outras origens: a armadura de evasão só mostra os modificadores que ela pode ter');
+}
+
 t.done();
