@@ -201,8 +201,9 @@ function resistState(cur, cand, capCur, capCand, overCur, overCand) {
   const was = cur >= capCur - AT_CAP_EPSILON;
   const now = cand >= capCand - AT_CAP_EPSILON;
   if (was && now) return overCur - overCand > AT_CAP_EPSILON ? 'OVER_CAP_REDUCED_BUT_STILL_CAPPED' : 'CAPPED_STAYS_CAPPED';
-  if (was) return 'CAP_LOST';
-  if (now) return 'CAP_REACHED';
+  // The cap moves too ("+1% to Maximum Fire Resistance"): 75% of 75% that becomes 75% of 76% lost nothing.
+  if (was && cand < cur - AT_CAP_EPSILON) return 'CAP_LOST';
+  if (now && cand > cur + AT_CAP_EPSILON) return 'CAP_REACHED';
   if (cand > cur + AT_CAP_EPSILON) return 'BELOW_CAP_IMPROVED';
   if (cand < cur - AT_CAP_EPSILON) return 'BELOW_CAP_WORSENED';
   return 'BELOW_CAP_UNCHANGED';
@@ -224,6 +225,7 @@ function analyzeResistance(rawCur, rawCand, el) {
     cur,
     cand,
     cap: capCand ?? capCur,
+    oldCap: capCur,
     candidateDeficit: candDef,
     deficitDelta: baseDef !== null && candDef !== null ? candDef - baseDef : null,
     flex: bufCur !== null && bufCand !== null ? overcapUtility(bufCand) - overcapUtility(bufCur) : 0,
@@ -328,7 +330,8 @@ function buildWarnings(profile, resist, rawCur, rawCand, item, equipped) {
   for (const r of Object.values(resist.elements)) {
     const values = { cur: r.cur, cand: r.cand, cap: r.cap };
     if (r.state === 'CAP_LOST') warnings.push({ code: 'RES_CAP_LOST', severity: 'critical', metric: `${r.element}_res`, values });
-    else if (r.state === 'BELOW_CAP_WORSENED') warnings.push({ code: 'RES_DEFICIT_WORSENED', severity: 'high', metric: `${r.element}_res`, values });
+    // When the limit came down with it, the one it was short of is the old one.
+    else if (r.state === 'BELOW_CAP_WORSENED') warnings.push({ code: 'RES_DEFICIT_WORSENED', severity: 'high', metric: `${r.element}_res`, values: { ...values, cap: r.cand < r.cap ? r.cap : r.oldCap } });
   }
   const hit = profile.worst_max_hit;
   if (hit.absolute_delta !== null && hit.absolute_delta < 0 && Math.abs(hit.percent_delta ?? 0) >= 0.5) {

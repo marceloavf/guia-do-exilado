@@ -165,6 +165,20 @@ test('resistances come back with the cap state the card shows', () => {
   assert.equal(r.resists.length, 4);
 });
 
+test('an item that moves the maximum resistance is judged by the resistance, not by the new limit', () => {
+  const change = (from, to) => {
+    const raw = ([value, max]) => base({ FireResist: value, FireResistMax: max, FireResistOverCap: 0 });
+    const r = judgeSlot({ buildInfo: BUILD, baselineRaw: raw(from), candidateRaw: raw(to), item: {} });
+    return [r.score, r.warnings.map((w) => `${w.code} ${w.values.cap}`), r.resists.find((x) => x.key === 'fire').state];
+  };
+  assert.deepEqual(change([75, 75], [75, 76]), [50, [], 'BELOW_CAP_UNCHANGED'], '+1% to the maximum loses nothing');
+  assert.deepEqual(change([75, 75], [79, 80]), [50, [], 'BELOW_CAP_IMPROVED']);
+  const [score, warnings, state] = change([79, 80], [75, 75]);
+  assert.ok(score < 50 && state === 'BELOW_CAP_WORSENED' && warnings.join() === 'RES_DEFICIT_WORSENED 80', `losing the maximum is no upgrade: ${score}`);
+  assert.equal(change([75, 75], [74, 76])[2], 'CAP_LOST');
+  assert.equal(change([70, 75], [75, 75])[2], 'CAP_REACHED');
+});
+
 test('damage metric: Culling Strike raises only the combined total, and the hit build stays a hit build', () => {
   const cull = { CullMultiplier: 100 / 95 };
   assert.deepEqual(resolvePrimaryMetric(BUILD, base({ TotalDPS: 458, CombinedDPS: 458 * cull.CullMultiplier, ...cull })), resolvePrimaryMetric(BUILD, base()));
