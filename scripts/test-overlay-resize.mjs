@@ -421,6 +421,26 @@ shared.config = freshConfig();
   desk.cursor = { x: 5, y: 5 };
   await desk.wait(200);
   ok(win.clickThrough === true, 'campanha: longe dos botões o clique volta a ir para o jogo');
+
+  // At the top of the screen a long step only pushes the panel down while it lasts.
+  desk.say(win, 'overlay:resize-reset');
+  const step = (y) => desk.say(win, 'hud:rects', [{ x: 5, y, w: 100, h: 100 }, { x: 410, y: 405, w: 22, h: 22 }]);
+  step(300);
+  const drawnFrom = Math.floor(290 * win.webContents.getZoomFactor());
+  await desk.drag(win, { x: 0, y: -(win.getBounds().y + drawnFrom) }, ['hud:drag-start', 'hud:drag-end']);
+  const top = win.getBounds();
+  step(40);
+  ok(win.getBounds().y > top.y + 100, 'campanha no alto da tela: o passo comprido desce para caber');
+  moveBy(press(win, { left: false }), -120, 0);
+  await desk.wait(20, 4);
+  await release();
+  step(300);
+  ok(win.getBounds().width < top.width && near(bottom(win.getBounds()), bottom(top), 1), `campanha: puxada num passo comprido, volta para o lugar no passo seguinte (${bottom(top)} -> ${bottom(win.getBounds())})`);
+  step(40);
+  desk.say(win, 'overlay:resize-reset');
+  step(300);
+  same(win.getBounds(), top, 'campanha: dois cliques num passo comprido também não mudam o lugar escolhido');
+  same([saved.hud.pos.y, saved.hud.posH], [top.y, top.height], 'campanha: e é esse lugar que fica salvo');
 }
 
 // ---------- Alarms on the right and notes on the left ----------
