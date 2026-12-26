@@ -539,13 +539,14 @@ assert.deepEqual(sc.normalizeSession({ id: '1', start: 1, end: 2, time: {}, maps
     await boot(true);
     assert.deepEqual(runs(), saved, `valor salvo: ${bad}`);
   }
+  env();
   enter('mapsteppe', '2');
   secs(30);
   assert.ok(JSON.parse(store.get(TRIP)), 'a visita em andamento está salva');
   now += 61 * MIN;
   enter('hideoutfelled', '9');
-  assert.equal(store.get(TRIP), 'null', 'visita longa demais é descartada');
-  assert.deepEqual(runs(), [...saved, ['steppe', 0]], 'mais de uma hora no mapa: o tempo não entra no histórico');
+  assert.equal(store.get(TRIP), 'null', 'e sai de lá quando entra no histórico');
+  assert.deepEqual(runs(), [...saved, ['steppe', 30]], 'mais de uma hora sem jogar: só o tempo de antes entra no histórico');
   enter('mapsteppe', '3');
   now += 59 * MIN;
   enter('hideoutfelled', '9');
@@ -558,7 +559,53 @@ assert.deepEqual(sc.normalizeSession({ id: '1', start: 1, end: 2, time: {}, maps
   now += 61 * MIN;
   secs(30);
   await boot(true);
-  assert.deepEqual(runs(), [['steppe', 0]], 'mais de uma hora no mapa e o app fechou: também não entra');
+  near(runs(), 60, 'mais de uma hora sem jogar e o app fechou: fica só o tempo jogado');
+
+  // Away from the keyboard inside a map: the history keeps the time in the map, the session only what was played.
+  const away = (n) => {
+    for (let i = 1; i <= n; i++) {
+      env({ idleSec: i });
+      secs(1);
+    }
+    env();
+  };
+  await boot();
+  env();
+  enter('mapsteppe', '1');
+  secs(5 * 60);
+  away(20 * 60);
+  secs(1);
+  enter('hideoutfelled', '9');
+  enter('mapmire', '2');
+  secs(5 * 60);
+  enter('hideoutfelled', '9');
+  assert.deepEqual(runs(), [['steppe', 25 * 60 + 1], ['mire', 5 * 60]]);
+  const [longest, other] = app.sess.mapsOf(app.sess.current()).map((m) => m.secs);
+  assert.ok(longest < 6 * 60 && other === 5 * 60, `tempo parado fora da média da sessão: ${longest} s`);
+
+  // A break in the middle of a long map must not lose the map nor its deaths.
+  await boot();
+  env();
+  enter('mapsteppe', '1');
+  secs(20 * 60);
+  onLog({ type: 'death', character: 'Kaelith', initial: false });
+  away(25 * 60);
+  secs(20 * 60);
+  enter('hideoutfelled', '9');
+  assert.deepEqual(app.maps.runs().map((r) => [r.secs, r.deaths]), [[65 * 60, 1]], 'mais de uma hora no mapa com uma pausa no meio');
+  assert.equal(app.sess.summaryOf(app.sess.current()).maps, 1, 'e a sessão conta o mapa');
+
+  // The session ended by itself and then the game was closed: the time with it closed is not map time.
+  await boot();
+  env();
+  enter('mapsteppe', '1');
+  secs(5 * 60);
+  away(31 * 60);
+  env({ gameMissing: true, poeFocused: false, idleSec: 9999 });
+  secs(20 * 60);
+  env();
+  onLog({ type: 'login' });
+  assert.ok(runs()[0][1] <= 36 * 60 + 1, `jogo fechado não é tempo no mapa: ${runs()[0][1]} s`);
 
   Date.now = realNow;
   globalThis.setInterval = realInterval;
