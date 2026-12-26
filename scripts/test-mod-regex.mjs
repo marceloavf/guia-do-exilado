@@ -277,13 +277,15 @@ for (const id of fs.readdirSync(dir).map((f) => path.basename(f, '.json')))
   }
 
 // Real items copied on the Portuguese client (21/12/2026): each token lights only lines of its own stat, and every one of them.
-// The rare name line is left out: the Portuguese words of rare names are not known yet.
+// The rare names have a check of their own below.
 {
-  const real = fs
-    .readFileSync(path.join(import.meta.dirname, 'fixtures', 'itens-pt-21-12.txt'), 'utf8')
-    .replace(/\r/g, '')
-    .split(/^=====$/m)
-    .map((b) => b.trim().split('\n'));
+  const read = (name) =>
+    fs
+      .readFileSync(path.join(import.meta.dirname, 'fixtures', name), 'utf8')
+      .replace(/\r/g, '')
+      .split(/^=====$/m)
+      .map((b) => b.trim().split('\n'));
+  const real = read('itens-pt-21-12.txt');
   const files = fs.readdirSync(dir).map((f) => ({ f, data: JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8')) }));
   const escPt = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const formRx = (t) => new RegExp('^' + escPt(t).replace(/\\\+#|#/g, '[-+]?\\d+(?:\\.\\d+)?') + '$', 'i');
@@ -312,6 +314,10 @@ for (const id of fs.readdirSync(dir).map((f) => path.basename(f, '.json')))
     }
   }
   if (items < 5) fail(`poucos itens reais em português para o regex (${items})`);
+
+  const names = [...real, ...read('itens-pt.txt')].filter((r) => r[1] === 'Raridade: Raro' && !/Pedras-guia|Tábua/.test(r[0])).map((r) => r[2]);
+  if (names.length < 8) fail(`poucos nomes raros em português para o regex (${names.length})`);
+  for (const id of BASE_CLASS_IDS) notHit(id, 'pt', names, `nome raro em ${id}`);
 }
 
 // Bases: the chosen one only, not the Runeforged/Runemastered one nor a name that holds it.
