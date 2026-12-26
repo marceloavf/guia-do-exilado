@@ -108,6 +108,29 @@ const make = (slug) => {
     t.same(Object.keys(shown).sort(), Object.keys(came).sort(), `chances: com ${omen}, só aparecem os modificadores que podem vir`);
     t.ok(Object.keys(came).every((fam) => Math.abs((shown[fam] ?? 0) - came[fam]) < 0.002), `chances: com ${omen}, cada uma é a do jogo simulado`);
   }
+  // Chaos: which modifier leaves is a draw of its own.
+  state.classData.set(cls('Bows'));
+  state.resetItem();
+  let full = { ...state.item(), rarity: 'rare' };
+  for (const gen of [1, 1, 1, 2, 2, 2]) full = addManual(full, cls('Bows').mods.find((r) => r.gen === gen && r.w > 0 && !full.mods.some((m) => m.row.fam === r.fam)), () => 0).item;
+  state.item.set(full);
+  state.sel.set(CURRENCIES.find((m) => m.id === 'chaos'));
+  for (const omen of ['', 'om-sin-eras', 'om-whit']) {
+    state.omens.set(OMENS.filter((o) => o.id === omen));
+    const [out, n] = [6, 2000];
+    const came = {};
+    for (let i = 0; i < out * n; i++) {
+      const draws = [((i % out) + 0.5) / out];
+      const r = apply(full, state.data(), state.sel(), state.omens(), () => (omen === 'om-whit' ? null : draws.pop()) ?? (Math.floor(i / out) + 0.5) / n);
+      const { fam, gen } = r.added[0].row;
+      came[fam + gen] = (came[fam + gen] ?? 0) + 1 / (out * n);
+    }
+    const shown = pool.poolShown().filter((g) => g.chance);
+    const off = Math.max(...Object.keys(came).map((k) => Math.abs((shown.find((g) => g.fam + g.gen === k)?.chance ?? 0) - came[k])));
+    t.ok(off < 0.002 && shown.length === Object.keys(came).length, `chances: Chaos Orb ${omen || 'sem presságio'}, cada uma é a do jogo simulado (${off})`);
+    const rows = pool.sides().flatMap((s) => s.rows);
+    t.ok(rows.some((r) => r.g.onItem && r.g.chance) && rows.every((r, i) => !r.g.chance || !rows[i - 1] || rows[i - 1].g.gen !== r.g.gen || rows[i - 1].g.chance >= r.g.chance), 'chances: o modificador que pode sair e voltar fica na ordem das chances');
+  }
 }
 
 // ---------- Another screen and back ----------

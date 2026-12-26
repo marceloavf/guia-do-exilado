@@ -3,7 +3,7 @@ import { NgTemplateOutlet } from '@angular/common';
 import { plainText } from '../background/plain-text';
 import { I18n, TPipe } from '../i18n/i18n';
 import { IconComponent } from '../ui/icon.component';
-import { addManual, chaosPoolItem, desecratedGroups, essenceType, genericText, modText, poolGroups, sideMax, sideOf, tierOf, variantOf } from './craft-engine';
+import { addManual, chaosDraws, desecratedGroups, essenceType, genericText, modText, poolGroups, sideMax, sideOf, tierOf, variantOf } from './craft-engine';
 import type { PoolGroup } from './craft-engine';
 import { held, variantKey } from './craft-core';
 import { catalysedWeight } from './craft-quality';
@@ -83,7 +83,7 @@ export class CraftPoolComponent {
     else if (rarity === 'magic' && m?.action === 'regal') rarity = 'rare';
     const side = adds && m && os.length && os.every((o) => o.actions.includes(m.action)) ? sideOf(os) : undefined;
     // Chaos: the omen picks the side that loses a modifier; the new one can land on either side.
-    if (m?.action === 'chaos') return poolGroups(chaosPoolItem(it, side), d, { minLvl: m.minLvl ?? 0, rarity });
+    if (m?.action === 'chaos') return poolGroups(it, d, { minLvl: m.minLvl ?? 0, rarity, draws: chaosDraws(it, side, os.some((o) => o.effect === 'whittling')) });
     let weight = m?.action === 'exalt' && os.some((o) => o.effect === 'catalysing') ? (catalysedWeight(it) ?? undefined) : undefined;
     if (m && os.some((o) => o.effect === 'homogenising' && o.actions.includes(m.action))) {
       const tags = new Set(it.mods.flatMap((x) => x.row.tags));
@@ -118,7 +118,7 @@ export class CraftPoolComponent {
     return (!q || g.lines.some((l) => hit(l.row))) && (!tag || g.rows.some((r) => r.row.tags.some((t) => tag.tags.includes(t))));
   }
 
-  // Version A rows: one line per family, tiers as chips, chance with a bar; families on the item go last.
+  // Version A rows: one line per family, tiers as chips, chance with a bar; families on the item go last, unless they can come back.
   private buildSides(groups: PoolGroup[], prefix: string): PoolSide[] {
     const it = this.state.item();
     const tm = this.state.tm();
@@ -159,7 +159,7 @@ export class CraftPoolComponent {
           gen,
           used: it ? it.mods.filter((m) => m.row.gen === gen).length : 0,
           max: it ? sideMax(it, gen, it.rarity === 'normal' ? 'rare' : it.rarity) : 0,
-          rows: [...rows.filter((r) => !r.g.onItem), ...rows.filter((r) => r.g.onItem)],
+          rows: [...rows.filter((r) => !r.g.onItem || r.g.chance), ...rows.filter((r) => r.g.onItem && !r.g.chance)],
         };
       });
   }

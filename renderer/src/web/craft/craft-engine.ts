@@ -1,5 +1,5 @@
 import type { Action, ApplyResult, CraftBase, CraftClassData, CraftItem, CraftMod, CraftRow, Material, Omen, Rarity } from './craft-types';
-import { ASTRID_FAM, INFLUENCE_RUNES, addRandom, aboveMinimum, clone, count, eligibleRows, essenceMax, fail, famsOf, fitsBase, fitsItem, genericText, hasSrc, held, isBound, keptOut, makeMod, modText, newUid, pickWeighted, poolOf, rangesOf, rareCap, removeOne, rescale, roll, rollValues, SERLE_FAM, sideBonus, sideFull, sideMax, slotOpen, sourceRows, totalMax, unrevealedMod, variantKey, variantOf } from './craft-core';
+import { ASTRID_FAM, INFLUENCE_RUNES, addRandom, aboveMinimum, clone, count, eligibleRows, essenceMax, fail, famsOf, fitsBase, fitsItem, genericText, hasSrc, held, isBound, keptOut, makeMod, modText, newUid, pickWeighted, poolOf, rangesOf, rareCap, removable, removeOne, rescale, roll, rollValues, SERLE_FAM, sideBonus, sideFull, sideMax, slotOpen, sourceRows, totalMax, unrevealedMod, variantKey, variantOf } from './craft-core';
 import { VAAL, architect, sacrifice, sacrificeMaterial, vaal } from './craft-corrupt';
 import { applyMark, markMaterials, markRows, markTargets, reforge } from './craft-league';
 import { addQuality, catalysedWeight, catalystMaterials, maxQuality } from './craft-quality';
@@ -229,11 +229,17 @@ export function tierMap(data: CraftClassData): TierMap {
 
 export const tierOf = (tm: TierMap, r: CraftRow): number => tm.get(variantKey(r) + '|' + r.lvl) ?? 1;
 
-// The game removes a random one; the lowest-level one stands in so a full item still shows chances.
+// The item a Chaos Orb rolls on with Whittling, which picks the one that leaves.
 export function chaosPoolItem(item: CraftItem, side?: 1 | 2): CraftItem {
   const copy: CraftItem = { ...item, mods: [...item.mods] };
   removeOne(copy, () => 0, side, true);
   return copy;
+}
+
+// What the item can be when the new modifier is drawn, each as likely: Chaos removes any of them first.
+export function chaosDraws(item: CraftItem, side?: 1 | 2, whittling = false): CraftItem[] {
+  if (whittling) return [chaosPoolItem(item, side)];
+  return removable(item, side).map((out) => ({ ...item, mods: item.mods.filter((m) => m !== out) }));
 }
 
 export const sideOf = (omens: Omen[]): 1 | 2 | undefined => (omens.some((o) => o.effect === 'sinistral') ? 1 : omens.some((o) => o.effect === 'dextral') ? 2 : undefined);
@@ -664,12 +670,16 @@ function groupRows(rows: CraftRow[], chanceOf: (r: CraftRow) => number, onItem: 
 }
 
 // With no free slot, or kept out by a modifier on the item, the chance is 0 and the list still shows it.
-export function poolGroups(item: CraftItem, data: CraftClassData, opts: { minLvl?: number; side?: 1 | 2; rarity?: Rarity; weight?: (r: CraftRow) => number } = {}): { groups: PoolGroup[]; totalWeight: number } {
-  const elig = new Set(eligibleRows(item, data, opts));
+// `draws`: what the item can be when the modifier comes; the chance is the average over them.
+export function poolGroups(item: CraftItem, data: CraftClassData, opts: { minLvl?: number; side?: 1 | 2; rarity?: Rarity; weight?: (r: CraftRow) => number; draws?: CraftItem[] } = {}): { groups: PoolGroup[]; totalWeight: number } {
   const weight = opts.weight ?? ((r: CraftRow) => r.w);
-  const total = [...elig].reduce((s, r) => s + weight(r), 0);
-  const groups = groupRows(poolOf(item, data).filter((r) => fitsBase(item, r)), (r) => (elig.has(r) && total ? weight(r) / total : 0), famsOf(item));
-  return { groups, totalWeight: total };
+  const draws = (opts.draws?.length ? opts.draws : [item]).map((it) => {
+    const elig = new Set(eligibleRows(it, data, opts));
+    return { elig, total: [...elig].reduce((s, r) => s + weight(r), 0) };
+  });
+  const mean = (of: (d: (typeof draws)[number]) => number): number => draws.reduce((s, d) => s + of(d), 0) / draws.length;
+  const groups = groupRows(poolOf(item, data).filter((r) => fitsBase(item, r)), (r) => mean((d) => (d.elig.has(r) && d.total ? weight(r) / d.total : 0)), famsOf(item));
+  return { groups, totalWeight: mean((d) => d.total) };
 }
 
 // Abyss-only modifiers, with the chance of each one being among the options of a reveal on its side.

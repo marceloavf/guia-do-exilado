@@ -154,8 +154,10 @@ export function addRandom(item: CraftItem, data: CraftClassData, rnd: () => numb
   return m;
 }
 
+export const removable = (item: CraftItem, side?: 1 | 2): CraftMod[] => item.mods.filter((m) => !m.fractured && (!side || m.row.gen === side));
+
 export function removeOne(item: CraftItem, rnd: () => number, side?: 1 | 2, lowest = false, onlyDesecrated = false): CraftMod | null {
-  const cand = item.mods.filter((m) => !m.fractured && (!side || m.row.gen === side) && (!onlyDesecrated || held(m).src === 'desecrated'));
+  const cand = removable(item, side).filter((m) => !onlyDesecrated || held(m).src === 'desecrated');
   if (!cand.length) return null;
   const m = lowest ? cand.reduce((a, b) => (b.row.lvl < a.row.lvl ? b : a)) : cand[Math.floor(rnd() * cand.length)];
   item.mods.splice(item.mods.indexOf(m), 1);
