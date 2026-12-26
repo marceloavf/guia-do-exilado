@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
-import { EMPTY_DATA, checkQuery, fixtureText, loadFixtures, loadTradeData, makePriceData, ptTranslator, runner } from './item-fixtures.mjs';
+import { EMPTY_DATA, checkQuery, fixtureText, loadFixtures, loadTradeData, makePriceData, ptTranslator, runner, skip } from './item-fixtures.mjs';
 
 const { parseItem } = await import('../renderer/src/parser/item-parser.ts');
 const { buildPlan } = await import('../renderer/src/web/price-check/filters/create-plan.ts');
@@ -385,7 +385,10 @@ if (!trade) {
   if (!translate) note('Sem trade-data-pt.json: itens em português pulados.');
   const plans = new Map();
   for (const f of usable) for (const range of [EXACT, BROAD]) for (const preset of ['pseudo', 'base']) plans.set(`${f.name}|${range}|${preset}`, buildPlan(read(f.name), data, range, preset));
-  const plan = (n, range = BROAD, preset = 'pseudo') => plans.get(`${n}|${range}|${preset}`);
+  const plan = (n, range = BROAD, preset = 'pseudo') => {
+    if (/^Classe do Item: /m.test(byName(n)) && !translate) skip('trade-data-pt.json');
+    return plans.get(`${n}|${range}|${preset}`);
+  };
 
   for (const f of usable) {
     test(`${f.name}: filtros criados nos 4 modos (exato/amplo x pseudo/base) com faixas válidas`, () => {
@@ -499,7 +502,7 @@ if (!trade) {
   test('gema Lineage fora da lista de troca: busca comum com vendedores online (inglês e português)', () => {
     const text = byName('items/gem-lineage-romiras-requital.txt');
     const ptText = text.replace('Item Class: Support Gems', 'Classe do Item: Gemas de Reforço').replace('Rarity: Gem', 'Raridade: Gema').replace("Romira's Requital", 'Retribuição de Romira').replace('Support, Lineage, Minion', 'Reforço, Origem, Lacaio');
-    for (const raw of [text, translate(ptText)]) {
+    for (const raw of translate ? [text, translate(ptText)] : [text]) {
       const p = buildPlan(parseItem(raw), data, BROAD);
       assert.deepEqual([p.mode, p.gem, p.listing], ['search', "Romira's Requital", 'online']);
     }
