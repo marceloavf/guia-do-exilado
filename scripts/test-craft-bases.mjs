@@ -14,6 +14,7 @@ class ConfigService {}
 class IconsService {}
 installTsHarness({
   virtual: {
+    '@angular/common': { NgTemplateOutlet: class {} },
     '../background/bridge': { bridge: () => ({}) },
     '../background/config.service': { ConfigService },
     '../background/data.service': { DataService },
@@ -39,6 +40,7 @@ const index = cd.index();
 const classes = new Map(await Promise.all(index.classes.map(async (c) => [c.slug, await cd.loadClass(c.slug)])));
 const { CraftState } = await import(web + 'craft.state.ts');
 const { CraftSetupComponent } = await import(web + 'craft-setup.component.ts');
+const { CraftCardComponent } = await import(web + 'craft-card.component.ts');
 const { CURRENCIES, apply, defaultSockets, isNarrow, poolGroups, sacrificeMaterial } = await import(web + 'craft-engine.ts');
 const state = new CraftState();
 provide(CraftState, state);
@@ -161,5 +163,15 @@ for (const [slug, d] of classes) {
   const slim = d.bases.filter((b) => b.img && widthOf(b.img) < 120).length > d.bases.length / 2;
   same(isNarrow(d), slim, `${slug}: sockets ${slim ? 'um em cima do outro' : 'lado a lado'}`);
 }
+
+// ---------- Quality from a catalyst ----------
+await state.pickClass('Amulets');
+const card = new CraftCardComponent();
+const note = () => [state.view().quality, card.qualityNote()];
+same(note(), ['', ''], 'sem qualidade, sem aviso');
+state.item.set(apply(state.item(), state.data(), state.catalysts()[0], []).item);
+same(note(), ['craft.quality.of', 'craft.quality.raw'], 'o cartão avisa que os valores estão sem a qualidade do catalisador');
+state.item.set({ ...state.item(), quality: { value: 23 } });
+same(note(), ['craft.quality', ''], 'qualidade da Vaal Orb não é de catalisador');
 
 done();

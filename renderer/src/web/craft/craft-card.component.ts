@@ -127,6 +127,11 @@ export class CraftCardComponent {
     return this.cd.iconAny([s.name.en, essenceType(s.name.en)]);
   }
 
+  // The rows show what was rolled; in the game the quality raises the modifiers of its kind.
+  protected qualityNote(): string {
+    return this.state.item()?.quality?.kind ? this.i18n.t('craft.quality.raw') : '';
+  }
+
   protected openReveal(): void {
     const it = this.state.item();
     const d = this.state.data();

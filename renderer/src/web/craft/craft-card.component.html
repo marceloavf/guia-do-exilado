@@ -46,7 +46,12 @@
         <div>{{ part.label }} <b>{{ part.value }}</b></div>
       }
       @if (v.quality) {
-        <div class="qual">{{ v.quality }}</div>
+        <div class="qual">
+          {{ v.quality }}
+          @if (qualityNote(); as note) {
+            · {{ note }}
+          }
+        </div>
       }
       @if (v.req) {
         <div class="req">{{ v.req }}</div>

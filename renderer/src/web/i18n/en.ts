@@ -2165,6 +2165,7 @@ export const EN: Record<string, string> = {
   'craft.destroyed': 'Destroyed',
   'craft.quality': 'Quality: +{n}%',
   'craft.quality.of': 'Quality ({kind}): +{n}%',
+  'craft.quality.raw': 'values shown without this bonus',
   'craft.foresee': 'Pick a currency to see what it will do.',
   'craft.foreseen': 'It will do this: {what}',
   'craft.vaal.nothing': 'Nothing changed',
