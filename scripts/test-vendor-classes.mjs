@@ -66,6 +66,7 @@ const lineCases = [
   ['skills', 'melee', 'pt', ['+2 ao nível de todas as habilidades corpo a corpo'], ['+2 ao nível de todas as habilidades de projétil']],
   ['skills', 'proj', 'pt', ['+2 ao nível de todas as habilidades de projétil'], ['+2 ao nível de todas as habilidades corpo a corpo']],
   ['skills', 'minion', 'pt', ['+2 ao nível de todas as habilidades de lacaio'], ['+2 ao nível de todas as habilidades']],
+  ['defence', 'es', 'en', ['Energy Shield: 312 (augmented)'], ['Enemies you Curse take 6% increased Damage', 'Energy Shield Recharge starts after spending a total of 2000 Mana, no more than once every 2 seconds']],
   // Desecrated modifiers give two attributes in one line.
   ['attr', 'str', 'en', ['+12 to Strength', '+12 to Strength and Dexterity', '+12 to Strength and Intelligence', '+13 to all Attributes'], ['+12 to Dexterity and Intelligence']],
   ['attr', 'dex', 'en', ['+12 to Dexterity', '+12 to Strength and Dexterity', '+12 to Dexterity and Intelligence', '+13 to all Attributes'], ['+12 to Strength and Intelligence']],
@@ -98,6 +99,7 @@ assert.deepEqual(recoverVendorSel('"m: arc" "^armad"')?.options, ['defence:ar'],
 assert.deepEqual(recoverVendorSel('"m: va" "dano m.gico"')?.options, ['damage:spelldmg'], 'busca antiga de dano de feitiço em português');
 assert.deepEqual(recoverVendorSel('"s: ri" "re res|ld res"')?.options, ['res:fire', 'res:cold'], 'busca antiga de resistências');
 assert.deepEqual(recoverVendorSel('"m: an" "ia a dano de fogo|ia a dano de frio|ia a dano el.trico"')?.options, ['res:fire', 'res:cold', 'res:light'], 'busca antiga de resistências em português');
+assert.deepEqual(recoverVendorSel('"s: gl" "^eva|^ene"')?.options, ['defence:ev', 'defence:es'], 'busca antiga de escudo de energia');
 assert.deepEqual(recoverVendorSel('"s: am" "o (all a|dex)|o (all a|int)"')?.options, ['attr:dex', 'attr:int'], 'busca antiga de atributos');
 assert.deepEqual(
   recoverVendorSel('"m: am" "\\+\\d+ (. for.a|a todos os atributos)$|\\+\\d+ (. destreza|a todos os atributos)$|\\+\\d+ (. intelig.ncia|a todos os atributos)$"')?.options,

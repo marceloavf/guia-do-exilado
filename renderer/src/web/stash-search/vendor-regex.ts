@@ -57,6 +57,8 @@ export const LEGACY_CLASS_PATTERNS: Record<string, string> = {
   'ia a dano (de fogo|de frio|el.trico)': 'ia a dano.*(fogo|frio|el.trico)',
   // Hit "Bônus de dano mágico crítico" and "Dano mágico ignora".
   'dano m.gico': 'dano m.gico( a|$)',
+  // Hit "Enemies you Curse take 6% increased Damage".
+  '^ene': '^energy shield:',
   // Missed the lines with two attributes ("+12 to Strength and Dexterity").
   'o (all a|dex)': '(o|nd) (all a|dex)',
   'o (all a|int)': '(o|nd) (all a|int)',
@@ -172,7 +174,7 @@ export const VENDOR_GROUPS: VendorGroup[] = [
     options: [
       o('ar', 'Armour', 'Armadura', '^armo', '^armadura:'),
       o('ev', 'Evasion Rating', 'Evasão', '^eva', '^evas.o:'),
-      o('es', 'Energy Shield', 'Escudo de Energia', '^ene', '^escudo de energia:'),
+      o('es', 'Energy Shield', 'Escudo de Energia', '^energy shield:', '^escudo de energia:'),
     ],
   },
   {
