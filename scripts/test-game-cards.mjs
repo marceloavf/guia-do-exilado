@@ -87,7 +87,7 @@ const config = signal({ price: { league: 'Aldur', coreCurrency: 'exalted' }, run
 const setLeague = (league) => config.set({ ...config(), price: { ...config().price, league } });
 provide(ElementRef, { nativeElement: {} });
 provide(tokens.ConfigService, { config });
-provide(tokens.DataService, { load: async () => {}, loaded: () => true, gameName: (en) => en, namesPt: () => ({ uniques: { 'Seed of Cataclysm': 'Semente do Cataclismo' }, bases: {} }) });
+provide(tokens.DataService, { load: async () => {}, loaded: () => true, gameName: (en) => en, ptName: () => undefined, namesPt: () => ({ uniques: { 'Seed of Cataclysm': 'Semente do Cataclismo' }, bases: {} }) });
 provide(tokens.IconsService, { load: async () => {}, get: (n) => n && `${n}.png` });
 provide(tokens.I18n, { t: (k, p) => (p ? `${k} ${Object.values(p)}` : k), lang: () => 'en', locale: () => 'en-US' });
 provide(tokens.FollowArtService, { load() {}, isUnique: (n) => n === 'Seed of Cataclysm', itemIcon: ({ name }) => name });

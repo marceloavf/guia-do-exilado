@@ -99,7 +99,7 @@ export class RewardsOverlayComponent implements OnDestroy {
     const list = this.rewards();
     if (!s || s.kind !== 'remnant' || !list) return [];
     this.data.loaded(); // names in Portuguese arrive with the data
-    const names = rewardNames(list.map((r) => r.name), [...this.prices().values()].map((l) => l.name), (en) => this.name(en));
+    const names = rewardNames(list.map((r) => r.name), [...this.prices().values()].map((l) => l.name), (en) => this.data.ptName(en));
     return remnantRows(s.lines, names, this.prices(), { imgH: s.imgH, left: s.left ?? 0 });
   });
   protected readonly bestRemnant = computed(() => bestReward(this.remnant()));

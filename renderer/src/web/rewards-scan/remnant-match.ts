@@ -51,10 +51,10 @@ export function closestName(text: string, names: readonly string[]): string | nu
   return best && !tie ? best.name : null;
 }
 
-// How the game writes each reward → its English name. priced = what came with the prices: rewards newer than the app's list.
-export function rewardNames(list: readonly string[], priced: readonly string[], gameName: (en: string) => string): Map<string, string> {
+// How the game writes each reward, in either language → its English name. priced = what came with the prices: rewards newer than the app's list.
+export function rewardNames(list: readonly string[], priced: readonly string[], ptName: (en: string) => string | undefined): Map<string, string> {
   const known = new Set(list.map((n) => n.toLowerCase()));
-  return new Map([...list, ...priced.filter((n) => !known.has(n.toLowerCase()))].map((n) => [gameName(n), n]));
+  return new Map([...list, ...priced.filter((n) => !known.has(n.toLowerCase()))].flatMap((n) => [[n, n], [ptName(n) ?? n, n]]));
 }
 
 // Top to bottom, as in the game. A reward whose amount was not read keeps its name and gets no price.

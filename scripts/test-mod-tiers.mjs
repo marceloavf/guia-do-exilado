@@ -369,6 +369,16 @@ same(rm.bestReward(rrw.slice(0, 1)), null, 'remnant: uma só não ganha destaque
   same(remnant([L('2x Chaos Orb', 385, 164, 150, 18), L('Alguém no chat', 40, 600, 300, 18)]).length, 1, 'remnant: texto fora do alinhamento da lista não vira recompensa');
   same(list('1x Rune of Liberation')[0].name, 'Rune of Liberation', 'remnant: runa nova do 1.0');
 }
+{
+  // The game in either language, whatever the app shows, with every name that comes with the prices.
+  const pt = JSON.parse(fs.readFileSync(path.join(root, 'renderer/public/data/names-pt.json'), 'utf8'));
+  const names = { ...pt.bases, ...pt.items, ...pt.uniques };
+  const ptName = (en) => names[en] ?? names[en.replace(/'/g, '')];
+  const priced = JSON.parse(fs.readFileSync(path.join(root, 'renderer/public/data/economy-league-start.json'), 'utf8')).items.filter((i) => ['Runes', 'Currency', 'UncutGems', 'Expedition', 'Ritual'].includes(i.cat)).map((i) => i.name);
+  const both = rm.rewardNames(rewardNames, priced, ptName);
+  const wrong = (write) => rewardNames.filter((n) => rm.remnantRows([L('1x ' + write(n), 0, 0, 9, 9)], both, rprices, { imgH: 1080, left: 0 })[0]?.name !== n);
+  same([wrong((n) => n), wrong(ptName)], [[], []], 'remnant: jogo em inglês ou em português, cada recompensa com o próprio nome');
+}
 
 const pt = mt.buildIndex([craft('Rings')], 'pt');
 ok(mt.lookupLine(pt, '+31 à Força')?.tier >= 1, 'well: tela do jogo em português');
