@@ -3,6 +3,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { createHash } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { mock } from 'node:test';
 import { ROOT, collector, requireMain } from './fixtures/test-harness.mjs';
@@ -218,6 +219,27 @@ same((await ask('status')).pending, false, 'Aplicar: não sobra mudança para ap
   await click('apply');
   await pass(15000);
   same(await uses(), 'copy', 'Aplicar antes de a versão nova chegar: nenhum aviso depois');
+  typed();
+}
+
+// ---------- A hide saved by an older version on a tier with Continue ----------
+{
+  const file = path.join(userData, 'lootfilter.json');
+  const saved = JSON.parse(read(file));
+  const list = [...saved.intents['Sample Filter'], hide('decorators->rare', 'border')];
+  saved.intents['Sample Filter'] = list;
+  saved.applied['Sample Filter'].changes = createHash('sha1').update(JSON.stringify(list)).digest('hex');
+  fs.writeFileSync(file, JSON.stringify(saved));
+  openApp();
+  const before = (await ask('status')).pending;
+  const shown = (await ask('view')).intents.at(-1);
+  same([before, shown, (await ask('status')).pending], [false, { type: 'set-enabled', target: { type: 'decorators->rare', tier: 'border' }, enabled: false }, true], 'destaque que a versão antiga só escondia: vale como desligado e volta a esperar o Aplicar');
+  await pass(3000);
+  await click('apply');
+  ok(/^#Show # \$type->decorators->rare \$tier->border/m.test(local()), 'e no jogo o destaque deixa de valer');
+  await ask('undo', list.length - 1);
+  await pass(3000);
+  await click('apply');
   typed();
 }
 

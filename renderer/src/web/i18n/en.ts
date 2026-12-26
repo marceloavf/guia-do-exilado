@@ -2644,6 +2644,7 @@ export const EN: Record<string, string> = {
   'lf.noTags.title': 'This filter cannot be adjusted here',
   'lf.noTags.text': 'It does not have the tags the editor uses. The tab works with filters made by the online filter editors.',
   'lf.visibility': 'Show or hide',
+  'lf.useDecor': 'Use this decorator',
   'lf.show': 'Show',
   'lf.off': 'Off in the filter',
   'lf.turnOn': 'Turn on',

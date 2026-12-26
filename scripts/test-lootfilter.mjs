@@ -574,7 +574,7 @@ test('a PC clock set back never removes the copy just made', () => {
   }
 });
 
-const { mergeIntents, withoutLook } = require('../main/src/lootfilter/filter-changes.cjs');
+const { hidesAsOff, mergeIntents, withoutLook } = require('../main/src/lootfilter/filter-changes.cjs');
 const look = await import('../renderer/src/web/lootfilter/lootfilter-look.ts');
 
 const T1 = { type: 'currency', tier: 't1' };
@@ -912,6 +912,21 @@ test('an item the new version of the filter no longer lists stays out of the cop
   assert.deepEqual([again.list.length, again.unresolved.map((u) => u.reason), /Regal Orb/.test(serializeFilter(again.filter))], [1, ['base-gone'], false]);
   // Taken out and put back by the player: the online filter still lists it.
   assert.deepEqual(applyIntents(sample(), [changes[2], changes[0]]).unresolved, []);
+});
+
+test('a saved hide on a tier with Continue counts as the tier switched off', () => {
+  const at = (tier, type = 'decorators->rare') => ({ type, tier });
+  const hide = (target) => intent({ type: 'set-visibility', target, visibility: 'Hide' });
+  const enabled = (target, on) => intent({ type: 'set-enabled', target, enabled: on });
+  const base = sample();
+  const plain = [hide(at('t3', 'currency')), hide(at('gone'))];
+  assert.equal(hidesAsOff(base, plain), plain);
+  assert.deepEqual(hidesAsOff(base, [hide(at('border')), ...plain]), [...plain, enabled(at('border'), false)]);
+  // Off in the online filter, switched on and then hidden: nothing is left to change.
+  assert.deepEqual(hidesAsOff(base, [enabled(at('large'), true), hide(at('large'))]), []);
+  // Hidden by the filter itself: left as it is.
+  const hidden = parseFilter(SAMPLE.replace('Show # $type->decorators->rare $tier->border', 'Hide # $type->decorators->rare $tier->border'));
+  assert.deepEqual(hidesAsOff(hidden, [hide(at('border'))]), [hide(at('border'))]);
 });
 
 test('a name the filter writes with a space at the end can be taken out and put back', () => {

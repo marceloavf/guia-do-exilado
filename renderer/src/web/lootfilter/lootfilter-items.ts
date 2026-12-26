@@ -10,6 +10,9 @@ export const fitsTier = (tier: LootfilterTier, base: string): boolean => !tier.e
 export const takesItem = (tier: LootfilterTier, from: LootfilterTier, base: string): boolean =>
   tierId(tier) !== tierId(from) && tier.editable && tier.enabled && tier.bases.length > 0 && fitsTier(tier, base);
 
+// With Continue a rule further down still shows the item: only switching the tier off has an effect.
+export const onlyDecorates = (t: LootfilterTier): boolean => t.hasContinue && t.visibility !== 'Hide';
+
 // The names of each list, with the ones the player took out.
 export function knownItems(tiers: readonly LootfilterTier[], intents: readonly LootfilterIntent[]): Map<string, Set<string>> {
   const out = new Map<string, Set<string>>();

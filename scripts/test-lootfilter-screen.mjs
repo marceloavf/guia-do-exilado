@@ -169,6 +169,20 @@ const emptied = tier(s, 't1').enabled;
 await s.turnOn(tier(s, 't1'));
 same([emptied, tier(s, 't1').enabled, tier(s, 't1').bases, s.view().intents.length], [false, true, ['Divine Orb'], changes - 1], '"Ligar" no tier que perdeu o último item liga ele com o item de volta');
 
+// ---------- A tier with Continue only decorates: hiding it would not hide its items ----------
+{
+  const decor = (name) => tier(s, name, 'decorators->rare');
+  const before = s.view().intents.length;
+  await s.setVisibility(decor('border'), 'Hide');
+  const off = [decor('border').enabled, decor('border').visibility, s.view().intents.at(-1).type];
+  await s.setVisibility(decor('border'), 'Show');
+  same([off, decor('border').enabled, s.view().intents.length], [[false, 'Show', 'set-enabled'], true, before], 'desmarcar um destaque desliga ele no filtro, e marcar de novo não deixa mudança');
+  await s.setVisibility(decor('large'), 'Show');
+  const on = decor('large').enabled;
+  await s.setVisibility(decor('large'), 'Hide');
+  same([on, decor('large').enabled, s.view().intents.length], [true, false, before], 'destaque que vem desligado no filtro liga e desliga na mesma caixa');
+}
+
 // ---------- Look: a slider sends many values while the first one is being saved ----------
 {
   const edits = [];

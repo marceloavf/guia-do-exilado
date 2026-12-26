@@ -101,9 +101,20 @@ function mergeIntents(base, current, incoming, original = serializeFilter(base))
   }, current);
 }
 
+// With Continue a rule further down still shows the item, so a saved hide of that tier is read as the tier switched off.
+function hidesAsOff(base, list) {
+  const useless = (i) => {
+    if (i.type !== 'set-visibility' || i.visibility !== 'Hide') return false;
+    const block = base.chunks[findTier(base, i.target.type, i.target.tier)];
+    return !!block && block.hasContinue && block.visibility !== 'Hide';
+  };
+  const off = list.filter(useless).map((i) => ({ type: 'set-enabled', target: i.target, enabled: false }));
+  return off.length ? mergeIntents(base, list.filter((i) => !useless(i)), off) : list;
+}
+
 const LOOK_TYPES = new Set(['set-action', 'set-sound']);
 
 const withoutLook = (list, target) =>
   list.filter((i) => !(LOOK_TYPES.has(i.type) && i.target.type === target.type && i.target.tier === target.tier));
 
-Object.assign(exports, { mergeIntents, withoutLook });
+Object.assign(exports, { hidesAsOff, mergeIntents, withoutLook });

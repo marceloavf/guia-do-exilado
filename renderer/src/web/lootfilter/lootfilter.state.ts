@@ -18,7 +18,7 @@ import { plainText as fold } from '../background/plain-text';
 import { I18n } from '../i18n/i18n';
 import { LootfilterNoticeService } from './lootfilter-notice.service';
 import { LootfilterIconsService } from './lootfilter-icons.service';
-import { fitsTier, holderFor, knownItems, takesItem } from './lootfilter-items';
+import { fitsTier, holderFor, knownItems, onlyDecorates, takesItem } from './lootfilter-items';
 import { LootfilterPlaceStore } from './lootfilter-place.store';
 import { FilterGroup, buildGroups, groupLabelKey, subLabelKey } from './lootfilter-groups';
 import { Words, tierDetails, tierWords } from './lootfilter-names';
@@ -189,6 +189,7 @@ export class LootfilterState {
   }
 
   setVisibility(tier: LootfilterTier, visibility: 'Show' | 'Hide'): Promise<boolean> {
+    if (onlyDecorates(tier)) return this.edit({ type: 'set-enabled', target: { type: tier.type, tier: tier.tier }, enabled: visibility === 'Show' });
     return this.edit({ type: 'set-visibility', target: { type: tier.type, tier: tier.tier }, visibility });
   }
 
@@ -413,8 +414,10 @@ export class LootfilterState {
       const status = await this.api.status();
       if (isError(status)) return this.fail(status);
       this.setStatus(status);
-      if (status.active) await this.loadView();
-      else this.view.set(null);
+      if (!status.active) return this.view.set(null);
+      await this.loadView();
+      // Opening the filter can rewrite changes saved by an older version.
+      await this.refreshStatus();
     });
   }
 

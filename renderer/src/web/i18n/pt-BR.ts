@@ -2638,6 +2638,7 @@ export const PT_BR: Record<string, string> = {
   'lf.noTags.title': 'Este filtro não dá para ajustar aqui',
   'lf.noTags.text': 'Ele não tem as marcações que o editor usa. A aba funciona com filtros gerados pelos editores de filtro online.',
   'lf.visibility': 'Mostrar ou esconder',
+  'lf.useDecor': 'Usar este destaque',
   'lf.show': 'Mostrar',
   'lf.off': 'Desligado no filtro',
   'lf.turnOn': 'Ligar',

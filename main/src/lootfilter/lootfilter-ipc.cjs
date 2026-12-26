@@ -13,7 +13,7 @@ const paths = require('./filter-paths.cjs');
 const lfStore = require('./filter-store.cjs');
 const { parseFilter, serializeFilter, stripOnlineHeader } = require('./filter-parser.cjs');
 const { applyIntents, validateIntent, cleanTarget } = require('./filter-intents.cjs');
-const { mergeIntents, withoutLook } = require('./filter-changes.cjs');
+const { hidesAsOff, mergeIntents, withoutLook } = require('./filter-changes.cjs');
 const { buildView } = require('./filter-view.cjs');
 const sounds = require('./alert-sounds.cjs');
 const { JsonStore } = require('../host-files/store.cjs');
@@ -70,6 +70,13 @@ function loadBase(online) {
   return cache.filter;
 }
 
+function intentsOf(online) {
+  const saved = lfStore.intentsFor(online.name);
+  const list = hidesAsOff(loadBase(online), saved);
+  if (list !== saved) lfStore.setIntents(online.name, list);
+  return list;
+}
+
 // The filter `/itemfilter` last gave the game; null when this one was never applied.
 function inGame(name) {
   const { applied, fetched } = lfStore.getData();
@@ -103,7 +110,7 @@ function status() {
 function view() {
   const ctx = activeOnline();
   if (ctx.error) return { error: ctx.error };
-  const intents = lfStore.intentsFor(ctx.online.name);
+  const intents = intentsOf(ctx.online);
   const { filter, unresolved } = applyIntents(loadBase(ctx.online), intents);
   return {
     name: ctx.online.name,
@@ -124,7 +131,7 @@ function edit(raw) {
   if (ctx.error) return { error: ctx.error };
   const name = ctx.online.name;
   const base = loadBase(ctx.online);
-  const next = mergeIntents(base, lfStore.intentsFor(name), intents, cache.text);
+  const next = mergeIntents(base, intentsOf(ctx.online), intents, cache.text);
   if (next.length > lfStore.MAX_INTENTS) return { error: 'too-many' };
   lfStore.setIntents(name, next);
   return view();
@@ -194,7 +201,7 @@ async function focusAndSend(command) {
 async function applyToGame() {
   const ctx = activeOnline();
   if (ctx.error) return { error: ctx.error };
-  const intents = lfStore.intentsFor(ctx.online.name);
+  const intents = intentsOf(ctx.online);
   const { filter, unresolved } = applyIntents(loadBase(ctx.online), intents);
   const target = paths.localFilterPath(ctx.dir);
   try {
