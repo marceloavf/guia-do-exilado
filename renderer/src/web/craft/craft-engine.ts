@@ -195,13 +195,16 @@ export type TierMap = Map<string, number>;
 
 export const rollsRing = (b?: CraftBase): boolean => !!b?.implicit.includes('Can roll Ring Modifiers');
 
-// The Grasping Mails have the modifiers of their class and of the rings, all but the flat evasion: a body armour never takes it (PoB2).
+// The Grasping Mails have the modifiers of their class and of the rings, corruptions and Bloodmarks included, all but the flat evasion:
+// a body armour never takes it (PoB2).
+const RING_SOURCES = ['corrupted', 'sacrifice', 'bloodmark'];
 export function withRingMods(data: CraftClassData, rings: CraftClassData): CraftClassData {
   const join = (own: CraftRow[], more: CraftRow[]): CraftRow[] => {
     const have = new Set(own.map(variantKey));
     return [...own, ...more.filter((r) => !have.has(variantKey(r)) && r.fam !== 'IncreasedEvasionRating')];
   };
-  return { ...data, ring: { ...data, ringBase: true, mods: join(data.mods, rings.mods), desecrated: join(data.desecrated, rings.desecrated) } };
+  const sources = data.sources.map((s) => (RING_SOURCES.includes(s.id) ? { ...s, rows: join(s.rows, sourceRows(rings, s.id)) } : s));
+  return { ...data, ring: { ...data, ringBase: true, mods: join(data.mods, rings.mods), desecrated: join(data.desecrated, rings.desecrated), sources } };
 }
 
 export const dataFor = (data: CraftClassData, base?: CraftBase): CraftClassData => (data.ring && rollsRing(base) ? data.ring : data);

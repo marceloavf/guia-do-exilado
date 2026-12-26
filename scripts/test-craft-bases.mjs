@@ -39,7 +39,7 @@ const index = cd.index();
 const classes = new Map(await Promise.all(index.classes.map(async (c) => [c.slug, await cd.loadClass(c.slug)])));
 const { CraftState } = await import(web + 'craft.state.ts');
 const { CraftSetupComponent } = await import(web + 'craft-setup.component.ts');
-const { defaultSockets, isNarrow, poolGroups } = await import(web + 'craft-engine.ts');
+const { CURRENCIES, apply, defaultSockets, isNarrow, poolGroups, sacrificeMaterial } = await import(web + 'craft-engine.ts');
 const state = new CraftState();
 provide(CraftState, state);
 const setup = new CraftSetupComponent();
@@ -125,6 +125,26 @@ for (const { slug } of index.classes.filter((c) => c.slug.startsWith('Body_Armou
   same(wrong, [], `${slug}: só a Grasping Mail recebe os modificadores de anel, menos a evasão fixa`);
 }
 ok(mails >= 9, `Grasping Mail: ${mails}`);
+
+// Corruption and Bloodmarks follow the same rule.
+const RING_ENCHANT = /to maximum Mana$|to all Elemental Resistances$|increased Skill Speed$|Rarity of Items found$/;
+const vaal = CURRENCIES.find((m) => m.id === 'vaal');
+await state.pickClass('Body_Armours_str_dex_int');
+for (const o of setup.baseOptions().filter((x) => /Grasping Mail|Golden Mantle/.test(x.label))) {
+  setup.pickBase(o.value);
+  const mail = /Grasping Mail/.test(state.item().base.name);
+  const got = new Set();
+  let better = 0;
+  for (let i = 0; i < 1500; i++) {
+    const r = apply({ ...state.item(), rarity: 'rare', mods: [{ uid: 1, row: state.data().mods[0], vals: [], src: 'explicit', fractured: false }] }, state.data(), vaal, []);
+    const line = r.item.enchants?.[0].row.en;
+    if (!line || got.has(line)) continue;
+    got.add(line);
+    if (r.item.mods.length && apply(r.item, state.data(), sacrificeMaterial(state.data()), []).ok) better++;
+  }
+  same([[...got].filter((l) => RING_ENCHANT.test(l)).length, got.size, better], mail ? [4, 19, 19] : [0, 8, 8], `${o.label}: encantamentos da Vaal Orb`);
+  same(state.marks().filter((m) => m.vial).map((m) => m.name), ['Bloodvial of Eldra', ...(mail ? ['Bloodvial of Rithva'] : [])], `${o.label}: Bloodvials`);
+}
 
 const mail = classes.get('Body_Armours_str_dex_int').bases.find((b) => b.name === 'Grasping Mail');
 await state.importText(copied('Body Armours', mail, [['Prefix', '+92(85-99) to maximum Life'], ['Prefix', '16(16-19)% increased Rarity of Items found'], ['Suffix', '10(9-12)% increased Cast Speed']]));
