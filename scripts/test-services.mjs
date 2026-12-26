@@ -341,6 +341,9 @@ await test('lista: categoria, busca e só quem está no horário', async () => {
 
   const rated = (a, average) => ({ ...a, rep: { ...a.rep, average } });
   assert.deepEqual(order([rated(ad(1, allDay, 120, 1), 3.9), ad(2, allDay, 0, 90), rated(ad(3, allDay, 6, 90), 4), rated(ad(4, never, 200, 1), 5)]), [3, 2, 1, 4], 'média abaixo de 4 vai para o fim do seu grupo de horário');
+  const { sortItems } = await import('../renderer/src/web/services/services-view.ts');
+  const stars = [rated(ad(1, allDay, 5, 1), 2.8), ad(2, allDay, 0, 1), rated(ad(3, allDay, 4, 1), 5), rated(ad(4, allDay, 6, 1), 4.9), rated(ad(5, allDay, 0, 1), 1)];
+  assert.deepEqual(sortItems(stars, 'rep', null, now).map((s) => s.id), [4, 3, 2, 1, 5], 'melhor reputação: média abaixo de 4 também vai para o fim');
   const part = { ...allDay, fromMin: 14 * 60, toMin: 16 * 60 };
   assert.deepEqual(order([ad(1, allDay, 50, 1), ad(2, part, 45, 90)]), [2, 1], 'na mesma faixa, dia todo perde para um horário de verdade');
   assert.deepEqual(order([ad(1, allDay, 50, 90), ad(2, part, 9, 1)]), [1, 2], 'mas a faixa continua valendo mais');
