@@ -689,6 +689,22 @@ await test('publicar não deu certo: os anúncios que estão na tela continuam r
   assert.equal(read, 2, 'a próxima lista vem do servidor: o anúncio pode ter entrado');
 });
 
+await test('comprar em quantidade: o sussurro vai para o vendedor da linha clicada, e a quantidade entra no pedido', async () => {
+  const sale = (id, character, title) => listed(id, character, bulk({ title, amount: 0.5, minQty: 10 }));
+  const saved = [];
+  const server = async (method, route, { body } = {}) => {
+    if (method === 'GET') return { services: [sale(1, 'CaioVende', 'Djinn Barya'), sale(2, 'AnaBoss', 'Heavy Belt')] };
+    saved.push([route, body]);
+    return { request: { id: 7, serviceId: body.serviceId, character: 'AnaBoss', title: 'Heavy Belt', qty: body.qty, createdAt: Date.now() } };
+  };
+  const handlers = openServices(fs.mkdtempSync(path.join(userData, 'conta-')), { token: 'T' }, server);
+  await handlers['services:list']({}, 'Standard', 'sell', false);
+  whispers.length = 0;
+  assert.deepEqual((await handlers['services:request']({}, 2, 'whisper', 20)).data, { sent: true, copied: false, recorded: true });
+  assert.deepEqual(whispers, ['@AnaBoss Olá, quero comprar 20x Heavy Belt por 10 Exalted (Guia do Exilado).']);
+  assert.deepEqual(saved, [['/v1/requests', { serviceId: 2, qty: 20 }]]);
+});
+
 await test('já avaliou o vendedor: o histórico e os lembretes não pedem outra nota que o servidor recusaria', async () => {
   const HOUR = 60 * 60 * 1000;
   const createdAt = Date.now() - 2 * HOUR;
@@ -759,7 +775,8 @@ await test('a ação deu certo e só a leitura da conta depois dela falhou: não
     return out;
   };
   assert.deepEqual(await run(), actions.map(([name]) => [name, true]));
-  assert.equal(sent.length, actions.length);
+  const routes = ['POST /oauth/claim', 'POST /v1/links', 'POST /v1/services', 'POST /v1/services/5/renew', 'DELETE /v1/services/5', 'DELETE /v1/links/1', 'POST /v1/vouches'];
+  assert.deepEqual(sent, routes, 'cada botão chama só o seu caminho');
   up = false;
   assert.deepEqual(await run(), actions.map(([name]) => [name, false]), 'a ação que não chegou ao servidor continua sendo erro');
 });
