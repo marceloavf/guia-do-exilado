@@ -171,10 +171,12 @@ const openItemWindow = async (language) => {
   const state = inject(PriceCheckState);
   provide(PriceDataService, { ...EMPTY_DATA, augments: async () => (await fetch('data/augments.json')).json() });
   const added = async (sockets, ...runes) => {
-    await state.start(`Item Class: Bows\nRarity: Rare\nDoom Song\nObliterator Bow\n--------\nPhysical Damage: 100-200\n--------\nSockets: ${sockets} \n--------\nItem Level: 80`);
+    const [cls, prop] = runes[0].includes('Soul Core') ? ['Helmets', 'Armour: 100'] : ['Bows', 'Physical Damage: 100-200'];
+    await state.start(`Item Class: ${cls}\nRarity: Rare\nDoom Song\nTest Base\n--------\n${prop}\n--------\nSockets: ${sockets} \n--------\nItem Level: 80`);
     const editor = new AugmentEditorComponent();
     state.augOpen.set(false);
     await editor.toggleAug();
+    editor.augKind.set(cls === 'Bows' ? 'rune' : 'soulcore');
     for (const name of runes) editor.pickAug(editor.augRows().find((r) => r.name === name));
     return state.plan().stats.filter((s) => s.tag === 'rune').map((s) => [s.tradeId, s.min, s.max, s.enabled, s.text]);
   };
@@ -185,6 +187,7 @@ const openItemWindow = async (language) => {
   t.same((await added('S S', 'Greater Storm Rune'))[0], [LIGHTNING, 31, null, true, 'Adds 2 to 60 Lightning Damage (Greater Storm Rune)'], 'e o dobro da média com dois encaixes');
   t.same((await added('S', 'Greater Iron Rune', 'Greater Storm Rune')).map((s) => s[0]), [LIGHTNING], 'outra runa troca o filtro');
   t.same(await added('S', 'Greater Storm Rune', 'Greater Storm Rune'), [], 'a mesma de novo tira');
+  t.same((await added('S S', "Tacati's Soul Core of Affliction"))[0].slice(0, 3), ['rune.stat_1772929282', null, -10], 'inimigos com -10% de resistência: quanto menor, melhor, então é um máximo');
 }
 
 // ---------- Live search of the item on screen ----------

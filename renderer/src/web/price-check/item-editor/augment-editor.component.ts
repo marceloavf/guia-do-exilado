@@ -7,6 +7,7 @@ import { value } from '../filters/util';
 import { PriceCheckState } from '../price-check.state';
 import { startTyping, stopTyping } from '../text-focus';
 import { PriceDataService } from '../trade/price-data.service';
+import { lowerIsBetter } from '../trade/stat-extra';
 
 @Component({
   selector: 'app-augment-editor',
@@ -51,10 +52,11 @@ export class AugmentEditorComponent {
   protected pickAug(r: { name: string; text: string; id: string; value: number }): void {
     const same = this.state.augPicked() === r.name;
     this.state.augPicked.set(same ? '' : r.name);
+    const lowerBetter = lowerIsBetter(r.id) || undefined;
     this.state.plan.update((p) => {
       if (!p) return p;
       const stats = p.stats.filter((s) => s.key !== 'aug');
-      if (!same) stats.unshift({ key: 'aug', kind: 'stat', tradeId: r.id, tag: 'rune', text: `${r.text} (${r.name})`, value: r.value, enabled: true, min: r.value, max: null, editor: r.name });
+      if (!same) stats.unshift({ key: 'aug', kind: 'stat', tradeId: r.id, tag: 'rune', text: `${r.text} (${r.name})`, value: r.value, enabled: true, min: lowerBetter ? null : r.value, max: lowerBetter ? r.value : null, lowerBetter, editor: r.name });
       return { ...p, stats };
     });
     this.state.dirty.set(true);
