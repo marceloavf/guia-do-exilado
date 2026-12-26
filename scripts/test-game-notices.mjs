@@ -95,7 +95,7 @@ let castles = [];
   const mine = (extra) => row(5, 'Eu#1234', { adjacent_castle_indices: [6], ...extra });
   const [near, friend] = [row(6, 'Outro#1234'), row(7, 'Amigo#1234')];
   shared.config = { castles: { account: 'Eu#1234', league: 'Conquerors of Wraeclast', follow: ['Amigo#1234'] } };
-  const war = load('castles/castles-ipc.cjs', ['castles/castles.cjs', 'castles/castles-history.cjs']);
+  const war = load('castles/castles-ipc.cjs', ['castles/castles.cjs', 'app/read-capped.cjs', 'castles/castles-history.cjs']);
   war.registerCastlesIpc();
   const read = async (...rows) => {
     castles = rows;

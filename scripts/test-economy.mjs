@@ -286,6 +286,8 @@ Module._load = function (req, ...rest) {
   return req === 'electron' ? { net: fakeNet } : loadMain.call(this, req, ...rest);
 };
 const hist = Module.createRequire(import.meta.url)('../main/src/trade/economy-history.cjs');
+const { readCapped } = Module.createRequire(import.meta.url)('../main/src/app/read-capped.cjs');
+const tooBig = () => new Error('file too large');
 Module._load = loadMain;
 
 test('app: só campos conhecidos do arquivo passam', () => {
@@ -322,9 +324,9 @@ const body = (parts, length) => ({
 
 await (async () => {
   try {
-    assert.equal(await hist.readCapped(body(['{"a":', '1}']), 100), '{"a":1}');
-    await assert.rejects(hist.readCapped(body(['x'], 500), 100), /too large/);
-    await assert.rejects(hist.readCapped(body(['a'.repeat(60), 'b'.repeat(60)]), 100), /too large/);
+    assert.equal(await readCapped(body(['{"a":', '1}']), 100, tooBig), '{"a":1}');
+    await assert.rejects(readCapped(body(['x'], 500), 100, tooBig), /too large/);
+    await assert.rejects(readCapped(body(['a'.repeat(60), 'b'.repeat(60)]), 100, tooBig), /too large/);
     let calls = 0;
     fakeNet.fetch = async () => {
       calls++;

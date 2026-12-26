@@ -397,7 +397,7 @@ await test('menos de um minuto: o tempo combina com a frase em volta', async () 
 await test('lista grande do servidor cabe, e resposta sem fim continua recusada', async () => {
   let body = '';
   const headers = { date: 'Thu, 24 Dec 2026 12:00:00 GMT' };
-  const client = requireMain('services/services-client.cjs', { electron: { net: { fetch: async () => new Response(body, { headers }) }, session: {} }, real: ['services/services-model.cjs'] });
+  const client = requireMain('services/services-client.cjs', { electron: { net: { fetch: async () => new Response(body, { headers }) }, session: {} }, real: ['services/services-model.cjs', 'app/read-capped.cjs'] });
   // 100 listings with every field full, in letters that take 3 bytes.
   const full = { id: 123456789, kind: 'service', type: 'ascendancy', title: '€'.repeat(60), needs: '€'.repeat(80), details: '€'.repeat(300), owner: { id: '1'.repeat(20), name: '€'.repeat(80) }, character: '€'.repeat(23), amount: 999999.99, currency: 'exalted', extra: 'x'.repeat(400) };
   body = JSON.stringify({ services: Array(100).fill(full) });
@@ -740,7 +740,7 @@ await test('conta no computador: vale depois de reabrir, some quando o servidor 
     jar.value = jar.disk;
     const fetch = async (_url, { headers }) => (sent.push(headers.authorization ?? ''), server());
     const electron = { net: { fetch }, session: { fromPartition: () => ({ cookies, clearStorageData: async () => (jar.value = '') }) } };
-    return loadFresh('services/services-client.cjs', { electron, real: ['services/services-model.cjs'] });
+    return loadFresh('services/services-client.cjs', { electron, real: ['services/services-model.cjs', 'app/read-capped.cjs'] });
   };
   const answers = (status, body) => (server = async () => new Response(JSON.stringify(body), { status }));
   const me = (client) => client.call('GET', '/v1/me', { auth: true }).then(() => 'ok', (e) => e.code);

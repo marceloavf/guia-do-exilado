@@ -2,6 +2,8 @@
 // Faction war of the Conquerors of Wraeclast league: one public GGG file (no login), read on a slow timer.
 // Pure: fetch, clock and timers come in, so scripts/test-castles.mjs runs it in plain Node.
 
+const { readCapped } = require('../app/read-capped.cjs');
+
 const HOST = 'web.poecdn.com';
 const PATH = '/api/endgame-castles/';
 const FACTIONS = ['Ezomyte', 'Maraketh', 'Karui'];
@@ -246,30 +248,6 @@ function pickNotifications(events, castles, cfg, once) {
   });
 }
 
-async function readCapped(res, max) {
-  const len = Number(res.headers?.get?.('content-length'));
-  if (len > max) throw new CastlesError('size');
-  const reader = res.body?.getReader?.();
-  if (!reader) {
-    const text = await res.text();
-    if (text.length > max) throw new CastlesError('size');
-    return text;
-  }
-  const chunks = [];
-  let size = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    size += value.byteLength;
-    if (size > max) {
-      await reader.cancel().catch(() => null);
-      throw new CastlesError('size');
-    }
-    chunks.push(Buffer.from(value));
-  }
-  return Buffer.concat(chunks).toString('utf8');
-}
-
 const EMPTY = Object.freeze({ status: 'idle', castles: [], updatedAt: '', fetchedAt: 0, checkedAt: 0, failures: 0, error: '' });
 
 class CastlesWatcher {
@@ -426,7 +404,7 @@ class CastlesWatcher {
       if (!res.ok) throw new CastlesError('http', 'HTTP ' + res.status);
       let json;
       try {
-        json = JSON.parse(await readCapped(res, MAX_BYTES));
+        json = JSON.parse(await readCapped(res, MAX_BYTES, () => new CastlesError('size')));
       } catch (err) {
         throw err instanceof CastlesError ? err : new CastlesError(ctl.signal.aborted ? 'timeout' : 'shape', err?.message);
       }
