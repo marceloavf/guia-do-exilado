@@ -648,6 +648,8 @@ export interface LootfilterTier {
   exactBases: boolean;
   classes: string[];
   thresholds: { key: string; op: string; value: number }[];
+  /** Every condition but the names, only to compare: two tiers with the same rules catch the same items. */
+  rules: string;
   style: LootfilterStyle;
   hasContinue: boolean;
   order: number;

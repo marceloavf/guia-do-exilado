@@ -271,6 +271,25 @@ now += 5000;
 await s.apply();
 same([/Regal Orb/.test(fs.readFileSync(local, 'utf8')), /1 mudança\(s\) não couberam/.test(s.toast())], [false, true], 'e Aplicar não grava o nome que o jogo recusaria, avisando que a mudança não coube');
 
+// ---------- A copy further down that the game never reaches ----------
+{
+  await s.resetAll();
+  const uncut = (id, rule, gem = 'Skill') => `Show # $type->gems $tier->${id}\n\tAreaLevel ${rule}\n\tBaseType == "Uncut ${gem} Gem"\n\n`;
+  fs.writeFileSync(path.join(online, 'bbb'), filterText('Outro').replace('"Scroll of Wisdom"', '"Scroll of Wisdom" "Chaos Orb"').replace('Show # $type->uniques', uncut('top', '>= 80', 'Spirit') + uncut('low', '<= 64') + uncut('high', '>= 65') + 'Show # $type->uniques'));
+  await s.refresh();
+  const found = (q) => (s.query.set(q), s.shownHits().map((h) => h.tier.tier));
+  const first = found('chaos orb');
+  await s.moveBase(tier(s, 'trash'), 'Chaos Orb', 'currency|t3');
+  same([first, tier(s, 't2').bases.includes('Chaos Orb'), found('chaos orb')], [['t2'], false, ['t3']], 'item repetido no tier que esconde o resto: a pesquisa mostra só o que vale, e mover a cópia de baixo tira ele do tier de cima');
+  same(await s.moveBase(tier(s, 'trash'), 'Chaos Orb', 'currency|t3'), false, 'mover a cópia para onde o item já está não cria mudança');
+  await s.removeBase(tier(s, 't3'), 'Chaos Orb');
+  same(found('chaos orb'), ['trash'], 'sem o tier de cima, a cópia passa a valer e aparece');
+  const both = found('uncut skill');
+  await s.moveBase(tier(s, 'high', 'gems'), 'Uncut Skill Gem', 'gems|top');
+  same([both, found('uncut skill')], [['low', 'high'], ['top', 'low']], 'tiers com regras diferentes pegam drops diferentes: os dois aparecem, e mover um não mexe no outro');
+  s.query.set('');
+}
+
 // ---------- Sounds ----------
 fs.writeFileSync(path.join(gameDir, 'moeda.mp3'), Buffer.alloc(7));
 fs.writeFileSync(path.join(gameDir, 'lento.wav'), Buffer.alloc(9));

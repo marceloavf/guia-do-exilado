@@ -305,4 +305,4 @@ function applyIntents(filter, intents, online = filter) {
   return { filter: makeFilter(work.chunks), unresolved };
 }
 
-Object.assign(exports, { validateIntent, cleanTarget, applyIntents, isSoundFile, THRESHOLD_KEYS });
+Object.assign(exports, { validateIntent, cleanTarget, applyIntents, isSoundFile, rulesOf, THRESHOLD_KEYS });

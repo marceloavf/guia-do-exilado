@@ -18,7 +18,7 @@ import { plainText as fold } from '../background/plain-text';
 import { I18n } from '../i18n/i18n';
 import { LootfilterNoticeService } from './lootfilter-notice.service';
 import { LootfilterIconsService } from './lootfilter-icons.service';
-import { fitsTier, holderFor, knownItems, onlyDecorates, takesItem } from './lootfilter-items';
+import { fitsTier, holderFor, knownItems, onlyDecorates, reachedTier, takesItem } from './lootfilter-items';
 import { LootfilterPlaceStore } from './lootfilter-place.store';
 import { FilterGroup, buildGroups, groupLabelKey, subLabelKey } from './lootfilter-groups';
 import { Words, tierDetails, tierWords } from './lootfilter-names';
@@ -108,6 +108,7 @@ export class LootfilterState {
       for (const tier of g.tiers)
         for (const base of tier.bases) {
           if (!fold(base).includes(q) && !fold(this.data.ptName(base) ?? '').includes(q)) continue;
+          if (tier.enabled && this.reached(tier, base) !== tier) continue;
           hits.push({ base, tier });
           if (hits.length > MAX_HITS) break scan;
         }
@@ -188,6 +189,10 @@ export class LootfilterState {
     return (this.byType().get(tier.type) ?? []).filter((t) => takesItem(t, tier, base));
   }
 
+  private reached(tier: LootfilterTier, base: string): LootfilterTier {
+    return reachedTier(tier, base, this.byType().get(tier.type) ?? []);
+  }
+
   setVisibility(tier: LootfilterTier, visibility: 'Show' | 'Hide'): Promise<boolean> {
     if (onlyDecorates(tier)) return this.edit({ type: 'set-enabled', target: { type: tier.type, tier: tier.tier }, enabled: visibility === 'Show' });
     return this.edit({ type: 'set-visibility', target: { type: tier.type, tier: tier.tier }, visibility });
@@ -200,8 +205,9 @@ export class LootfilterState {
   // false when nothing moved (cancelled, busy or refused).
   moveBase(from: LootfilterTier, base: string, targetId: string | number | null): Promise<boolean> {
     const target = this.moveTargets(from, base).find((t) => tierId(t) === targetId);
-    if (!target || !this.lastBaseOk(from)) return Promise.resolve(false);
-    return this.edit({ type: 'move-base', target: { type: target.type, tier: target.tier }, from: from.tier, base });
+    const source = this.reached(from, base);
+    if (!target || source === target || !this.lastBaseOk(source)) return Promise.resolve(false);
+    return this.edit({ type: 'move-base', target: { type: target.type, tier: target.tier }, from: source.tier, base });
   }
 
   removeBase(tier: LootfilterTier, base: string): Promise<boolean> {

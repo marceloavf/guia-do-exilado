@@ -13,6 +13,10 @@ export const takesItem = (tier: LootfilterTier, from: LootfilterTier, base: stri
 // With Continue a rule further down still shows the item: only switching the tier off has an effect.
 export const onlyDecorates = (t: LootfilterTier): boolean => t.hasContinue && t.visibility !== 'Hide';
 
+// The game stops at the first tier that fits: where the item really is when `tier` only repeats it further down.
+export const reachedTier = (tier: LootfilterTier, base: string, tiers: readonly LootfilterTier[]): LootfilterTier =>
+  tiers.find((t) => t.type === tier.type && t.order < tier.order && t.enabled && !t.hasContinue && t.rules === tier.rules && t.bases.includes(base)) ?? tier;
+
 // The names of each list, with the ones the player took out.
 export function knownItems(tiers: readonly LootfilterTier[], intents: readonly LootfilterIntent[]): Map<string, Set<string>> {
   const out = new Map<string, Set<string>>();
