@@ -167,6 +167,8 @@ class TradeClient {
     this.cache = new Map();
     // Hideout tokens already used: a cached fetch would bring them back as live buttons.
     this.spentTokens = new Set();
+    // Token on the screen → what the site asked to get back before traveling to an item in demand.
+    this.inDemand = new Map();
     this.prices = new Map();
     this.priceTimer = null;
     this.leagueList = null;
@@ -540,7 +542,11 @@ class TradeClient {
     if (typeof token !== 'string' || !/^[A-Za-z0-9._~+/=-]{16,4096}$/.test(token)) throw new TradeError(tr('Anúncio sem viagem ao esconderijo.', 'This listing has no hideout travel.'));
     // Checked before the rate gate, so a click while signed out does not use up the next slot.
     if (!(await this.hasLogin())) throw new TradeError(tr('Entre na sua conta do trade em Configurações → Preço.', 'Sign in to the trade site in Settings → Price.'), { code: 'login' });
-    if (listing?.id && listing.queryId) {
+    const held = this.inDemand.get(asked);
+    const until = held && tokenExp(held.token);
+    const confirmed = until && until <= Date.now() ? null : held;
+    if (confirmed) token = confirmed.token;
+    else if (listing?.id && listing.queryId) {
       const read = await this.freshHideoutToken(token, listing);
       if (read.changed) {
         this.forgetListing(asked);
@@ -550,7 +556,7 @@ class TradeClient {
     }
     const j = await this.http(`${API}/whisper`, {
       method: 'POST',
-      body: { token },
+      body: confirmed ? { token, continue: confirmed.answer } : { token },
       gate: 'travel',
       maxWaitMs: 0,
       fresh: true,
@@ -566,8 +572,13 @@ class TradeClient {
         throw new TradeError(tr('O site não achou este anúncio: ele pode já ter sido vendido. Clique de novo para conferir.', 'The site did not find this listing: it may be sold already. Click again to check.'), { status: 404, detail: err.message });
       throw err;
     });
+    this.log('esconderijo: viagem pedida', { ok: !!j.success, disputado: !!j.continue });
+    // Like the site: an item in demand needs a second click, with the same token and the value of this answer.
+    if (!j.success && j.continue) {
+      this.inDemand.set(asked, { token, answer: j.continue });
+      throw new TradeError(tr('O site diz que tem muita gente atrás deste item. Clique de novo para ir mesmo assim.', 'The site says this item is in demand. Click again to go anyway.'), { code: 'demand' });
+    }
     this.spendToken(asked, token);
-    this.log('esconderijo: viagem pedida', { ok: !!j.success });
     if (!j.success) throw new TradeError(tr('O site não confirmou a viagem. Entre no jogo com um personagem e clique de novo.', 'The site did not confirm the travel. Enter the game with a character and click again.'));
     return { success: true };
   }
@@ -576,6 +587,7 @@ class TradeClient {
   spendToken(...tokens) {
     if (this.spentTokens.size > 500) this.spentTokens.clear();
     for (const token of new Set(tokens)) {
+      this.inDemand.delete(token);
       this.spentTokens.add(token);
       this.forgetListing(token);
     }

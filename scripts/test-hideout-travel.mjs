@@ -10,6 +10,7 @@ function fakeClient(loggedIn = true) {
   const c = Object.create(TradeClient.prototype);
   c.log = () => {};
   c.spentTokens = new Set();
+  c.inDemand = new Map();
   c.cache = new Map();
   c.hasLogin = async () => loggedIn;
   c.calls = [];
@@ -40,6 +41,10 @@ const TOKEN = 'eyJhbGciOiJIUzI1NiJ9.abc_DEF-123.sig';
   const c = fakeClient();
   c.http = async () => ({ success: false });
   await assert.rejects(() => c.travelToHideout(TOKEN), /clique de novo|click again/, 'o site respondeu sem confirmar: diz o que fazer');
+  c.http = async (url, init) => (c.calls.push(init.body), { success: c.calls.length > 1, continue: 7 });
+  await assert.rejects(() => c.travelToHideout(TOKEN), (err) => err.code === 'demand');
+  await c.travelToHideout(TOKEN);
+  assert.deepEqual(c.calls, [{ token: TOKEN }, { token: TOKEN, continue: 7 }], 'item disputado sem prazo no convite: o segundo clique também confirma');
 }
 
 for (const bad of ['', 'curto', 'tem espaço no meio do token', '<script>alert(1)</script>xxxxxxxx', null, 42]) {
@@ -122,6 +127,19 @@ const listing = (token) => ({ id: REF.id, listing: { hideout_token: token } });
   const c = siteClient(() => listing(fresh));
   await c.travelToHideout(jwt(1, -5), REF);
   assert.deepEqual([c.calls.length, c.calls[1]], [2, fresh], 'convite vencido é trocado antes do pedido');
+}
+
+{
+  // In demand: the site travels on the second click, with the same token and the value of its first answer.
+  const [old, fresh, other] = [jwt(1, -5), jwt(2, 300), jwt(3, 300)];
+  const answers = [{ success: false, continue: 'xyz' }, { success: true }, { success: true }];
+  const c = siteClient();
+  const sent = [];
+  c.http = async (url, init) => (init.method === 'POST' ? (sent.push(init.body), answers.shift()) : { result: [listing(sent.length > 1 ? other : fresh)] });
+  await assert.rejects(() => c.travelToHideout(old, REF), (err) => err.code === 'demand' && /mesmo assim|anyway/.test(err.message), 'item disputado: avisa e espera o segundo clique');
+  assert.deepEqual(await c.travelToHideout(old, REF), { success: true });
+  await c.travelToHideout(old, REF);
+  assert.deepEqual(sent, [{ token: fresh }, { token: fresh, continue: 'xyz' }, { token: other }], 'o segundo clique confirma, e a viagem seguinte começa do zero');
 }
 
 {
