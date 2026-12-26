@@ -322,6 +322,42 @@ const copyGem = async (name = 'Ice Shot') => {
   gems.closeGems();
 }
 
+// ---------- Campaign panel (HUD): each switch of its settings ----------
+{
+  shared.hudWin = new electron.BrowserWindow({ show: false });
+  await shared.hudWin.loadURL('hud');
+  // As log-session.cjs leaves it in each place.
+  const places = {
+    campanha: { hasArea: true, atLogin: false, campaign: true },
+    refúgio: { hasArea: true, atLogin: false, campaign: false },
+    login: { hasArea: true, atLogin: true, campaign: true },
+  };
+  const { hud: savedHud } = shared.config;
+  const game = { ...shared.game };
+  // Where it is on screen, with the game in front and then with another program.
+  const shownIn = async (hud) => {
+    shared.config.hud = hud;
+    const out = [];
+    for (const [front, name] of [['game', 'jogo'], ['navegador', 'fora']]) {
+      for (const [place, state] of Object.entries(places)) {
+        Object.assign(shared.game, state);
+        await altTab(front);
+        if (seen(shared.hudWin)) out.push(`${name}: ${place}`);
+      }
+    }
+    return out;
+  };
+  same(await shownIn({ enabled: true, onlyWithGame: true, hideOutsideCampaign: true }), ['jogo: campanha'], 'painel da campanha: como vem de fábrica, só no jogo e numa área da campanha');
+  same(await shownIn({ enabled: true, onlyWithGame: false, hideOutsideCampaign: true }), ['jogo: campanha', 'fora: campanha'], 'painel da campanha: sem "somente com o jogo em foco", fica por cima dos outros programas');
+  same(await shownIn({ enabled: true, onlyWithGame: true, hideOutsideCampaign: false }), ['jogo: campanha', 'jogo: refúgio'], 'painel da campanha: sem "esconder fora da campanha", fica também no refúgio e nos mapas');
+  same(await shownIn({ enabled: false, onlyWithGame: false, hideOutsideCampaign: false }), [], 'painel da campanha: desligado não aparece em lugar nenhum');
+  shared.config.hud = savedHud;
+  Object.assign(shared.game, game);
+  shared.hudWin.destroy();
+  shared.hudWin = null;
+  await altTab('game');
+}
+
 // ---------- Only a controller: the main window is told the player is there ----------
 {
   const { play } = require('../main/src/shortcuts/controller-play.cjs');
