@@ -438,6 +438,8 @@ const late = [mk('Act 1'), mk('Early Endgame'), mk('Level 90+')];
 same([{ level: 70, act: 9 }, { level: 92, act: 9 }].map((p) => stage.currentStageIndex(late, p, acts)), [1, 2], 'etapa de endgame não fica na frente de uma etapa de nível depois dela');
 const swap = [mk('Do 52 ao 58'), mk('59+'), mk('59+ Flameblast Swap (Opcional)')];
 same(stage.currentStageIndex(swap, 60, acts), 1, 'mesmo nível: a etapa opcional não toma o lugar da principal');
+const chase = [mk('Mapping', { level: 65 }), mk('Endgame: Late Mapping', { level: 65 }), mk('Endgame: Chase/Optional')];
+same([{ level: 70, act: 9 }, { level: 100, act: 9 }].map((p) => stage.currentStageIndex(chase, p, acts)), [1, 1], 'etapa de endgame opcional não toma o lugar da principal ao entrar nos mapas');
 const seq = [mk('Campaign: Level 2: Clearfell'), mk('Campaign: Level 3: Defeat Devourer'), mk('Campaign: Level 3 to 5')];
 same(stage.currentStageIndex(seq, 4, acts), 2, 'mesmo nível em sequência: vale a última');
 

@@ -57,7 +57,7 @@ export function areaAct(areaId: string | null | undefined): number | null {
 
 const progressOf = (p: StageProgress | number | null): StageProgress => (p != null && typeof p === 'object' ? p : { level: p, act: null });
 
-const isEndgame = (s: FollowStage): boolean => !s.skipped && s.level == null && s.act == null && RE_ENDGAME_TITLE.test(s.title);
+const isEndgame = (s: FollowStage): boolean => !s.skipped && s.level == null && s.act == null && RE_ENDGAME_TITLE.test(s.title) && !RE_OPTIONAL.test(s.title);
 
 // The first stage named after the endgame ("Early Endgame", "Maps") starts there; some creators list the final ones before the acts.
 function endgameIndex(stages: readonly FollowStage[]): number {
