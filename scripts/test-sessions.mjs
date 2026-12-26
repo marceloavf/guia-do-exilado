@@ -254,6 +254,9 @@ assert.deepEqual(sc.normalizeSession({ id: '1', start: 1, end: 2, time: {}, maps
   class DataService {}
   class I18n {}
   installTsHarness({ virtual: { '../background/bridge': { bridge }, './bridge': { bridge }, '../background/config.service': { ConfigService }, './config.service': { ConfigService }, '../background/data.service': { DataService }, '../i18n/i18n': { I18n } } });
+  // Kept to run by hand, as the page does after each change.
+  let effects = [];
+  globalThis.__harnessModules['@angular/core'].effect = (fn) => void effects.push(fn);
   provide(ConfigService, { config: () => ({ log: { character: '' }, sessions: { idleMin: 30, summary: false } }) });
   provide(DataService, {});
   provide(I18n, {});
@@ -280,8 +283,9 @@ assert.deepEqual(sc.normalizeSession({ id: '1', start: 1, end: 2, time: {}, maps
   };
   // `keep`: the same profile, like closing and opening the app.
   const boot = async (keep = false) => {
-    if (keep) store.set('gde.maptracker.v1', JSON.stringify(app.maps.runs()));
+    if (keep) for (const fn of effects) fn();
     else store.clear();
+    effects = [];
     const log = new LogWatcherService();
     provide(LogWatcherService, log);
     log.start();
@@ -342,6 +346,9 @@ assert.deepEqual(sc.normalizeSession({ id: '1', start: 1, end: 2, time: {}, maps
   env({ gameMissing: true });
   secs(1);
   assert.deepEqual(app.sess.sessions()[0].maps.map((m) => m.secs), [100, 130], 'a sessão fechada guarda os mapas');
+  const kept = [app.sess.sessions(), app.maps.runs()];
+  await boot(true);
+  assert.deepEqual([app.sess.sessions(), app.maps.runs()], kept, 'fechar e abrir o app: as sessões e o histórico continuam lá');
 
   // First death in a map, then a clear: the death is not lost.
   await boot();
