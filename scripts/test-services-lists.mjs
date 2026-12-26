@@ -140,6 +140,13 @@ async function open() {
   same(ids(), ['50 exalted', '1 divine'], 'até 1 Divine: entra o que vale menos em outra moeda');
   same((await priced({ lines: {}, rates })).ids(), cheapestFirst, 'Mirror ainda sem cotação: fica no fim, e as outras continuam pelo valor');
   same((await priced(null)).ids(), ['50 exalted', '300 chaos', '1 divine', '1 mirror'], 'sem cotação nenhuma: agrupa por moeda, da que vale menos para a que vale mais');
+  const late = await priced(null);
+  late.table.patch({ max: 1, currency: 'divine' });
+  same(late.ids(), ['1 divine'], 'sem cotação, até 1 Divine só mostra anúncios em Divine');
+  server.prices = { lines: {}, rates };
+  await late.state.refresh();
+  late.state.lists.set({ service: ads, sell: null });
+  same(late.ids(), ['50 exalted', '1 divine'], 'a cotação não veio ao abrir: Atualizar busca de novo');
 }
 
 done();

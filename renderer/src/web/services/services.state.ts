@@ -117,6 +117,7 @@ export class ServicesState {
     this.refreshing.set(true);
     try {
       if (!this.league()) await this.loadLeagues();
+      else void this.loadRates();
       const skipList = this.ownView() || !this.league();
       await Promise.all([skipList ? null : this.loadList(this.kind(), true), this.loadMe(), this.view() === 'history' && this.loggedIn() ? this.loadRequests() : null]);
     } finally {
