@@ -1,5 +1,5 @@
 import type { Action, ApplyResult, CraftBase, CraftClassData, CraftItem, CraftMod, CraftRow, Material, Omen, Rarity } from './craft-types';
-import { ASTRID_FAM, INFLUENCE_RUNES, addRandom, aboveMinimum, clone, count, eligibleRows, essenceMax, fail, famsOf, fitsBase, fitsItem, genericText, hasSrc, held, isBound, keptOut, makeMod, modText, newUid, pickWeighted, poolOf, rangesOf, rareCap, removeOne, roll, rollValues, SERLE_FAM, sideBonus, sideFull, sideMax, slotOpen, sourceRows, totalMax, unrevealedMod, variantKey, variantOf } from './craft-core';
+import { ASTRID_FAM, INFLUENCE_RUNES, addRandom, aboveMinimum, clone, count, eligibleRows, essenceMax, fail, famsOf, fitsBase, fitsItem, genericText, hasSrc, held, isBound, keptOut, makeMod, modText, newUid, pickWeighted, poolOf, rangesOf, rareCap, removeOne, rescale, roll, rollValues, SERLE_FAM, sideBonus, sideFull, sideMax, slotOpen, sourceRows, totalMax, unrevealedMod, variantKey, variantOf } from './craft-core';
 import { VAAL, architect, sacrifice, sacrificeMaterial, vaal } from './craft-corrupt';
 import { applyMark, markMaterials, markRows, markTargets, reforge } from './craft-league';
 import { addQuality, catalysedWeight, catalystMaterials, maxQuality } from './craft-quality';
@@ -388,8 +388,8 @@ function use(src: CraftItem, data: CraftClassData, mat: Material, omens: Omen[],
       if (!item.mods.length) return fail('craft.err.noMods');
       if (has('sanctify')) {
         if (src.rarity !== 'rare') return fail('craft.err.needRare');
-        // Each value is scaled by its own 78%..122% (1% steps) and rounded up; the item can't be changed afterwards.
-        for (const m of item.mods) m.vals = m.vals.map((v) => Math.ceil(v * (78 + Math.floor(rnd() * 45)) / 100));
+        // Rounded up; the item can't be changed afterwards.
+        for (const m of item.mods) m.vals = rescale(m, rnd, Math.ceil);
         item.sanctified = true;
         return { ok: true, item, added, removed, rerolled: true };
       }

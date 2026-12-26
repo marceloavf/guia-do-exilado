@@ -43,16 +43,27 @@ export function rangesOf(text: string): [number, number][] {
   return [...text.matchAll(RANGE)].map((m) => [Number(m[1]), Number(m[2])]);
 }
 
+const decimals = (a: number, b: number): number => Math.max(...[a, b].map((n) => String(n).split('.')[1]?.length ?? 0));
+
 // Some texts write the range from high to low ("(5—3)% less").
 export const roll = (a: number, b: number, rnd: () => number): number => {
   const min = Math.min(a, b);
   const max = Math.max(a, b);
-  const dec = Math.max(String(min).split('.')[1]?.length ?? 0, String(max).split('.')[1]?.length ?? 0);
+  const dec = decimals(min, max);
   if (dec) return Math.round((min + rnd() * (max - min)) * 10 ** dec) / 10 ** dec;
   return Math.floor(min + rnd() * (max - min + 1));
 };
 
 export const rollValues = (row: CraftRow, rnd: () => number): number[] => rangesOf(row.en).map(([a, b]) => roll(a, b, rnd));
+
+// Each value by its own 78%..122% (1% steps), with the decimals of its range.
+export function rescale(m: CraftMod, rnd: () => number, round: (n: number) => number): number[] {
+  const ranges = rangesOf(m.row.en);
+  return m.vals.map((v, i) => {
+    const one = 10 ** decimals(...(ranges[i] ?? [v, v]));
+    return round((Math.round(v * one) * (78 + Math.floor(rnd() * 45))) / 100) / one;
+  });
+}
 
 export function modText(m: CraftMod, lang: 'en' | 'pt'): string {
   const t = lang === 'pt' && m.row.pt ? m.row.pt : m.row.en;

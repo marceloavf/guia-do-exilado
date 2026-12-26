@@ -236,6 +236,27 @@ test('soquete vazio de item corrompido aceita runa, até o que a Vaal Orb abriu'
   no(use({ ...fresh(S), sanctified: true }, rune), 'craft.err.sanctified');
 });
 
+test('valor com casas decimais: Sanctification e Vaal Orb mexem até 22% e não arredondam para inteiro', () => {
+  const near = (S, re, step, change) => {
+    const row = [...load(S).mods, ...load(S).desecrated].find((r) => re.test(r.en));
+    const seen = new Set();
+    for (let i = 0; i < RUNS; i++) {
+      const it = ok(E.addManual({ ...fresh(S), rarity: 'rare' }, row, rnd));
+      const r = change(it);
+      if (!r) continue;
+      const [was, now] = [it.mods[0].vals[0], ok(r).mods[0].vals[0]];
+      assert.ok(now >= was * 0.78 - step && now <= was * 1.22 + step, `${S}: ${was} → ${now}`);
+      seen.add(now);
+    }
+    assert.ok(seen.size > 1, S);
+  };
+  const sanct = (it) => use(it, cur('divine'), om('om-sanct'));
+  near('Belts', /^Charms gain \(0\.1/, 0.1, sanct);
+  near('Belts', /^Flasks gain \(0\.3/, 0.01, sanct);
+  near('Boots_dex', /metres to Dodge Roll/, 0.1, sanct);
+  near('Time-Lost_Ruby', /Regenerate \(0\.1—0\.15\)/, 0.01, (it) => [use(it, cur('vaal'))].find((r) => r.outcome === 'values'));
+});
+
 test("Architect's Orb: destrói ou dá o segundo encantamento; Orb of Sacrifice melhora um e tira um mod", () => {
   const d = load('Rings');
   no(use(rare('Rings'), cur('architect')), 'craft.err.needCorrupted');
