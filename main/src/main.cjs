@@ -272,7 +272,6 @@ function safeStep(name, fn) {
 const LEAVE_FOR_UPDATE_MS = 400;
 
 function installPendingUpdate() {
-  shared.updater = new Updater((st) => overlays.send(shared.mainWin, 'update:status', st), dlog, { mode: () => updateMode(shared.config) });
   const install = shared.updater.installOnStart();
   if (!install) return false;
   const body =
@@ -285,7 +284,7 @@ function installPendingUpdate() {
   return true;
 }
 
-app.whenReady().then(() => {
+app.whenReady().then(async () => {
   // Config, IPC and the main window are what every later step builds on: a failure there still stops the start.
   splashWindow.showSplash();
   const dataDir = app.getPath('userData');
@@ -296,6 +295,8 @@ app.whenReady().then(() => {
   trayMenu.applyLang();
   storeProblem.ready();
   dlog('inicio', { version: app.getVersion(), focus: foregroundInfo().available });
+  safeStep('newUpdater', () => (shared.updater = new Updater((st) => overlays.send(shared.mainWin, 'update:status', st), dlog, { mode: () => updateMode(shared.config) })));
+  await shared.updater?.dropWithdrawn();
   let leaving = false;
   safeStep('pendingUpdate', () => (leaving = installPendingUpdate()));
   if (leaving) return;

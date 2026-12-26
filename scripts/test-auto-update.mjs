@@ -44,9 +44,15 @@ const sign = (version, key = mine, hash = sha) => crypto.sign(null, Buffer.from(
 
 let web = {};
 let asked = [];
-globalThis.fetch = async (url) => {
+globalThis.fetch = async (url, opts) => {
   asked.push(String(url));
   if (web.offline) throw new TypeError('fetch failed');
+  if (web.hangs) {
+    // The time limit alone does not keep Node open.
+    const open = setInterval(() => undefined, 1000);
+    return new Promise((_ok, fail) => opts.signal.addEventListener('abort', () => (clearInterval(open), fail(opts.signal.reason))));
+  }
+  if (String(url).includes('/releases/tags/')) return web.byTag(String(url).split('/').at(-1));
   if (String(url).startsWith('https://api.github.com/')) return { status: web.release ? 200 : 404, ok: !!web.release, json: async () => web.release };
   if (String(url).endsWith('.sig')) return new Response(web.sig);
   return new Response(web.file ?? file);
@@ -119,6 +125,33 @@ same(['auto', 'check', 'off', 'x'].map((mode) => updateMode({ updates: { mode, a
   await start().up.tick();
   spawnWorks = false;
   same(start().up.installOnStart(), '', 'Windows barrou o instalador: o app abre normal');
+}
+// The release of what is downloaded is looked at before it goes in at the start: the check of always comes only after.
+{
+  const next = async (answer, opts) => {
+    reset();
+    publish('0.15.0');
+    await start().up.tick();
+    web = answer;
+    const { up } = start(opts);
+    const from = performance.now();
+    await up.dropWithdrawn();
+    const took = performance.now() - from;
+    return { got: [up.installOnStart(), installers().length], took };
+  };
+  const reply = (status, body = {}) => ({ byTag: (tag) => (tag === 'v0.15.0' ? { status, ok: status < 400, json: async () => body } : { status: 500 }) });
+  same((await next(reply(404))).got, ['', 0], 'versão tirada do ar com o PC desligado: não instala ao abrir');
+  same((await next(reply(200, { prerelease: true }))).got, ['', 0], 'versão que virou só de teste com o PC desligado: não instala ao abrir');
+  same((await next(reply(200, { prerelease: false }))).got, ['started', 1], 'versão que continua no ar: instala ao abrir');
+  same([(await next(reply(403))).got, (await next({ offline: true })).got], [['started', 1], ['started', 1]], 'GitHub com erro ou sem internet: instala ao abrir, como antes');
+  const slow = await next({ hangs: true });
+  same(slow.got, ['started', 1], 'internet que não responde: instala ao abrir, como antes');
+  ok(slow.took < 3500, `internet que não responde: o app espera no máximo 3 segundos, e esperou ${Math.round(slow.took)} ms`);
+
+  reset();
+  const { up } = start();
+  await up.dropWithdrawn();
+  same(asked, [], 'sem nada baixado: o app abre sem perguntar nada ao GitHub');
 }
 // The app opened again while the installer still works: it leaves, or it would hold the files being replaced.
 {

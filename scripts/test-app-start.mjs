@@ -42,7 +42,7 @@ requireMain('main.cjs', {
   stubs: {
     'app/win32.cjs': desk.win32,
     'host-files/config-items.cjs': { openConfig: () => config },
-    'app/updater.cjs': { Updater: class { constructor(_emit, _log, opts) { updaterMode = opts.mode; } installOnStart() {} tick() {} installOnQuit() {} cleanTemp() { cleanings++; } } },
+    'app/updater.cjs': { Updater: class { constructor(_emit, _log, opts) { updaterMode = opts.mode; } async dropWithdrawn() {} installOnStart() {} tick() {} installOnQuit() {} cleanTemp() { cleanings++; } } },
     'trade/trade-check-window.cjs': { isCheckContents: (wc) => wc === sitePage },
   },
   calls,

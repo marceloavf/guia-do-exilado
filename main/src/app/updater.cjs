@@ -17,6 +17,8 @@ const REPO = 'zahduk/guia-do-exilado';
 /** Longest wait for the release check, and longest time the installer download may go without receiving any data. */
 const CHECK_TIMEOUT_MS = 15000;
 const DOWNLOAD_STALL_MS = 60 * 1000;
+/** Longest the app waits for GitHub before it opens. */
+const START_CHECK_MS = 3000;
 /** The installer this app downloads (GitHub may change the spaces of the name), whole or cut in the middle of the download. */
 const INSTALLER = /^Guia[ .-]do[ .-]Exilado-(\d+\.\d+\.\d+(?:-[0-9a-z.]+)?)-instalador\.exe(?:\.part)?$/i;
 /** The temporary folder of a portable launcher: it holds the unpacked app in "app" and goes when the launcher ends by itself. */
@@ -273,6 +275,21 @@ class Updater {
   installOnQuit() {
     try {
       this.runPending(['/S', '--updated']);
+    } catch (err) {
+      this.log('update erro', String(err.message || err));
+    }
+  }
+
+  // Before installOnStart, which may come days after the download: a release taken down meanwhile must not go in.
+  // Without an answer it goes in all the same.
+  async dropWithdrawn() {
+    try {
+      const note = this.pending.read();
+      if (!note?.file || note.tried || !isNewer(note.version, this.current) || !this.isAuto()) return;
+      const res = await fetch(`https://api.github.com/repos/${REPO}/releases/tags/v${note.version}`, { headers: HEADERS, signal: AbortSignal.timeout(START_CHECK_MS) });
+      if (res.status !== 404 && !(res.ok && (await res.json()).prerelease)) return;
+      this.pending.clear();
+      this.log('update: versão tirada do ar', note.version);
     } catch (err) {
       this.log('update erro', String(err.message || err));
     }
