@@ -178,9 +178,10 @@ test('Busca começa em qualquer moeda: a moeda da checagem de preço é só para
 {
   const names = (...list) => Object.fromEntries(list.map((n) => [n, class {}]));
   const clipboard = { works: true, text: '' };
-  const site = { asked: [], answer: { ok: true, data: { success: true } } };
+  const site = { asked: [], opened: [], answer: { ok: true, data: { success: true } } };
   const bridge = {
     clipboard: { write: async (text) => (clipboard.works ? ((clipboard.text = text), true) : Promise.reject(new Error('clipboard busy'))) },
+    files: { openExternal: async (url) => site.opened.push(url) },
     price: { travel: (...sent) => (site.asked.push(sent[0]), (site.sent = sent), Promise.resolve(site.answer)) },
   };
   const services = names('DataService', 'I18n', 'TPipe', 'PobUpgradeStore', 'UpgradeSearchService', 'WaystoneTradeService', 'UpgraderGearService');
@@ -199,7 +200,7 @@ test('Busca começa em qualquer moeda: a moeda da checagem de preço é só para
     },
   });
   const { signal } = useAngularSignals();
-  provide(services.DataService, {});
+  provide(services.DataService, { namesMode: () => 'en' });
   provide(services.I18n, { t: (k, p) => (EN[k] ?? k).replace(/\{(\w+)\}/g, (_, name) => p[name]), locale: () => 'en-US' });
   const result = signal(null);
   const store = { sold: signal(new Set()), sortMode: signal('dps'), selectedId: signal(''), result };
@@ -305,6 +306,26 @@ test('Busca começa em qualquer moeda: a moeda da checagem de preço é só para
     assert.equal(panel.notice().text, '');
     assert.equal(tab.actions.canTravel(row('r3', { hideout_token: undefined })), false);
     assert.equal(tab.actions.tradeUrl(row('r3', { exact_search_url: 'https://one' })), 'https://one');
+  });
+
+  await test('carrinho e casinha de cada linha valem para o anúncio dela, e não para o escolhido ou o primeiro', async () => {
+    const tab = new SearchTabComponent();
+    const [open, travel] = ['actions\\.open', 'travel'].map((name) => {
+      const [, expression] = new RegExp(`\\(click\\)="(${name}\\([^"]*)"`).exec(fs.readFileSync(path.join(root, 'renderer/src/web/upgrader/search-tab.component.html'), 'utf8'));
+      // What Angular does with the text of a listener.
+      return new Function('tab', 'it', `with (tab) return ${expression};`);
+    });
+    const ad = (id, exact_search_url) => ({ id, name: id, hideout_token: `token-${id}`, exact_search_url, card: {}, compare_lines: [] });
+    const rows = [ad('r1', 'https://site/r1'), ad('r2', 'https://site/r2'), ad('r3', 'https://site/r3'), ad('r4', '')];
+    result.set({ items: rows, queryId: 'q3', fullTradeUrl: 'https://site/all' });
+    tab.select('r2');
+    Object.assign(site, { asked: [], opened: [] });
+    open(tab, rows[2]);
+    open(tab, rows[3]);
+    assert.deepEqual(site.opened, ['https://site/r3', 'https://site/all'], 'abre o próprio anúncio; sem o endereço dele, a busca inteira');
+    travel(tab, rows[2]);
+    await new Promise((r) => setTimeout(r));
+    assert.deepEqual([site.asked, tab.active().id], [['token-r3'], 'r3']);
   });
 }
 
