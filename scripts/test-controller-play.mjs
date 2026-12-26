@@ -67,6 +67,12 @@ const HOUR = 3600;
   same([type('Successfully allocated passive skill id: Atlas12'), type('Successfully unallocated passive skill id: str45')], ['passive', 'passive'], 'log: passiva colocada ou tirada');
   same([type(': AFK mode is now ON. Autoreply "brb"'), type(': Modo LDT ativado. Resposta automática: "já volto"')], ['away', 'away'], 'log: AFK ligado, em inglês e em português');
   same([type(': AFK mode is now OFF.'), type(': DND mode is now ON. Autoreply "x"')], ['back', null], 'log: AFK desligado é a volta do jogador; não perturbe não diz nada');
+  // The exact words of the game in Portuguese are not known.
+  same(
+    [': Modo LDT desativado.', ': Modo LDT agora está DESATIVADO.', ': Modo LDT desligado', ': MODO LDT ATIVADO. Resposta automática: "desativado"', ': Modo LDT agora está ativado.', '#Fulano: Modo LDT desativado'].map(type),
+    ['back', 'back', 'back', 'away', null, null],
+    'log em português: qualquer aviso de LDT que não seja o de ligar é a volta do jogador',
+  );
   same(
     ['#Fulano: ] : AFK mode is now ON', '#Fulano: Successfully allocated passive skill id: 1', '$Fulano: AFK mode is now ON', 'Fulano: AFK mode is now ON', ': Fulano has joined the area.'].map(type),
     [null, null, null, null, null],
