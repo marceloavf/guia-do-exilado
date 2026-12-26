@@ -271,5 +271,22 @@ await test('PoB2 updated itself with the app open: the old engine is closed', as
   assert.deepEqual(log, ['abre', 'fecha', 'abre']);
 });
 
+await test('every method of the two Lua files has a caller, and every call has a method', () => {
+  const src = path.resolve(import.meta.dirname, '../main/src/pob');
+  const read = (file) => fs.readFileSync(path.join(src, file), 'utf8');
+  const code = fs.readdirSync(src).filter((file) => file.endsWith('.cjs')).map(read).join('\n');
+  const names = (text, pattern) => [...new Set([...text.matchAll(pattern)].map((m) => m[1]))].sort();
+  // Only for test-pob-lean.mjs: PoB's own frame next to the lean one, in each context.
+  const forTests = ['engine_info', 'set_context'];
+  const calls = [
+    ['bridge.lua', /^\tif method == "(\w+)"/gm, [...names(code, /dispatchBridge\('(\w+)'/g), ...names(read('lua/worker_init.lua'), /"method":"(\w+)"/g), ...forTests]],
+    ['trader_bridge.lua', /^\t\tif method == "(\w+)"/gm, names(code, /dispatchTrader\((?:state, )?'(\w+)'/g)],
+  ];
+  for (const [file, pattern, used] of calls) {
+    assert.ok(used.length > 5, file);
+    assert.deepEqual(names(read(`lua/${file}`), pattern), used.sort(), file);
+  }
+});
+
 console.log(errors ? `\n${errors} de ${checked} testes falharam.` : `motor do PoB2: ${checked} testes OK`);
 process.exit(errors ? 1 : 0);
