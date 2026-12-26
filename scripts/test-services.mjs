@@ -123,6 +123,41 @@ await test('filtro de links: igual ao do Worker', async () => {
   assert.equal(foldedIn(src), foldedIn(fs.readFileSync(new URL('../main/src/services/services-model.cjs', import.meta.url), 'utf8')));
 });
 
+// The Worker is pasted by hand in the dashboard: a category only there would make its listings vanish from the app.
+await test('categorias, moedas e limites: iguais no Worker, no app e na tela', async () => {
+  const fs = await import('node:fs');
+  const constantsOf = (file) => {
+    const src = fs.readFileSync(new URL('../' + file, import.meta.url), 'utf8');
+    return Object.assign((name) => new RegExp(`const ${name}\\b[^=]*= ([^;]+);`).exec(src)?.[1], { src });
+  };
+  const worker = constantsOf('cloudflare/servicos/worker.js');
+  const screen = (file) => constantsOf('renderer/src/web/services/' + file);
+  const app = constantsOf('main/src/services/services-model.cjs');
+  const view = screen('services-view.ts');
+  const create = screen('services-create.component.ts');
+  const same = (where, valueOf, name, wanted = worker(name)) => assert.ok(wanted && valueOf(name) === wanted, `${where}: ${name} é ${valueOf(name)}, e no Worker é ${wanted}`);
+  for (const [where, valueOf, names] of [
+    ['app', app, ['KINDS', 'SERVICE_TYPES', 'BULK_TYPES', 'ETAS', 'MAX_AMOUNT', 'MAX_QTY']],
+    ['tela', view, ['SERVICE_TYPES', 'BULK_TYPES', 'ETAS', 'MAX_ACTIVE']],
+    ['anunciar', create, ['KINDS', 'MAX_AMOUNT', 'MAX_QTY']],
+    ['meus anúncios', screen('services-mine.component.ts'), ['MAX_LINKS']],
+  ]) {
+    for (const name of names) same(where, valueOf, name);
+  }
+  // The Worker keeps the currencies and their names in one table; the app and the screen, in two.
+  const currencies = worker('CURRENCIES').match(/\w+(?=:)/g);
+  for (const [where, valueOf] of [['app', app], ['tela', view]]) {
+    same(where, valueOf, 'CURRENCIES', `[${currencies.map((c) => `'${c}'`).join(', ')}]`);
+    same(where, valueOf, 'CURRENCY_NAMES', worker('CURRENCIES'));
+  }
+  // Shortest and longest text of each field.
+  const { title, needs, details } = Object.fromEntries([...worker.src.matchAll(/(\w+): cleanText\(input\.\w+, (\d+), (\d+)\)/g)].map(([, field, ...lengths]) => [field, lengths]));
+  assert.ok(app('LIMITS').startsWith(`{ title: [${title.join(', ')}], needs: [${needs.join(', ')}], details: [${details.join(', ')}],`), `app: tamanho dos textos ${app('LIMITS')}`);
+  same('anunciar', create, 'TITLE', `[${title.join(', ')}] as const`);
+  same('anunciar', create, 'NEEDS_MAX', needs[1]);
+  same('anunciar', create, 'DETAILS_MAX', details[1]);
+});
+
 await test('avaliação: 1 a 5 estrelas inteiras', () => {
   assert.deepEqual(m.validateVouch(3, 5, ' ótimo '), { requestId: 3, stars: 5, text: 'ótimo' });
   for (const s of [0, 6, 2.5, '4', null]) {
