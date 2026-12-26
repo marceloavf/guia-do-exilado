@@ -24,8 +24,9 @@ const pass = async (minutes) => {
 
 // ---------- The site and the browser ----------
 // `session`: the cookie value it accepts. `check`: what the "is this account signed in" page answers instead of the truth.
-const site = { online: true, session: 'S1', check: null, slow: null, checks: 0, searches: 0, refused: 0 };
-async function answer(url, cookie) {
+// `price`: of the only listing, null once it is sold. Each hideout invite works once; `trips`: what the hideout button sent.
+const site = { online: true, session: 'S1', check: null, slow: null, checks: 0, searches: 0, refused: 0, price: 1, invites: 0, used: new Set(), trips: [] };
+async function answer(url, cookie, body) {
   if (!site.online) throw new Error('net::ERR_INTERNET_DISCONNECTED');
   const signed = !!cookie && cookie === site.session;
   if (url.endsWith('/ignore')) {
@@ -38,11 +39,20 @@ async function answer(url, cookie) {
     site.refused++;
     return new Response('{"error":{"message":"Unauthorized"}}', { status: 401 });
   }
+  if (url.endsWith('/whisper')) {
+    const { token } = JSON.parse(body);
+    site.trips.push(token);
+    if (site.used.has(token)) return new Response('{"error":{"message":"Resource not found"}}', { status: 404 });
+    site.used.add(token);
+    return new Response('{"success":true}');
+  }
   const isSearch = url.includes('/search/');
   if (isSearch) site.searches++;
   // The site only sends the hideout invite to who is signed in.
-  const listing = { price: { amount: 1, currency: 'divine' }, ...(signed ? { hideout_token: 'convite-do-vendedor-1' } : {}) };
-  return new Response(JSON.stringify(isSearch ? { id: 'q1', total: 1, result: ['aa'] } : { result: [{ id: 'aa', item: { name: 'Astramentis' }, listing }] }));
+  const [, id, query] = /\/fetch\/(\w+)\?query=(\w+)/.exec(url) ?? [];
+  if (id) site.trips.push(`leu ${id} de ${query}`);
+  const listing = { price: { amount: site.price, currency: 'divine' }, ...(signed ? { hideout_token: `convite-do-vendedor-${++site.invites}` } : {}) };
+  return new Response(JSON.stringify(isSearch ? { id: 'q1', total: 1, result: ['aa'] } : { result: [site.price && { id, item: { name: 'Astramentis' }, listing }] }));
 }
 // The cookies on the disk: they outlive the app, except the ones with no expiry. `sealed`: written with encryption on.
 let disk = [];
@@ -62,7 +72,7 @@ class Session {
   getUserAgent = () => 'x';
   clearCache = async () => {};
   clearStorageData = async () => void (disk = []);
-  fetch = async (url) => answer(url, (await this.cookies.get({ url, name: 'POESESSID' }))[0]?.value);
+  fetch = async (url, init) => answer(url, (await this.cookies.get({ url, name: 'POESESSID' }))[0]?.value, init?.body);
 }
 const pc = { windows: [], browser: [] };
 class BrowserWindow extends EventEmitter {
@@ -116,9 +126,9 @@ function openApp(lang = 'pt-BR') {
     shell: { openExternal: async (url) => void pc.browser.push(url) },
     BrowserWindow,
   };
-  const trade = ['trade-ipc', 'trade', 'trade-auth', 'trade-site', 'trade-live', 'request-item'].map((name) => `trade/${name}.cjs`);
+  const trade = ['trade-ipc', 'trade', 'trade-auth', 'trade-site', 'trade-live', 'request-item', 'hideout-token'].map((name) => `trade/${name}.cjs`);
   const real = ['app/shared.cjs', 'app/lang.cjs', 'app/security.cjs', ...trade];
-  const stubs = { 'trade/trade-check-window.cjs': { siteSession: () => ({ fetch: (url) => answer(url, '') }), siteUserAgent: () => 'x' } };
+  const stubs = { 'trade/trade-check-window.cjs': { siteSession: () => ({ fetch: (url) => answer(url, '') }), siteUserAgent: () => 'x' }, 'app/win32.cjs': { foregroundInfo: () => ({ poeFocused: true }) } };
   live = requireMain('trade/trade-live-ipc.cjs', { electron, real, stubs });
   require('../main/src/trade/trade-ipc.cjs').registerTradeIpc();
   live.registerTradeLiveIpc();
@@ -232,11 +242,40 @@ same([disk.map((c) => c.sealed), await signedIn()], [[true, true], true], 'sess�
   same([win.gone, win.gone && (await answered).data.loggedIn, await canTravel()], [true, true, true], 'entrar de novo logo depois da recusa: a conta vale na hora');
 }
 
-// ---------- Signing out ----------
+// ---------- Live search: going to the seller's hideout ----------
+let socket;
 globalThis.WebSocket = class {
+  constructor() {
+    socket = this;
+  }
   close() {}
 };
 await ask('live:add-link', `${SITE}/trade/search/poe2/Standard/abcd1234`, 'Arco');
+{
+  const AD = 'ab'.repeat(8);
+  const read = `leu ${AD} de abcd1234`;
+  const invite = () => `convite-do-vendedor-${site.invites}`;
+  const visit = async () => {
+    await pass(0.2);
+    site.trips.length = 0;
+    const r = await handlers['live:travel']({}, AD);
+    return [r.ok ? r.data : r.error, site.trips.map((x) => (x === invite() ? 'viagem' : x))];
+  };
+  const found = async () => (await ask('live:state')).found.map((f) => [f.price.amount, f.canTravel]);
+  socket.onopen();
+  socket.onmessage({ data: JSON.stringify({ new: [AD] }) });
+  await settle();
+  same(await visit(), [{ success: true }, ['viagem']], 'busca ao vivo: o primeiro clique vai direto ao hideout');
+  same([await visit(), await visit()], Array(2).fill([{ success: true }, [read, 'viagem']]), 'busca ao vivo: clicar de novo lê só aquele anúncio e vai com um convite novo');
+  site.price = 40;
+  same([await visit(), await found()], [['O vendedor mudou o preço. Confira o valor novo e clique de novo para ir.', [read]], [[40, true]]], 'busca ao vivo: preço que mudou aparece na lista antes da viagem');
+  same(await visit(), [{ success: true }, ['viagem']], 'busca ao vivo: e o clique seguinte vai, sem ler o anúncio outra vez');
+  site.price = null;
+  same([await visit(), await found()], [['Este item já foi vendido ou saiu da venda.', [read]], [[40, false]]], 'busca ao vivo: item vendido avisa e perde o botão');
+  site.price = 1;
+}
+
+// ---------- Signing out ----------
 {
   // The account is being checked for another screen when the player signs out, right after a price check.
   await pass(6);

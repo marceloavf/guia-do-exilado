@@ -131,6 +131,7 @@ function toRow(search, r, at) {
   return {
     key: String(r.id),
     searchId: search.id,
+    queryId: search.searchId,
     searchName: search.name || search.league,
     at,
     name: String(it.name || '').slice(0, 80),
@@ -148,7 +149,7 @@ function toRow(search, r, at) {
 }
 
 // The renderer never receives the hideout token.
-function view({ travelToken, whisper, ...row }) {
+function view({ travelToken, whisper, queryId, ...row }) {
   return { ...row, price: priceOf(row.price), canTravel: !!travelToken, canWhisper: !!whisper };
 }
 
@@ -422,7 +423,19 @@ function registerTradeLiveIpc() {
       const row = rowOf(key);
       if (!row.travelToken || (row.tokenExp && row.tokenExp <= Date.now())) throw new Error(tr('O anúncio expirou. Abra a busca no site.', 'The listing expired. Open the search on the site.'));
       checkClick(row);
-      const r = await shared.trade.travelToHideout(row.travelToken);
+      const r = await shared.trade.travelToHideout(row.travelToken, { id: row.key, queryId: row.queryId, price: row.price }).catch((err) => {
+        if (err.code === 'sold') {
+          row.travelToken = '';
+          push();
+        }
+        throw err;
+      });
+      if (r.changed) {
+        const { price, whisper, travelToken, tokenExp } = toRow({}, r.changed, row.at);
+        Object.assign(row, { price, whisper, travelToken, tokenExp });
+        push();
+        throw new Error(tr('O vendedor mudou o preço. Confira o valor novo e clique de novo para ir.', 'The seller changed the price. Check the new one and click again to go.'));
+      }
       if (r.success) dismissed.add(row.key);
       refreshCard();
       return r;
