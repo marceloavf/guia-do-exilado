@@ -23,8 +23,10 @@ globalThis.fetch = async (url) => ({ ok: true, json: async () => JSON.parse(fs.r
 
 const main = {};
 const asked = [];
+// Live searches started from the tab.
+const watched = [];
 const tell = (name) => async (...args) => (asked.push([name, ...args]), main[name](...args));
-const bridge = { price: { ...Object.fromEntries(['leagues', 'ninja', 'history'].map((n) => [n, tell(n)])), forgetFailures: () => main.forgetFailures() } };
+const bridge = { price: { ...Object.fromEntries(['leagues', 'ninja', 'history'].map((n) => [n, tell(n)])), forgetFailures: () => main.forgetFailures() }, live: { addQuery: async (...args) => (watched.push(args), { ok: true }) } };
 class ConfigService {}
 class DataService {}
 class PriceDataService {}
@@ -349,6 +351,23 @@ for (const [lang, own, none] of [['pt-BR', 'As rolagens mudam o preço. Para o s
   const byName = new EconomyBynameComponent();
   const note = (priceCheck, enabled) => (config.update((c) => ({ ...c, hotkeys: { priceCheck }, price: { ...c.price, enabled } })), byName.rollsNote());
   same([note('F2', true), note('', true), note('F2', false)], [own, none, none], `pelo nome: manda usar a tecla de preço do jogador, se ela funciona (${lang})`);
+}
+
+{
+  await open().ready;
+  const byName = new EconomyBynameComponent();
+  const start = async (pick, cur, max) => {
+    byName.openWatch(pick);
+    byName.watchCur.set(cur);
+    byName.watchMax.set(max);
+    await byName.startWatch(pick);
+    return watched.splice(0).map(([league, { query }, name, limit]) => [league, name, query.type, query.filters.type_filters.filters.rarity.option, query.filters.trade_filters?.filters.price, limit]);
+  };
+  const unique = { name: 'Headhunter', base: 'Heavy Belt', row: { kind: 'UniqueAccessories', id: 'hh', name: 'Headhunter', base: 'Heavy Belt', div: 240, ex: 48000 } };
+  const base = { name: 'Silk Robe', base: 'Silk Robe', row: null };
+  same(await start(unique, 'divine', '2,5'), [['Dawn', 'Headhunter', 'Heavy Belt', 'unique', { option: 'divine', max: 2.5 }, { amount: 2.5, currency: 'divine' }]], 'pelo nome: vigiar um único pede ao site só até o preço que o jogador escreveu');
+  same(await start(base, 'exalted', '40'), [['Dawn', 'Silk Robe', 'Silk Robe', 'normal', { option: 'exalted', max: 40 }, { amount: 40, currency: 'exalted' }]], 'pelo nome: vigiar uma base também');
+  same([await start(base, 'exalted', ''), await start(base, 'exalted', '0'), byName.watchMsg().bad], [[], [], true], 'pelo nome: sem um preço válido nenhuma busca começa');
 }
 
 // ---------- Hourly history ----------
