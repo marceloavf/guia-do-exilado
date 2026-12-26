@@ -238,6 +238,18 @@ await test('resposta: lista suja vira só anúncios válidos', () => {
   assert.equal(m.cleanServices({ services: Array.from({ length: 300 }, (_, i) => ({ ...good, id: i + 1 })) }).services.length, 100);
 });
 
+await test('resposta: anúncio cheio de emoji chega inteiro, e o corte nunca deixa meio emoji', () => {
+  const text = (max) => 'a' + '🔥'.repeat(max - 2) + 'z';
+  const sent = { title: text(60), needs: text(80), details: text(300) };
+  const ad = { id: 1, kind: 'service', type: 'boss', ...sent, amount: 2, currency: 'divine', eta: '30m', league: 'Standard', character: 'Brasa', owner: { id: '123', name: text(32) } };
+  const shown = (o) => m.cleanServices({ services: [{ ...ad, ...o }] }).services[0];
+  const { title, needs, details, owner } = shown();
+  assert.deepEqual({ title, needs, details, name: owner.name }, { ...sent, name: text(32) });
+  assert.equal(shown({ title: text(70) }).title, 'a' + '🔥'.repeat(59));
+  const whisper = m.whisperFor({ ...shown(), kind: 'sell', character: 'x'.repeat(23), amount: 1e6 }, 'pt', 100000);
+  assert.ok(whisper.includes(sent.title) && whisper.length <= m.WHISPER_MAX, 'o sussurro leva o título inteiro');
+});
+
 await test('resposta: anúncio em quantidade e horário sujo', () => {
   const good = { id: 5, kind: 'sell', type: 'gold', title: 'Chaos Orb', amount: 0.3, currency: 'exalted', qty: 500, minQty: 50, eta: '1h', needs: 'algo', schedule: null, details: '', league: 'Standard', character: 'Brasa', verified: true, owner: { id: '1', name: 'b' }, rep: null, createdAt: 1, expiresAt: 2 };
   const [s] = m.cleanServices({ services: [good] }).services;

@@ -45,8 +45,9 @@ class ServiceError extends Error {
 
 const str = (v) => (typeof v === 'string' ? v : typeof v === 'number' && Number.isFinite(v) ? String(v) : '');
 
+// Cut by characters, as in the Worker: in a plain slice an emoji counts as two and can lose its half.
 function cleanText(v, max) {
-  return str(v).replace(CONTROL_RE, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
+  return [...str(v).replace(CONTROL_RE, ' ').replace(/\s+/g, ' ').trim()].slice(0, max).join('');
 }
 
 // Same as in the Worker: what the reader ends up with, without invisible characters and look-alike dots.
