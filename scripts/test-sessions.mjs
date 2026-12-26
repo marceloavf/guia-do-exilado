@@ -545,6 +545,20 @@ assert.deepEqual(sc.normalizeSession({ id: '1', start: 1, end: 2, time: {}, maps
   now += 61 * MIN;
   enter('hideoutfelled', '9');
   assert.equal(store.get(TRIP), 'null', 'visita longa demais é descartada');
+  assert.deepEqual(runs(), [...saved, ['steppe', 0]], 'mais de uma hora no mapa: o tempo não entra no histórico');
+  enter('mapsteppe', '3');
+  now += 59 * MIN;
+  enter('hideoutfelled', '9');
+  assert.deepEqual(runs().at(-1), ['steppe', 59 * 60], '59 minutos ainda contam');
+  // The app closed after more than an hour in the same map.
+  await boot();
+  enter('mapsteppe', '1');
+  env();
+  secs(30);
+  now += 61 * MIN;
+  secs(30);
+  await boot(true);
+  assert.deepEqual(runs(), [['steppe', 0]], 'mais de uma hora no mapa e o app fechou: também não entra');
 
   Date.now = realNow;
   globalThis.setInterval = realInterval;
