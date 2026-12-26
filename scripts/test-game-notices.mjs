@@ -136,7 +136,7 @@ let castles = [];
     }
     close() {}
   };
-  const card = { rows: 0, warnings: 0, shown: 0 };
+  const card = { rows: 0, warnings: 0, shown: 0, stopped: [] };
   const hex = (n) => String(n).padStart(32, '0');
   const INVITE = 'convite-do-vendedor';
   const listing = { item: { name: 'Grim Reach', typeLine: 'Warmonger Bow' }, listing: { price: { amount: 5, currency: 'divine' }, hideout_token: INVITE } };
@@ -148,7 +148,7 @@ let castles = [];
   const live = load('trade/trade-live-ipc.cjs', ['trade/trade.cjs', 'trade/trade-live.cjs', 'trade/trade-site.cjs', 'trade/request-item.cjs', 'app/security.cjs'], {
     'trade/trade-auth.cjs': { canSign: async () => true, authSession: () => ({ cookies: { get: async () => [] }, getUserAgent: () => 'x' }) },
     'windowing/live-window.cjs': {
-      updateLive: ({ rows, warnings }, opts) => (screens.push(['card', { rows }]), Object.assign(card, { rows: rows.length, warnings: warnings.length, shown: card.shown + (opts?.show ? 1 : 0) })),
+      updateLive: ({ rows, warnings }, opts) => (screens.push(['card', { rows }]), Object.assign(card, { rows: rows.length, warnings: warnings.length, stopped: warnings.filter((w) => w.reason).map((w) => [w.name, w.reason]), shown: card.shown + (opts?.show ? 1 : 0) })),
     },
   });
   live.registerTradeLiveIpc();
@@ -253,6 +253,41 @@ let castles = [];
   perDivine = 0;
   const alone = await watch('Silk Robe');
   same([asked, alone.oneCurrency], [[{ option: 'divine', max: 1 }], true], 'acompanhar sem a cotação das moedas: procura só na moeda escolhida, e a tela diz isso');
+
+  // The site refuses the login of two searches at once.
+  const refuse = async () => {
+    const both = [];
+    for (const { id: each } of (await ask('live:state')).data.searches) {
+      await ask('live:stop', each);
+      await ask('live:start', each);
+      both.push(socket);
+    }
+    for (const s of both) s.onopen();
+    newNotices();
+    for (const s of both) s.onmessage({ data: '{"auth":false}' });
+    await pass(5000);
+    return newNotices();
+  };
+  const silentlyBefore = card.shown;
+  desk.front = 'browser';
+  const refused = await refuse();
+  same(texts(refused), [['2 buscas ao vivo pararam', 'Entre de novo na sua conta do trade, na aba Busca ao vivo.']], 'busca ao vivo: buscas que o site parou dão um aviso só, com o motivo');
+  same(await opens(refused[0]), ['app', '#/ferramentas?tab=live'], 'busca ao vivo: clicar no aviso de que parou abre a aba');
+  desk.front = 'game';
+  same([texts(await refuse()), card.stopped, card.shown - silentlyBefore], [[], [['Heavy Belt', 'login'], ['Silk Robe', 'login']], 1], 'busca ao vivo: dentro do jogo o card diz que elas pararam');
+  await pass(3 * 60 * 1000);
+  same(card.stopped, [], 'busca ao vivo: a linha da busca parada sai do card sozinha');
+  await refuse();
+  for (const { id: each } of (await ask('live:state')).data.searches) {
+    await ask('live:renew', each);
+    await ask('live:stop', each);
+  }
+  same(card.stopped, [], 'busca ao vivo: desligada pelo jogador, a busca não aparece como parada');
+  desk.front = 'browser';
+  for (const { id: each } of (await ask('live:state')).data.searches) await ask('live:start', each);
+  live.pauseLiveForLogout();
+  await pass(5000);
+  same(texts(newNotices()), [], 'busca ao vivo: sair da conta do trade não avisa que as buscas pararam');
   live.stopTradeLive();
 }
 

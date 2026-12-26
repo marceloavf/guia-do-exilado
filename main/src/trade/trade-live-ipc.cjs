@@ -24,6 +24,8 @@ const CARD_ROWS = 4;
 // A listing with no hideout token stays on the card this long.
 const CARD_ROW_MS = 2 * 60 * 1000;
 const CARD_TICK_MS = 5000;
+// Searches that stop together make one notice.
+const STOP_GROUP_MS = 3000;
 // The warning timer may fire a little early.
 const WARN_SLACK_MS = 5000;
 const QUERY_MAX_CHARS = 50_000;
@@ -42,6 +44,10 @@ let currencyLoad = null;
 let found = [];
 const dismissed = new Set();
 let tick = null;
+// Searches the site stopped: id → when.
+const stops = new Map();
+let untold = [];
+let stopTimer = null;
 
 // Created on first use: shared.trade exists only after start-up. The saved searches come back turned off.
 function getLive() {
@@ -54,7 +60,7 @@ function getLive() {
     dlog('busca ao vivo: arquivo indisponível', { msg: String(err?.message || err) });
     saveFailed = true;
   }
-  live = new LiveSearches({ openSocket, fetchNew, canSign: () => tradeAuth.canSign(), freshId, onChange: push, onFound, onWarn, onSave: (searches) => saveSearches(store, searches), log: dlog });
+  live = new LiveSearches({ openSocket, fetchNew, canSign: () => tradeAuth.canSign(), freshId, onChange: push, onFound, onWarn, onStop, onSave: (searches) => saveSearches(store, searches), log: dlog });
   live.restore(readSaved(store?.read() ?? null));
   return live;
 }
@@ -222,8 +228,8 @@ function warnKey(s) {
 
 function warnings(now) {
   return (live ? live.list() : [])
-    .filter((s) => s.status !== 'paused' && s.expiresAt && s.expiresAt - now <= WARN_MS + WARN_SLACK_MS && !dismissed.has(warnKey(s)))
-    .map((s) => ({ id: s.id, name: s.name || s.league, expiresAt: s.expiresAt }));
+    .filter((s) => (s.status === 'paused' ? now - stops.get(s.id) < CARD_ROW_MS : s.expiresAt && s.expiresAt - now <= WARN_MS + WARN_SLACK_MS && !dismissed.has(warnKey(s))))
+    .map((s) => ({ id: s.id, name: s.name || s.league, expiresAt: s.expiresAt, reason: s.reason }));
 }
 
 // The max price gets the currency's name and picture too.
@@ -264,6 +270,7 @@ function refreshCard(opts) {
 
 function push() {
   const s = state();
+  for (const x of s.searches) if (x.status !== 'paused') stops.delete(x.id);
   if (shared.mainWin && !shared.mainWin.isDestroyed()) shared.mainWin.webContents.send('live:state', s);
   // The price window only shows the search list: no item boxes.
   if (shared.priceWin && !shared.priceWin.isDestroyed()) shared.priceWin.webContents.send('live:state', { ...s, found: s.found.map(({ item, ...r }) => r) });
@@ -303,6 +310,29 @@ function onWarn(searchId) {
   refreshCard();
   const name = s.name || s.league;
   notify({ title: tr('Busca ao vivo pausa em 2 min', 'Live search pauses in 2 min'), body: tr(`${name}: renove na aba Busca ao vivo.`, `${name}: renew it in the Live search tab.`) }, openTab);
+}
+
+function onStop(searchId) {
+  stops.set(searchId, Date.now());
+  untold.push(searchId);
+  stopTimer ??= setTimeout(tellStops, STOP_GROUP_MS);
+}
+
+const STOP_TEXT = {
+  login: () => tr('Entre de novo na sua conta do trade, na aba Busca ao vivo.', 'Sign in to the trade site again, in the Live search tab.'),
+  failed: () => tr('O site não respondeu. Ligue de novo na aba Busca ao vivo.', 'The site did not answer. Turn it on again in the Live search tab.'),
+};
+
+function tellStops() {
+  stopTimer = null;
+  const ids = untold.splice(0);
+  // Turned on again or deleted meanwhile: nothing to tell.
+  const list = getLive().list().filter((s) => stops.has(s.id) && ids.includes(s.id));
+  if (!list.length) return;
+  if (cardWanted()) return refreshCard({ show: true, ding: false });
+  refreshCard();
+  const title = list.length > 1 ? tr(`${list.length} buscas ao vivo pararam`, `${list.length} live searches stopped`) : tr(`Busca ao vivo parou · ${list[0].name || list[0].league}`, `Live search stopped · ${list[0].name || list[0].league}`);
+  notify({ title, body: STOP_TEXT[list[0].reason]?.() ?? '' }, openTab);
 }
 
 function openTab() {
@@ -523,6 +553,7 @@ function registerTradeLiveIpc() {
       const now = Date.now();
       for (const r of cardRows(now)) dismissed.add(r.key);
       for (const w of warnings(now)) dismissed.add(warnKey(w));
+      stops.clear();
       refreshCard();
     },
   });
@@ -536,6 +567,8 @@ function stopTradeLive() {
   if (live) live.stopAll();
   if (tick) clearInterval(tick);
   tick = null;
+  clearTimeout(stopTimer);
+  stopTimer = null;
 }
 
 // Signed out: open sockets would keep the old cookie until they drop.

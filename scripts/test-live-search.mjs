@@ -54,6 +54,7 @@ function setup({ signed = true, fetchNew, canSign, saved } = {}) {
   const sockets = [];
   const found = [];
   const warned = [];
+  const stopped = [];
   const fetches = [];
   const live = new LiveSearches({
     openSocket: async (url) => {
@@ -76,12 +77,13 @@ function setup({ signed = true, fetchNew, canSign, saved } = {}) {
     canSign: canSign ?? (async () => signed),
     onFound: (id, list) => found.push({ id, list }),
     onWarn: (id) => warned.push(id),
+    onStop: (id, reason) => stopped.push([id, reason]),
     onSave: (list) => saved?.push(list),
     now: clock.now,
     timers: clock.timers,
     jitter: () => 0,
   });
-  return { live, clock, sockets, found, warned, fetches };
+  return { live, clock, sockets, found, warned, stopped, fetches };
 }
 
 const ID = 'a'.repeat(32);
@@ -270,6 +272,33 @@ await test('conexão caindo tenta de novo com espera e desiste', async () => {
   assert.equal(s.status, 'paused');
   assert.equal(s.reason, 'failed');
   assert.equal(sockets.length, MAX_RETRIES + 1);
+});
+
+await test('busca que o site parou avisa uma vez; a que o jogador parou, não', async () => {
+  const { live, clock, sockets, stopped } = setup();
+  const ids = [];
+  for (let i = 0; i < 6; i++) ids.push(await live.add({ league: 'Standard', searchId: 'Search' + i }));
+  for (const s of sockets) s.onopen();
+  sockets[0].onmessage({ data: '{"auth":false}' });
+  assert.deepEqual(stopped, [[ids[0], 'login']]);
+  live.fetchNew = async () => {
+    throw Object.assign(new Error('x'), { status: 500 });
+  };
+  for (let i = 0; i < MAX_FETCH_FAILS; i++) {
+    sockets[1].onmessage({ data: JSON.stringify({ new: [String(i).repeat(32)] }) });
+    await flush();
+  }
+  assert.deepEqual(stopped.splice(0), [[ids[0], 'login'], [ids[1], 'failed']]);
+  live.stop(ids[2]);
+  live.remove(ids[3]);
+  await clock.advance(RUN_MS / 2);
+  await live.renew(ids[4]);
+  await clock.advance(RUN_MS / 2);
+  assert.equal(live.get(ids[5]).reason, 'time');
+  live.pauseAll('login');
+  live.canSign = async () => false;
+  await live.renew(ids[4]);
+  assert.deepEqual([live.get(ids[4]).reason, stopped], ['login', []]);
 });
 
 await test('jogo fechado pausa todas', async () => {

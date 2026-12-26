@@ -1349,6 +1349,8 @@ export interface LiveWarning {
   id: string;
   name: string;
   expiresAt: number;
+  // Why the site stopped it; '' = still on, about to pause.
+  reason: LivePauseReason;
 }
 
 export interface LiveCardState {

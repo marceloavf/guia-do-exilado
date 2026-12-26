@@ -124,8 +124,8 @@ function readMessage(data) {
 class LiveSearches {
   // fetchNew(search, { ids } | { token }) returns the site's listings; openSocket(url) returns a WebSocket.
   // onSave(entries) gets the list to keep on disk whenever it changes. freshId(search) returns the site's id to use from now on.
-  constructor({ openSocket, fetchNew, canSign, freshId = async (s) => s.searchId, onChange = () => {}, onFound = () => {}, onWarn = () => {}, onSave = () => {}, log = () => {}, now = Date.now, timers = { set: setTimeout, clear: clearTimeout }, jitter = () => Math.random() }) {
-    Object.assign(this, { openSocket, fetchNew, canSign, freshId, onChange, onFound, onWarn, onSave, log, now, timers, jitter });
+  constructor({ openSocket, fetchNew, canSign, freshId = async (s) => s.searchId, onChange = () => {}, onFound = () => {}, onWarn = () => {}, onStop = () => {}, onSave = () => {}, log = () => {}, now = Date.now, timers = { set: setTimeout, clear: clearTimeout }, jitter = () => Math.random() }) {
+    Object.assign(this, { openSocket, fetchNew, canSign, freshId, onChange, onFound, onWarn, onStop, onSave, log, now, timers, jitter });
     this.searches = new Map();
     this.seq = 0;
     this.closed = false;
@@ -342,7 +342,7 @@ class LiveSearches {
 
   retry(s) {
     if (!this.searches.has(s.id) || s.status === 'paused') return;
-    if (s.retries >= MAX_RETRIES) return this.pause(s, 'failed');
+    if (s.retries >= MAX_RETRIES) return this.stopped(s, 'failed');
     // Up to 20% more, so several searches do not reconnect at the same moment.
     const wait = Math.round(RETRY_MS[Math.min(s.retries, RETRY_MS.length - 1)] * (1 + 0.2 * this.jitter()));
     s.retries++;
@@ -358,8 +358,8 @@ class LiveSearches {
     const gen = s.gen;
     const signed = await this.signedIn();
     if (!this.searches.has(s.id) || s.gen !== gen) return;
-    if (signed === null) return this.pause(s, 'failed');
-    if (!signed) return this.pause(s, 'login');
+    if (signed === null) return this.stopped(s, 'failed');
+    if (!signed) return this.stopped(s, 'login');
     await this.connect(s);
   }
 
@@ -377,7 +377,7 @@ class LiveSearches {
     if (s.socket !== socket) return;
     const msg = readMessage(data);
     if (!msg) return;
-    if (msg.kind === 'login') return this.pause(s, 'login');
+    if (msg.kind === 'login') return this.stopped(s, 'login');
     if (msg.kind === 'token') return this.fetchBatch(s, null, msg.token);
     // The site fetches at most 10 per request: a bigger push goes in batches instead of losing the rest.
     const ids = msg.ids.filter((x) => !s.seen.has(x) && !s.inflight.has(x)).slice(0, MAX_PUSH_IDS);
@@ -419,11 +419,17 @@ class LiveSearches {
   // Blocked, rate limited or erroring: the search stops instead of asking again on every push.
   fetchFailed(s, err) {
     if (!this.searches.has(s.id) || s.status === 'paused') return;
-    if (err?.authExpired || err?.code === 'login') return this.pause(s, 'login');
-    if (err?.blocked || err?.status === 403 || err?.status === 429) return this.pause(s, 'failed');
+    if (err?.authExpired || err?.code === 'login') return this.stopped(s, 'login');
+    if (err?.blocked || err?.status === 403 || err?.status === 429) return this.stopped(s, 'failed');
     // Our own wait between requests: nothing reached the site.
     if (err?.retry && !err?.status) return;
-    if (++s.fails >= MAX_FETCH_FAILS) this.pause(s, 'failed');
+    if (++s.fails >= MAX_FETCH_FAILS) this.stopped(s, 'failed');
+  }
+
+  // Not asked by the player, who may still be waiting for listings.
+  stopped(s, reason) {
+    this.pause(s, reason);
+    this.onStop(s.id, reason);
   }
 
   pause(s, reason, notify = true) {
