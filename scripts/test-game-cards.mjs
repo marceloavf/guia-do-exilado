@@ -226,6 +226,19 @@ const release = async (list) => {
   scan('well', { item: quiver, lines: [option('+30 TO ACCURACY RATING', 517), option('INCREASES AND REDUCTIONS TO PROJECTILE SPEED ALSO APPLY TO DAMAGE WITH BOWS', 598), option('22% INCREASED PROJECTILE SPEED', 679)] });
   await wait(50);
   same([c.choices().length, c.ask()], [2, ''], 'poço: opção sem número não pede outra leitura');
+  // With the mouse on the item only its own class counts: the same three options give other tiers on a ring.
+  const tiara = fs.readFileSync(path.join(ROOT, 'scripts/fixtures/items/tiara-unrevealed-prefix.txt'), 'utf8');
+  const elmo = 'Classe do Item: Elmos\nRaridade: Raro\nOblívio Guardião\nTiara Kamasana\n--------\nEscudo de Energia: 203 (augmented)\n--------\nNível do Item: 81\n--------\nPrefixo Profanado\n';
+  const read = async (item, ...texts) => {
+    scan('well', { item, lines: texts.map((t, i) => option(t, [517, 598, 679][i])) });
+    await wait(50);
+    return [c.choices().map((x) => c.tierText(x)), c.ask(), c.base()];
+  };
+  const three = ['17% INCREASED RARITY OF ITEMS FOUND', '+28 TO MAXIMUM MANA', '+30 TO ACCURACY RATING'];
+  const alone = await read(undefined, ...three);
+  same([alone[0].some((t) => t === '?' || t.includes('–')), alone[1]], [true, 'rscan.hover'], 'poço: sem o item a classe fica em dúvida e o card pede o mouse nele');
+  same(await read(tiara, ...three), [['T1', 'T8', 'T9'], '', 'Kamasan Tiara'], 'poço: com o item, um tier só para cada opção, os do capacete');
+  same(await read(elmo, 'RARIDADE DE ITENS ENCONTRADOS AUMENTADA EM 17%', '+28 DE MANA MÁXIMO', '+30 DE PRECISÃO'), [['T1', 'T8', 'T9'], '', 'Kamasan Tiara'], 'poço: item em português com o app em inglês, os mesmos tiers');
   const heart = fs.readFileSync(path.join(ROOT, 'scripts/fixtures/items/heart-of-the-well-unrevealed.txt'), 'utf8');
   for (const lines of [['5% INCREASED SKILL SPEED', '12% INCREASED MANA COST EFFICIENCY', '12% INCREASED SKILL EFFECT DURATION'], ['4% INCREASED SKILL EFFECT DURATION', '7% INCREASED LIFE REGENERATION RATE', '+1% TO MAXIMUM FIRE RESISTANCE']]) {
     scan('well', { item: heart, lines: lines.map((t, i) => option(t, [517, 598, 679][i])) });
