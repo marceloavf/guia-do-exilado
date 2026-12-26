@@ -320,6 +320,7 @@ function onStop(searchId) {
 
 const STOP_TEXT = {
   login: () => tr('Entre de novo na sua conta do trade, na aba Busca ao vivo.', 'Sign in to the trade site again, in the Live search tab.'),
+  limit: () => tr('O site bloqueou os pedidos por um tempo. Ligue mais tarde na aba Busca ao vivo.', 'The site blocked requests for a while. Turn it on later in the Live search tab.'),
   failed: () => tr('O site não respondeu. Ligue de novo na aba Busca ao vivo.', 'The site did not answer. Turn it on again in the Live search tab.'),
 };
 

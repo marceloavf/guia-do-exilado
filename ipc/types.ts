@@ -1292,8 +1292,9 @@ export interface ExiladoRewardsScanApi {
 // --- slot: live --- (live search: Ferramentas › Busca ao vivo, the price check button and the card #/live-card)
 export type LiveStatus = 'connecting' | 'live' | 'retrying' | 'paused';
 // time = the hour ended, game = the game closed, login = trade login missing or refused, failed = the site kept closing the connection,
+// limit = the site is limiting or refusing requests for a while,
 // saved = read back from disk at start-up (off until the player turns it on).
-export type LivePauseReason = '' | 'time' | 'game' | 'login' | 'failed' | 'saved';
+export type LivePauseReason = '' | 'time' | 'game' | 'login' | 'failed' | 'limit' | 'saved';
 export type LiveCurrency = 'exalted' | 'divine' | 'chaos';
 
 export interface LiveSearchInfo {

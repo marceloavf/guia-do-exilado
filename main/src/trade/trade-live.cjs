@@ -15,6 +15,13 @@ const RETRY_MS = [5_000, 15_000, 30_000, 60_000];
 const MAX_RETRIES = 6;
 // A socket open this long counts as healthy: the next drop starts the retries again.
 const STABLE_MS = 2 * 60 * 1000;
+// Reconnections go one at a time: how long one may take, and how often the others look if it is done.
+const TURN_MS = 30_000;
+const QUEUE_MS = 1000;
+// What the trade page does with these: it stops for good (account limited) or waits (server restarting).
+const CLOSE_LIMITED = 1013;
+const CLOSE_RESTART = 1012;
+const RESTART_MS = 30_000;
 const SEEN_MAX = 300;
 const FETCH_BATCH = 10;
 const MAX_PUSH_IDS = 30;
@@ -129,6 +136,11 @@ class LiveSearches {
     this.searches = new Map();
     this.seq = 0;
     this.closed = false;
+    // Shared by all: refused connections in a row, until when nobody reconnects, and whose turn it is.
+    this.refusals = 0;
+    this.holdUntil = 0;
+    this.turn = null;
+    this.turnEnds = 0;
   }
 
   list() {
@@ -274,6 +286,7 @@ class LiveSearches {
   async start(s) {
     if (this.closed) return;
     this.halt(s);
+    if (![...this.searches.values()].some((x) => x.status === 'retrying')) this.refusals = 0;
     s.status = 'connecting';
     s.reason = '';
     const gen = s.gen;
@@ -316,7 +329,7 @@ class LiveSearches {
     } catch (err) {
       if (s.gen !== gen) return;
       this.log('busca ao vivo: conexão não abriu', { msg: String(err?.message || err) });
-      return this.retry(s);
+      return this.refused(s);
     }
     // Removed or paused while the socket was opening.
     if (!this.searches.has(s.id) || s.gen !== gen || s.status !== 'connecting') return closeQuietly(socket);
@@ -325,6 +338,9 @@ class LiveSearches {
       if (s.socket !== socket) return;
       s.status = 'live';
       s.openedAt = this.now();
+      this.refusals = 0;
+      this.holdUntil = 0;
+      if (this.turn === s) this.turn = null;
       this.log('busca ao vivo: conectada', { id: s.id });
       this.changed();
     };
@@ -334,27 +350,64 @@ class LiveSearches {
       if (s.socket !== socket) return;
       s.socket = null;
       this.log('busca ao vivo: conexão fechou', { id: s.id, code: ev?.code });
-      if (s.openedAt && this.now() - s.openedAt >= STABLE_MS) s.retries = 0;
+      const opened = s.openedAt;
+      if (opened && this.now() - opened >= STABLE_MS) s.retries = 0;
       s.openedAt = 0;
-      this.retry(s);
+      if (ev?.code === CLOSE_LIMITED) return this.giveUp(s, 'limit');
+      if (!opened) return this.refused(s);
+      this.retry(s, ev?.code === CLOSE_RESTART ? RESTART_MS : 0);
     };
   }
 
-  retry(s) {
+  retry(s, atLeast = 0) {
     if (!this.searches.has(s.id) || s.status === 'paused') return;
     if (s.retries >= MAX_RETRIES) return this.stopped(s, 'failed');
-    // Up to 20% more, so several searches do not reconnect at the same moment.
-    const wait = Math.round(RETRY_MS[Math.min(s.retries, RETRY_MS.length - 1)] * (1 + 0.2 * this.jitter()));
+    const wait = this.retryWait(s.retries, atLeast);
     s.retries++;
-    s.status = 'retrying';
-    this.changed();
+    this.wait(s, wait);
+  }
+
+  // The connection never opened (a site that limits the account looks the same as no network here).
+  // What refuses one refuses them all, so the searches share the tries.
+  refused(s) {
+    if (!this.searches.has(s.id) || s.status === 'paused') return;
+    // Refused together, they count once.
+    if (this.turn === s || this.now() >= this.holdUntil) {
+      if (this.turn === s) this.turn = null;
+      if (++this.refusals > MAX_RETRIES) return this.giveUp(s, 'failed');
+      this.holdUntil = this.now() + this.retryWait(this.refusals - 1);
+    }
+    this.wait(s, this.holdUntil - this.now());
+  }
+
+  // Nobody else waiting to reconnect tries again. The connected ones stay.
+  giveUp(s, reason) {
+    this.refusals = 0;
+    this.holdUntil = 0;
+    for (const x of [...this.searches.values()]) if (x === s || x.status === 'retrying') this.stopped(x, reason);
+  }
+
+  // Up to 20% more, so several searches do not reconnect at the same moment.
+  retryWait(n, atLeast = 0) {
+    return Math.round(Math.max(atLeast, RETRY_MS[Math.min(n, RETRY_MS.length - 1)]) * (1 + 0.2 * this.jitter()));
+  }
+
+  wait(s, ms) {
+    if (s.status !== 'retrying') {
+      s.status = 'retrying';
+      this.changed();
+    }
     s.retryTimer = this.timers.set(() => {
       s.retryTimer = null;
       void this.reconnect(s);
-    }, wait);
+    }, ms);
   }
 
   async reconnect(s) {
+    const wait = Math.max(this.holdUntil, this.turn ? this.turnEnds : 0) - this.now();
+    if (wait > 0) return this.wait(s, Math.min(wait, QUEUE_MS));
+    this.turn = s;
+    this.turnEnds = this.now() + TURN_MS;
     const gen = s.gen;
     const signed = await this.signedIn();
     if (!this.searches.has(s.id) || s.gen !== gen) return;
@@ -420,7 +473,7 @@ class LiveSearches {
   fetchFailed(s, err) {
     if (!this.searches.has(s.id) || s.status === 'paused') return;
     if (err?.authExpired || err?.code === 'login') return this.stopped(s, 'login');
-    if (err?.blocked || err?.status === 403 || err?.status === 429) return this.stopped(s, 'failed');
+    if (err?.blocked || err?.status === 403 || err?.status === 429) return this.stopped(s, 'limit');
     // Our own wait between requests: nothing reached the site.
     if (err?.retry && !err?.status) return;
     if (++s.fails >= MAX_FETCH_FAILS) this.stopped(s, 'failed');
@@ -443,6 +496,7 @@ class LiveSearches {
 
   halt(s) {
     s.gen++;
+    if (this.turn === s) this.turn = null;
     for (const t of ['retryTimer', 'endTimer', 'warnTimer']) {
       if (s[t]) this.timers.clear(s[t]);
       s[t] = null;

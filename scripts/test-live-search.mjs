@@ -274,6 +274,74 @@ await test('conexão caindo tenta de novo com espera e desiste', async () => {
   assert.equal(sockets.length, MAX_RETRIES + 1);
 });
 
+// Ten searches on, with the site answering every new connection the same way from now on.
+async function tenDropped(code, answer) {
+  const all = setup();
+  const { live, clock, sockets } = all;
+  live.restore(readSaved({ searches: Array.from({ length: MAX_SEARCHES }, (_, i) => ({ league: 'Standard', searchId: 'Saved' + i })) }));
+  await live.startAll();
+  for (const s of sockets) s.onopen();
+  const open = live.openSocket;
+  const at = [];
+  live.openSocket = async (url) => {
+    const s = await open(url);
+    at.push(clock.now());
+    setImmediate(() => answer(s, at.length));
+    return s;
+  };
+  for (const s of sockets.slice(0, MAX_SEARCHES)) s.onclose({ code });
+  // Real time for the answers between one timer and the next.
+  const pass = async (ms) => {
+    for (let t = 0; t < ms; t += 500) {
+      await clock.advance(500);
+      await flush();
+      await flush();
+    }
+  };
+  return { ...all, at, pass, start: clock.now() };
+}
+
+await test('o site recusando conexões: as buscas dividem as tentativas, em vez de cada uma tentar tudo', async () => {
+  const { live, at, stopped, pass } = await tenDropped(1006, (s) => s.onclose({ code: 1006 }));
+  await pass(15 * 60 * 1000);
+  assert.ok(at.length > 3 && at.length <= MAX_RETRIES + 1, `${at.length} conexões novas`);
+  assert.ok(live.list().every((s) => s.status === 'paused' && s.reason === 'failed'));
+  assert.equal(stopped.length, MAX_SEARCHES);
+});
+
+await test('a internet volta: todas as buscas religam sozinhas em seguida', async () => {
+  const { live, at, pass } = await tenDropped(1006, (s, n) => (n < 4 ? s.onclose({ code: 1006 }) : s.onopen()));
+  await pass(90 * 1000);
+  assert.equal(live.list().filter((s) => s.status === 'live').length, MAX_SEARCHES);
+  assert.equal(at.length, MAX_SEARCHES + 3);
+});
+
+await test('uma conexão que nunca responde não prende as outras buscas', async () => {
+  const { live, pass } = await tenDropped(1006, (s, n) => n > 1 && s.onopen());
+  await pass(90 * 1000);
+  assert.equal(live.list().filter((s) => s.status === 'live').length, MAX_SEARCHES - 1);
+});
+
+await test('o site limita a conta (1013): nenhuma conexão nova, e o motivo certo', async () => {
+  const { live, sockets, stopped, pass, at } = await tenDropped(1013, () => {});
+  await pass(5 * 60 * 1000);
+  assert.deepEqual([at.length, live.list().map((s) => s.reason), stopped.length], [0, Array(MAX_SEARCHES).fill('limit'), MAX_SEARCHES]);
+  const id = live.list()[0].id;
+  const other = live.list()[1].id;
+  await live.renew(id);
+  await live.renew(other);
+  sockets.at(-2).onopen();
+  sockets.at(-1).onclose({ code: 1013 });
+  assert.deepEqual([live.get(id).status, live.get(other).reason], ['live', 'limit'], 'a busca que segue conectada continua');
+});
+
+await test('o site reiniciando (1012): espera 30 segundos antes de religar', async () => {
+  const { live, at, start, pass } = await tenDropped(1012, (s) => s.onopen());
+  await pass(60 * 1000);
+  assert.ok(at[0] - start >= 30_000, `${at[0] - start} ms`);
+  assert.equal(live.list().filter((s) => s.status === 'live').length, MAX_SEARCHES);
+});
+
 await test('busca que o site parou avisa uma vez; a que o jogador parou, não', async () => {
   const { live, clock, sockets, stopped } = setup();
   const ids = [];
@@ -334,7 +402,7 @@ await test('erros seguidos do site pausam a busca; bloqueio pausa na hora', asyn
   b.sockets[0].onopen();
   b.sockets[0].onmessage({ data: JSON.stringify({ new: [ID] }) });
   await flush();
-  assert.equal(b.live.list()[0].reason, 'failed');
+  assert.equal(b.live.list()[0].reason, 'limit');
 });
 
 await test('o mesmo anúncio não é buscado duas vezes ao mesmo tempo', async () => {
