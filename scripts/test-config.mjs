@@ -827,6 +827,13 @@ same(handlers.get('config:get')(), before, 'ipc: config:get devolve a config atu
   await setCfg({ sender }, { ...shared.config, hotkeys: { hideout: 'F9' } });
   ok(calls.some(([m, f]) => m === 'shortcuts/hotkeys.cjs' && f === 'registerHotkeys'), 'ipc: atalho mudado registra de novo');
 }
+// The page sends its whole copy back, and it can be older than the last drag.
+for (const kind of ['layouts', 'gems', 'tree', 'runes', 'follow', 'live', 'castles', 'tradeRequests']) {
+  shared.config = { [kind]: { pos: { x: 700, y: 80 }, pinned: true, enabled: true } };
+  await setCfg({ sender }, { [kind]: { pos: { x: 1, y: 2 }, pinned: false, enabled: false } });
+  const { pos, pinned, enabled } = shared.config[kind];
+  same([pos, pinned, enabled], [{ x: 700, y: 80 }, true, false], `ipc: mudar uma opção de ${kind} não desfaz o lugar nem o alfinete`);
+}
 for (const [label, next] of [
   ['hud texto', { hud: 'x' }],
   ['hud lista', { hud: [1, 2] }],
