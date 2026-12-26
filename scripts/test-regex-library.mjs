@@ -322,6 +322,29 @@ const SAMPLE = [
   const item = { name: 'X', variants: ['"x"'] };
   same(await importText(c, JSON.stringify({ kind: 'regex-collection', items: [item, item, { ...item, name: 'Outro nome' }] })), 'regex.saved.importedSkip {"n":1,"s":2}', 'importar: repetidas na mesma coleção entram uma vez');
 }
+{
+  // A collection made with the game in English, imported with it in Portuguese.
+  const c = makeComponents([]);
+  c.cfg.update((x) => ({ ...x, ui: { ...x.ui, gameNames: 'pt' } }));
+  const text = JSON.stringify({ kind: 'regex-collection', items: [SAMPLE[0], { name: 'À mão', variants: ['"s: boo"'] }] });
+  await importText(c, text);
+  same(c.cfg.config().regex.saved.map((s) => s.variants[0]), ['"m: bo" "movimento aumentada em (3\\d|[4-9]\\d)%"', '"s: boo"'], 'importar de outro idioma: a busca do Criar passa para o do jogo, a escrita à mão fica');
+  same(await importText(c, text), 'regex.saved.importedSkip {"n":0,"s":2}', 'importar de novo de outro idioma: nada duplicado');
+}
+{
+  // A copy in the other language finds nothing in this game, so the ready-made one can still be saved.
+  const lib = REGEX_LIBRARY.find((e) => e.id === 'lib-life');
+  const c = makeComponents([{ id: 'x', name: 'Life', category: '', variants: [lib.text] }]);
+  provide(tokens.I18n, { lang: () => 'pt-BR', t: (k) => k });
+  const state = new RegexState();
+  state.flash = () => undefined;
+  const entry = () => state.libAll().find((e) => e.id === 'lib-life');
+  ok(state.isLibSaved(entry()), 'pronta salva no idioma do jogo: já está nas suas');
+  c.cfg.update((x) => ({ ...x, ui: { ...x.ui, gameNames: 'pt' } }));
+  ok(!state.isLibSaved(entry()), 'pronta salva só no outro idioma: não conta como salva');
+  state.saveLibrary(entry());
+  same(c.cfg.config().regex.saved.map((s) => s.variants[0]), [lib.textPt, lib.text], 'e dá para salvar no idioma do jogo');
+}
 // ---------- My searches: category, picture, boxes and hand-written text ----------
 {
   const deps = { lang: 'en', t: (k) => k, data: () => null, selOf: (s) => s.sel };

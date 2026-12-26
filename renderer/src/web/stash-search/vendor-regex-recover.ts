@@ -1,7 +1,8 @@
 // Only used when rebuilding gives back exactly the same text, so a search is never "customized" into something different.
 import type { SavedString, SavedVendorSel } from '../background/models';
 import { SEARCH_LIMIT } from './regex';
-import { LEGACY_CLASS_PATTERNS, type RegexLang, VENDOR_CLASSES, VENDOR_GROUPS, atLeast, atMost, buildVendorRegex, optPattern } from './vendor-regex';
+import { REGEX_LIBRARY } from './regex-library';
+import { LEGACY_CLASS_PATTERNS, type RegexLang, VENDOR_CLASSES, VENDOR_GROUPS, atLeast, atMost, buildVendorRegex, optPattern, optionAllowed } from './vendor-regex';
 
 /** Longer texts are not vendor searches made by Create (the game limit is 250). */
 const MAX_TEXT = 400;
@@ -105,6 +106,27 @@ function refreshWithin(text: string, sel?: SavedVendorSel): string {
     if (built === upgraded || shape(built) === shape(upgraded)) return built;
   }
   return upgraded;
+}
+
+// The text Create gives for the choices: options the class does not have are left out.
+function createdText(sel: SavedVendorSel, lang: RegexLang): string {
+  const classes = new Set(sel.classes);
+  const picked = new Set(sel.options);
+  const options = new Set(VENDOR_GROUPS.flatMap((g) => g.options.filter((x) => optionAllowed(classes, g.id, x.id)).map((x) => `${g.id}:${x.id}`)).filter((k) => picked.has(k)));
+  return buildVendorRegex({ ...sel, classes, options, lang }).text;
+}
+
+/** Vendor searches made in Create or saved from the ready-made list, in the language of the game; a text changed by hand stays as it is. */
+export function savedInGame(saved: readonly SavedString[], game: RegexLang): SavedString[] {
+  const from = game === 'pt' ? 'en' : 'pt';
+  return saved.map((s) => {
+    if (s.kind || !s.sel || 'mods' in s.sel || s.variants.length !== 1) return s;
+    const [text] = s.variants;
+    const ready = REGEX_LIBRARY.find((e) => (from === 'pt' ? e.textPt : e.text) === text);
+    if (!ready && createdText(s.sel, from) !== text) return s;
+    const next = ready ? (game === 'pt' ? ready.textPt : ready.text) : createdText(s.sel, game);
+    return next === text || next.length > SEARCH_LIMIT ? s : { ...s, variants: [next] };
+  });
 }
 
 /** The saved searches with old patterns fixed, or null when none changed. */

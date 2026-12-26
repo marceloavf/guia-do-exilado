@@ -9,7 +9,7 @@ import { type LibrarySel, REGEX_LIBRARY } from './regex-library';
 import { ModRegexStore } from './mod-regex.store';
 import { cleanSel, isModSel } from './saved-sel';
 import { VendorChoicesStore } from './vendor-choices.store';
-import { recoverVendorSel } from './vendor-regex-recover';
+import { recoverVendorSel, savedInGame } from './vendor-regex-recover';
 import type { VendorGroup } from './vendor-regex';
 
 export type RegexView = 'create' | 'lib';
@@ -129,15 +129,15 @@ export class RegexState {
   readonly libAll = computed(() => {
     const pt = this.cfg.config().ui?.gameNames === 'pt';
     const uiPt = this.i18n.lang() !== 'en';
-    return REGEX_LIBRARY.map((e) => ({ ...e, ...(uiPt ? e.pt : e.en), text: pt ? e.textPt : e.text, other: pt ? e.text : e.textPt }));
+    return REGEX_LIBRARY.map((e) => ({ ...e, ...(uiPt ? e.pt : e.en), text: pt ? e.textPt : e.text }));
   });
 
-  // Already among the saved searches in either game language.
-  isLibSaved(e: { text: string; other: string }): boolean {
-    return this.cfg.config().regex.saved.some((s) => s.variants.includes(e.text) || s.variants.includes(e.other));
+  // A copy in the other language does not count: it finds nothing in this game.
+  isLibSaved(e: { text: string }): boolean {
+    return this.cfg.config().regex.saved.some((s) => s.variants.includes(e.text));
   }
 
-  saveLibrary(e: { name: string; text: string; other: string; sel: LibrarySel }): void {
+  saveLibrary(e: { name: string; text: string; sel: LibrarySel }): void {
     if (this.isLibSaved(e)) return;
     const item: SavedString = { id: crypto.randomUUID(), name: e.name, category: this.i18n.t('rxl.ready'), variants: [e.text], sel: libToVendor(e.sel) };
     this.cfg.update((c) => ({ ...c, regex: { ...c.regex, saved: [item, ...c.regex.saved] } }));
@@ -258,6 +258,7 @@ export class RegexState {
       return this.importFailed();
     }
     if (!items.length) return this.importFailed();
+    items = savedInGame(items, this.cfg.config().ui?.gameNames === 'pt' ? 'pt' : 'en');
     const sig = (s: SavedString) => `${s.kind ?? ''} ${JSON.stringify(s.variants)}`;
     // Skips searches already saved and repeats inside the collection itself.
     const have = new Set(this.cfg.config().regex.saved.map(sig));

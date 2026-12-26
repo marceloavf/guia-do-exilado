@@ -2,7 +2,7 @@ import { Injectable, signal } from '@angular/core';
 import { bridge } from './bridge';
 import type { AppConfig } from './models';
 import { osLang, seedName, seedTexts, seedsInGame, translateDefaults, vendorCategory } from './default-names';
-import { refreshSavedSearches } from '../stash-search/vendor-regex-recover';
+import { refreshSavedSearches, savedInGame } from '../stash-search/vendor-regex-recover';
 
 const SEED_IDS = ['seed-ms', 'seed-res', 'seed-life', 'seed-lvl'];
 
@@ -140,7 +140,8 @@ function withDefaults(stored: unknown): AppConfig {
 
 // Gives back the same config when there is nothing to swap.
 function seedsFollowGame(cfg: AppConfig): AppConfig {
-  const saved = seedsInGame(cfg.regex.saved, cfg.ui.gameNames === 'pt' ? 'pt' : 'en');
+  const game = cfg.ui.gameNames === 'pt' ? 'pt' : 'en';
+  const saved = savedInGame(seedsInGame(cfg.regex.saved, game), game);
   return saved.some((s, i) => s !== cfg.regex.saved[i]) ? { ...cfg, regex: { ...cfg.regex, saved } } : cfg;
 }
 
