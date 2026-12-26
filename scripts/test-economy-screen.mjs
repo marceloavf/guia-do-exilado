@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { ROOT, collector, installTsHarness, provide, signal } from './fixtures/test-harness.mjs';
 import { transpileTs } from './fixtures/transpile-hook.mjs';
+import { NINJA_UNIQUES } from './fixtures/ninja-types.mjs';
 
 const { ok, same, throwsNot, done } = collector('aba Economia');
 const web = '../renderer/src/web/';
@@ -56,7 +57,7 @@ let leaves = [];
 provide(core.DestroyRef, { onDestroy: (fn) => leaves.push(fn) });
 const { I18n } = await import(web + 'i18n/i18n.ts');
 const { IconsService } = await import(web + 'background/icons.service.ts');
-const { ALL_KINDS, KINDS, EconomyState } = await import(web + 'economy/economy.state.ts');
+const { ALL_KINDS, KINDS, UNIQUE_KINDS, EconomyState } = await import(web + 'economy/economy.state.ts');
 const { GAME_TERMS } = await import(web + 'background/game-terms.ts');
 const { EconomyHistoryState } = await import(web + 'economy/economy-history.state.ts');
 const { EconomyComponent } = await import(web + 'economy/economy.component.ts');
@@ -154,6 +155,9 @@ for (const [lang, label] of [['pt-BR', 'Marcas da Forja'], ['en', 'Forgemarks']]
   const icons = [table.rows()[0].icon, KINDS.find((k) => k.id === 'Forgemarks').image];
   ok(icons.every((i) => i.startsWith('icons/') && fs.existsSync(path.join(ROOT, 'renderer', 'public', i))), `Marcas da Forja (${lang}): as imagens vêm com o app`);
 }
+
+same(UNIQUE_KINDS.filter((k) => !NINJA_UNIQUES.includes(k)), [], 'únicos: o menu só pede categorias que o poe.ninja tem');
+for (const [lang, label] of [['pt', 'Relíquias Únicas'], ['en', 'Unique Relics']]) same(GAME_TERMS['kind.UniqueSanctumRelics']?.[lang], label, `Relíquias Únicas (${lang}): nome da categoria no menu`);
 
 // ---------- League ----------
 {

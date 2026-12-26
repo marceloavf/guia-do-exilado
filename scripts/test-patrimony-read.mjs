@@ -7,6 +7,7 @@ import path from 'node:path';
 import { EventEmitter } from 'node:events';
 import { createRequire } from 'node:module';
 import { mock } from 'node:test';
+import { NINJA_UNIQUES } from './fixtures/ninja-types.mjs';
 import { ROOT, collector, requireMain } from './fixtures/test-harness.mjs';
 
 const { ok, same, done } = collector('leitura do stash');
@@ -23,7 +24,7 @@ const settle = () => new Promise((r) => setImmediate(r));
 // `stash`: account -> [item, stack, tab]. `asked`: every request to the trade site. `before`: runs as each request leaves,
 // `onPrice` as each page of prices does.
 const ME = 'Eu#1234';
-const site = { stash: {}, prices: true, leagues: { suggested: 'Standard', list: [] }, asked: [], before: () => {}, onPrice: () => {} };
+const site = { stash: {}, prices: true, leagues: { suggested: 'Standard', list: [] }, asked: [], priced: new Set(), before: () => {}, onPrice: () => {} };
 const fail = (extra) => Object.assign(new Error('site'), extra);
 async function request(kind) {
   await site.before(kind, site.asked.push(kind));
@@ -41,6 +42,7 @@ const trade = {
   forgetFailures: () => (leaguesFailed = null),
   ninja: async (_league, type) => {
     site.onPrice();
+    site.priced.add(type);
     if (!site.prices) throw fail({ network: true });
     if (type === 'Forgemarks') return { lines: { 'sovereign-iron': { name: 'Sovereign Iron', value: 4.5 } }, rates: {}, at: Date.now() };
     if (type !== 'Currency') return { lines: {}, rates: {}, at: Date.now() };
@@ -224,4 +226,5 @@ site.stash[ME].push(...Array.from({ length: 27 }, (_, i) => ['Divine Orb', 1, `A
   const r = await update(31);
   same([r.ok, r.data.saved?.items.map((i) => [i.name, i.kind, i.price, i.qty])], [true, [['Sovereign Iron', 'Forgemarks', 4.5, 2]]], 'Marca da Forja no baú: vem com preço e com o tipo dela');
 }
+same([...site.priced].filter((t) => t.startsWith('Unique')).sort(), [...NINJA_UNIQUES].sort(), 'únicos no baú: pede o preço de toda categoria do poe.ninja, relíquias também');
 done();

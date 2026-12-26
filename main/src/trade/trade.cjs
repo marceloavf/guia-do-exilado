@@ -34,7 +34,7 @@ const NINJA_RETRY_MS = 30 * 1000;
 // Same names as the trade "static" group ids.
 const NINJA_TYPES = new Set(['Currency', 'Fragments', 'Abyss', 'UncutGems', 'LineageSupportGems', 'Essences', 'SoulCores', 'Idols', 'Runes', 'Ritual', 'Expedition', 'Delirium', 'Breach', 'Verisium', 'Forgemarks']);
 // Uniques come from poe.ninja's stash listings, a different page than the currency exchange.
-const NINJA_UNIQUE_TYPES = new Set(['UniqueWeapons', 'UniqueArmours', 'UniqueAccessories', 'UniqueFlasks', 'UniqueCharms', 'UniqueJewels', 'UniqueRelics', 'UniqueTablets']);
+const NINJA_UNIQUE_TYPES = new Set(['UniqueWeapons', 'UniqueArmours', 'UniqueAccessories', 'UniqueFlasks', 'UniqueCharms', 'UniqueJewels', 'UniqueSanctumRelics', 'UniqueTablets']);
 // New uniques have no price for the first days: keep only the last days in a row that have one.
 // The current day often comes empty: it is dropped first, or it would hide the whole line.
 const lastDays = (data) => {
@@ -685,9 +685,10 @@ class TradeClient {
     try {
       j = await this.http(`${NINJA}/poe2/api/economy/stash/current/item/overview?league=${encodeURIComponent(league)}&type=${encodeURIComponent(type)}`, { fresh: true });
     } catch (err) {
-      // poe.ninja answers 404 for a category with nothing listed in the league yet.
-      if (err?.status === 404) return { rates: {}, primary: 'divine', lines: {}, unpriced: {}, at: Date.now() };
-      throw err;
+      if (err?.status !== 404) throw err;
+      // poe.ninja does not know the league yet, or has no category with this name.
+      this.log('preço: poe.ninja respondeu 404', { league, type });
+      return { rates: {}, primary: 'divine', lines: {}, unpriced: {}, at: Date.now() };
     }
     const lines = {};
     for (const l of j.lines || []) {

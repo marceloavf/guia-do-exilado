@@ -1862,7 +1862,7 @@ export const PT_BR: Record<string, string> = {
   'eco.kind.UniqueFlasks': '{g:kind.UniqueFlasks}',
   'eco.kind.UniqueCharms': '{g:kind.UniqueCharms}',
   'eco.kind.UniqueJewels': '{g:kind.UniqueJewels}',
-  'eco.kind.UniqueRelics': '{g:kind.UniqueRelics}',
+  'eco.kind.UniqueSanctumRelics': '{g:kind.UniqueSanctumRelics}',
   'eco.kind.UniqueTablets': '{g:kind.UniqueTablets}',
   'eco.uniques': 'Únicos',
   'eco.listings': 'Anúncios',
