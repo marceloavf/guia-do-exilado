@@ -68,6 +68,8 @@ function followActive(file, name) {
 const intentsFor = (name) => (name && data.intents[name]) || [];
 const setIntents = (name, list) => update({ intents: { ...data.intents, [name]: list.slice(-MAX_INTENTS) } });
 const markApplied = (name, hash, changes) => update({ applied: { ...data.applied, [name]: { hash, at: Date.now(), changes } } });
+/** There is one copy in the game's folder: it holds the filter applied last. */
+const lastApplied = () => Object.entries(data.applied).sort(([, a], [, b]) => b.at - a.at)[0]?.[0] ?? null;
 const changesKey = (list) => crypto.createHash('sha1').update(JSON.stringify(list)).digest('hex');
 
 /** Down to the millisecond: two Applies in the same second must not overwrite each other's backup. */
@@ -116,6 +118,7 @@ Object.assign(exports, {
   intentsFor,
   setIntents,
   markApplied,
+  lastApplied,
   changesKey,
   backupLocal,
   writeAtomic,

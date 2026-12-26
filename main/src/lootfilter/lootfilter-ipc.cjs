@@ -69,6 +69,9 @@ function loadBase(online) {
   return cache.filter;
 }
 
+// The filter `/itemfilter` last gave the game; null when this one was never applied.
+const inGame = (name) => (!lfStore.getData().applied[name] ? null : lfStore.lastApplied() === name ? 'copy' : 'other');
+
 function status() {
   const dir = gameDir();
   const online = dir ? paths.listOnlineFilters(dir) : [];
@@ -83,6 +86,7 @@ function status() {
     activeMissing: !!data.active && !current,
     changes: data.active ? lfStore.intentsFor(data.active.name).length : 0,
     appliedAt: applied ? applied.at : null,
+    inGame: current ? inGame(current.name) : null,
     updateAvailable: !!applied && applied.hash !== current.hash,
     pending: !!current && (applied ? applied.changes !== lfStore.changesKey(lfStore.intentsFor(current.name)) : lfStore.intentsFor(current.name).length > 0),
     localName: paths.LOCAL_NAME,

@@ -175,6 +175,23 @@ same((await ask('status')).pending, false, 'Aplicar: não sobra mudança para ap
   typed();
 }
 
+// ---------- Another filter: the game's folder has a single copy ----------
+{
+  const uses = async () => (await ask('status')).inGame;
+  same(await uses(), 'copy', 'filtro aplicado: o jogo está com ele');
+  await ask('select', 'def456');
+  same(await uses(), null, 'filtro que nunca foi aplicado: nada a dizer sobre o jogo');
+  await pass(3000);
+  await click('apply');
+  await ask('select', 'abc123');
+  const back = await ask('status');
+  same([back.inGame, back.pending, back.updateAvailable, back.appliedAt > 0], ['other', false, false, true], 'voltar ao filtro de antes: diz que o jogo está com outro');
+  await pass(3000);
+  await click('apply');
+  same(await uses(), 'copy', 'Aplicar de novo: o jogo volta a estar com ele');
+  typed();
+}
+
 // ---------- Another day ----------
 {
   openApp();

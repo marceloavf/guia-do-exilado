@@ -610,6 +610,8 @@ export interface LootfilterStatus {
   activeMissing: boolean;
   changes: number;
   appliedAt: number | null;
+  /** What the game uses now: the copy of this filter or of another one. null: this one was never applied. */
+  inGame: 'copy' | 'other' | null;
   updateAvailable: boolean;
   pending: boolean;
   localName: string;
