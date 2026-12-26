@@ -76,6 +76,28 @@ const { amountText } = await import(web + 'live-search/live-view.ts');
   t.same([asked.length, cfg.macros.items[0].label], [0, 'Casa'], 'depois de salvar não pergunta');
 }
 
+// --- Macros: the place in the list is the number that sends it
+{
+  cfg.macros = { items: ['Um', 'Dois', 'Três'].map((label, i) => ({ id: 'm' + (i + 1), label, command: '/cmd' + (i + 1) })) };
+  const labels = () => cfg.macros.items.map((x) => x.label).join();
+  const m = new MacrosComponent();
+  m.startNew();
+  m.patch('label', 'Quatro');
+  m.patch('command', '/cmd4');
+  m.commit();
+  const added = labels();
+  m.move(1, -1);
+  const up = labels();
+  m.move(0, -1);
+  m.move(2, 1);
+  t.same([added, up, labels()], ['Um,Dois,Três,Quatro', 'Dois,Um,Três,Quatro', 'Dois,Um,Quatro,Três'], 'macro nova entra no fim, e as setas movem para o lado delas');
+  m.remove('m1');
+  m.remove('m2');
+  const asking = labels();
+  m.remove('m2');
+  t.same([asking, labels()], ['Dois,Um,Quatro,Três', 'Um,Quatro,Três'], 'apagar pergunta antes, e só apaga a macro clicada duas vezes');
+}
+
 // --- Tools: which changes of screen leave the Macros tab
 {
   const stays = (tab, url = '/ferramentas' + (tab ? '?tab=' + tab : '')) => staysOnMacros(url, tab);
