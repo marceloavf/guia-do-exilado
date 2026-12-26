@@ -423,7 +423,33 @@ local function resolve_slot_and_item(slot_name, node_id)
 	return slot, name, existing, nil
 end
 
+-- What an empty off hand is searched for: the first type PoB accepts beside the main hand.
+local OFF_HAND_TYPES = { "Quiver", "One Hand Mace", "Focus", "Sceptre" }
+
+local function off_hand_sample(slot_name)
+	for _, item_type in ipairs(OFF_HAND_TYPES) do
+		for _, base in pairs(data.itemBases) do
+			local sample = { type = item_type, rarity = "RARE", base = base }
+			if base.type == item_type and not base.hidden and build.itemsTab:IsItemValidForSlot(sample, slot_name) then
+				return sample
+			end
+		end
+	end
+	return nil
+end
+
 local function resolve_category(slot_name, existing_item, jewel_type)
+	-- Not its jewel sockets ("Weapon 2 Jewel Socket 1").
+	if not existing_item and slot_name:find("^Weapon 2") and not slot_name:find("Jewel") then
+		existing_item = off_hand_sample(slot_name)
+		if not existing_item then
+			return nil, nil
+		end
+		if existing_item.type == "One Hand Mace" then
+			-- PoB2 0.28 answers "weapon.one" for any one-handed weapon, which the PoE2 site does not list.
+			return "weapon.onemelee", "1HWeapon"
+		end
+	end
 	local q_str, cat = tradeHelpers.getTradeCategory(slot_name, existing_item)
 	if not cat then
 		return nil, nil
