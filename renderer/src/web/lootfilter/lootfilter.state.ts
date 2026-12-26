@@ -203,9 +203,25 @@ export class LootfilterState {
     return this.edit({ type: 'move-base', target: { type: target.type, tier: target.tier }, from: from.tier, base });
   }
 
-  removeBase(tier: LootfilterTier, base: string): Promise<boolean> {
-    if (!this.lastBaseOk(tier)) return Promise.resolve(false);
-    return this.edit({ type: 'remove-base', target: { type: tier.type, tier: tier.tier }, base });
+  // The item is not gone from the game: the screen says which rule catches it now.
+  async removeBase(tier: LootfilterTier, base: string): Promise<boolean> {
+    if (!this.lastBaseOk(tier)) return false;
+    const taken = await this.edit({ type: 'remove-base', target: { type: tier.type, tier: tier.tier }, base });
+    const index = (this.view()?.intents ?? []).findIndex((i) => i.type === 'remove-base' && i.base === base && tierId(i.target) === tierId(tier));
+    const now = taken && index >= 0 ? this.landingText(index) : '';
+    if (now) this.say(`${this.displayName(base)}: ${now}`);
+    return taken;
+  }
+
+  private readonly landed = computed(() => new Map((this.view()?.landed ?? []).map((l) => [l.index, l])));
+
+  // Empty when it is not certain.
+  landingText(index: number): string {
+    const l = this.landed().get(index);
+    if (!l) return '';
+    const found = l.type ? this.findTier(l.type, l.tier) : null;
+    if (!found) return this.i18n.t(l.hidden ? 'lf.landed.ownHides' : 'lf.landed.own');
+    return this.i18n.t(l.hidden ? 'lf.landed.hides' : 'lf.landed.shows', { tier: this.fullNameOf(found) });
   }
 
   setSound(tier: LootfilterTier, sound: LootfilterSound | null): Promise<boolean> {
@@ -431,6 +447,7 @@ export class LootfilterState {
       const status = await this.api.select(file);
       if (isError(status)) return this.fail(status);
       this.setStatus(status);
+      this.offerBring.set(true);
       this.open.set('');
       this.query.set('');
       this.screen.set('adjust');
@@ -438,6 +455,17 @@ export class LootfilterState {
       this.view.set(null);
       await this.loadView();
     });
+  }
+
+  // On top of the tiers only right after the player changes filter; in "My changes" it is always there.
+  readonly offerBring = signal(false);
+
+  async bring(): Promise<void> {
+    const from = this.view()?.bring;
+    if (!from || !(await this.change(() => this.api.bring(from.name)))) return;
+    const lost = from.total - from.changes;
+    const done = this.i18n.t(from.changes === 1 ? 'lf.bring.doneOne' : 'lf.bring.done', { n: from.changes });
+    this.say(lost ? `${done} ${this.i18n.t('lf.bring.lost', { n: lost })}` : done);
   }
 
   edit(intent: LootfilterIntent): Promise<boolean> {

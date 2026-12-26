@@ -626,7 +626,7 @@ export interface LootfilterStyle {
   minimap?: { size: number; color: string; shape: string };
 }
 
-/** An earlier rule that takes some items of a tier in a situation (campaign area, stack). */
+/** An earlier rule that takes some items of a tier in a situation (campaign area, stack). Empty type and tier: a rule without a tag. */
 export interface LootfilterOverride {
   type: string;
   tier: string;
@@ -661,6 +661,17 @@ export interface LootfilterView {
   untagged: number;
   intents: LootfilterIntent[];
   unresolved: { index: number; reason: string }[];
+  /** Where an item taken out of a list falls now (index in `intents`); empty type and tier: a rule without a tag. */
+  landed: LootfilterLanding[];
+  /** Another filter with changes that fit this one; only while this one has none. */
+  bring: { name: string; changes: number; total: number } | null;
+}
+
+export interface LootfilterLanding {
+  index: number;
+  type: string;
+  tier: string;
+  hidden: boolean;
 }
 
 export type LootfilterReply<T> = T | { error: LootfilterError };
@@ -696,6 +707,8 @@ export interface ExiladoLootfilterApi {
   view(): Promise<LootfilterReply<LootfilterView>>;
   edit(intent: LootfilterIntent | LootfilterIntent[]): Promise<LootfilterReply<LootfilterView>>;
   resetLook(target: LootfilterTarget): Promise<LootfilterReply<LootfilterView>>;
+  /** Copies the changes of another filter; refused when this one already has some. */
+  bring(name: string): Promise<LootfilterReply<LootfilterView>>;
   undo(index: number): Promise<LootfilterReply<LootfilterView>>;
   reset(types?: string[]): Promise<LootfilterReply<LootfilterView>>;
   apply(): Promise<LootfilterReply<{ written: boolean; sent: boolean; unresolved: number; command: string }>>;

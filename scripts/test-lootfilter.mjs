@@ -9,6 +9,8 @@ const require = createRequire(import.meta.url);
 const { parseFilter, serializeFilter, stripOnlineHeader, findTier } = require('../main/src/lootfilter/filter-parser.cjs');
 const { applyIntents, validateIntent } = require('../main/src/lootfilter/filter-intents.cjs');
 const { buildView } = require('../main/src/lootfilter/filter-view.cjs');
+const { landsOn } = require('../main/src/lootfilter/filter-landing.cjs');
+const { bringIntents } = require('../main/src/lootfilter/filter-changes.cjs');
 const { readHeader, listOnlineFilters } = require('../main/src/lootfilter/filter-paths.cjs');
 
 let errors = 0;
@@ -787,6 +789,113 @@ Show # $type->currency $tier->rest
 	Class == "Stackable Currency"
 `;
   assert.equal(tierOf(parseFilter(text), { type: 'currency', tier: 'rest' }).overrides, undefined);
+});
+
+test('a rule without a tag that comes first is told, even with no situation', () => {
+  // As FilterBlade writes the player's own rules: a comment and a bare Show or Hide.
+  const text = `# FilterBlade: Conditional Entry
+Hide
+	BaseType == "Exalted Orb"
+
+# FilterBlade: Conditional Entry
+Show
+	BaseType == "Regal Orb"
+	Continue
+
+Show # $type->currency $tier->c
+	Class == "Stackable Currency"
+	BaseType == "Exalted Orb" "Regal Orb"
+
+Show
+	BaseType == "Chaos Orb"
+
+Show # $type->currency $tier->d
+	BaseType == "Vaal Orb"
+`;
+  const f = parseFilter(text);
+  assert.deepEqual(tierOf(f, { type: 'currency', tier: 'c' }).overrides, [{ type: '', tier: '', visibility: 'Hide', bases: ['Exalted Orb'], when: [] }]);
+  assert.equal(tierOf(f, { type: 'currency', tier: 'd' }).overrides, undefined);
+});
+
+// ---------- Where an item goes when it leaves a list ----------
+const LADDER = `Show # $type->exotic $tier->quality
+	Quality >= 21
+	Rarity Normal Magic Rare
+
+Show # $type->currency->stacked $tier->six
+	StackSize >= 6
+	Class == "Stackable Currency"
+	BaseType == "Exalted Orb" "Regal Orb"
+
+Show # $type->currency->stacked $tier->three
+	StackSize >= 3
+	Class == "Stackable Currency"
+	BaseType == "Exalted Orb"
+
+Show # $type->currency $tier->c
+	Class == "Incubators" "Stackable Currency"
+	BaseType == "Exalted Orb" "Divine Orb" "Vaal Orb"
+
+Hide # $type->currency $tier->exhide
+	Class == "Incubators" "Stackable Currency"
+	BaseType == "Exalted Orb"
+
+Show # $type->uniques $tier->rest
+	Rarity Unique
+
+Show # $type->rings $tier->all
+	Class == "Rings"
+
+Show # $type->currency $tier->restex
+	Class == "Incubators" "Stackable Currency"
+
+Show # $type->rr $tier->rings
+	BaseType == "Gold Ring" "Ruby Ring"
+	Rarity Rare
+	Class == "Rings"
+
+Show # $type->rr $tier->any
+	Class == "Rings"
+`;
+const landingOf = (text, target, base) => {
+  const f = parseFilter(text);
+  const from = f.blocks.find((b) => b.tag && b.tag.type === target.type && b.tag.tier === target.tier);
+  const { filter } = applyIntents(f, [intent({ type: 'remove-base', target, base })]);
+  const rule = landsOn(filter.blocks, from, base);
+  return rule && [rule.tag ? rule.tag.tier : '', rule.visibility];
+};
+const IN_C = { type: 'currency', tier: 'c' };
+
+test('an item taken out of a list goes to the hiding list, or to "not in the list"', () => {
+  assert.deepEqual(landingOf(LADDER, IN_C, 'Exalted Orb'), ['exhide', 'Hide']);
+  assert.deepEqual(landingOf(LADDER, IN_C, 'Divine Orb'), ['restex', 'Show']);
+});
+
+test('a rule without a tag counts too', () => {
+  assert.deepEqual(landingOf('Hide\n\tBaseType "Divine"\n\n' + LADDER, IN_C, 'Divine Orb'), ['', 'Hide']);
+});
+
+test('nothing is said when it is not certain', () => {
+  // Stacks of six: whether the rule for three takes them depends on the drop. A rule by item level could take some.
+  assert.equal(landingOf(LADDER, { type: 'currency->stacked', tier: 'six' }, 'Exalted Orb'), null);
+  assert.equal(landingOf('Show\n\tItemLevel >= 80\n\n' + LADDER, IN_C, 'Divine Orb'), null);
+  // Gear: the rarity and the mods of the drop decide.
+  assert.equal(landingOf(LADDER, { type: 'rr', tier: 'rings' }, 'Gold Ring'), null);
+  assert.equal(landingOf('Show # $type->currency $tier->c\n\tClass == "Stackable Currency"\n\tBaseType == "Divine Orb" "Vaal Orb"\n', IN_C, 'Divine Orb'), null);
+});
+
+// ---------- The changes of another filter ----------
+test('changes from another strictness: only the ones that fit and change something here', () => {
+  const target = (tier) => ({ type: 'currency', tier });
+  const list = [
+    { type: 'set-visibility', target: target('t3'), visibility: 'Hide' },
+    { type: 'set-visibility', target: target('trash'), visibility: 'Hide' },
+    { type: 'move-base', target: target('t1'), from: 't2', base: 'Exalted Orb' },
+    { type: 'set-sound', target: target('gone'), sound: null },
+    { type: 'remove-base', target: target('t2'), base: 'Item que não existe' },
+  ].map(intent);
+  assert.deepEqual(bringIntents(sample(), list), [list[0], list[2]]);
+  assert.equal(list.length, 5);
 });
 
 test('the file text given to the merge counts the same as serializing the base', () => {
