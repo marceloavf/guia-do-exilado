@@ -495,7 +495,7 @@
   "Ancient Rune of Detonation": "Runa da Detonação Antiga",
   "Kinetic Bash": "Batida Cinética",
   "Clay Trap": "Armadilha de Argila",
-  "Clamping Trap": "Armadilha de Grampos",
+  "Clamping Trap": "Armadilha de Trava",
   "Shrapnel Trap": "Armadilha de Estilhaços",
   "Urn Trap": "Armadilha de Urna",
   "Incense Trap": "Armadilha de Incenso",
@@ -2227,7 +2227,7 @@
   "Seething Metal": "Metal Fervente",
   "Siege of Sands": "Cerco das Areias",
   "Tear Through Reality": "Romper a Realidade",
-  "Sanctuary Sword": "Lâmina do Santuário",
+  "Sanctuary Sword": "Espada do Santuário",
   "Slaughter Blade": "Lâmina de Massacre",
   "Kopis": "Cópis",
   "Gothic Sword": "Espada Gótica",
@@ -2424,7 +2424,10 @@
   "Runemastered Closed Helm": "Elmo Fechado Runimor",
   "Runemastered Lavish Crown": "Coroa Luxuosa Runimor",
   "Runeforged Shortsword": "Espada Curta Runiforjada",
-  "Runeforged Sanctuary Sword": "Espada do Santuário Runiforjada"
+  "Runeforged Sanctuary Sword": "Espada do Santuário Runiforjada",
+  "Exsanguinate": "Dessangrar",
+  "Stormhunt": "Caça à Tempestade",
+  "Runemastered Featherweight Boots": "Botas Superleves Runimor"
  },
  "uniques": {
   "Brynhand's Mark": "Marca de Brynhand",
@@ -2949,7 +2952,11 @@
   "Merit of Service": "Mérito pelo Serviço",
   "Wylund's Stake": "Estaca de Wylund",
   "Mjolner": "Mjölner",
-  "Blessed Bonds": "Vínculos Abençoados"
+  "Blessed Bonds": "Vínculos Abençoados",
+  "Goldshaper": "Aurimante",
+  "Gatecrasher": "Quebra-portões",
+  "Zalatl's Ire": "Ira de Zalatl",
+  "Anoint in Blood": "Ungir com Sangue"
  },
  "areas": {
   "Alpine Ridge": "Monte Alpino",
@@ -3149,7 +3156,7 @@
   "Halls of the Dead": "Salão dos Mortos",
   "Trial of the Ancestors": "Provação dos Ancestrais",
   "Abandoned Prison": "Prisão Abandonada",
-  "Solitary Confinement": "Confinamento Solitário",
+  "Solitary Confinement": "Solitária",
   "Shrike Island": "Ilha dos Peneireiros",
   "Arastas": "Arastas",
   "The Excavation": "A Excavação",
