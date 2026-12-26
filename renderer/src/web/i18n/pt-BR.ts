@@ -3183,6 +3183,7 @@ export const PT_BR: Record<string, string> = {
   'anoints.loadFailed': 'Não deu para carregar a lista. Feche e abra o aplicativo.',
   'anoints.unhide': 'Mostrar as escondidas ({n})',
   'anoints.namesEnglish': 'Os nomes das passivas ainda estão em inglês.',
+  'anoints.effectsEnglish': 'Alguns efeitos ainda estão em inglês: se não achar, busque também a palavra em inglês.',
   'anoints.searchPh': 'Passiva ou efeito…',
   'anoints.clearKeywords': 'Limpar',
   'anoints.moreKeywords': '+{n} palavras',

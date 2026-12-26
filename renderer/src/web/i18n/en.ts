@@ -3189,6 +3189,7 @@ export const EN: Record<string, string> = {
   'anoints.loadFailed': 'Could not load the list. Close and reopen the app.',
   'anoints.unhide': 'Show hidden ({n})',
   'anoints.namesEnglish': 'Passive names are in English for now.',
+  'anoints.effectsEnglish': 'Some effects are still in English: if nothing comes up, search for the English word too.',
   'anoints.searchPh': 'Passive or effect…',
   'anoints.clearKeywords': 'Clear',
   'anoints.moreKeywords': '+{n} words',
