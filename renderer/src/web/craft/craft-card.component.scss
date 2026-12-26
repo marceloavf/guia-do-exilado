@@ -131,13 +131,11 @@
   width: calc(var(--d) * 2 + 12px);
 }
 
-// Up to four in the column.
+// Up to four in the column; on a short picture they go on beside it, or the runes would be too small to tell apart.
 .socks.tall {
-  --d: min(2.7rem, 20cqh);
+  --d: clamp(1.6rem, 20cqh, 2.7rem);
   flex-direction: column;
-  flex-wrap: nowrap;
-  align-items: center;
-  height: 100%;
+  height: 100cqh;
 }
 
 
