@@ -171,6 +171,11 @@ function startOnce(stages) {
   return stages.map((s) => (s.level === 1 && s !== start ? { ...s, level: null } : s));
 }
 
+// The planner fills a gem without a level with 20 (19 for the weapon's own attack), and level 20 needs a level 90 character.
+const GEM_20_AT = 90;
+const filledIn = (g) => g.level === 20 || (g.level === 19 && g.gameId.includes('SkillGemPlayerDefault'));
+const withoutFilled = (group) => ({ ...group, gems: group.gems.map((g) => (filledIn(g) ? { ...g, level: null } : g)) });
+
 // The planner keeps class and ascendancy in the game's ascendancy code ("Huntress1"); internal ids from PoB2's tree 1_0.
 const ASCENDANCIES = {
   Witch1: 'Infernalist',
@@ -226,6 +231,7 @@ function buildFromMaxrollPlanner(planner, opts = {}) {
   if (!profiles.length) fail('invalid');
   const read = model.once(itemOf);
   const stages = stagesOfProfiles(profiles, (p, i) => stagesOfProfile(p, i, data.items || {}, read));
+  const early = model.once(withoutFilled);
   return model.makeBuild({
     id: opts.id,
     name: model.cleanTitle(planner?.name) || String(profiles[0]?.name || ''),
@@ -234,7 +240,9 @@ function buildFromMaxrollPlanner(planner, opts = {}) {
     sourceKind: 'maxroll',
     sourceUrl: opts.sourceUrl,
     importedAt: opts.importedAt,
-    stages: startOnce(stages).map((s) => model.makeStage(s)),
+    stages: startOnce(stages)
+      .map((s) => model.makeStage(s))
+      .map((s) => (s.level >= GEM_20_AT ? s : { ...s, groups: s.groups.map(early) })),
   });
 }
 

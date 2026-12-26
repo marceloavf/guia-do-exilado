@@ -513,7 +513,7 @@ same(
 same(
   grim.stages[0].groups[0].gems.map((g) => [g.name, g.support, g.level]),
   [
-    ['Contagion', false, 20],
+    ['Contagion', false, null],
     ['Unleash', true, 1],
   ],
   'Maxroll: gemas pelo id do jogo',
@@ -732,6 +732,17 @@ same(levelsFrom(profileOf('A', 30, [['s1', 14], ['s2', 40]])), [30, 40], 'Maxrol
   same(paired.map((s) => s.tree?.nodes.length ?? 0), [0, 2, 3], 'Maxroll: passo sem pontos conta quando cada passo de gemas tem a sua árvore');
   const noTree = stagesFrom(profileOf('A', 1, [['s1', 1], ['s2', 20]], [['t1', null, { history: [] }], ['t2', null, { history: [] }]]));
   same(noTree.map((s) => [s.level, s.tree]), [[1, null], [20, null]], 'Maxroll: guia sem árvore mantém as etapas das gemas');
+}
+{
+  // 20 is what the planner fills in (19 for the weapon's own attack); a gem needs character level 90 for it.
+  const gem = (id, level) => ({ id: `Metadata/Items/${id}`, level });
+  const gems = [gem('Gems/SkillGemSpark', 20), gem('Gems/SkillGemSpark', 9), gem('Gems/SkillGemSpark', 19), gem('Gem/SkillGemPlayerDefaultBow', 19)];
+  const profile = (name, minLevel) => ({ name, buildMetadata: { minLevel }, skills: { steps: [{ name: 's', skills: [{ gems }] }] } });
+  same(
+    stagesFrom(profile('Campaign', 14), profile('Mapping', 0), profile('Endgame', 90), profile('Level 95+', 0)).map((s) => s.groups[0].gems.map((g) => g.level)),
+    [[null, 9, 19, null], [null, 9, 19, null], [20, 9, 19, 19], [20, 9, 19, 19]],
+    'Maxroll: nível 20 que o planner preenche sozinho não aparece antes do 90',
+  );
 }
 const oddItems = (items, map) =>
   maxroll.buildFromMaxrollPlanner({
