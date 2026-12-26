@@ -1,6 +1,8 @@
 'use strict';
 // Only this repo's release files; size and GitHub's SHA-256 are checked (no SHA-256 = refused).
 const { app } = require('electron');
+// The plain fs: Electron's own takes an .asar file for a folder and cannot delete it.
+const plainFs = require('original-fs').promises;
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
@@ -17,6 +19,10 @@ const CHECK_TIMEOUT_MS = 15000;
 const DOWNLOAD_STALL_MS = 60 * 1000;
 /** The installer this app downloads (GitHub may change the spaces of the name), whole or cut in the middle of the download. */
 const INSTALLER = /^Guia[ .-]do[ .-]Exilado-(\d+\.\d+\.\d+(?:-[0-9a-z.]+)?)-instalador\.exe(?:\.part)?$/i;
+/** The temporary folder of a portable launcher: it holds the unpacked app in "app" and goes when the launcher ends by itself. */
+const LAUNCHER_DIR = /^ns[a-z][0-9a-f]{1,4}\.tmp$/i;
+/** A younger folder may belong to a second launcher that is still unpacking. */
+const DEAD_COPY_MS = 24 * 60 * 60 * 1000;
 const HEADERS = { 'User-Agent': 'guia-do-exilado-updater', Accept: 'application/vnd.github+json' };
 
 // Semver-like "1.2.3" or "1.2" with optional "v" and "-pre.release"; anything else (release-2026, nightly) is not a version.
@@ -85,6 +91,28 @@ async function removeOldInstallers(current) {
   for (const entry of await fs.promises.readdir(dir, { withFileTypes: true })) {
     const version = INSTALLER.exec(entry.name)?.[1];
     if (version && entry.isFile() && !isNewer(version, current)) await fs.promises.unlink(path.join(dir, entry.name)).catch(() => {});
+  }
+}
+
+/** Copies of the portable app whose launcher was ended by force. Does nothing unless this copy itself runs from such a folder. */
+async function removeDeadCopies() {
+  const temp = await plainFs.realpath(app.getPath('temp'));
+  const exe = await plainFs.realpath(process.execPath);
+  const own = path.dirname(path.dirname(exe));
+  const inside = path.relative(own, exe);
+  if (path.dirname(own) !== temp || !LAUNCHER_DIR.test(path.basename(own)) || path.dirname(inside) !== 'app') return;
+  for (const entry of await plainFs.readdir(temp, { withFileTypes: true })) {
+    const dir = path.join(temp, entry.name);
+    if (!entry.isDirectory() || !LAUNCHER_DIR.test(entry.name) || dir.toLowerCase() === own.toLowerCase()) continue;
+    try {
+      if (Date.now() - (await plainFs.lstat(dir)).mtimeMs < DEAD_COPY_MS) continue;
+      // A program that is running cannot be opened for writing.
+      await (await plainFs.open(path.join(dir, inside), 'r+')).close();
+      // Links inside are removed, never followed.
+      await plainFs.rm(dir, { recursive: true, force: true });
+    } catch {
+      /* not a copy of the app, or in use */
+    }
   }
 }
 
@@ -324,10 +352,11 @@ class Updater {
     }
   }
 
-  /** What earlier updates left in the temporary folder. Nothing waits for it, and what fails is tried on the next start. */
+  /** What earlier updates, or a portable launcher ended by force, left in the temporary folder. Nothing waits for it, and what fails is tried on the next start. */
   async cleanTemp() {
     try {
       if (this.kind === 'installed') await removeOldInstallers(this.current);
+      else if (this.kind === 'portable') await removeDeadCopies();
     } catch (err) {
       this.log('limpeza dos temporários falhou', String(err.message || err));
     }

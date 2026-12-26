@@ -1,6 +1,7 @@
 // Usage: node --no-warnings scripts/test-updater.mjs
 // Update check (main/src/app/updater.cjs): version comparison through check(), with GitHub faked. Nothing is downloaded.
 // A failed install: what the footer and the settings say.
+import { spawn } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -278,6 +279,59 @@ for (const tag of ['', null, undefined, 'latest', 'nightly', 'abc.def.ghi', 'v',
   fs.rmSync(temp, { recursive: true, force: true });
   same(await clean('installed'), false, 'limpeza sem a pasta temporária: não faz nada');
   fs.rmSync(root, { recursive: true, force: true });
+}
+
+// The portable launcher unpacks the app into a new temporary folder each time; ended by force, it left the whole copy there.
+{
+  const root = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'gde-up-')));
+  const temp = path.join(root, 'Temp');
+  const elsewhere = path.join(root, 'fora');
+  electron.app.getPath = () => temp;
+  const node = process.execPath;
+  const exe = path.basename(node);
+  const DAY_S = 24 * 60 * 60;
+  // `days`: how long ago the launcher made the folder.
+  const unpack = (dir, days, program = exe) => {
+    fs.mkdirSync(path.join(dir, 'app', 'resources'), { recursive: true });
+    for (const file of [program, 'resources/app.asar']) fs.writeFileSync(path.join(dir, 'app', file), 'x');
+    const made = Date.now() / 1000 - days * DAY_S;
+    fs.utimesSync(dir, made, made);
+    return dir;
+  };
+  const own = unpack(path.join(temp, 'nsa1B2C.tmp'), 3);
+  const busy = unpack(path.join(temp, 'nsb1B2C.tmp'), 3);
+  fs.copyFileSync(node, path.join(busy, 'app', exe));
+  const linked = unpack(path.join(elsewhere, 'nsc1B2C.tmp'), 3);
+  fs.symlinkSync(linked, path.join(temp, 'nsc1B2C.tmp'), 'junction');
+  fs.lutimesSync(path.join(temp, 'nsc1B2C.tmp'), 0, 0);
+  unpack(path.join(temp, 'nsd1B2C.tmp'), 0);
+  unpack(path.join(temp, 'nse1B2C.tmp'), 3, 'outro.exe');
+  unpack(path.join(temp, 'Jogos'), 3);
+  unpack(path.join(temp, 'nsg1B2C.tmp', 'pasta'), 3);
+  const all = fs.readdirSync(temp).sort();
+  const dead = ['nsz9.tmp', 'nsyFFFF.tmp'];
+  for (const name of dead) unpack(path.join(temp, name), 3);
+  fs.symlinkSync(elsewhere, path.join(temp, dead[0], 'app', 'atalho'), 'junction');
+
+  const running = spawn(path.join(busy, 'app', exe), ['-e', 'setTimeout(() => {}, 60000); console.log(1)'], { stdio: ['ignore', 'pipe', 'ignore'] });
+  await new Promise((r) => running.stdout.once('data', r));
+  const clean = async (kind, from) => {
+    process.execPath = from;
+    const up = new Updater(() => undefined);
+    up.kind = kind;
+    await throwsNot(() => up.cleanTemp(), `limpeza da portátil (${kind})`);
+    process.execPath = node;
+    return fs.readdirSync(temp).sort();
+  };
+  const mine = path.join(own, 'app', exe);
+  const before = [...all, ...dead].sort();
+  same([await clean('installed', mine), await clean('portable', node), await clean('portable', path.join(temp, 'Jogos', 'app', exe))], [before, before, before], 'limpeza da portátil: só quando o app está aberto pela pasta do lançador');
+  same(await clean('portable', mine), all, 'limpeza da portátil: saem só as cópias antigas e paradas do Guia');
+  same([own, busy, linked].map((dir) => fs.existsSync(path.join(dir, 'app', 'resources', 'app.asar'))), [true, true, true], 'limpeza da portátil: a cópia em uso, outra ainda aberta e o que está atrás de um atalho ficam inteiros');
+  running.kill();
+  await new Promise((r) => running.once('exit', r));
+  same(await clean('portable', mine), all.filter((name) => name !== path.basename(busy)), 'limpeza da portátil: a outra sai depois de fechada');
+  fs.rmSync(root, { recursive: true, force: true, maxRetries: 5 });
 }
 
 done();
