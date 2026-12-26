@@ -33,6 +33,8 @@ export interface StatFilter {
   enabled: boolean;
   min: number | null;
   max: number | null;
+  // The player typed in one of the two: exact/broad, the quality and a catalyst leave them alone.
+  edited?: boolean;
   orig?: number;
   option?: number | string;
   editor?: string;

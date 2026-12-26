@@ -9,6 +9,7 @@ import { I18n } from '../i18n/i18n';
 import { ItemLangService } from '../item-check/item-lang.service';
 import { tierCount } from '../item-check/mod-tiers';
 import { classTiers, craftSlug } from '../item-check/mod-tiers-data';
+import { keepChoices } from './filters/adjust-filters';
 import { buildPlan } from './filters/create-plan';
 import { addNamesakes } from './filters/pseudo/anointments';
 import type { TierCounter } from './filters/create-stat-filters';
@@ -266,15 +267,20 @@ export class PriceCheckState {
     return { ...plan, stats: plan.stats.map((s) => (s.kind === 'stat' && !s.hidden && s.tradeId ? { ...s, enabled: true } : s)) };
   }
 
-  // The chosen rune is dropped; the rarity, currency and date the player picked stay.
+  // The chosen rune is dropped. Base and mods have filters of their own: only the rarity, currency and date the player picked go from one to the other.
   rebuild(preset: 'pseudo' | 'base'): void {
     const it = this.item();
     if (!it) return;
     this.augPicked.set('');
-    const prev = this.plan()?.filters;
+    const plan = this.plan();
     const next = this.planFor(this.withCatalyst(it), preset);
-    const picked = prev && this.rarityPicked() ? { rarity: prev.rarity } : {};
     this.startFilters.set(next.filters);
+    if (plan?.preset === next.preset) {
+      this.plan.set(keepChoices(plan, next));
+      return;
+    }
+    const prev = plan?.filters;
+    const picked = prev && this.rarityPicked() ? { rarity: prev.rarity } : {};
     this.plan.set(prev ? { ...next, filters: { ...next.filters, ...picked, currency: prev.currency, listed: prev.listed } } : next);
   }
 

@@ -108,6 +108,7 @@ const { PriceCheckState } = await import(web + 'price-check/price-check.state.ts
 const { ItemFiltersComponent } = await import(web + 'price-check/filters/item-filters.component.ts');
 const { ActionBarComponent } = await import(web + 'price-check/action-bar/action-bar.component.ts');
 const { AugmentEditorComponent } = await import(web + 'price-check/item-editor/augment-editor.component.ts');
+const { StatListComponent } = await import(web + 'price-check/filters/stat-list.component.ts');
 const { toTip } = await import(web + 'price-check/trade/price-tip.ts');
 
 const config = {
@@ -224,6 +225,50 @@ const askedDps = () => searches.map((q) => q.query.filters.equipment_filters?.fi
   await settle();
   same([askedDps(), state.isExact(), state.dirty()], [[225, 202], false, false], 'Amplo no meio de uma busca: ela sai de novo, com o mínimo menor');
   bridge.price.search = answer;
+}
+
+// --- What the player types and ticks survives Exact, Broad, the quality and a catalyst
+{
+  const list = new StatListComponent();
+  const line = (re) => state.plan().stats.find((s) => re.test(s.text));
+  const ends = (re) => [line(re).min, line(re).max];
+  await check(physBow);
+  same(ends(/^Physical DPS/), [202, null], 'amplo: o mínimo do item');
+  list.setMin(line(/^Physical DPS/), '202');
+  bar.setExact(true);
+  same(ends(/^Physical DPS/), [225, null], 'campo aberto e fechado sem mudar o número: ainda segue o botão');
+  list.setMin(line(/^Physical DPS/), '150');
+  list.setMax(line(/^Physical DPS/), '400');
+  list.setMax(line(/maximum Life/), '15');
+  bar.setExact(false);
+  same([ends(/^Physical DPS/), ends(/maximum Life/)], [[150, 400], [12, 15]], 'mínimo e máximo digitados ficam depois do Amplo');
+  bar.setSimQuality(0);
+  same([ends(/^Physical DPS/), line(/^Physical DPS/).text], [[150, 400], 'Physical DPS: 187.5'], 'e depois de mudar a qualidade, que só muda o valor do item');
+  list.setMin(line(/^Physical DPS/), '');
+  bar.setExact(true);
+  bar.setSimQuality(20);
+  same(ends(/^Physical DPS/), [null, 400], 'campo apagado continua vazio');
+  same(askedDps().at(-1), undefined, 'e a busca vai sem mínimo');
+
+  const card = new ItemFiltersComponent();
+  const total = /total maximum Life/;
+  const life = /^\+\d+ to maximum Life/;
+  const speed = /Attack Speed/;
+  await check(item('Amulets', 'Doom Charm', 'Solar Amulet', 'Item Level: 80', '{ Prefix Modifier "Virile" (Tier: 2) — Life }\n+110(100-119) to maximum Life\n{ Suffix Modifier "of Skill" (Tier: 2) — Attack, Speed }\n12(11-13)% increased Attack Speed'));
+  same([line(total).enabled, line(speed).enabled], [true, false], 'colar: começa pelo total de vida');
+  list.toggleStat(line(total));
+  list.toggleStat(line(speed));
+  list.setMin(line(speed), '5');
+  card.setNum('ilvl', { min: 75 });
+  state.setFilter('corrupted', 'any');
+  state.pickCatalyst('life', 20);
+  same([line(total).enabled, line(speed).enabled, ends(speed), ends(life)], [false, true, [5, null], [132, null]], 'catalisador: as marcas e o mínimo digitado ficam, e a vida sobe com ele');
+  same([state.plan().filters.ilvl, state.plan().filters.corrupted, state.plan().filters.quality], [{ enabled: true, min: 75, max: null }, 'any', { enabled: false, min: 20, max: null }], 'e as escolhas do cartão também');
+  state.pickCatalyst('life');
+  same([line(total).enabled, ends(speed), ends(life), state.plan().filters.quality.min], [false, [5, null], [110, null], null], 'sem o catalisador, o item volta a ser o dele e as escolhas continuam');
+  await card.togglePreset();
+  same([state.plan().preset, ends(speed)], ['base', [12, null]], 'a busca pela base tem os filtros dela');
+  bar.setExact(false);
 }
 
 // --- The listing's item next to the results, with the game in Portuguese
