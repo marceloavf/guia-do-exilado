@@ -5,7 +5,7 @@ import { IconsService } from '../background/icons.service';
 import { I18n } from '../i18n/i18n';
 import { PriceDataService } from '../price-check/trade/price-data.service';
 import { ninjaImage } from '../ui/ninja-image';
-import { DIVINE_ID, EcoItem, EcoSummary, LeagueStartData, dataTimeText, inShownCurrency, isStale, pctText, priceIn } from './economy-history';
+import { DIVINE_ID, EcoItem, EcoSummary, LeagueStartData, dataTimeText, inShownCurrency, isStale, pctText, priceIn, wholeLoops } from './economy-history';
 import { currencyPicture } from './economy-trade';
 import { EconomyState, RefreshResult } from './economy.state';
 
@@ -51,6 +51,7 @@ export class EconomyHistoryState {
   // Series and changes in the currency each price is shown in; `p` stays in Exalted.
   readonly items = computed(() => (this.summary()?.items ?? []).map((i) => inShownCurrency(i, this.divine())));
   readonly byId = computed(() => new Map(this.items().map((i) => [i.id, i])));
+  readonly loops = computed(() => wholeLoops(this.summary()?.loops ?? []));
 
   private loadPictures(): void {
     if (this.picturesAsked) return;

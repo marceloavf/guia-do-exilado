@@ -621,6 +621,30 @@ test('voltas: item do meio, passos e pesquisa por qualquer passo', () => {
   assert.deepEqual(view.filterLoops([loop], ' ', name), [loop]);
 });
 
+test('voltas: só quantidades inteiras, no menor começo que vale a pena', () => {
+  const gold = { steps: [EX, OMEN, DIV, EX], amounts: [100, 0.06932, 0.315, 108.1], gain: 0.081, conf: 4 };
+  const [whole] = view.wholeLoops([gold]);
+  // One item (1,443 Exalted) becomes 4 Divine, a loss; with two the loop closes.
+  assert.deepEqual(whole.amounts, [2885, 2, 9, 3088]);
+  near(whole.gain, 3088 / 2885 - 1);
+  const loops = [
+    { steps: [DIV, CH, EX, DIV], amounts: [1, 26.4, 351.2, 1.024], gain: 0.024, conf: 4 },
+    { steps: [CH, RUNE, EX, CH], amounts: [100, 0.0295, 1360, 104.6], gain: 0.046, conf: 4 },
+    // 100 Exalted for a third of a Divine, written as 0.3333 in the file.
+    { steps: [EX, DIV, CH, EX], amounts: [100, 0.3333, 8, 104], gain: 0.04, conf: 4 },
+  ];
+  for (const l of view.wholeLoops(loops)) {
+    assert.ok(l.amounts.every((a) => Number.isInteger(a) && a > 0), String(l.amounts));
+    assert.ok(l.amounts[3] > l.amounts[0]);
+  }
+  assert.equal(view.wholeLoops(loops).length, 3);
+  assert.deepEqual(view.wholeLoops([loops[2]])[0].amounts, [300, 1, 24, 312]);
+  // The best gain first, now that whole items changed it; a loop that never closes in whole items is left out.
+  const gains = view.wholeLoops(loops).map((l) => l.gain);
+  assert.deepEqual(gains, [...gains].sort((a, b) => b - a));
+  assert.deepEqual(view.wholeLoops([{ ...gold, amounts: [100, 0, 0, 0] }, { ...gold, amounts: [100, 1e-9, 5, 101] }]), []);
+});
+
 test('pelo nome: o que sobe, o que cai e o mais caro', () => {
   const row = (name, div, change, listings = null) => ({ name, div, change, listings });
   const rows = [row('A', 10, 50), row('B', 5, -20), row('C', 100, 5), row('Barato', 0.1, 900), row('Raro', 50, 700, 2), row('Sem', 80, null), { ...row('Zero', 9, 9), noPrice: true }, row('C', 90, 4), row('Parado', 2, 0)];

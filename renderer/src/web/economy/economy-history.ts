@@ -210,6 +210,34 @@ export function loopSteps(l: EcoLoop): LoopStep[] {
   return l.steps.slice(1).map((to, i) => ({ from: l.steps[i], give: l.amounts[i], to, get: l.amounts[i + 1] }));
 }
 
+const MAX_LOOP_START = 100_000;
+// The file rounds the amounts to 4 digits, so a whole item can come out as 0.9999.
+const ROUND_OFF = 0.0002;
+
+// The file has the loop as proportions (100 Exalted for 0.07 of an item), but the game only trades whole items:
+// this is the smallest start that keeps at least half of the gain. null = no sensible start.
+function wholeLoop(l: EcoLoop): EcoLoop | null {
+  const rates = l.steps.slice(1).map((_, i) => l.amounts[i + 1] / l.amounts[i]);
+  if (!rates.length || !rates.every((r) => r > 0 && Number.isFinite(r))) return null;
+  for (let start = 1; start <= MAX_LOOP_START; start++) {
+    let have = start;
+    for (const r of rates) have = Math.floor(have * r + ROUND_OFF);
+    if (have <= start || have / start - 1 < l.gain / 2) continue;
+    const amounts = [start];
+    for (const r of rates) amounts.push(Math.floor(amounts[amounts.length - 1] * r + ROUND_OFF));
+    return { ...l, amounts, gain: have / start - 1 };
+  }
+  return null;
+}
+
+// Same order as the file: the busiest first, then the best gain.
+export function wholeLoops(loops: readonly EcoLoop[]): EcoLoop[] {
+  return loops
+    .map(wholeLoop)
+    .filter((l): l is EcoLoop => !!l)
+    .sort((a, b) => b.conf - a.conf || b.gain - a.gain);
+}
+
 // Below this price or this many listings, one odd sale moves the change by hundreds of percent.
 const MOVER_MIN_DIV = 0.5;
 const MOVER_MIN_LISTINGS = 10;

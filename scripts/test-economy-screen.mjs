@@ -64,6 +64,7 @@ const { EconomyComponent } = await import(web + 'economy/economy.component.ts');
 const { EconomyTableComponent } = await import(web + 'economy/economy-table.component.ts');
 const { EconomyConverterComponent } = await import(web + 'economy/economy-converter.component.ts');
 const { EconomyGambleComponent } = await import(web + 'economy/economy-gamble.component.ts');
+const { EconomyFlipLoopComponent } = await import(web + 'economy/economy-flip-loop.component.ts');
 
 const line = (name, value, more = {}) => ({ name, value, change: 0, volume: 1, detailsId: name, image: '/x.png', spark: [], ...more });
 // 1 Divine costs `ex` Exalted, so each league has its own numbers.
@@ -370,6 +371,18 @@ async function openPart(Part) {
   await throwsNot(() => screen.setLeague('Dawn'), 'histórico que não responde');
   await settle();
   same([hist.busy(), hist.failed(), hist.summary()], [false, true, null], 'histórico fora numa liga nova: avisa, sem mostrar a outra liga');
+}
+
+{
+  const EXALTED = 'Metadata/Items/Currency/CurrencyAddModToRare';
+  const loops = [{ steps: [EXALTED, 'omen', DIVINE, EXALTED], amounts: [100, 0.125, 0.52, 104], gain: 0.04, conf: 4 }];
+  const items = [...history('Dawn').items, { id: EXALTED, n: 'Exalted Orb', c: 'Currency', img: '', p: 1, c24: null, c7: null, c30: null, s: [], sv: [] }];
+  const { hist, ready } = open({ tab: 'flip', answers: { history: (l) => ({ ok: true, data: history(l, { items, loops }) }) } });
+  await ready;
+  await settle();
+  const panel = new EconomyFlipLoopComponent();
+  panel.loop.set(hist.loops()[0]);
+  same([panel.steps().map((s) => [s.give, s.get]), panel.gain(), panel.stakeDiv()], [[[5600, 7], [7, 29], [29, 5800]], 200, 28], 'voltas: cada passo em itens inteiros, com o começo também em Divine');
 }
 
 done();
