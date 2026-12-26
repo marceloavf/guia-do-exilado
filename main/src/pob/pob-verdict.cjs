@@ -70,9 +70,11 @@ const round1 = (v) => Math.round(v * 10) / 10;
 
 function offenseOutputs(metrics, prefix, hasFullSkills) {
   const m = (f) => zero(metrics, prefix + f);
+  // PoB multiplies only this total by them; left in, a build with Culling Strike would not match the other figures.
+  const combined = m('CombinedDPS') / ((m('CullMultiplier') || 1) * (m('ReservationDpsMultiplier') || 1));
   const ailments = { Ignite: m('IgniteDPS'), Poison: m('PoisonDPS'), Bleed: m('BleedDPS') };
   return {
-    combined: m('CombinedDPS'),
+    combined,
     full: hasFullSkills ? m('FullDPS') : 0,
     hit: m('TotalDPS'),
     dot: m('TotalDot'),

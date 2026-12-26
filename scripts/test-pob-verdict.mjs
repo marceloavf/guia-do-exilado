@@ -165,6 +165,14 @@ test('resistances come back with the cap state the card shows', () => {
   assert.equal(r.resists.length, 4);
 });
 
+test('damage metric: Culling Strike raises only the combined total, and the hit build stays a hit build', () => {
+  const cull = { CullMultiplier: 100 / 95 };
+  assert.deepEqual(resolvePrimaryMetric(BUILD, base({ TotalDPS: 458, CombinedDPS: 458 * cull.CullMultiplier, ...cull })), resolvePrimaryMetric(BUILD, base()));
+  // Sunder: PoB2's combined total is the damage of one hit.
+  const sunder = resolvePrimaryMetric(BUILD, base({ TotalDPS: 162499, AverageDamage: 70713, CombinedDPS: 70713 * cull.CullMultiplier, ...cull }));
+  assert.deepEqual([sunder.field, sunder.perUse, sunder.unresolved], ['TotalDPS', true, false]);
+});
+
 test('damage metric: hit build uses TotalDPS', () => {
   assert.equal(resolvePrimaryMetric(BUILD, base()).field, 'TotalDPS');
 });
