@@ -547,6 +547,8 @@ class TradeClient {
         throw new TradeError(tr('Você precisa estar online na mesma liga do vendedor. Entre nessa liga e clique de novo.', 'You must be online in the same league as the seller. Join that league and click again.'), { status: 400, code: 'league' });
       // The site read the token and refused it: the next click and "search again" need a new one.
       if (err.status >= 400 && err.status < 500 && !TRAVEL_KEEP_STATUS.has(err.status)) this.spendToken(asked, token);
+      if (err.status === 404)
+        throw new TradeError(tr('O site não achou este anúncio: ele pode já ter sido vendido. Clique de novo para conferir.', 'The site did not find this listing: it may be sold already. Click again to check.'), { status: 404, detail: err.message });
       throw err;
     });
     this.spendToken(asked, token);

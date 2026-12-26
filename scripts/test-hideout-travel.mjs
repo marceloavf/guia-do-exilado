@@ -4,6 +4,7 @@ import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
 const { TradeClient } = require('../main/src/trade/trade.cjs');
+const { setLang } = require('../main/src/app/lang.cjs');
 
 function fakeClient(loggedIn = true) {
   const c = Object.create(TradeClient.prototype);
@@ -126,6 +127,12 @@ const listing = (token) => ({ id: REF.id, listing: { hideout_token: token } });
   });
   await assert.rejects(() => c.travelToHideout(token, REF), (err) => err.status === 404);
   assert.equal(c.calls.length, 1, 'recusado: nenhuma nova tentativa sozinha');
+  for (const [lang, text] of [['pt-BR', /pode já ter sido vendido\. Clique de novo/], ['en', /may be sold already\. Click again/]]) {
+    setLang(lang);
+    await assert.rejects(() => c.travelToHideout(jwt(lang, 300), REF), (err) => text.test(err.message) && err.detail === 'Resource not found', `recusado: diz o que houve e o que fazer (${lang})`);
+  }
+  setLang('pt-BR');
+  c.calls.length = 1;
   fail.on = false;
   assert.deepEqual(await c.travelToHideout(token, REF), { success: true }, 'e o próximo clique vai com um convite novo');
   assert.equal(c.calls.length, 3);
