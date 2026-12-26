@@ -345,6 +345,26 @@ same(await signedIn(), false, 'depois de sair: abrir o app de novo não volta a 
   const { win, answered } = await openLogin();
   win.close();
   same((await answered).data, { loggedIn: false, account: '' }, 'fechar a janela sem entrar: continua sem conta, sem erro');
+
+  // The site gives a session cookie to who only opens the page.
+  const visit = await openLogin();
+  await player.cookies.set({ url: SITE, name: 'POESESSID', domain: '.pathofexile2.com', path: '/', value: 'visitante' });
+  visit.win.close();
+  await visit.answered;
+  socket = null;
+  const link = `${SITE}/trade/search/poe2/Standard/zzzz9999`;
+  same([(await handlers['live:add-link']({}, link, 'Arco')).error, socket], ['Entre na sua conta do trade para usar a busca ao vivo.', null], 'abrir o login e fechar sem entrar: a busca ao vivo pede para entrar, sem tentar conectar');
+  await siteSignsIn();
+  await pass(6);
+  await canTravel();
+  await settle();
+  same([await signedIn(), await canTravel()], [true, true], 'uma conta que o site volta a aceitar é usada de novo sozinha');
+  site.check = 403;
+  await pass(6);
+  same([await signedIn(), await canTravel()], [true, true], 'sem resposta certa do site, a conta segue valendo');
+  site.check = null;
+  await ask('trade:auth-logout');
+
   site.online = false;
   for (const [lang, text] of [
     ['pt-BR', 'A página de login não abriu. Confira a internet e tente de novo.'],
