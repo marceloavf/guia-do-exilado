@@ -279,6 +279,22 @@ test("Architect's Orb: destrói ou dá o segundo encantamento; Orb of Sacrifice 
   assert.ok(dead > RUNS * 0.35 && dead < RUNS * 0.65 && up);
 });
 
+test('Orb of Sacrifice nunca tira o modificador fraturado', () => {
+  const d = load('Rings');
+  const it = ok(use(full(rare('Rings')), cur('fracture')));
+  const kept = it.mods.find((m) => m.fractured);
+  const row = d.sources.find((s) => s.id === 'corrupted').rows[0];
+  const corrupted = { ...it, corrupted: true, enchants: [{ uid: -1, row, vals: [], src: 'explicit', fractured: false }] };
+  const out = new Set();
+  for (let i = 0; i < RUNS; i++) {
+    const r = use(corrupted, E.sacrificeMaterial(d));
+    assert.ok(ok(r).mods.some((m) => m.uid === kept.uid && m.fractured));
+    out.add(r.removed[0].uid);
+  }
+  assert.equal(out.size, it.mods.length - 1, 'qualquer outro pode sair');
+  no(use({ ...corrupted, mods: [kept] }, E.sacrificeMaterial(d)), 'craft.err.noRemovable');
+});
+
 test('catalisador: até 20 de qualidade, troca o tipo; Omen of Catalysing gasta tudo e puxa o tipo', () => {
   const cat = (k) => E.catalystMaterials(load('Amulets')).find((m) => m.id === 'catalyst:' + k);
   assert.deepEqual([E.catalystMaterials(load('Amulets')).length, E.catalystMaterials(load('Bows')).length, E.catalystMaterials(load('Ruby'))[0].name], [13, 0, 'Refined Flesh Catalyst']);
@@ -416,6 +432,21 @@ test('marca de Sanguar: o que ela guarda continua ocupado', () => {
     assert.equal(new Set(r.mods.map((m) => m.row.fam)).size, r.mods.length);
   }
   no(use(mark35(life[0], 'desecrated'), E.boneMaterials(d).find((b) => !b.minLvl)), 'craft.err.hasDesecrated');
+});
+
+test('mod marcado com Sanguar continua profanado ou de essência depois da bancada', () => {
+  const S = 'Rings';
+  const d = load(S);
+  const bone = E.boneMaterials(d).find((b) => !b.minLvl);
+  const raised = (it) => ok(E.reforge(ok(use(it, mark(S, 'Sanguar Oil'), [], it.mods[0].uid)), d, rnd));
+  const start = { ...fresh(S, 35), rarity: 'rare' };
+  const life = d.mods.find((r) => r.fam === 'IncreasedLife');
+  const des = raised(ok(E.addManual(start, life, rnd, 'desecrated')));
+  assert.deepEqual([des.mods.length, des.mods[0].src, des.mods[0].fractured, des.mods[0].row.lvl > life.lvl], [1, 'desecrated', true, true]);
+  no(use(des, bone), 'craft.err.hasDesecrated');
+  const ess = raised({ ...start, mods: [{ uid: -1, row: life, vals: [10], src: 'essence', fractured: false }] });
+  assert.equal(ess.mods[0].src, 'essence');
+  ok(use(ess, bone));
 });
 
 test('linha de corrupção não entra como prefixo nem sufixo', () => {
