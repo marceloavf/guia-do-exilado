@@ -754,6 +754,15 @@ for (const port of [70000, -5, 0, 80, 3.5]) {
     const saved = (from) => ({ version: 22, ui: { lang: 'pt-BR', gameNames }, regex: from ? { seeded: true, saved: [{ id: 'seed-res', name: 'x', category: 'Vendedor', variants: OLD_RES[from] }] } : { seeded: false, saved: [] } });
     for (const from of [null, 'en', 'pt']) ok(finds((await load(saved(from))).svc, gameNames, TWO), `resistências elementais (${gameNames}${from ? `, salva em ${from}` : ''}): acha o mod de duas resistências`);
   }
+
+  // Main switches the game language by itself on the first Portuguese item copied, and F6 pastes what main has saved.
+  const detected = (await load(null)).svc;
+  const saves = bridgeState.sets.length;
+  bridgeState.listeners[0]({ ...detected.config(), ui: { ...detected.config().ui, gameNames: 'pt' } });
+  ok(finds(detected, 'pt'), 'jogo em português descoberto sozinho: as buscas prontas mudam na hora');
+  same([bridgeState.sets.length, bridgeState.sets.at(-1)?.regex.saved], [saves + 1, detected.config().regex.saved], 'e a config salva, que o F6 usa, também muda');
+  bridgeState.listeners[0](detected.config());
+  same(bridgeState.sets.length, saves + 1, 'depois disso, outra mudança não grava de novo');
 }
 
 // Changes pushed by main go through the defaults too.
