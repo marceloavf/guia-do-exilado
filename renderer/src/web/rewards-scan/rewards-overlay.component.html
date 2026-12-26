@@ -91,10 +91,10 @@
           @if (price(r.div); as p) {
             <span class="n">{{ p.text }}</span><img [src]="p.icon" [alt]="p.cur" draggable="false" />
           } @else {
-            <span class="n">{{ loading() ? '…' : '?' }}</span>
+            <span class="n">{{ loading() && r.name ? '…' : '?' }}</span>
           }
           @if (r === bestRemnant()) {
-            <em>{{ 'rscan.best' | t }}</em>
+            <em>{{ bestRemnantWord() | t }}</em>
           }
         </span>
       }

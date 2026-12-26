@@ -11,7 +11,7 @@ import { closeKey } from '../ui/hotkey-state';
 import { IconComponent } from '../ui/icon.component';
 import { ninjaImage } from '../ui/ninja-image';
 import { DEMO_EX_PER_DIV, DEMO_PRICES } from './rewards-scan-demo';
-import { bestReward, remnantRows, type RemnantRow } from './remnant-match';
+import { bestReward, bestWord, remnantRows, type RemnantRow } from './remnant-match';
 import { addPrice, failKey, frac, pagesFor, progressSteps, ritualCardBox, ritualRows, wellCenter, type PriceLine, type RitualRow, type StepView } from './rewards-logic';
 import { findUniques, toItems, uniqueArts } from './ritual-art';
 import { narrowByArt } from './well-art';
@@ -99,9 +99,10 @@ export class RewardsOverlayComponent implements OnDestroy {
     const list = this.rewards();
     if (!s || s.kind !== 'remnant' || !list) return [];
     this.data.loaded(); // names in Portuguese arrive with the data
-    return remnantRows(s.lines, new Map(list.map((r) => [this.name(r.name), r.name])), this.prices());
+    return remnantRows(s.lines, new Map(list.map((r) => [this.name(r.name), r.name])), this.prices(), { imgH: s.imgH, left: s.left ?? 0 });
   });
   protected readonly bestRemnant = computed(() => bestReward(this.remnant()));
+  protected readonly bestRemnantWord = computed(() => bestWord(this.remnant()));
 
   protected readonly rows = computed<RitualRow[]>(() => {
     const s = this.scan();

@@ -354,10 +354,20 @@ same(rm.closestName('Arcanists Etcber', rewardNames), "Arcanist's Etcher", 'remn
 same(rm.closestName('Thaumaturgic Flux (Level 99)', rewardNames), null, 'remnant: nível que não existe não vira outro');
 same(rm.closestName('Skill Level 20: Conductive Runes', rewardNames), null, 'remnant: gema de habilidade fica sem preço');
 const rl = [L('2x Chaos Orb', 0, 200, 9, 9), L('Ix Divine Orb', 0, 100, 9, 9), L('Exalted Orb', 0, 300, 9, 9)];
-const rrw = rm.remnantRows(rl, new Map(rewardNames.map((n) => [n, n])), new Map([['divine orb', { div: 1 }], ['chaos orb', { div: 0.01 }], ['exalted orb', { div: 0.002 }]]));
+const rprices = new Map([['divine orb', { div: 1 }], ['chaos orb', { div: 0.01 }], ['exalted orb', { div: 0.002 }]]);
+const remnant = (lines) => rm.remnantRows(lines, new Map(rewardNames.map((n) => [n, n])), rprices, { imgH: 1080, left: 0 });
+const rrw = remnant(rl);
 same(rrw.map((r) => [r.name, r.qty, r.div]), [['Divine Orb', 1, 1], ['Chaos Orb', 2, 0.02], ['Exalted Orb', 0, null]], 'remnant: de cima para baixo, preço vezes a quantidade');
 same(rm.bestReward(rrw).name, 'Divine Orb', 'remnant: a melhor');
 same(rm.bestReward(rrw.slice(0, 1)), null, 'remnant: uma só não ganha destaque');
+{
+  // Right edges as in a real 1080p capture; the chat ends anywhere else.
+  const list = (...texts) => remnant(texts.map((t, i) => L(t, 385 + (i % 3), 164 + i * 48, 150, 18)));
+  const mixed = list('2x Chaos Orb', 'Very Rare Unique item', '1x Exalted Orb', 'Uncut Spirit Gem');
+  same(mixed.map((r) => [r.name, r.div]), [['Chaos Orb', 0.02], ['', null], ['Exalted Orb', 0.002], ['', null]], 'remnant: recompensa que o app não conhece aparece sem preço');
+  same([rm.bestReward(mixed).name, rm.bestWord(mixed), rm.bestWord(mixed.filter((r) => r.name)), rm.bestWord(rrw)], ['Chaos Orb', 'rscan.top', 'rscan.best', 'rscan.top'], 'remnant: com uma linha sem preço, a mais cara não é chamada de melhor');
+  same(remnant([L('2x Chaos Orb', 385, 164, 150, 18), L('Alguém no chat', 40, 600, 300, 18)]).length, 1, 'remnant: texto fora do alinhamento da lista não vira recompensa');
+}
 
 const pt = mt.buildIndex([craft('Rings')], 'pt');
 ok(mt.lookupLine(pt, '+31 à Força')?.tier >= 1, 'well: tela do jogo em português');
