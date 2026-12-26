@@ -1,5 +1,6 @@
 // Usage: npm run test:craft-min-level
 // Craft simulator: what Ancient bones and Perfect orbs can roll. The minimum level picks the better tiers and never takes a whole kind of modifier away.
+import fs from 'node:fs';
 import { collector } from './fixtures/test-harness.mjs';
 import { E } from './fixtures/craft-engine.mjs';
 
@@ -58,6 +59,22 @@ const lands = (it, id) => () => {
 same(seen(lands(item(), 'exalt:perfect')), ['forca-66', 'luz-30'], 'Perfect Exalted: só os tiers altos, e o melhor dos tipos baixos');
 same(seen(lands(item([withMod('forca-1')]), 'exalt:perfect')), ['luz-30'], 'Perfect Exalted: funciona quando só sobram tipos de tier baixo');
 same(seen(lands(item([withMod('forca-1')]), 'exalt')), ['luz-30', 'luz-8'], 'Exalted comum: qualquer tier');
-same(seen(lands({ ...item(), ilvl: 45 }, 'exalt:perfect')), ['craft.err.noPool'], 'Perfect Exalted: não funciona em item abaixo do nível 50');
+same(seen(lands({ ...item(), ilvl: 45 }, 'exalt:perfect')), ['craft.err.ilvlLow'], 'Perfect Exalted: não funciona em item abaixo do nível 50, e o aviso diz isso');
+for (const id of ['transmute', 'augment', 'regal', 'exalt', 'chaos']) {
+  const mat = orb(id + ':perfect');
+  const mods = id === 'transmute' ? [] : [withMod('luz-8')];
+  const r = E.apply({ ...item(mods), rarity: { transmute: 'normal', exalt: 'rare', chaos: 'rare' }[id] ?? 'magic', ilvl: mat.minLvl - 1 }, ring, mat, [], rnd);
+  same([r.key, r.params], ['craft.err.ilvlLow', { n: mat.minLvl }], `${mat.name}: diz o nível que o item precisa ter`);
+}
+
+// The letter on each bone's picture, with the names the game uses in Portuguese.
+const names = JSON.parse(fs.readFileSync(new URL('../renderer/public/data/names-pt.json', import.meta.url), 'utf8'));
+const pt = Object.assign({}, ...Object.values(names).filter((v) => v && typeof v === 'object'));
+for (const group of ['weapon', 'armour', 'jewellery']) {
+  const bones = E.boneMaterials({ ...ring, group, kind: '' }).map((b) => b.name);
+  ok(bones.length === 3 && bones.every((b) => pt[b]), `${group}: os três ossos têm nome em português`);
+  same(bones.map((b) => E.boneWord(pt[b], b)[0]), ['R', 'C', 'A'], `${group}: letras em português`);
+  same(bones.map((b) => E.boneWord(b, b)[0]), ['G', 'P', 'A'], `${group}: letras em inglês`);
+}
 
 done();

@@ -204,7 +204,9 @@ test('Greater Exaltation com prefixos cheios põe os 2 no sufixo; Sinistral + Gr
   let it = ok(apply(fresh(S), S, cur('alchemy'), om('om-dex-alch')), 'Dextral Alchemy');
   it = ok(apply(it, S, cur('exalt'), om('om-sin-exal')), 'Sinistral Exaltation');
   assert.equal(side(it, 1).length, 2);
-  assert.ok(['craft.err.noPrefix', 'craft.err.full'].includes(apply(it, S, cur('exalt'), om('om-sin-exal', 'om-gr-exal')).key));
+  assert.equal(apply(it, S, cur('exalt'), om('om-sin-exal', 'om-gr-exal')).key, 'craft.err.twoFree', 'com 5 de 6 cabe um só');
+  const full = ok(apply(it, S, cur('exalt'), []), 'sexto modificador');
+  assert.equal(apply(full, S, cur('exalt'), om('om-gr-exal')).key, 'craft.err.full');
   const one = ok(apply(ok(apply(fresh(S), S, cur('alchemy'), om('om-dex-alch')), 'dex'), S, cur('exalt'), om('om-sin-exal')), 'sin');
   assert.equal(apply(ok(apply(one, S, cur('annul'), om('om-dex-ann')), 'dex ann'), S, cur('exalt'), om('om-sin-exal', 'om-gr-exal')).key, 'craft.err.noPrefix');
   const two = ok(apply(ok(apply(fresh(S), S, cur('alchemy'), om('om-dex-alch')), 'dex'), S, cur('exalt'), om('om-sin-exal', 'om-gr-exal')), 'Sinistral + Greater');
@@ -223,7 +225,7 @@ test('Perfect Transmute → Perfect Aug → Perfect Regal → Perfect Exalt: mod
     const x = apply(it, S, cur('exalt:perfect'), om('om-gr-exal'));
     if (x.ok) assert.ok(x.added.every((m) => minLevelOk(m.row, 50, load(S).mods, 82)));
   }
-  assert.equal(apply(fresh(S, 45), S, cur('transmute:perfect')).key, 'craft.err.noPool');
+  assert.equal(apply(fresh(S, 45), S, cur('transmute:perfect')).key, 'craft.err.ilvlLow');
 });
 
 // 6. Alchemy and Regal omens.
