@@ -3,8 +3,9 @@ import { bridge, type FollowCardState, type FollowNotice, type FollowReply } fro
 import { ConfigService } from '../../background/config.service';
 import { DataService } from '../../background/data.service';
 import { PobService } from '../../background/pob.service';
+import { outOfPlace } from '../../background/character-pick';
 import { LogWatcherService } from '../../background/log-watcher.service';
-import type { FollowBuild } from '../../background/models';
+import type { FollowBuild, LogAreaEvent } from '../../background/models';
 import { actStarts, anyReached, areaAct, currentStageIndex, diffStages, enteredStage, nextStageStart, noticeGroups, previousStageIndex, progressionOrder, stageStart, type StageProgress } from './follow-stage';
 
 // The followed build lives in the main window (the level only reaches it); the Alt+B card and the notice get what it publishes.
@@ -119,7 +120,7 @@ export class FollowService {
       if (!b && kept) this.syncSaved(null);
     });
     this.log.levelUp$.subscribe((ev) => this.onLevelUp(ev.level, ev.character));
-    this.log.area$.subscribe((ev) => this.onArea(ev.areaId, !ev.initial));
+    this.log.area$.subscribe((ev) => this.onArea(ev));
     // Q/E on the card count only the stages not skipped.
     bridge.follow.onViewed((index) => {
       const kept = (this.build()?.stages ?? []).map((s, i) => ({ s, i })).filter(({ s }) => !s.skipped);
@@ -234,14 +235,16 @@ export class FollowService {
   }
 
   // Entering a later act, the interludes or the endgame (maps, endgame town) moves act and endgame stages.
-  private onArea(areaId: string, live: boolean): void {
+  private onArea({ areaId, areaLevel, initial }: LogAreaEvent): void {
     const act = areaAct(areaId);
     const character = this.log.character();
     const had = this.act();
     if (act == null || !character || (had != null && had >= act)) return;
-    this.saveAct(character, act);
     const level = this.level();
-    if (live) this.notifyEntered({ level, act: had }, { level: level ?? 0, act });
+    // A login does not say who is playing: an area too far above the character shown belongs to another one.
+    if (level != null && areaLevel > level && outOfPlace(level, areaId, areaLevel)) return;
+    this.saveAct(character, act);
+    if (!initial) this.notifyEntered({ level, act: had }, { level: level ?? 0, act });
   }
 
   private notifyEntered(from: StageProgress, to: StageProgress): void {

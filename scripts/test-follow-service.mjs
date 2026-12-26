@@ -168,6 +168,33 @@ const PRICED = ['Endgame (50+ div)', 'Act 1', 'Act 2', 'Early maps (Level 65+)',
   same(heard, [[], [], ['Level 40+']], 'trocou de personagem: o primeiro nível dele só marca de onde ele parte, e o seguinte volta a avisar');
 }
 
+{
+  const service = await start(buildOf(['Act 1', 'Act 2', 'Act 3', 'Endgame']));
+  const enter = (areaId, areaLevel) => (game.event({ type: 'area', areaId, areaLevel, seed: null, initial: false }), settle());
+  const level = (n) => (game.event({ type: 'level', character: 'Brasa', className: 'Witch', level: n, initial: false }), settle());
+  const shown = () => screen.card.build.stages[screen.card.current].title;
+  enter('g1_1', 1);
+  level(12);
+  enter('g2_1', 15);
+  level(20);
+  screen.notices.length = 0;
+  // The log does not say who logged in until a level-up.
+  game.event({ type: 'login' });
+  enter('MapBluff', 79);
+  same([shown(), screen.notices], ['Act 2', []], 'mapa aberto com o outro personagem não leva o novo para o endgame');
+  game.event({ type: 'login' });
+  enter('g2_town', 15);
+  level(21);
+  enter('g3_1', 28);
+  same([shown(), screen.notices], ['Act 3', ['Act 3']], 'e o novo continua o guia de onde parou');
+  level(50);
+  enter('MapBluff', 65);
+  level(92);
+  service.reachedActs.set({});
+  enter('g_endgame_town', 65);
+  same(shown(), 'Endgame', 'personagem de nível alto na cidade do endgame está no endgame');
+}
+
 // ---------- Following, changing and stopping ----------
 {
   const saved = { followed: '', linked: [], removed: [] };
