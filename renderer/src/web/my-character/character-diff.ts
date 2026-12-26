@@ -1,5 +1,6 @@
 import type { PobBuildData } from '../background/bridge';
 import type { FollowSourceKind, FollowStage } from '../background/models';
+import { stripTier, tierOf } from '../gems/gem-logic';
 
 // Sites whose stages come from their own planner, not from a PoB: gems and tree may be incomplete there.
 const PARTIAL_SOURCES: ReadonlySet<FollowSourceKind> = new Set(['maxroll', 'mobalytics', 'poevault']);
@@ -17,6 +18,8 @@ export interface TreeNodeInfo {
 interface SkillSupports {
   skill: string;
   supports: string[];
+  // The character has the same support in a lower tier.
+  lower: { name: string; have: string }[];
 }
 
 export interface CharacterDiff {
@@ -88,8 +91,14 @@ export function characterDiff(
       missingSkills.push(want.skill);
       continue;
     }
-    const supports = [...want.supports].filter(([sk]) => !have.supports.has(sk)).map(([, name]) => name);
-    if (supports.length) missingSupports.push({ skill: want.skill, supports });
+    const row: SkillSupports = { skill: want.skill, supports: [], lower: [] };
+    for (const [sk, name] of want.supports) {
+      if (have.supports.has(sk)) continue;
+      const best = [...have.supports.values()].filter((x) => key(stripTier(x)) === key(stripTier(name))).sort((x, y) => tierOf(y) - tierOf(x))[0];
+      if (!best) row.supports.push(name);
+      else if (tierOf(best) < tierOf(name)) row.lower.push({ name, have: best });
+    }
+    if (row.supports.length || row.lower.length) missingSupports.push(row);
   }
 
   const spec = activeOf(character.treeSpecs);
