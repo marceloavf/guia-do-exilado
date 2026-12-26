@@ -85,6 +85,10 @@ for (const [lang, list] of [['pt', HELP_PT], ['en', HELP_EN]]) {
   }
 }
 
+for (const [lang, list] of [['pt', HELP_PT], ['en', HELP_EN]]) {
+  ok(list.some((s) => s.blocks.some((b) => b.t === 'goto' && b.route === '/patrimonio')), `${lang}: a Ajuda explica e abre o Stash Tracker`);
+}
+
 // Start page: every key of the config shows once, and its short name exists in both languages.
 const dict = (f) => new Set([...fs.readFileSync(path.join(root, 'renderer/src/web/i18n', f), 'utf8').matchAll(/^\s*'([^']+)':/gm)].map((m) => m[1]));
 const pt = dict('pt-BR.ts');
