@@ -610,6 +610,12 @@ await test('entrar sem internet: a janela fecha e avisa, em vez de ficar vazia',
 const offline = async () => {
   throw new m.ServiceError('offline');
 };
+// The error class of the handlers opened last: openServices loads the modules again.
+const refuse = (code) => {
+  throw new (require('../main/src/services/services-model.cjs').ServiceError)(code);
+};
+// Every line sent to the game chat.
+const whispers = [];
 // The Services handlers as the app opens them, with a folder of its own and a server that never answers (or answers with `call`).
 function openServices(userData, account, call = offline, BrowserWindow = class {}) {
   const handlers = {};
@@ -624,6 +630,8 @@ function openServices(userData, account, call = offline, BrowserWindow = class {
     real: ['services/services-login.cjs', 'services/services-model.cjs', 'services/vouch-reminders.cjs', 'host-files/store.cjs', 'app/lang.cjs'],
     stubs: {
       'app/shared.cjs': { mainWin: null },
+      'trade/trade-ipc.cjs': { sendWhisper: async (line) => (whispers.push(line), 'sent') },
+      'anoints/anoints-ipc.cjs': { bringGame: async () => true },
       'services/services-client.cjs': {
         BASE_URL: BASE,
         clockSkew: () => 0,
@@ -658,6 +666,27 @@ await test('botão Sair sem servidor: o primeiro clique avisa, o segundo sai nes
   assert.deepEqual([first.ok, first.error, account.token], [false, m.errorText('logout'), 'T']);
   const second = await handlers['services:logout']({}, true);
   assert.deepEqual([second.ok, second.data?.loggedIn, account.token], [true, false, '']);
+});
+
+const listed = (id, character, o = {}) => ({ ...svc({ title: 'Carrego Arbiter', ...o }), id, character, owner: { id: String(id), name: character } });
+
+await test('publicar não deu certo: os anúncios que estão na tela continuam respondendo', async () => {
+  let refusal;
+  let read = 0;
+  const server = async (method) => {
+    if (method === 'POST') refuse(refusal);
+    return ++read, { services: [listed(1, 'AnaBoss')] };
+  };
+  const handlers = openServices(fs.mkdtempSync(path.join(userData, 'conta-')), { token: '' }, server);
+  const list = () => handlers['services:list']({}, 'Standard', 'service', false);
+  await list();
+  for (refusal of ['offline', 'limit']) {
+    assert.equal((await handlers['services:create']({}, svc())).code, refusal);
+    whispers.length = 0;
+    assert.deepEqual([(await handlers['services:request']({}, 1, 'whisper')).error, whispers.length], [undefined, 1], refusal);
+  }
+  await list();
+  assert.equal(read, 2, 'a próxima lista vem do servidor: o anúncio pode ter entrado');
 });
 
 await test('já avaliou o vendedor: o histórico e os lembretes não pedem outra nota que o servidor recusaria', async () => {

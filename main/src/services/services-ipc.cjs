@@ -85,6 +85,11 @@ async function me() {
 // For what already worked: null when the account cannot be read right after, which must not look like a failure and be done twice.
 const meAfter = () => me().catch(() => null);
 
+// Out of date, not gone: the screen still shows these ads and asks for them by id.
+function listsOld() {
+  for (const list of listCache.values()) list.at = 0;
+}
+
 function findService(id) {
   for (const { data } of listCache.values()) {
     const s = data.services.find((x) => x.id === id);
@@ -147,8 +152,7 @@ async function vouch(requestId, stars, text) {
   updateReminders((s, now) => reminders.finish(s, body.requestId, '', now));
   // Rated, a request is closed: buying again from the same ad is another one.
   recorded.clear();
-  // Out of date, not gone: the screen still shows these ads and asks for them by id.
-  for (const list of listCache.values()) list.at = 0;
+  listsOld();
 }
 
 // Each answer: { ok, data } or { ok: false, code, error } with the text already in the interface language.
@@ -190,7 +194,7 @@ function registerServicesIpc() {
   }));
   ipcMain.handle('services:create', call(async (input) => {
     // Also when the answer got lost: the ad may be on the air.
-    await client.call('POST', '/v1/services', { body: m.validateService(input), auth: true }).finally(() => listCache.clear());
+    await client.call('POST', '/v1/services', { body: m.validateService(input), auth: true }).finally(listsOld);
     return meAfter();
   }));
   ipcMain.handle('services:remove', call(async (id) => {
