@@ -73,6 +73,18 @@ same(read(two, omens2, [...arts, ...bigTwin])[0], ['?', 0, 1, 2, 2], 'dois iguai
   const apart = [[7, 3]].reduce((p, [c, r]) => copyCell(p, 0, 1, c, r), ring);
   same(read(apart, [], gloves), [['cracklecreep', 5, 3, 1, 1], ['?', 7, 3, 1, 1]], 'desconhecido longe do anel não tira o nome dele');
 }
+// The smallest drawing of all, on the slot's blue.
+{
+  const [, x0, y0] = JSON.parse(fs.readFileSync(path.join(dir, 'unique-art.json'), 'utf8')).find(([name]) => name === "serpent's egg");
+  const egg = { ...two, bgra: new Uint8Array(two.bgra.length).fill(10) };
+  for (let y = 0; y < 28; y++)
+    for (let x = 0; x < 28; x++) {
+      const from = ((y0 + (y >> 1)) * sheet.w + x0 + (x >> 1)) * 4;
+      const a = sheet.bgra[from + 3] / 255;
+      egg.bgra.set([34, 3, 3].map((v, c) => sheet.bgra[from + c] * a + v * (1 - a)), ((3 * 28 + y) * egg.w + 5 * 28 + x) * 4);
+    }
+  same(read(egg, []), [["serpent's egg", 5, 3, 1, 1]], "Serpent's Egg: o menor desenho também ganha nome");
+}
 const full = { ...one, bgra: new Uint8Array(one.bgra) };
 for (let y = 28 * 5; y < 28 * 6; y++) for (let x = 28 * 6; x < 28 * 7; x++) full.bgra.set([20, 60, 200, 255], (y * full.w + x) * 4);
 same(art.takenCells(full).has(6 * 10 + 5), true, 'peça colorida que cobre o azul conta como ocupada');

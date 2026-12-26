@@ -291,7 +291,7 @@ const sold = ninja.filter(([, rel]) => /^icons\/ninja\/(ritual|currency|idols)-/
   same(r.items.map((h) => [h.name, h.cat]), [['omen of dextral crystallisation', 'ritual'], ['divine orb', 'currency'], ['omen of sinistral crystallisation', 'ritual'], ['idol of eeshta', 'idols'], ['omen of gambling', 'ritual']], 'moeda e ídolo ao lado dos Omens da foto real; a runa não vira ídolo');
   stopIconWorker();
 }
-// 112 uniques drawn on the slot, in colour and in grey: no piece of them gets the name of an orb or an idol.
+// 113 uniques drawn on the slot, in colour and in grey: no piece of them gets the name of an orb or an idol.
 {
   const templates = sold.flatMap(([name, rel]) => {
     const png = decodePng(fs.readFileSync(path.join(pub, rel)));
