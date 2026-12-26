@@ -128,7 +128,16 @@ const act = (action, id = ids()[0], sender = cardPage) => click('treq:act', [id,
   };
   same([await key('invite'), await key('hideout'), await key('kick')], [['/invite Segundo'], ['/hideout Segundo'], []], 'atalhos: valem para o último comprador, não para o amigo que falou depois');
   same(requests.withLastWhisper('/invite {last}'), '/invite Amigo', 'macro com {last}: vale para quem sussurrou por último');
-  const [newest] = ids();
+  const [newest, older] = ids();
+  const byButton = {};
+  for (const action of ['invite', 'wait', 'trade', 'thanks', 'kick']) {
+    byButton[action] = [];
+    for (const id of [older, newest]) {
+      byButton[action].push((await act(action, id))[1].map((line) => /Comprador|Segundo/.exec(line)?.[0]).join());
+      await pass(1000);
+    }
+  }
+  same(byButton, Object.fromEntries(Object.keys(byButton).map((a) => [a, ['Comprador', 'Segundo']])), 'dois compradores esperando: cada botão vale para o comprador daquele card');
   await act('sold', newest);
   same(pc.card.requests.map((r) => r.player), ['Comprador'], 'vendido: só aquele pedido sai do card');
   await pass(50 * 60_000);
@@ -193,6 +202,48 @@ const act = (action, id = ids()[0], sender = cardPage) => click('treq:act', [id,
   same(await say('/hideout\r\n/exit\n/kick Alguem'), [true, ['/hideout']], 'frase com várias linhas: uma tecla, uma linha só');
   same(await say(' \n/exit'), [false, []], 'frase que começa com linha vazia: nada é digitado');
   await pass(2000);
+}
+
+// ---------- Macro menu: the number keys and the click ----------
+{
+  const bound = new Map();
+  const nothing = () => undefined;
+  const page = { on: nothing, setAlwaysOnTop: nothing, loadURL: nothing, setBounds: nothing, showInactive: nothing, hide: nothing, webContents: { on: nothing } };
+  let lines = [];
+  const menu = requireMain('windowing/macro-menu.cjs', {
+    electron: {
+      BrowserWindow: class {
+        constructor() {
+          return page;
+        }
+      },
+      ipcMain: { on: (channel, fn) => (handlers[channel] = fn) },
+      screen: { getCursorScreenPoint: () => ({ x: 0, y: 0 }), getDisplayNearestPoint: () => ({ bounds: { x: 0, y: 0, width: 1920, height: 1080 } }) },
+      globalShortcut: { register: (key, press) => !!bound.set(key, press), unregister: (key) => bound.delete(key) },
+    },
+    real,
+    stubs: { ...stubs, 'windowing/overlays.cjs': { whenOverlayReady: async () => true, send: (_win, channel, items) => channel === 'macros:show' && (lines = items) } },
+  });
+  menu.registerMacroIpc();
+  play();
+  shared.config = { macros: { items: [{ label: 'Casa', command: '/hideout' }, { label: 'Sem texto', command: '' }, { label: 'Mortes', command: '/deaths' }, { label: 'Sair', command: '/exit' }] } };
+  const sent = [];
+  for (const n of [1, 2, 3]) {
+    await menu.openMacroMenu();
+    const press = bound.get(String(n));
+    press();
+    // The same key again and a click that arrives late.
+    press();
+    handlers['macros:run']({}, 2);
+    await pass(1000);
+    sent.push(typed());
+  }
+  same([lines.map((m) => m.label), sent], [['Casa', 'Mortes', 'Sair'], lines.map((m) => [m.command])], 'menu de macros: cada número manda a linha mostrada ao lado dele, uma vez só');
+  same([bound.size, menu.isMacroOpen()], [0, false], 'menu de macros: depois da escolha ele fecha e os números voltam para o jogo');
+  await menu.openMacroMenu();
+  handlers['macros:run']({}, 1);
+  await pass(1000);
+  same(typed(), ['/deaths'], 'menu de macros: o clique manda a linha clicada');
 }
 
 // ---------- Instill: the stash search ----------
