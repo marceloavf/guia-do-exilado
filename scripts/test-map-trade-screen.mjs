@@ -59,6 +59,8 @@ installTsHarness({
     '../stash-search/regex.state': { RegexState },
     '../ui/busy.directive': { BusyDirective: class {} },
     '../ui/icon.component': { IconComponent: class {} },
+    '../ui/select.component': { SelectComponent: class {}, SelectOption: null },
+    './regex-item-pic.component': { RegexItemPicComponent: class {} },
   },
 });
 transpileTs();
@@ -74,6 +76,7 @@ const { MapsState } = await import(web + 'map-check/maps.state.ts');
 const { MapsActionsComponent } = await import(web + 'map-check/maps-actions.component.ts');
 const { ModRegexStore } = await import(web + 'stash-search/mod-regex.store.ts');
 const { ModTradeService } = await import(web + 'stash-search/mod-trade.service.ts');
+const { RegexSearchPanelComponent } = await import(web + 'stash-search/regex-search-panel.component.ts');
 const { emptySelection } = await import(web + 'stash-search/mod-selection.ts');
 
 // Same list as data.service.ts: the properties, then the mods of the game.
@@ -223,6 +226,13 @@ for (const [screen, load] of [['Mapas', ({ trade }) => trade.load()], ['Regex', 
   app.trade.setLeague('Standard');
   await load(app);
   same(app.trade.league(), 'Standard', `${screen}: a liga escolhida na mão continua`);
+}
+
+// ---------- Star button ----------
+for (const [lang, own, none] of [['pt-BR', 'Salvar e colocar no F4', 'Salvar e colocar no menu de regex'], ['en', 'Save and add to F4', 'Save and add to the regex menu']]) {
+  const { buttons } = open({ lang });
+  const titles = (regexMenu) => (patch('hotkeys', { regexMenu }), [buttons.starTitle(), new RegexSearchPanelComponent().starTitle()]);
+  same([titles('F4'), titles('')], [[own, own], [none, none]], `a estrela diz a tecla que o jogador escolheu para o menu, ou nenhuma (${lang})`);
 }
 
 // ---------- Trade search of a relic from the Regex screen ----------

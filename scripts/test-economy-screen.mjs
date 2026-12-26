@@ -344,6 +344,12 @@ async function openPart(Part) {
   const found = (text) => (byName.text.set(text), byName.suggestions().map((p) => p.name));
   same([found('ancient mail'), found('heavy belt')], [[], ['Heavy Belt']], 'pelo nome: base que só existe em um único não é sugerida para comprar');
 }
+for (const [lang, own, none] of [['pt-BR', 'As rolagens mudam o preço. Para o seu item, use o F2.', 'As rolagens mudam o preço. Para o seu item, veja o preço dentro do jogo.'], ['en', 'Rolls change the price. For your own item, use F2.', 'Rolls change the price. For your own item, check the price in the game.']]) {
+  await open({ lang }).ready;
+  const byName = new EconomyBynameComponent();
+  const note = (priceCheck, enabled) => (config.update((c) => ({ ...c, hotkeys: { priceCheck }, price: { ...c.price, enabled } })), byName.rollsNote());
+  same([note('F2', true), note('', true), note('F2', false)], [own, none, none], `pelo nome: manda usar a tecla de preço do jogador, se ela funciona (${lang})`);
+}
 
 // ---------- Hourly history ----------
 {
