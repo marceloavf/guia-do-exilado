@@ -52,7 +52,7 @@ provide(DataService, { gameName: (n) => n, namesMode: () => 'en', term: (k) => k
 
 const web = '../renderer/src/web/craft/';
 const { CraftState } = await import(web + 'craft.state.ts');
-const { CURRENCIES, OMENS, addManual, apply } = await import(web + 'craft-engine.ts');
+const { CURRENCIES, OMENS, addManual, apply, modText } = await import(web + 'craft-engine.ts');
 const open = async (file, name) => new (await import(`${web}${file}.ts`))[name]();
 const make = (slug) => {
   const state = new CraftState();
@@ -159,6 +159,51 @@ const make = (slug) => {
     state.undo();
     t.ok(state.item() === before[0], 'desfazer: volta o item de antes do uso');
     t.same(now().slice(1), before.slice(1), 'desfazer: volta também o que tinha sido gasto');
+  }
+}
+
+// ---------- Forgemarks and the Reforging Bench ----------
+{
+  const state = make('Bows');
+  const card = await open('craft-card.component', 'CraftCardComponent');
+  const take = (name) => state.sel.set(state.allMats().find((m) => m.name === name));
+  const ev = { preventDefault: () => undefined, stopPropagation: () => undefined };
+  take('Orb of Alchemy');
+  card.applyOnItem(ev);
+  const uids = state.item().mods.map((m) => m.uid);
+  // The mark takes the line's place.
+  const marked = () => state.item().mods.map((m, i) => m.uid !== uids[i] && !!m.mark);
+  take('Sanguine Iron');
+  card.onMod({ uid: uids[2] }, ev);
+  t.same(marked(), [false, false, true, false], 'marca da forja: o clique marca a linha clicada, e só ela');
+  take('Sanguine Iron');
+  card.onModKey({ uid: uids[1] }, ev);
+  t.same(marked(), [false, true, true, false], 'marca da forja: a tecla marca a linha em foco');
+  const before = state.item();
+  state.reforge();
+  t.same([state.item().mods.filter((m) => m.mark).length, state.item().mods.filter((m) => m.fractured).length], [0, 2], 'bancada: as duas marcas viram modificadores fraturados');
+  state.undo();
+  t.ok(state.item() === before, 'bancada: desfazer devolve o item com as marcas');
+}
+
+// ---------- Hinekora's Lock ----------
+{
+  const state = make('Bows');
+  const card = await open('craft-card.component', 'CraftCardComponent');
+  const life = cls('Bows').mods.find((r) => r.gen === 1 && r.w > 0);
+  const rare = { ...addManual(state.item(), life, () => 0).item, rarity: 'rare' };
+  const orb = (id) => state.sel.set(CURRENCIES.find((m) => m.id === id));
+  // Several times: without the omen some previews would still match by luck.
+  for (const [omen, gen] of Array(6).fill([['om-sin-exal', 1], ['om-dex-exal', 2]]).flat()) {
+    state.item.set(rare);
+    orb('lock');
+    card.applyOnItem({});
+    orb('exalt');
+    state.omens.set([OMENS.find((o) => o.id === omen)]);
+    const seen = state.foreseen();
+    card.applyOnItem({});
+    const mod = state.item().mods.at(-1);
+    t.same([seen, mod.row.gen], ['craft.foreseen' + JSON.stringify({ what: 'craft.added' + JSON.stringify({ mod: modText(mod, 'en') }) }), gen], `trança de Hinekora: a prévia com ${omen} é o que vem`);
   }
 }
 
