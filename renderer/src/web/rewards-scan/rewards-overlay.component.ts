@@ -17,7 +17,7 @@ import { findUniques, toItems, uniqueArts } from './ritual-art';
 import { narrowByArt } from './well-art';
 import { isPtItemText } from '../../parser/item-lang';
 import { classesFor, wellItem, type PtNames } from './well-item';
-import { askKey, bestChoice, classFits, classesDisagree, wellChoices, wellOptions, type WellChoice } from './well-match';
+import { askKey, bestChoice, classFits, classesDisagree, plainOptions, wellChoices, wellOptions, type WellChoice } from './well-match';
 
 const DIVINE = 'Divine Orb';
 const EXALTED = 'Exalted Orb';
@@ -64,6 +64,8 @@ export class RewardsOverlayComponent implements OnDestroy {
   protected readonly scan = signal<RewardsScanPayload | null>(null);
   // null = still being worked out.
   protected readonly choices = signal<WellChoice[] | null>(null);
+  // How many options were read but have no tier.
+  private readonly plain = signal(0);
   // Base of the item copied from the Well.
   protected readonly base = signal('');
   private readonly uniques = signal<RewardsScanItem[]>([]);
@@ -82,7 +84,7 @@ export class RewardsOverlayComponent implements OnDestroy {
   protected readonly tagWidth = TAG_WIDTH;
   protected readonly tagChars = TAG_CHARS;
 
-  protected readonly ask = computed(() => askKey(this.choices() ?? [], this.scan()?.item));
+  protected readonly ask = computed(() => askKey(this.choices() ?? [], this.scan()?.item, this.plain()));
   protected readonly highlight = computed(() => bestChoice(this.choices() ?? []));
   protected readonly wellX = computed(() => this.left(wellCenter((this.choices() ?? []).map((c) => c.option), this.scan()?.header)));
 
@@ -202,6 +204,7 @@ export class RewardsOverlayComponent implements OnDestroy {
     const choices = wellChoices(options, classesDisagree(fits) ? await narrowByArt(fits, p.slot).catch(() => fits) : fits);
     if (my !== this.shown) return;
     this.base.set(item && own !== classes ? item.base : '');
+    this.plain.set(plainOptions(options, classes, lang));
     this.choices.set(choices);
   }
 

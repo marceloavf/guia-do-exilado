@@ -312,6 +312,19 @@ ok(shockInfo.min <= 81 && shockInfo.max >= 81, 'well: faixa do maior número');
   same(flat.slice(0, 5), [], 'well: número sem % em português não muda');
   same(['INCREASED ENERGY SHIELD RECHARGE RATE', 'INCREASED ACCURACY RATING'].map((t) => wm.fixPercent('170,6 ' + t)), ['17% INCREASED ENERGY SHIELD RECHARGE RATE', '17% INCREASED ACCURACY RATING'], 'well: % lido como 0,6 em inglês');
 }
+// Some modifiers have no number: read, but with no tier to compare.
+{
+  const read = (slug, lang, ...texts) => {
+    const lines = texts.flatMap((t, i) => t.split('\n').map((l, k, all) => L(l, 956, 1049 + i * 162 + (k * 2 - all.length + 1) * 22, 600, 31)));
+    const o = wm.wellOptions(lines, { imgH: 2160, left: 0 });
+    const ch = wm.wellChoices(o, wm.classFits(o, classes.filter((c) => c.slug === slug), lang, classes));
+    return [ch.length, wm.askKey(ch, 'x', wm.plainOptions(o, classes, lang)), !!wm.bestChoice(ch)];
+  };
+  same(read('Boots_int', 'en', '+38% TO FIRE RESISTANCE', 'CORRUPTED BLOOD CANNOT BE INFLICTED ON YOU', '+30 TO INTELLIGENCE'), [2, '', false], 'well: mod sem número não é opção perdida');
+  same(read('Quivers', 'en', '+30 TO ACCURACY RATING', 'INCREASES AND REDUCTIONS TO PROJECTILE SPEED ALSO\nAPPLY TO DAMAGE WITH BOWS', '22% INCREASED PROJECTILE SPEED'), [2, '', false], 'well: mod sem número em duas linhas');
+  same(read('Boots_int', 'pt', '+38% À RESISTÊNCIA A DANO DE FOGO', 'VOCÊ NÃO PODE SOFRER SANGUE CORROMPIDO', '+30 À INTELIGÊNCIA'), [2, '', false], 'well: mod sem número em português');
+  for (const t of ['+E% TO COLD RESISTANCE', 'CORRUPTED']) same(read('Boots_int', 'en', '+38% TO FIRE RESISTANCE', t, '+30 TO INTELLIGENCE')[1], 'rscan.unread', `well: "${t}" continua faltando`);
+}
 // "Best" only when nothing can beat it.
 {
   const c = (tier, tierMax = tier, roll = 0.5, sure = true) => ({ option: { y: 0 }, info: { ...mk(tier, 9, roll), tierMax, sure } });
