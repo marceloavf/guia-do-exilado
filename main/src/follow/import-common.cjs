@@ -10,11 +10,13 @@ const CATALOG_FILES = [
   path.join(ROOT, 'renderer', 'public', 'data', 'gem-catalog.json'),
 ];
 const ITEM_CATALOG_FILES = CATALOG_FILES.map((f) => path.join(path.dirname(f), 'item-catalog.json'));
+const BASE_ID_FILES = CATALOG_FILES.map((f) => path.join(path.dirname(f), 'item-base-ids.json'));
 const MAX_NOTES_CHARS = 8000;
 const MAX_NODE_DEPTH = 40;
 
 let catalog = null;
 let itemCatalog = null;
+let baseIds = null;
 
 // Unique names and mod text by game id (Maxroll), generated from Path of Building by npm run items:catalog.
 function loadItemCatalog() {
@@ -35,6 +37,24 @@ function loadItemCatalog() {
 function uniqueById(id) {
   const u = loadItemCatalog().uniques;
   return Object.hasOwn(u, String(id || '')) ? u[id] : null;
+}
+
+// Base name by game id ("Metadata/Items/Rings/FourRing4"), from the same npm run items:catalog.
+function baseById(id) {
+  if (!baseIds) {
+    baseIds = { prefix: '', bases: {} };
+    for (const file of BASE_ID_FILES) {
+      try {
+        const data = JSON.parse(fs.readFileSync(file, 'utf8'));
+        baseIds = { prefix: String(data.prefix || ''), bases: data.bases || {} };
+        break;
+      } catch {
+        continue;
+      }
+    }
+  }
+  const key = String(id || '').startsWith(baseIds.prefix) ? String(id).slice(baseIds.prefix.length) : '';
+  return key && Object.hasOwn(baseIds.bases, key) ? baseIds.bases[key] : '';
 }
 
 function modLinesById(id) {
@@ -163,6 +183,7 @@ Object.assign(exports, {
   gemById,
   uniqueById,
   modLinesById,
+  baseById,
   humanizeSlug,
   humanizeGameId,
   richText,

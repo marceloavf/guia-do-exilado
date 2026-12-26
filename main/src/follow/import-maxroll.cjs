@@ -101,7 +101,7 @@ function itemOf(it) {
   const explicits = ['fractured', 'explicit', 'crafted'].flatMap((g) => modTexts(it?.mods?.[g]));
   return {
     name,
-    base: unique?.base || '',
+    base: unique?.base || common.baseById(it?.base),
     rarity: String(it?.rarity || ''),
     mods: [...implicits, ...explicits],
     implicitCount: implicits.length,
@@ -116,7 +116,7 @@ function itemsOf(variant, items, read) {
     const it = items && Object.hasOwn(items, itemId) ? items[itemId] : null;
     if (!slot || !it) continue;
     const item = read(it);
-    if (item.name || item.mods.length) out.push({ slot, ...item });
+    if (item.name || item.base || item.mods.length) out.push({ slot, ...item });
   }
   return out;
 }

@@ -1,5 +1,5 @@
 // Usage: npm run items:catalog (reads the Path of Building PoE2 installed on this PC; set POB2_PATH to pick the folder)
-// Maxroll names uniques and mods by game id: this maps them to names, bases and mod text.
+// Maxroll names uniques, mods and bases by game id: item-catalog.json maps uniques and mods, item-base-ids.json the bases.
 import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
@@ -9,6 +9,8 @@ const discovery = require('../main/src/pob/pob-discovery.cjs');
 
 const root = path.resolve(import.meta.dirname, '..');
 const out = path.join(root, 'renderer', 'public', 'data', 'item-catalog.json');
+const basesOut = path.join(path.dirname(out), 'item-base-ids.json');
+const ID_PREFIX = 'Metadata/Items/';
 const MOD_FILES = ['ModItem.lua', 'ModItemExclusive.lua', 'ModFlask.lua', 'ModCharm.lua', 'ModCorrupted.lua', 'ModJewel.lua'];
 
 const found = process.env.POB2_PATH || discovery.detectCommonPobInstallation?.();
@@ -67,6 +69,17 @@ function parseUniqueBases() {
   return bases;
 }
 
+// Bases/*.lua (PoB2 0.28 on): itemBases["Metadata/Items/Rings/FourRing4"] = { name = "Sapphire Ring", ...
+function parseBaseIds() {
+  const names = {};
+  const dir = path.join(data, 'Bases');
+  for (const file of fs.readdirSync(dir).filter((f) => f.endsWith('.lua'))) {
+    const text = fs.readFileSync(path.join(dir, file), 'utf8');
+    for (const m of text.matchAll(/^itemBases\["([^"]+)"\] = \{\s*name = "((?:[^"\\]|\\.)*)"/gm)) if (m[1].startsWith(ID_PREFIX)) names[m[1].slice(ID_PREFIX.length)] = unquote(m[2]);
+  }
+  return names;
+}
+
 // A missing file means a PoB2 layout change: stop instead of writing a catalog without its mods.
 const mods = {};
 for (const file of MOD_FILES) {
@@ -80,7 +93,11 @@ for (const [id, name] of Object.entries(parseUniqueIds(read('FlavourText.lua')))
   uniques[id] = { name, base: baseOf[name] || '' };
 }
 if (!Object.keys(uniques).length) throw new Error('FlavourText.lua: no uniques read, item-catalog.json kept as it was');
+const baseIds = parseBaseIds();
+if (!Object.keys(baseIds).length) throw new Error('Bases/*.lua: no base ids read, item-base-ids.json kept as it was');
 
+fs.writeFileSync(basesOut, JSON.stringify({ _source: 'Path of Building PoE2, Data/Bases', generated: new Date().toISOString().slice(0, 10), prefix: ID_PREFIX, bases: baseIds }) + '\n');
+console.log(`item-base-ids.json: ${Object.keys(baseIds).length} bases, ${(fs.statSync(basesOut).size / 1024).toFixed(0)} KB`);
 fs.writeFileSync(
   out,
   JSON.stringify({ _source: 'Path of Building PoE2, Data/Mod*.lua, FlavourText.lua, Uniques', generated: new Date().toISOString().slice(0, 10), uniques, mods }) + '\n',

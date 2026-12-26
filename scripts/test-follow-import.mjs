@@ -540,13 +540,28 @@ same(
 );
 const endgame = grim.stages[6].items;
 same(
-  endgame.map((i) => [i.slot, i.name, i.rarity]),
+  endgame.filter((i) => i.name).map((i) => [i.slot, i.name, i.rarity]),
   [
     ['charm3', 'Nascent Hope', 'unique'],
     ['offhand', 'Gale Song', 'rare'],
     ['charm1', 'The Fall of the Axe', 'unique'],
   ],
-  'Maxroll: só itens com nome; 2º conjunto de armas fora',
+  'Maxroll: itens com nome; 2º conjunto de armas fora',
+);
+// The planner names a rare only when its author does: the base comes from the game id.
+same(
+  endgame.filter((i) => ['ring1', 'body', 'charm2'].includes(i.slot)).map((i) => [i.slot, i.name, i.base]),
+  [
+    ['charm2', '', 'Stone Charm'],
+    ['body', '', 'Corvus Mantle'],
+    ['ring1', '', 'Pearl Ring'],
+  ],
+  'Maxroll: item sem nome diz a base',
+);
+same(endgame.filter((i) => !i.name && !i.base), [], 'Maxroll: nenhuma linha fica sem nome e sem base');
+ok(
+  store.cleanBuild({ ...grim, id: 'a-1' }).stages[6].items.length === endgame.length,
+  'build guardada: item que só tem a base continua lá',
 );
 ok(
   grim.stages[0].notes.startsWith('Nota de exemplo maxroll') && !grim.stages[1].notes,

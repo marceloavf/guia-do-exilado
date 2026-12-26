@@ -72,7 +72,7 @@ function cleanTree(t) {
 function cleanItem(i) {
   if (!isObj(i) || !RE_SLOT.test(str(i.slot))) return null;
   const mods = list(i.mods, MAX.mods).filter((m) => typeof m === 'string').map((m) => str(m));
-  if (!str(i.name) && !mods.length) return null;
+  if (!str(i.name) && !str(i.base) && !mods.length) return null;
   const out = {
     slot: i.slot,
     name: str(i.name),

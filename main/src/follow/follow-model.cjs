@@ -157,7 +157,7 @@ function makeStage(fields) {
     skipped: false,
     groups: Array.isArray(fields.groups) ? fields.groups.filter((g) => g && Array.isArray(g.gems) && g.gems.length) : [],
     tree,
-    items: Array.isArray(fields.items) ? fields.items.filter((i) => i && i.slot && (i.name || i.mods?.length)) : [],
+    items: Array.isArray(fields.items) ? fields.items.filter((i) => i && i.slot && (i.name || i.base || i.mods?.length)) : [],
     notes: String(fields.notes || '').trim(),
   };
 }
