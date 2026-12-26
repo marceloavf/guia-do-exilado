@@ -3411,6 +3411,7 @@ export const PT_BR: Record<string, string> = {
   'live.start': 'Começar',
   'live.startHint': 'Usa os filtros de agora. A busca fica 1 hora ao vivo e aparece em Ferramentas › Busca ao vivo.',
   'live.started': 'Acompanhando. Os anúncios novos aparecem por cima do jogo.',
+  'live.startedOne': 'Acompanhando só os anúncios em {cur}: a cotação das moedas não carregou.',
   'live.badPrice': 'Digite um preço maior que zero.',
   // --- slot: castles ---
   'nav.castles': 'Castelos',

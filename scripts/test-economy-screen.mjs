@@ -25,8 +25,9 @@ const main = {};
 const asked = [];
 // Live searches started from the tab.
 const watched = [];
+let oneCurrency = false;
 const tell = (name) => async (...args) => (asked.push([name, ...args]), main[name](...args));
-const bridge = { price: { ...Object.fromEntries(['leagues', 'ninja', 'history'].map((n) => [n, tell(n)])), forgetFailures: () => main.forgetFailures() }, live: { addQuery: async (...args) => (watched.push(args), { ok: true }) } };
+const bridge = { price: { ...Object.fromEntries(['leagues', 'ninja', 'history'].map((n) => [n, tell(n)])), forgetFailures: () => main.forgetFailures() }, live: { addQuery: async (...args) => (watched.push(args), { ok: true, data: { oneCurrency } }) } };
 class ConfigService {}
 class DataService {}
 class PriceDataService {}
@@ -367,6 +368,9 @@ for (const [lang, own, none] of [['pt-BR', 'As rolagens mudam o preço. Para o s
   const base = { name: 'Silk Robe', base: 'Silk Robe', row: null };
   same(await start(unique, 'divine', '2,5'), [['Dawn', 'Headhunter', 'Heavy Belt', 'unique', { option: 'divine', max: 2.5 }, { amount: 2.5, currency: 'divine' }]], 'pelo nome: vigiar um único pede ao site só até o preço que o jogador escreveu');
   same(await start(base, 'exalted', '40'), [['Dawn', 'Silk Robe', 'Silk Robe', 'normal', { option: 'exalted', max: 40 }, { amount: 40, currency: 'exalted' }]], 'pelo nome: vigiar uma base também');
+  oneCurrency = true;
+  await start(base, 'exalted', '40');
+  same(byName.watchMsg(), { text: 'Acompanhando só os anúncios em Exalted Orb: a cotação das moedas não carregou.', bad: false }, 'pelo nome: sem a cotação das moedas, a tela diz que só a moeda escolhida é acompanhada');
   same([await start(base, 'exalted', ''), await start(base, 'exalted', '0'), byName.watchMsg().bad], [[], [], true], 'pelo nome: sem um preço válido nenhuma busca começa');
 }
 

@@ -4,6 +4,7 @@ import { createRequire } from 'node:module';
 import { mock } from 'node:test';
 import v8 from 'node:v8';
 import vm from 'node:vm';
+import { gzipSync } from 'node:zlib';
 import { collector, requireMain } from './fixtures/test-harness.mjs';
 
 const { ok, same, done } = collector('avisos do Windows');
@@ -208,6 +209,50 @@ let castles = [];
   same([await tryAll(), siteSearches], [Array(5).fill(['Abra o jogo para usar a busca ao vivo.', 0]), []], 'busca ao vivo: com o jogo fechado nada liga nem vai ao site, e o motivo aparece');
   shared.gameMissing = false;
   same([await tryAll(), siteSearches], [Array(5).fill([true, 1]), ['Silk Robe']], 'busca ao vivo: com o jogo aberto, cada botão liga a busca');
+
+  // Up to 1 divine: what the site is asked for, and which of the new listings warn the player.
+  let perDivine = 347;
+  shared.trade.ninja = async () => {
+    if (!perDivine) throw new Error('poe.ninja fora do ar');
+    return { lines: { exalted: { value: 1 / perDivine }, divine: { value: 1 } } };
+  };
+  const asked = [];
+  // The site's own id for a search is the search itself, packed.
+  shared.trade.search = async (_league, body) => (asked.push(body.query.filters.trade_filters.filters.price), { id: gzipSync(JSON.stringify(body)).toString('base64url') });
+  const watch = async (type) => {
+    const body = { query: { type, filters: { trade_filters: { filters: { price: { option: 'divine', max: 1 } } } } } };
+    return (await ask('live:add-query', 'Standard', body, type, { amount: 1, currency: 'divine' })).data;
+  };
+  let id2 = 100;
+  const pushed = async (...prices) => {
+    shared.trade.fetchListings = async (ids) => ids.map((id, i) => ({ id, item: listing.item, listing: { price: prices[i] } }));
+    return texts(await push(...prices.map(() => id2++))).map(([title, body]) => [title.split(' · ')[0], body.split(' · ')[1]]);
+  };
+  const cost = (amount, currency) => ({ amount, currency });
+  desk.front = 'browser';
+  for (const s of (await ask('live:state')).data.searches) await ask('live:remove', s.id);
+  const { searches: [belt], oneCurrency } = await watch('Heavy Belt');
+  await settle();
+  const [{ option, max }] = asked.splice(0);
+  same([option, max > 347 && max < 400, !!oneCurrency], [undefined, true, false], `acompanhar até 1 divine: o site procura em qualquer moeda, com folga para a cotação dele (${max})`);
+  same([await pushed(cost(100, 'exalted')), await pushed(cost(1, 'divine')), await pushed(cost(347, 'exalted'))], [[['Anúncio novo', '100 exalted']], [['Anúncio novo', '1 divine']], [['Anúncio novo', '347 exalted']]], 'acompanhar até 1 divine: avisa também do anúncio em exalted que vale isso ou menos');
+  same([await pushed(cost(360, 'exalted')), await pushed(cost(1.05, 'divine'))], [[], []], 'acompanhar até 1 divine: o que passa do preço por causa da folga não avisa');
+  same(await pushed(cost(360, 'exalted'), cost(90, 'exalted')), [['Anúncio novo', '90 exalted']], 'acompanhar até 1 divine: no mesmo aviso só conta o que cabe no preço');
+
+  await ask('live:stop', belt.id);
+  await ask('live:start', belt.id);
+  same(asked, [], 'acompanhar: ligar de novo com a mesma cotação não pede outra busca ao site');
+  await ask('live:stop', belt.id);
+  perDivine = 700;
+  await ask('live:start', belt.id);
+  await settle();
+  const again = (await ask('live:state')).data.searches;
+  same([asked.length, asked[0]?.max > 700, again.length, again[0].id, again[0].status], [1, true, 1, belt.id, 'connecting'], 'acompanhar: dias depois, com o divine valendo o dobro, a busca guardada volta com o preço de agora');
+  asked.length = 0;
+
+  perDivine = 0;
+  const alone = await watch('Silk Robe');
+  same([asked, alone.oneCurrency], [[{ option: 'divine', max: 1 }], true], 'acompanhar sem a cotação das moedas: procura só na moeda escolhida, e a tela diz isso');
   live.stopTradeLive();
 }
 

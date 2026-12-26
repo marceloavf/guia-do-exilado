@@ -23,6 +23,7 @@ let indexes = 0;
 let showItem = null;
 // Live searches the price check asked for.
 const watched = [];
+let oneCurrency = false;
 const bridge = {
   price: {
     data: async () => (downloads++, lists('# to maximum Life')),
@@ -33,7 +34,7 @@ const bridge = {
     logUnmatched: () => undefined,
   },
   item: { onShow: (cb) => (showItem = cb) },
-  live: { addQuery: async (...sent) => (watched.push(sent), { ok: true, data: {} }) },
+  live: { addQuery: async (...sent) => (watched.push(sent), { ok: true, data: { oneCurrency } }) },
 };
 class ConfigService {}
 class DataService {}
@@ -226,6 +227,9 @@ const openItemWindow = async (language) => {
     [1, 'Dawn', { option: 'divine', max: 2.5 }, { amount: 2.5, currency: 'divine' }, 'live.started'],
     'busca ao vivo: acompanha os anúncios da liga até o preço digitado, na moeda escolhida',
   );
+  oneCurrency = true;
+  await bar.startWatch();
+  t.same(bar.watchMsg(), { text: 'live.startedOne', bad: false }, 'busca ao vivo: sem a cotação das moedas, a tela diz que só a moeda escolhida é acompanhada');
 }
 
 // ---------- Portuguese lists ready before the first item ----------

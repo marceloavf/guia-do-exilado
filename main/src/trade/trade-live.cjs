@@ -61,6 +61,15 @@ function unpackQuery(packed) {
   return JSON.parse(json);
 }
 
+// The query inside a search id of the site; null for the short ones.
+function queryOf(searchId) {
+  try {
+    return searchId.startsWith(PACKED_PREFIX) ? withQuery('', unpackQuery(searchId))?.query ?? null : null;
+  } catch {
+    return null;
+  }
+}
+
 // The link may hold the full request body or only its "query" part.
 function withQuery(league, obj) {
   if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return null;
@@ -114,9 +123,9 @@ function readMessage(data) {
 
 class LiveSearches {
   // fetchNew(search, { ids } | { token }) returns the site's listings; openSocket(url) returns a WebSocket.
-  // onSave(entries) gets the list to keep on disk whenever it changes.
-  constructor({ openSocket, fetchNew, canSign, onChange = () => {}, onFound = () => {}, onWarn = () => {}, onSave = () => {}, log = () => {}, now = Date.now, timers = { set: setTimeout, clear: clearTimeout }, jitter = () => Math.random() }) {
-    Object.assign(this, { openSocket, fetchNew, canSign, onChange, onFound, onWarn, onSave, log, now, timers, jitter });
+  // onSave(entries) gets the list to keep on disk whenever it changes. freshId(search) returns the site's id to use from now on.
+  constructor({ openSocket, fetchNew, canSign, freshId = async (s) => s.searchId, onChange = () => {}, onFound = () => {}, onWarn = () => {}, onSave = () => {}, log = () => {}, now = Date.now, timers = { set: setTimeout, clear: clearTimeout }, jitter = () => Math.random() }) {
+    Object.assign(this, { openSocket, fetchNew, canSign, freshId, onChange, onFound, onWarn, onSave, log, now, timers, jitter });
     this.searches = new Map();
     this.seq = 0;
     this.closed = false;
@@ -273,6 +282,12 @@ class LiveSearches {
     if (!this.searches.has(s.id) || s.gen !== gen) return;
     if (signed === null) return this.pause(s, 'failed');
     if (!signed) return this.pause(s, 'login');
+    const searchId = await this.freshId(s);
+    if (!this.searches.has(s.id) || s.gen !== gen) return;
+    if (searchId !== s.searchId) {
+      s.searchId = searchId;
+      this.save();
+    }
     this.arm(s);
     await this.connect(s);
   }
@@ -445,4 +460,4 @@ function closeQuietly(socket) {
   }
 }
 
-module.exports = { LiveSearches, LiveError, parseLink, readMessage, readSaved, validPrice, LEAGUE_RE, MAX_SEARCHES, MAX_SAVED, RUN_MS, WARN_MS, RETRY_MS, MAX_RETRIES, MAX_FETCH_FAILS };
+module.exports = { LiveSearches, LiveError, parseLink, queryOf, readMessage, readSaved, validPrice, LEAGUE_RE, MAX_SEARCHES, MAX_SAVED, RUN_MS, WARN_MS, RETRY_MS, MAX_RETRIES, MAX_FETCH_FAILS };

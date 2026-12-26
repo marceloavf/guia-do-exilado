@@ -16,7 +16,7 @@ const { JsonStore } = require('../host-files/store.cjs');
 const { LIVE_LIMITS } = require('./trade.cjs');
 const { pickItem } = require('./request-item.cjs');
 const { tokenExp } = require('./hideout-token.cjs');
-const { LiveSearches, LiveError, parseLink, readSaved, validPrice, LEAGUE_RE, WARN_MS, MAX_SEARCHES, MAX_SAVED, RUN_MS } = require('./trade-live.cjs');
+const { LiveSearches, LiveError, parseLink, queryOf, readSaved, validPrice, LEAGUE_RE, WARN_MS, MAX_SEARCHES, MAX_SAVED, RUN_MS } = require('./trade-live.cjs');
 
 const { SITE } = require('./trade-site.cjs');
 const MAX_FOUND = 30;
@@ -30,6 +30,8 @@ const QUERY_MAX_CHARS = 50_000;
 // A click this soon after the card appeared (or a row arrived) may have been meant for the game.
 const MISCLICK_MS = 700;
 const DISMISSED_MAX = 200;
+// The site converts currencies with its own rate: with this room a listing at the player's price is not left out.
+const MAX_ROOM = 1.1;
 
 let live = null;
 // The last write of the saved searches failed (the tab shows a short warning).
@@ -52,7 +54,7 @@ function getLive() {
     dlog('busca ao vivo: arquivo indisponível', { msg: String(err?.message || err) });
     saveFailed = true;
   }
-  live = new LiveSearches({ openSocket, fetchNew, canSign: () => tradeAuth.canSign(), onChange: push, onFound, onWarn, onSave: (searches) => saveSearches(store, searches), log: dlog });
+  live = new LiveSearches({ openSocket, fetchNew, canSign: () => tradeAuth.canSign(), freshId, onChange: push, onFound, onWarn, onSave: (searches) => saveSearches(store, searches), log: dlog });
   live.restore(readSaved(store?.read() ?? null));
   return live;
 }
@@ -82,8 +84,53 @@ async function openSocket(url) {
 }
 
 function fetchNew(search, { ids, token }) {
-  if (ids) return shared.trade.fetchListings(ids, search.searchId, LIVE_LIMITS);
-  return shared.trade.fetchLiveBatch(token, search.searchId);
+  const rows = ids ? shared.trade.fetchListings(ids, search.searchId, LIVE_LIMITS) : shared.trade.fetchLiveBatch(token, search.searchId);
+  return search.maxPrice ? rows.then((list) => upToMax(search, list)) : rows;
+}
+
+// Worth of one of each currency in Divine (0 = unknown, or no poe.ninja).
+async function currencyValues(league) {
+  try {
+    const { lines } = await shared.trade.ninja(league, 'Currency');
+    return (id) => lines[id]?.value || 0;
+  } catch {
+    return () => 0;
+  }
+}
+
+// The site's limit has some room, so the player's own price is checked here. A currency with no known rate stays.
+async function upToMax({ league, maxPrice: max }, rows) {
+  const priceIn = (r) => r?.listing?.price || {};
+  const value = rows.some((r) => priceIn(r).currency !== max.currency) ? await currencyValues(league) : null;
+  return rows.filter((r) => {
+    const { amount, currency } = priceIn(r);
+    if (currency === max.currency) return amount <= max.amount;
+    const [one, limit] = [value(currency), value(max.currency) * max.amount];
+    return !one || !limit || amount * one <= limit;
+  });
+}
+
+// Without a currency the site takes the limit in Exalted and finds every currency. False when the limit stays as it is.
+async function limitInExalted(league, query, max) {
+  const filters = query?.query?.filters?.trade_filters?.filters;
+  if (!filters?.price) return false;
+  const value = await currencyValues(league);
+  const limit = (max.amount * value(max.currency)) / value('exalted');
+  if (!(limit > 0 && Number.isFinite(limit))) return false;
+  const { option, max: old } = filters.price;
+  if (!option && Math.abs(old / (limit * MAX_ROOM) - 1) < 0.05) return false;
+  filters.price = { max: Math.ceil(limit * MAX_ROOM * 10) / 10 };
+  return true;
+}
+
+// A saved search carries the rate of the day it was made: with another one now, the site is asked for it again.
+async function freshId({ league, searchId, maxPrice }) {
+  const query = maxPrice && queryOf(searchId);
+  if (!query || !(await limitInExalted(league, query, maxPrice))) return searchId;
+  return shared.trade.search(league, query, LIVE_LIMITS).then(
+    (s) => s.id,
+    () => searchId,
+  );
 }
 
 function loadCurrencies() {
@@ -361,9 +408,10 @@ function registerTradeLiveIpc() {
       needGame();
       if (!(await tradeAuth.canSign())) throw new LiveError('login');
       getLive().checkRoom();
+      const converted = await limitInExalted(league, query, price);
       const s = await shared.trade.search(league, query);
       await getLive().add({ league, searchId: s.id, name: String(name ?? ''), maxPrice: price });
-      return state();
+      return { ...state(), oneCurrency: !converted };
     }),
   );
   ipcMain.handle(
