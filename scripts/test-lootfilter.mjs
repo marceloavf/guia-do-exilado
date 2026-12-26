@@ -296,10 +296,10 @@ test('base lists that exclude (!=) are not edited', () => {
 });
 
 test('adding a base only where the block already lists bases', () => {
-  const ok = applyIntents(sample(), [intent({ type: 'add-base', target: { type: 'currency', tier: 't3' }, base: 'Vaal Orb' })]);
+  const ok = applyIntents(sample(), [intent({ type: 'add-base', target: { type: 'currency', tier: 't3' }, base: 'Chaos Orb' })]);
   assert.equal(ok.unresolved.length, 0);
-  assert.match(blockText(ok.filter, 'currency', 't3'), /"Regal Orb" "Vaal Orb"$/m);
-  const bad = applyIntents(sample(), [intent({ type: 'add-base', target: { type: 'decorators->rare', tier: 'border' }, base: 'Vaal Orb' })]);
+  assert.match(blockText(ok.filter, 'currency', 't3'), /"Regal Orb" "Chaos Orb"$/m);
+  const bad = applyIntents(sample(), [intent({ type: 'add-base', target: { type: 'decorators->rare', tier: 'border' }, base: 'Chaos Orb' })]);
   assert.equal(bad.unresolved.length, 1);
   assert.equal(bad.unresolved[0].reason, 'no-base-list');
 });
@@ -891,6 +891,27 @@ test('a move saved by an older version that no longer applies gives way to a new
   const broken = [move('cur', 'Orb A', 'b', 'd')];
   assert.equal(applyIntents(base, broken).unresolved[0].reason, 'ambiguous');
   assert.deepEqual(mergeIntents(base, broken, [move('cur', 'Orb A', 'a', 'b')]), [move('cur', 'Orb A', 'a', 'b')]);
+});
+
+// The game refuses the whole filter over one name it does not know.
+test('an item the new version of the filter no longer lists stays out of the copy, and its change is kept', () => {
+  const target = { type: 'currency', tier: 't1' };
+  const changes = [
+    move('currency', 'Regal Orb', 't3', 't1'),
+    intent({ type: 'add-base', target, base: 'Regal Orb' }),
+    intent({ type: 'remove-base', target: { type: 'currency', tier: 't3' }, base: 'Regal Orb' }),
+  ];
+  const without = parseFilter(SAMPLE.replace(' "Regal Orb"', ''));
+  for (const change of changes) {
+    assert.deepEqual(applyIntents(sample(), [change]).unresolved, [], change.type);
+    const { filter, unresolved } = applyIntents(without, [change]);
+    assert.deepEqual([unresolved.map((u) => u.reason), /Regal Orb/.test(serializeFilter(filter))], [['base-gone'], false], change.type);
+  }
+  // Moved again on the new version, with the name already out of every tier.
+  const again = play(without, [changes[0], move('currency', 'Regal Orb', 't1', 't2')]);
+  assert.deepEqual([again.list.length, again.unresolved.map((u) => u.reason), /Regal Orb/.test(serializeFilter(again.filter))], [1, ['base-gone'], false]);
+  // Taken out and put back by the player: the online filter still lists it.
+  assert.deepEqual(applyIntents(sample(), [changes[2], changes[0]]).unresolved, []);
 });
 
 test('a name the filter writes with a space at the end can be taken out and put back', () => {

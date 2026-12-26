@@ -239,6 +239,17 @@ fs.rmSync(path.join(online, 'ccc'));
 await s.refresh();
 same([s.status().active, s.status().activeMissing, s.view()], [null, true, null], 'o filtro sumiu da pasta: a tela pede para escolher outro, sem mostrar os tiers do antigo');
 
+// ---------- A patch took an item out of the filter ----------
+await s.select('bbb');
+await s.moveBase(tier(s, 't3'), 'Regal Orb', 'currency|t2');
+const offered = s.baseNamesFor(tier(s, 't1')).includes('Regal Orb');
+fs.writeFileSync(path.join(online, 'bbb'), filterText('Outro').replace(' "Regal Orb"', ''));
+await s.refresh();
+same([offered, s.unresolved().get(0), s.baseNamesFor(tier(s, 't1')).includes('Regal Orb')], [true, 'base-gone', false], 'item que saiu do filtro: a mudança fica marcada em Suas mudanças, e "Adicionar item" não oferece mais ele');
+now += 5000;
+await s.apply();
+same([/Regal Orb/.test(fs.readFileSync(local, 'utf8')), /1 mudança\(s\) não couberam/.test(s.toast())], [false, true], 'e Aplicar não grava o nome que o jogo recusaria, avisando que a mudança não coube');
+
 // ---------- Sounds ----------
 fs.writeFileSync(path.join(gameDir, 'moeda.mp3'), Buffer.alloc(7));
 fs.writeFileSync(path.join(gameDir, 'lento.wav'), Buffer.alloc(9));

@@ -341,7 +341,8 @@ export class LootfilterState {
   // Only known names can be added: a typo would break the filter in the game.
   private readonly knownBases = computed(() => {
     const byType = new Map<string, Map<string, string>>();
-    for (const [type, bases] of knownItems([...this.byType().values()].flat(), this.view()?.intents ?? [])) {
+    const intents = (this.view()?.intents ?? []).filter((_, i) => this.unresolved().get(i) !== 'base-gone');
+    for (const [type, bases] of knownItems([...this.byType().values()].flat(), intents)) {
       const map = new Map<string, string>();
       for (const b of bases) {
         map.set(fold(b).trim(), b);

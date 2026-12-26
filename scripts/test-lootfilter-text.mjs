@@ -470,7 +470,7 @@ const CHANGES = [
   { type: 'set-enabled', target: TARGET, enabled: false },
   { type: 'move-base', target: TARGET, from: 't3', base: 'Regal Orb' },
   { type: 'remove-base', target: TARGET, base: 'Chaos Orb' },
-  { type: 'add-base', target: TARGET, base: 'Orbe do Caos' },
+  { type: 'add-base', target: TARGET, base: 'Divine Orb' },
   { type: 'set-threshold', target: { type: 'gold', tier: 'stack2' }, condition: 'StackSize', operator: '>=', value: 1000 },
   { type: 'set-action', target: TARGET, action: 'SetFontSize', values: ['40'] },
   { type: 'set-action', target: TARGET, action: 'PlayEffect', values: ['Blue', 'Temp'] },

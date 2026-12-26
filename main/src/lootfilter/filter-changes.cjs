@@ -63,7 +63,7 @@ function mergeBaseIntent(base, current, intent) {
   const before = applyIntents(base, current);
   const stale = new Set(before.unresolved.map((u) => u.index));
   const live = current.filter((i, n) => !(same(i) && stale.has(n)));
-  const after = applyIntents(before.filter, [intent]);
+  const after = applyIntents(before.filter, [intent], base);
   if (after.unresolved.length) return [...live.filter((i) => intentKey(i) !== intentKey(intent)), intent];
   const wanted = placesOf(after.filter, intent);
   const gives = (list) => {

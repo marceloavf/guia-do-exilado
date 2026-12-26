@@ -2773,6 +2773,7 @@ export const EN: Record<string, string> = {
   'lf.why.tier-missing': 'Did not fit: this tier is gone in the new version of the filter.',
   'lf.why.no-base-list': 'Did not fit: this tier does not list items by name.',
   'lf.why.base-missing': 'Did not fit: the item is no longer in this tier.',
+  'lf.why.base-gone': 'Did not fit: the filter no longer has this item.',
   'lf.why.ambiguous': 'Did not fit: the item is in more than one tier.',
   'lf.why.no-condition': 'Did not fit: this rule is gone from the tier.',
   'lf.why.unsafe-block': 'Did not fit: this tier cannot be changed safely.',

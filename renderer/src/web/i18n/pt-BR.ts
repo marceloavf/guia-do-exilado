@@ -2767,6 +2767,7 @@ export const PT_BR: Record<string, string> = {
   'lf.why.tier-missing': 'Não coube: esse tier não existe mais na versão nova do filtro.',
   'lf.why.no-base-list': 'Não coube: esse tier não lista itens pelo nome.',
   'lf.why.base-missing': 'Não coube: o item não está mais nesse tier.',
+  'lf.why.base-gone': 'Não coube: o filtro não tem mais este item.',
   'lf.why.ambiguous': 'Não coube: o item está em mais de um tier.',
   'lf.why.no-condition': 'Não coube: essa regra não existe mais nesse tier.',
   'lf.why.unsafe-block': 'Não coube: esse tier não pode ser mudado com segurança.',
