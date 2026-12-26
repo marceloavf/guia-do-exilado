@@ -162,7 +162,7 @@ function fixedEn(pt) {
 // No site has the weight of the Otherworldly modifiers: a guess, about twice a common one.
 const OTHERWORLDLY_WEIGHT = 2500;
 
-function modRow(r, pt, src) {
+export function modRow(r, pt, src) {
   const out = {
     id: r.hover ? idOf(r.hover) : r.Code ?? '',
     fam: (r.ModFamilyList ?? [])[0] ?? '',
@@ -179,6 +179,8 @@ function modRow(r, pt, src) {
   if (src === 'normal') out.name = { en: r.Name, pt: pt?.Name ?? r.Name };
   // PoE2DB writes a bare number 1 (real weights come as strings) when it has no weight for the modifier.
   if (src === 'normal' && r.DropChance === 1) out.unk = true;
+  // The Time-Lost jewels' ones come with no weight; every other Abyss modifier has 1.
+  if (src === 'desecrated' && Number.isNaN(out.w)) out.w = 1;
   if (src === 'desecrated') out.lord = (tagsOf(r).find((t) => /_mod$/.test(t)) ?? '').replace(/_mod$/, '');
   if (src === 'desecrated') out.name = { en: r.Name, pt: pt?.Name ?? r.Name };
   if (src === 'socket') {

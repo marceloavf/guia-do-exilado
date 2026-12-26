@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { checkHost, isImage, downloadImage } from '../dataParser/lib/safe-download.mjs';
 import { checkRegexData } from '../dataParser/import-poe2db-regex.mjs';
-import { addAugmentRules, addSkillTags, bases, checkCraftData, implicitPt, withPobLevel } from '../dataParser/import-poe2db-craft.mjs';
+import { addAugmentRules, addSkillTags, bases, checkCraftData, implicitPt, modRow, withPobLevel } from '../dataParser/import-poe2db-craft.mjs';
 
 const WEBP = Buffer.concat([Buffer.from('RIFF'), Buffer.alloc(4), Buffer.from('WEBPVP8 ')]);
 const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]);
@@ -95,6 +95,11 @@ await test('craft importer takes the required level from PoB2 only for the same 
 await test('craft importer adds the granted skill the Portuguese page leaves out', () => {
   assert.deepEqual(implicitPt(['Grants Skill: Parry'], []), ['Concede Habilidade: Aparar']);
   assert.deepEqual(implicitPt(['Grants Skill: Spear Throw'], ['Concede Habilidade: Arremessar Lança']), ['Concede Habilidade: Arremessar Lança']);
+});
+await test('craft importer keeps an Abyss modifier PoE2DB gives no weight for', () => {
+  const row = { ModFamilyList: ['AbyssRadiusJewelMod'], ModGenerationTypeID: '2', Level: '1', Name: 'of the Lightless', str: '1% increased maximum Mana' };
+  assert.equal(modRow(row, null, 'desecrated').w, 1);
+  assert.equal(modRow({ ...row, DropChance: '250' }, null, 'desecrated').w, 250);
 });
 await test('craft importer reads from PoB2 which modifiers a wand cannot get', () => {
   const wand = () => ({ slug: 'Wands', kind: 'wand', bases: [{ name: 'Withered Wand' }, { name: 'Attuned Wand' }], mods: [{ gen: 2, lvl: 5, name: { en: 'of Coals' } }, { gen: 1, lvl: 1, name: { en: 'Beryl' } }] });

@@ -342,6 +342,18 @@ test("Thrud's Might tira velocidade e dano crítico do sorteio", () => {
   assert.ok(d.mods.some((r) => r.tags.includes('speed')) && !pool.some((r) => d.mods.includes(r) && (r.tags.includes('speed') || r.fam === 'CriticalStrikeMultiplier')));
 });
 
+test('osso em joia perdida no tempo: a revelação traz um mod do abismo', () => {
+  for (const S of ['Time-Lost_Ruby', 'Time-Lost_Emerald', 'Time-Lost_Sapphire', 'Time-Lost_Diamond']) {
+    const d = load(S);
+    for (let i = 0; i < 40; i++) {
+      const it = ok(use(rare(S), E.boneMaterials(d)[0]));
+      assert.ok(E.revealOptions(it, d, rnd).some((r) => d.desecrated.includes(r)), S);
+    }
+    const seen = E.desecratedGroups(fresh(S), d).flatMap((g) => g.lines);
+    assert.ok(seen.length === d.desecrated.length && seen.every((l) => l.chance > 0), `${S}: lista de chances`);
+  }
+});
+
 test('marca de Sanguar: o que ela guarda continua ocupado', () => {
   const S = 'Rings';
   const d = load(S);
