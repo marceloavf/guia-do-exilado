@@ -16,6 +16,8 @@ export const EN: Record<string, string> = {
   'eco2.volumeShort': 'Volume',
   'eco2.more': 'Show more ({n})',
   'eco2.now': 'Now',
+  'eco2.last.hour': 'Last trade {n} h ago',
+  'eco2.last.day': 'Last trade {n} days ago',
   'eco2.low': 'Lowest in {d}d',
   'eco2.high': 'Highest in {d}d',
   'eco2.avgVolume': 'Average volume per hour',

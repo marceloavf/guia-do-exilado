@@ -64,6 +64,7 @@ function clean(raw, league) {
     c: str(i?.c, 40),
     img: /^https:\/\/(web\.poecdn\.com|assets\.poe\.ninja)\//.test(i?.img) ? str(i.img, 400) : '',
     p: num(i?.p) ?? 0,
+    at: num(i?.at),
     c24: num(i?.c24),
     c7: num(i?.c7),
     c30: num(i?.c30),

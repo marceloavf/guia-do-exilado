@@ -166,7 +166,15 @@ export class EconomyHistoryState {
     return pctText(v, this.i18n.locale());
   }
 
+  // "Now", or how long ago the last trade was.
+  whenText(it: Pick<EcoItem, 'at'>): string {
+    if (!it.at) return this.i18n.t('eco2.now');
+    const hours = Math.max(0, Math.floor((Date.now() / 1000 - it.at) / 3600) - 1);
+    return hours < 48 ? this.i18n.t('eco2.last.hour', { n: hours }) : this.i18n.t('eco2.last.day', { n: Math.floor(hours / 24) });
+  }
+
   num(v: number): string {
+    if (v > 0 && v < 1) return '<1';
     return Math.round(v).toLocaleString(this.i18n.locale());
   }
 

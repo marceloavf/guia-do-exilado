@@ -15,6 +15,8 @@ export interface EcoItem {
   img: string;
   // Price in Exalted now, changes as fractions (0.1 = +10%), units traded per hour and their value in Exalted.
   p: number;
+  // Hour of the last trade, only when the item stopped trading: `p` is the price of that hour.
+  at?: number | null;
   c24: number | null;
   c7: number | null;
   c30: number | null;
@@ -153,11 +155,16 @@ export function inShownCurrency(it: EcoItem, divine: EcoItem | undefined): EcoIt
   if (!divine || priceIn(it.p, divine.p, it.id).unit === 'ex') return it;
   const against = (c: number | null, d: number | null): number | null => (c === null || d === null || d <= -1 ? null : (1 + c) / (1 + d) - 1);
   let rate = divine.s.find((v) => !!v) ?? divine.p;
+  let lastRate = rate;
   const s = it.s.map((v, i) => {
     rate = divine.s[i] || rate;
-    return v === null ? null : v / rate;
+    if (v === null) return null;
+    lastRate = rate;
+    return v / rate;
   });
-  return { ...it, s, c24: against(it.c24, divine.c24), c7: against(it.c7, divine.c7), c30: against(it.c30, divine.c30) };
+  // Same for the price of an old trade; never under 1 Divine, which would show it in Exalted.
+  const p = it.at ? Math.max(1, it.p / lastRate) * divine.p : it.p;
+  return { ...it, p, s, c24: against(it.c24, divine.c24), c7: against(it.c7, divine.c7), c30: against(it.c30, divine.c30) };
 }
 
 // Lower case without accents, so "mjolner" finds Mjölner and "essencia" finds Essência.

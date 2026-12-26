@@ -305,6 +305,31 @@ test('app: só campos conhecidos do arquivo passam', () => {
   assert.equal(c.league, 'L');
 });
 
+test('resumo do item: sem troca há dias sai com a hora da última, sem variação inventada', () => {
+  const s = m.emptyState('L');
+  const t0 = 600_000 * HOUR;
+  const end = t0 + 12 * DAY;
+  const old = t0 + 2 * DAY;
+  // The Divine rises all along: against it alone, an old price would look like it fell.
+  for (let t = t0; t <= end; t += HOUR) {
+    const rare = t === old ? [market(OMEN, EX, 2, 1000)] : [];
+    const slow = t === old || t === end - 5 * HOUR ? [market(RUNE, EX, 2, 40)] : [];
+    m.addHour(s, t, m.readMarkets([market(DIV, EX, 10, 10 * (200 + (t - t0) / HOUR)), ...rare, ...slow]));
+  }
+  const sum = m.itemSummary(s, OMEN);
+  assert.deepEqual([sum.p, sum.at, sum.c24, sum.c7, sum.c30, sum.vh], [500, old, null, null, null, 0]);
+  assert.deepEqual([sum.up, sum.refs, sum.conf, sum.verdict], [0, 0, 1, 'steady']);
+  // Traded today: a price of now, but none to compare it with a day or a week ago.
+  const slow = m.itemSummary(s, RUNE);
+  assert.deepEqual([slow.p, slow.at, slow.c24, slow.c7], [20, undefined, null, null]);
+  assert.equal(m.itemSummary(s, DIV).at, undefined);
+  const file = summary(s, m.readMarkets([market(DIV, EX, 10, 4880)]), {}, {}, end);
+  // The app in use reads version 1 and shows a dash for a missing change.
+  assert.equal(file.v, 1);
+  const read = hist.clean(JSON.parse(JSON.stringify(file)), 'L').items;
+  assert.deepEqual([OMEN, RUNE].map((id) => read.find((i) => i.id === id)).map((i) => [i.p, i.at, i.c24]), [[500, old, null], [20, null, null]]);
+});
+
 test('moeda do anúncio sempre com imagem e nome oficial', () => {
   const none = () => '';
   assert.deepEqual(trade.currencyPicture('exalted', none), { icon: 'icons/ninja/currency-exalted.png', name: 'Exalted Orb' });
@@ -708,6 +733,17 @@ test('cotações: dia antigo usa o Divine daquele dia', () => {
   assert.equal(view.inShownCurrency(cheap, divine), cheap);
   assert.equal(view.inShownCurrency(divine, divine), divine);
   assert.equal(view.inShownCurrency(mirror, undefined), mirror);
+});
+
+test('cotações: preço antigo vale o que valia em Divine no dia da troca', () => {
+  const divine = { id: DIV, p: 300, c24: 0, c7: 0.5, c30: null, s: [150, 200, 300], sv: [] };
+  const old = { id: OMEN, p: 1000, at: 5, c24: null, c7: null, c30: null, s: [null, 1000, null], sv: [] };
+  const shown = view.inShownCurrency(old, divine);
+  near(view.priceIn(shown.p, divine.p, OMEN).value, 5);
+  assert.deepEqual([shown.s, shown.c7], [[null, 5, null], null]);
+  // Close to 1 Divine it stays in the currency the chart is in.
+  assert.equal(view.priceIn(view.inShownCurrency({ ...old, p: 310, s: [null, null, 310] }, { ...divine, s: [150, 200, 320] }).p, divine.p, OMEN).unit, 'div');
+  assert.equal(view.inShownCurrency({ ...old, at: null }, divine).p, 1000);
 });
 
 test('preços: a pesquisa ignora acento e acha a base nos dois idiomas', () => {

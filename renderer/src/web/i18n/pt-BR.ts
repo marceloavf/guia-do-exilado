@@ -16,6 +16,8 @@ export const PT_BR: Record<string, string> = {
   'eco2.volumeShort': 'Volume',
   'eco2.more': 'Mostrar mais ({n})',
   'eco2.now': 'Agora',
+  'eco2.last.hour': 'Última troca há {n} h',
+  'eco2.last.day': 'Última troca há {n} dias',
   'eco2.low': 'Menor em {d}d',
   'eco2.high': 'Maior em {d}d',
   'eco2.avgVolume': 'Volume médio por hora',

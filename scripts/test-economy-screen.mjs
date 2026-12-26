@@ -373,6 +373,15 @@ async function openPart(Part) {
   same([hist.busy(), hist.failed(), hist.summary()], [false, true, null], 'histórico fora numa liga nova: avisa, sem mostrar a outra liga');
 }
 
+for (const [lang, now8d, now20h, live] of [['pt-BR', 'Última troca há 8 dias', 'Última troca há 20 h', 'Agora'], ['en', 'Last trade 8 days ago', 'Last trade 20 h ago', 'Now']]) {
+  const { hist, ready } = open({ tab: 'rates', lang });
+  await ready;
+  await settle();
+  // `at` is the start of the hour of the last trade.
+  const at = (hours) => ({ at: now / 1000 - (hours + 1) * 3600 });
+  same([hist.whenText(at(8 * 24)), hist.whenText(at(20)), hist.whenText({ at: null })], [now8d, now20h, live], `cotações: item parado diz há quanto tempo foi a última troca (${lang})`);
+  same([hist.num(0), hist.num(0.04), hist.num(2.4)], ['0', '<1', '2'], `cotações: pouco volume não vira 0 (${lang})`);
+}
 {
   const EXALTED = 'Metadata/Items/Currency/CurrencyAddModToRare';
   const loops = [{ steps: [EXALTED, 'omen', DIVINE, EXALTED], amounts: [100, 0.125, 0.52, 104], gain: 0.04, conf: 4 }];
