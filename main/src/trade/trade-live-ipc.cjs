@@ -24,6 +24,7 @@ const CARD_ROWS = 4;
 // A listing with no hideout token stays on the card this long.
 const CARD_ROW_MS = 2 * 60 * 1000;
 const CARD_TICK_MS = 5000;
+const INVITE_MS = 5 * 60 * 1000;
 // Searches that stop together make one notice.
 const STOP_GROUP_MS = 3000;
 // The warning timer may fire a little early.
@@ -176,6 +177,12 @@ function tipItem(it) {
   return out;
 }
 
+// A listing that just arrived is always new: an invite already over, or almost, means the PC clock is ahead.
+function inviteEnd(token, at) {
+  const exp = tokenExp(token);
+  return exp && exp - at < 60 * 1000 ? at + INVITE_MS : exp;
+}
+
 function toRow(search, r, at) {
   const l = r.listing || {};
   const it = r.item || {};
@@ -196,7 +203,7 @@ function toRow(search, r, at) {
     online: !!l.account?.online,
     travelToken,
     whisper,
-    tokenExp: tokenExp(travelToken),
+    tokenExp: inviteEnd(travelToken, at),
     item: tipItem(it),
   };
 }

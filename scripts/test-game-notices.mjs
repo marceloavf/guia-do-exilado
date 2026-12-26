@@ -145,7 +145,7 @@ let castles = [];
   shared.trade = { liveBlockedUntil: () => 0, data: async () => ({ static: [] }), fetchListings };
   shared.config = { live: { card: true } };
   shared.gameMissing = false;
-  const live = load('trade/trade-live-ipc.cjs', ['trade/trade.cjs', 'trade/trade-live.cjs', 'trade/trade-site.cjs', 'trade/request-item.cjs', 'app/security.cjs'], {
+  const live = load('trade/trade-live-ipc.cjs', ['trade/trade.cjs', 'trade/trade-live.cjs', 'trade/trade-site.cjs', 'trade/hideout-token.cjs', 'trade/request-item.cjs', 'app/security.cjs'], {
     'trade/trade-auth.cjs': { canSign: async () => true, authSession: () => ({ cookies: { get: async () => [] }, getUserAgent: () => 'x' }) },
     'windowing/live-window.cjs': {
       updateLive: ({ rows, warnings }, opts) => (screens.push(['card', { rows }]), Object.assign(card, { rows: rows.length, warnings: warnings.length, stopped: warnings.filter((w) => w.reason).map((w) => [w.name, w.reason]), shown: card.shown + (opts?.show ? 1 : 0) })),
@@ -302,6 +302,20 @@ let castles = [];
   const titles = ['Anúncio novo', 'Busca ao vivo pausa em 2 min', 'Busca ao vivo parou'];
   same([await muted(true), await muted(false)], [titles.map((x) => [x, false]), titles.map((x) => [x, true])], 'busca ao vivo: com o som desligado, os avisos do Windows também ficam mudos');
   await ask('live:start-all');
+  socket.onopen();
+  // An invite that by the PC clock ended a minute ago, or ends in a few seconds.
+  desk.front = 'game';
+  for (const left of [-60, 5]) {
+    await ask('live:clear-found');
+    const token = `x.${Buffer.from(JSON.stringify({ exp: Date.now() / 1000 + left })).toString('base64url')}.y`;
+    shared.trade.fetchListings = async (ids) => ids.map((id) => ({ id, item: listing.item, listing: { hideout_token: token } }));
+    await push(id2++);
+    await pass(60 * 1000);
+    same(card.rows, 1, `busca ao vivo: com o relógio do pc adiantado, o anúncio novo ainda aparece no card (${left} s)`);
+    await pass(5 * 60 * 1000);
+    same(card.rows, 0, `busca ao vivo: e sai dele depois de 5 minutos (${left} s)`);
+  }
+  desk.front = 'browser';
   live.pauseLiveForLogout();
   await pass(5000);
   same(texts(newNotices()), [], 'busca ao vivo: sair da conta do trade não avisa que as buscas pararam');
