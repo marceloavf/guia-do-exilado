@@ -24,6 +24,7 @@ const LOWER_IS_BETTER = new Set([
   // Ours too.
   'stat_3301100256', // #% increased Poison Duration on you
   'stat_548070846', // #% increased duration of Ailments on you
+  'stat_227374493', // #% increased Movement Speed Penalty while Readied
   'stat_4270096386', // Hits have #% increased Critical Hit Chance against you
   'stat_3923947492', // Hits against you have #% increased Critical Hit Chance while you are Chilled
   'stat_752930724', // Equipment and Skill Gems have #% increased Attribute Requirements

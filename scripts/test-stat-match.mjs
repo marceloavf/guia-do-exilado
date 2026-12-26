@@ -196,6 +196,7 @@ const asks = (site, line, itemClass = 'Belts', type = 'explicit') => {
     ['explicit.stat_3923947492', 'Hits against you have #% increased Critical Hit Chance while you are Chilled', 'Rings'],
     ['explicit.stat_752930724', 'Equipment and Skill Gems have #% increased Attribute Requirements', 'Amulets'],
     ['explicit.stat_548070846', '#% increased duration of Ailments on you', 'Boots'],
+    ['desecrated.stat_227374493', '#% increased Movement Speed Penalty while Readied', 'One Hand Swords'],
     ['explicit.stat_2580617872', 'Notable Passive Skills in Radius also grant #% increased Slowing Potency of Debuffs on You', 'Jewels'],
     ['explicit.stat_2135541924', 'Notable Passive Skills in Radius also grant Hits have #% increased Critical Hit Chance against you', 'Jewels'],
   ];
