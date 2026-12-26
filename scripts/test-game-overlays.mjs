@@ -42,7 +42,7 @@ lazy('windowing/price-tip.cjs', { hideLiveTip: () => undefined });
 
 const windowing = (name) => `windowing/${name}.cjs`;
 const panels = ['gems-window', 'runes-window', 'live-window', 'follow-window', 'notice-window', 'stash-window'].map(windowing);
-const helpers = ['refit', 'crash-reload', 'click-outside', 'overlay-drag', 'overlay-exclusive', 'overlay-lifecycle', 'overlay-resize', 'overlay-show', 'overlays', 'zoom', 'game-place', 'ultrawide'].map(windowing);
+const helpers = ['refit', 'crash-reload', 'click-outside', 'overlay-drag', 'overlay-exclusive', 'overlay-lifecycle', 'overlay-resize', 'overlay-show', 'overlays', 'overlay-card', 'zoom', 'game-place', 'ultrawide'].map(windowing);
 const app = { electron, real: ['app/shared.cjs', 'app/constants.cjs', 'follow/follow-payloads.cjs', 'shortcuts/controller-play.cjs', ...panels, ...helpers], stubs: { 'app/win32.cjs': win32 } };
 const { pollEnv, syncHotkeys } = requireMain('shortcuts/game-focus.cjs', app);
 const { watchScreens } = requireMain(windowing('refit'), app);

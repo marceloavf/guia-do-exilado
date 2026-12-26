@@ -22,7 +22,7 @@ const electron = {
 };
 const windowing = (name) => `windowing/${name}.cjs`;
 const names = ['layout-window', 'runes-window', 'follow-window', 'live-window', 'requests-window', 'castles-window', 'gems-window', 'price-window', 'compare-window', 'item-window', 'hud-window', 'widgets'];
-const helpers = ['refit', 'overlay-resize', 'overlay-drag', 'overlay-exclusive', 'overlay-show', 'overlays', 'zoom', 'game-place', 'ultrawide', 'click-outside', 'widget-place'];
+const helpers = ['refit', 'overlay-resize', 'overlay-drag', 'overlay-exclusive', 'overlay-show', 'overlays', 'overlay-card', 'zoom', 'game-place', 'ultrawide', 'click-outside', 'widget-place'];
 const app = {
   electron,
   real: ['app/shared.cjs', 'app/constants.cjs', 'host-files/store.cjs', 'windowing/price-tip.cjs', 'follow/follow-payloads.cjs', 'character/character-profile.cjs', ...names.map(windowing), ...helpers.map(windowing)],
@@ -146,7 +146,51 @@ for (const [kind, getWin, open, close, sizeChannel, posKey] of cards) {
   same(win.getBounds(), after, `${kind}: abre de novo igual`);
   desk.say(win, 'overlay:resize-reset');
   ok(sizeOf(kind) === 1 && near(win.getBounds().width, b0.width, 2) && win.getBounds().x === b0.x, `${kind}: dois cliques voltam para 100% no mesmo lugar`);
+  await moveAndMeasure(kind, win, sizeChannel, posKey);
   close();
+}
+// The drag by the title and the size the page tells, which all the cards share (overlay-card.cjs).
+async function moveAndMeasure(kind, win, sizeChannel, posKey) {
+  const dragChannels = ['drag-start', 'drag-end'].map((name) => sizeChannel.replace('size', name));
+  const b0 = win.getBounds();
+  const sides = win.webContents.heardOn('overlay:side').length;
+  await desk.drag(win, { x: 120, y: 60 }, dragChannels);
+  const moved = { ...b0, x: b0.x + 120, y: b0.y + 60 };
+  same([win.getBounds(), saved[posKey].pos], [moved, { x: moved.x, y: moved.y }], `${kind}: arrastar leva a janela e salva o lugar`);
+  ok(win.webContents.heardOn('overlay:side').length > sides, `${kind}: depois de arrastar, o cantinho escolhe o lado de novo`);
+
+  desk.cursor = { x: moved.x + 10, y: moved.y + 10 };
+  desk.say(win, dragChannels[0]);
+  desk.cursor = { x: moved.x + 90, y: moved.y + 10 };
+  await desk.wait(40);
+  desk.say(win, sizeChannel, 420, 320);
+  same(win.getBounds(), { ...moved, x: moved.x + 80 }, `${kind}: tela nova no meio do arraste não puxa a janela de volta`);
+  desk.say(win, dragChannels[1]);
+  await desk.wait(40);
+
+  // By the right edge of the monitor the corner goes to the left side, and the right side is the one that stays.
+  const gap = 30;
+  await desk.drag(win, { x: right(MONITOR) - gap - right(win.getBounds()), y: 0 }, dragChannels);
+  const wide = 400 + gap * 2;
+  desk.say(win, sizeChannel, wide, 300);
+  ok(isInside(win.getBounds(), MONITOR), `${kind}: tela mais larga na beira do monitor continua inteira nele`);
+  await desk.drag(win, { x: -gap, y: 0 }, dragChannels);
+  const edge = right(win.getBounds());
+  const from = press(win, { left: true });
+  moveBy(from, -120, 90);
+  await desk.wait(20, 4);
+  desk.say(win, sizeChannel, wide, 340);
+  ok(near(right(win.getBounds()), edge) && sizeOf(kind) > 1, `${kind}: conteúdo novo no puxão pela esquerda não solta o lado direito`);
+  await release();
+  desk.say(win, 'overlay:resize-reset');
+
+  desk.say(win, sizeChannel, 1, 1);
+  const least = win.getBounds();
+  desk.say(win, sizeChannel, 99999, 99999);
+  const most = win.getBounds();
+  ok(least.width >= 40 && least.height >= 40 && most.width < 3000 && most.height < 3000, `${kind}: a tela não manda a janela sumir nem passar do limite (${least.width}x${least.height} a ${most.width}x${most.height})`);
+  desk.say(win, sizeChannel, 400, 300);
+  await desk.drag(win, { x: b0.x - win.getBounds().x, y: b0.y - win.getBounds().y }, dragChannels);
 }
 
 // ---------- The mouse: nothing may stick ----------

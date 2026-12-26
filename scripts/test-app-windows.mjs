@@ -136,7 +136,7 @@ const real = ['app/shared.cjs'];
   const drag = requireMain('windowing/overlay-drag.cjs', { electron: { screen: { getDisplayNearestPoint: (p) => nearest(p), getCursorScreenPoint: mouse }, ipcMain: { on() {} } }, real });
   const layouts = requireMain('windowing/layout-window.cjs', {
     electron: { screen: { getDisplayNearestPoint: (p) => nearest(p), getCursorScreenPoint: mouse }, ipcMain: { on() {} } },
-    real: [...real],
+    real: [...real, 'windowing/overlay-card.cjs'],
     stubs: {
       'windowing/zoom.cjs': { kindZoom: () => 1 },
       'app/win32.cjs': { foregroundInfo: () => ({ poeFocused: true }) },
@@ -390,7 +390,7 @@ const real = ['app/shared.cjs'];
 
   const windowModules = fs.readdirSync(path.join(ROOT, 'main', 'src', 'windowing')).filter((f) => /^(widgets|[\w-]+-window)\.cjs$/.test(f));
   const electron = { app: { getPath: () => '' }, ipcMain: { on() {}, handle() {} }, screen: {}, session: {} };
-  const resizers = windowModules.flatMap((f) => Object.keys(requireMain('windowing/' + f, { electron, real }))).filter((k) => k.startsWith('resize'));
+  const resizers = windowModules.flatMap((f) => Object.keys(requireMain('windowing/' + f, { electron, real: [...real, 'windowing/overlay-card.cjs'] }))).filter((k) => k.startsWith('resize'));
   ok(resizers.length > 5, 'tela: as janelas sobre o jogo sabem se ajustar');
   same(resizers.filter((k) => !names().includes(k)), [], 'tela: nenhuma janela sobre o jogo fica de fora do ajuste');
 }
