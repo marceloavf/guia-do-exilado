@@ -536,8 +536,8 @@ same([[1, 13], [13, 28], [59, 60], [59, 59], [60, null]].map(([a, b]) => stage.l
 // --- what changed between stages ---
 const a = { ...mk('a'), groups: [{ label: '', enabled: true, gems: [{ name: 'Ice Shot', support: false, level: 1, gameId: '' }, { name: 'Pierce I', support: true, level: 1, gameId: '' }] }], tree: { version: '0_5', nodes: [1, 2] } };
 const b = { ...mk('b'), groups: [{ label: '', enabled: true, gems: [{ name: 'Ice Shot', support: false, level: 1, gameId: '' }, { name: 'Chain', support: true, level: 1, gameId: '' }] }], tree: { version: '0_5', nodes: [1, 2, 3, 4] } };
-same(stage.diffStages(a, b), { addedGems: ['Chain'], removedGems: ['Pierce I'], addedNodes: 2 }, 'o que mudou da etapa anterior');
-same(stage.diffStages(null, b), { addedGems: [], removedGems: [], addedNodes: 0 }, 'primeira etapa não tem diferença');
+same(stage.diffStages(a, b), { addedGems: ['Chain'], removedGems: ['Pierce I'] }, 'o que mudou da etapa anterior');
+same(stage.diffStages(null, b), { addedGems: [], removedGems: [] }, 'primeira etapa não tem diferença');
 
 // --- one build for the whole app: followed build = Upgrader build (PoB file), Caps / Alt+T sets ---
 const followPob = require('../main/src/follow/follow-pob.cjs');
@@ -656,6 +656,13 @@ same(stage.noticeGroups(before, twoLinks), [{ skill: 'Explosive Grenade', isNew:
 
 // --- Alt+B card: the same stage as the main window ---
 const view = await import('../renderer/src/web/builds/follow/card/follow-card-view.ts');
+{
+  // 1 = class start, 6 = ascendancy, 9 = quest reward (PoB2 has it among the points, the tree does not).
+  const tree = { nodes: { 1: { id: 1, classesStart: ['Witch'] }, 2: { id: 2 }, 3: { id: 3 }, 4: { id: 4 }, 5: { id: 5 }, 6: { id: 6, ascendancy: 'Lich' } } };
+  const [first, second] = [{ nodes: [1, 2] }, { nodes: [1, 2, 3, 4, 5, 6, 9], set1: [4], set2: [5] }];
+  same([view.treePoints(tree, second, first), view.treePoints(tree, first, null)], [{ total: 3, added: 2 }, { total: 1, added: 0 }], 'card: total e pontos novos só da árvore, com os conjuntos de arma contados uma vez');
+  same(view.treePoints(null, second, first), { total: 7, added: 5 }, 'card sem PoB2: conta o que veio na build');
+}
 const lv = (level) => ({ groups: [], level, act: null, userLevel: null, title: '' });
 const order = [lv(1), lv(15), lv(30), lv(null), lv(59)];
 const startsOf = order.map((x) => stage.stageStart(x, acts));

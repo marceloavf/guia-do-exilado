@@ -6,6 +6,7 @@ import { PobService } from '../../background/pob.service';
 import { outOfPlace } from '../../background/character-pick';
 import { LogWatcherService } from '../../background/log-watcher.service';
 import type { FollowBuild, LogAreaEvent } from '../../background/models';
+import { treePoints } from './card/follow-card-view';
 import { actStarts, anyReached, areaAct, currentStageIndex, diffStages, enteredStage, nextStageStart, noticeGroups, previousStageIndex, progressionOrder, stageStart, type StageProgress } from './follow-stage';
 
 // The followed build lives in the main window (the level only reaches it); the Alt+B card and the notice get what it publishes.
@@ -207,7 +208,7 @@ export class FollowService {
     const later = b.stages.findIndex((s, i) => i > cur && !s.skipped);
     const idx = (this.bases()[cur] >= 0 || later < 0) ? cur : later;
     const level = this.starts()[idx] ?? this.level() ?? 1;
-    setTimeout(() => bridge.follow.notify(this.noticeFor(b, idx, level)), TEST_DELAY_MS);
+    setTimeout(() => void this.notify(b, idx, level), TEST_DELAY_MS);
     return true;
   }
 
@@ -253,10 +254,19 @@ export class FollowService {
     if (!b || cfg?.enabled === false || cfg?.notify === false) return;
     const idx = enteredStage(b.stages, from, to, this.acts(), this.saved()?.stages);
     if (idx == null) return;
-    bridge.follow.notify(this.noticeFor(b, idx, to.level ?? 0));
+    void this.notify(b, idx, to.level ?? 0);
   }
 
-  private noticeFor(b: FollowBuild, idx: number, level: number): FollowNotice {
+  // The new points are counted as on the card, which needs PoB2's tree to tell quest rewards and the ascendancy apart.
+  private async notify(b: FollowBuild, idx: number, level: number): Promise<void> {
+    const cur = b.stages[idx].tree;
+    const before = b.stages[this.bases()[idx]]?.tree ?? null;
+    const notice = this.noticeFor(b, idx, level);
+    const read = cur && before ? await bridge.pob2.tree(cur.version || undefined).catch(() => null) : null;
+    bridge.follow.notify({ ...notice, addedNodes: treePoints(read?.ok ? read.data : null, cur, before).added });
+  }
+
+  private noticeFor(b: FollowBuild, idx: number, level: number): Omit<FollowNotice, 'addedNodes'> {
     const cur = b.stages[idx];
     const prev = b.stages[this.bases()[idx]] ?? null;
     const diff = diffStages(prev, cur);
@@ -275,7 +285,6 @@ export class FollowService {
       level,
       addedGems: diff.addedGems,
       removedGems: diff.removedGems,
-      addedNodes: diff.addedNodes,
       iconGem: newSkill?.name ?? gems.find((g) => !g.support)?.name ?? '',
     };
   }

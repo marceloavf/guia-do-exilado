@@ -276,18 +276,15 @@ export function noticeGroups(prev: FollowStage | null, cur: FollowStage): Notice
 export interface StageDiff {
   addedGems: string[];
   removedGems: string[];
-  addedNodes: number;
 }
 
-// What changed from the previous stage: gems that appear or leave, and passive points added.
+// What changed from the previous stage: gems that appear or leave.
 export function diffStages(prev: FollowStage | null, cur: FollowStage): StageDiff {
   const names = (s: FollowStage | null) => new Set(usedGroups(s).flatMap((g) => g.gems.map((x) => x.name)));
   const a = names(prev);
   const b = names(cur);
-  const prevNodes = new Set(prev?.tree?.nodes ?? []);
   return {
     addedGems: prev ? [...b].filter((n) => !a.has(n)) : [],
     removedGems: prev ? [...a].filter((n) => !b.has(n)) : [],
-    addedNodes: prev?.tree && cur.tree ? cur.tree.nodes.filter((n) => !prevNodes.has(n)).length : 0,
   };
 }

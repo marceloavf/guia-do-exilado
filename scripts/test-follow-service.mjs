@@ -21,16 +21,21 @@ class FollowGemData {}
 class I18n {}
 const game = { event: () => undefined };
 const screen = { card: null, notices: [], build: null };
+const pob2 = { tree: async () => ({ ok: false }) };
 const bridge = {
   isElectron: true,
   log: { onEvent: (cb) => (game.event = cb), restart: async () => ({ file: 'Client.txt' }) },
   env: { onUpdate: () => undefined },
+  pob2: { tree: (version) => pob2.tree(version) },
   follow: {
     active: async () => ({ ok: true, data: screen.build }),
     onChanged: (cb) => (game.changed = cb),
     onViewed: () => undefined,
     publish: (card) => (screen.card = card),
-    notify: (notice) => screen.notices.push(notice.stageTitle),
+    notify: (notice) => {
+      screen.notices.push(notice.stageTitle);
+      screen.points = notice.addedNodes;
+    },
   },
 };
 installTsHarness({
@@ -94,7 +99,23 @@ async function play(titles, steps, follow = {}) {
     settle();
     out.push(screen.card.build.stages[screen.card.current].title);
   }
+  await new Promise(setImmediate);
   return { stages: out, notices: screen.notices };
+}
+
+// The notice counts the new points as the Alt+B card: no ascendancy (4) nor quest reward (9), weapon sets once.
+for (const [data, points] of [[{ nodes: { 1: { id: 1 }, 2: { id: 2 }, 3: { id: 3 }, 4: { id: 4, ascendancy: 'Lich' } } }, 1], [null, 4]]) {
+  const read = [];
+  pob2.tree = async (version) => (read.push(version), data ? { ok: true, data } : { ok: false });
+  const build = buildOf(['Act 1', 'Act 2']);
+  build.stages[0].tree = { version: '0_5', nodes: [1] };
+  build.stages[1].tree = { version: '0_5', nodes: [1, 2, 3, 4, 9], set1: [2], set2: [3] };
+  await start(build);
+  game.event({ type: 'area', areaId: 'g1_1', areaLevel: null, seed: null, initial: false });
+  game.event({ type: 'level', character: 'Brasa', className: 'Witch', level: 3, initial: false });
+  game.event({ type: 'area', areaId: 'g2_1', areaLevel: null, seed: null, initial: false });
+  await new Promise(setImmediate);
+  same([screen.notices, screen.points, read], [['Act 2'], points, ['0_5']], `aviso da etapa: pontos ${data ? 'como no cartão do Alt+B' : 'que vieram na build, sem o PoB2'}`);
 }
 
 // The finished build with its price comes first in the creator's list; on screen it goes after the campaign.
