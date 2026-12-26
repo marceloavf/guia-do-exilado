@@ -6,6 +6,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { createApp, clock, defaultConfig, realGuide } from './leveling-harness.mjs';
 
+const bonuses = JSON.parse(fs.readFileSync(path.join(import.meta.dirname, '../renderer/public/data/campaign-bonuses.json'), 'utf8')).bonuses;
 const { guideStyleOf, optionalShown, showsLeague, visibleOptionals } = await import(pathToFileURL(path.resolve('renderer/src/web/leveling/guide-style.ts')).href);
 
 let checked = 0;
@@ -432,6 +433,42 @@ test('steps that are not coming back: left by the main route, before a step pick
   walk(open({ step: 'a1-18', initial: 'g1_11' }), ['g1_13_1', 'a1-20'], ['g2_1', 'a2-01'], ['g1_12', 'a2-01']);
 });
 
+test('Act 4 islands in another order: the guide follows, and in Kingsmarch asks for a trip still to do', () => {
+  // The order of a published guide.
+  const s = open({ step: 'a4-01', initial: 'g4_town' });
+  walk(s, ['g4_3_1', 'a4-08'], ['g4_3_2', 'a4-09'], ['g4_town', 'a4-01'], ['g4_2_1', 'a4-05'], ['g4_2_2', 'a4-06'], ['g4_town', 'a4-01'], ['g4_2_2', 'a4-06'], ['g4_town', 'a4-01']);
+  walk(s, ['g4_4_1', 'a4-16'], ['g4_4_2', 'a4-17'], ['g4_town', 'a4-01'], ['g4_5_1', 'a4-11'], ['g4_5_2', 'a4-12'], ['g4_town', 'a4-01']);
+  walk(s, ['g4_1_1', 'a4-02'], ['g4_1_2', 'a4-03'], ['g4_town', 'a4-13'], ['g4_7', 'a4-14'], ['g4_town', 'a4-18'], ['g4_8b', 'a4-19']);
+  // An island left in the middle.
+  walk(open({ step: 'a4-01', initial: 'g4_town' }), ['g4_7', 'a4-14'], ['g4_town', 'a4-01'], ['g4_1_1', 'a4-02'], ['g4_town', 'a4-02'], ['g4_2_1', 'a4-05'], ['g4_1_2', 'a4-03'], ['g4_town', 'a4-04'], ['g4_2_1', 'a4-05'], ['g4_2_2', 'a4-06'], ['g4_town', 'a4-07']);
+});
+
+test('Act 2 with Mastodon Badlands first, or with Valley of the Titans first', () => {
+  walk(open({ step: 'a2-09', initial: 'g2_town' }), ['g2_5_1', 'a2-14'], ['g2_5_2', 'a2-15'], ['g2_town', 'a2-09'], ['g2_4_1', 'a2-10'], ['g2_4_2', 'a2-11'], ['g2_4_3', 'a2-12'], ['g2_town', 'a2-16'], ['g2_6', 'a2-17'], ['g2_7', 'a2-18'], ['g2_town', 'a2-19']);
+  walk(open({ step: 'a2-09', initial: 'g2_town' }), ['g2_6', 'a2-17'], ['g2_7', 'a2-18'], ['g2_town', 'a2-09'], ['g2_4_1', 'a2-10'], ['g2_4_2', 'a2-11'], ['g2_4_3', 'a2-12'], ['g2_town', 'a2-13'], ['g2_5_1', 'a2-14'], ['g2_5_2', 'a2-15'], ['g2_town', 'a2-19'], ['g2_8', 'a2-20']);
+});
+
+test('Act 4 in another order after closing the app: a finished island stays finished, one still to do gets its step', () => {
+  const first = open({ step: 'a4-01', initial: 'g4_town' });
+  first.go('g4_3_1', 'g4_3_2', 'g4_town');
+  const s = open({ after: first.app, initial: 'g4_town' });
+  walk(s, ['g4_town', 'a4-01'], ['g4_3_1', 'a4-01'], ['g4_town', 'a4-01'], ['g4_5_1', 'a4-11']);
+  // Saved before the guide knew the order: what comes before the step is done.
+  walk(open({ step: 'a4-10', initial: 'g4_town' }), ['g4_3_1', 'a4-10'], ['g4_town', 'a4-10'], ['g4_1_1', 'a4-10'], ['g4_7', 'a4-14']);
+});
+
+test('areas done in another order: only what was done counts in the progress and in the permanent bonuses', () => {
+  const { app, go, e } = open({ step: 'a4-01', initial: 'g4_town' });
+  app.data.bonusesPt.set(bonuses);
+  const got = () => app.data.bonuses().filter((b) => b.act === 4 && e.done().has(app.rewards().stepsOfBonus(b).doneId)).map((b) => b.area);
+  const before = e.doneCount();
+  assert.deepEqual(got(), []);
+  go('g4_2_1', 'g4_2_2', 'g4_town');
+  assert.equal(e.current().id, 'a4-01');
+  assert.equal(e.doneCount(), before + 3, 'the trip to Kedge Bay and back');
+  assert.deepEqual(got(), ['g4_2_2']);
+});
+
 test('a skipped step is not lost when the arrows of the panel only look at the next one', () => {
   const s = open({ step: 'a1-06', initial: 'g1_4' });
   s.go('g1_6');
@@ -755,7 +792,6 @@ const ng = await import('@angular/core');
 const { HudSyncService } = await web('leveling/hud-sync.service.ts');
 const { LevelService } = await web('leveling/level.service.ts');
 const { ToolsService } = await web('tools/tools.service.ts');
-const bonuses = JSON.parse(fs.readFileSync(path.join(import.meta.dirname, '../renderer/public/data/campaign-bonuses.json'), 'utf8')).bonuses;
 
 // `press`: a button of the panel. `shown`: what the panel gets.
 function openHud(opts) {

@@ -10,6 +10,9 @@ import type { FlatStep, GuideProgress } from '../background/models';
 
 const MANUAL_GRACE_MS = 2000;
 const SYNC_LOOKAHEAD = 8;
+// Areas of the trips that the game lets the player do in any order (Act 2 after Halani Gates, the Act 4 islands).
+const FREE_ORDER = new Set(['g2_4_1', 'g2_4_2', 'g2_4_3', 'g2_5_1', 'g2_5_2', 'g2_6', 'g2_7', 'g4_1_1', 'g4_1_2', 'g4_2_1', 'g4_2_2', 'g4_3_1', 'g4_3_2', 'g4_4_1', 'g4_4_2', 'g4_5_1', 'g4_5_2', 'g4_7']);
+const anyOrder = (areaId: string | undefined): boolean => !!areaId && FREE_ORDER.has(areaId);
 // Steps removed from the guide, mapped to where a saved run should resume (1.0: Una is summoned in The Grim Tangle).
 const REMOVED_STEPS: Record<string, string> = { 'a1-10': 'a1-11' };
 // The road after this boss starts inside its own area, so coming back from town is not a sign that it is still alive.
@@ -78,6 +81,8 @@ export class GuideEngine {
   readonly finished = computed(() => this.ended() && this.isLast());
 
   readonly done = computed<ReadonlySet<string>>(() => (this.finished() ? new Set(this.data.allSteps().map((s) => s.id)) : this.doneIn({ stepId: this.current()?.id ?? null, outOfOrder: this.outOfOrder() })));
+
+  readonly doneCount = computed(() => this.steps().filter((s) => this.done().has(s.id)).length);
 
   private doneIn({ stepId, outOfOrder }: GuideProgress): Set<string> {
     const all = this.data.allSteps();
@@ -274,7 +279,8 @@ export class GuideEngine {
     }
 
     const optional = (s: FlatStep) => !!s.side || !!s.tags?.includes('optional');
-    const skipped = (done: ReadonlySet<string>) => (this.data.isTown(areaId) ? -1 : steps.findIndex((s, k) => k < this.index() && s.area === areaId && !optional(s) && !done.has(s.id)));
+    // In town, only a trip that could be left for later.
+    const skipped = (done: ReadonlySet<string>) => steps.findIndex((s, k) => k < this.index() && s.area === areaId && !optional(s) && !done.has(s.id) && (!this.data.isTown(areaId) || anyOrder(s.target)));
 
     // The app opened inside a side area: its step is the one being played.
     if (cur.target && cur.target === areaId && (!initial || steps[this.index() + 1]?.side)) {
@@ -297,7 +303,7 @@ export class GuideEngine {
       return;
     }
     // A step the lookahead jumped over: now the player went to do it.
-    const back = cur.area === areaId ? -1 : skipped(this.done());
+    const back = cur.area === areaId || this.data.isTown(areaId) ? -1 : skipped(this.done());
     if (back >= 0) return this.setIndex(back, false, this.done());
     // Another character in the same act: if the area is unrelated to the current step, goes to its step.
     // The area a side one opens from is related: it is the way back.
@@ -314,7 +320,7 @@ export class GuideEngine {
     // Skipped stages: look ahead for a step in this area (towns are ignored, the player returns to them all the time).
     if (this.data.isTown(areaId) || cur.area === areaId) return;
     const ahead = steps.slice(this.index() + 1).filter((s) => !this.done().has(s.id));
-    const n = ahead.slice(0, SYNC_LOOKAHEAD).findIndex((s) => s.area === areaId);
+    const n = ahead.slice(0, anyOrder(areaId) && (anyOrder(cur.area) || anyOrder(cur.target)) ? steps.length : SYNC_LOOKAHEAD).findIndex((s) => s.area === areaId);
     if (n < 0) return;
     // Nothing but towns and side areas in between: the current step is over, and not one more to come back to.
     const over = ahead.slice(0, n).every((s) => optional(s) || this.data.isTown(s.area));
