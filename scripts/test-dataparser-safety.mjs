@@ -142,7 +142,7 @@ await test('craft importer reads from PoB2 which augments are limited or socket-
 });
 await test('import scripts check every picture before saving it', () => {
   const dir = new URL('../dataParser/', import.meta.url);
-  const raw = fs.readdirSync(dir).filter((f) => /\.mjs$/.test(f) && /writeFileSync\([^\n]*arrayBuffer\(\)/.test(fs.readFileSync(new URL(f, dir), 'utf8')));
+  const raw = fs.readdirSync(dir).filter((f) => /\.mjs$/.test(f) && /\.arrayBuffer\(/.test(fs.readFileSync(new URL(f, dir), 'utf8')));
   assert.deepEqual(raw, [], 'use downloadImage() from lib/safe-download.mjs');
 });
 console.log(`${n} testes ok`);
