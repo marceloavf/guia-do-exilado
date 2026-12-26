@@ -131,6 +131,11 @@ try {
       const { baseline, candidate } = host.dispatchBridge('evaluate_candidate', { slot: 'Gloves', item_raw: gloves });
       assert.equal(candidate.metrics.CombinedDPS > baseline.metrics.CombinedDPS, dps > 0, `${id}: o item muda o dano da parte escolhida`);
     }
+    load('parts-chosen');
+    host.dispatchBridge('set_main_skill', { id: slam[0].id });
+    const again = host.dispatchBridge('measure_skills').skills.filter((s) => s.identity.skill_name === 'Rolling Slam' && s.metrics.CombinedDPS > 0);
+    assert.deepEqual(again.map((s) => [s.id, s.metrics.CombinedDPS]), slam.map((s) => [s.id, s.metrics.CombinedDPS]), 'com uma parte já escolhida a lista é a mesma');
+    assert.equal(host.dispatchBridge('get_build_info').metrics.CombinedDPS, slam[0].metrics.CombinedDPS, 'e a parte continua escolhida');
     const changed = slam[1].id.replace('Rapid Attacks I', 'Rapid Attacks II');
     load('parts-gems');
     assert.deepEqual(host.dispatchBridge('set_main_skill', { id: changed }), { id: slam[1].id }, 'a parte continua escolhida depois de trocar os suportes');

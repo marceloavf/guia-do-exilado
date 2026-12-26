@@ -2624,7 +2624,7 @@ local function skill_parts(group, selector)
 	return parts
 end
 
--- Changes the part of a skill, as PoB2's own list of parts does, and returns what puts the old one back.
+-- Changes the part of a skill, as PoB2's own list of parts does, and returns what puts the old one back (false) or this one again (true).
 local function use_part(group, selector, label)
 	local effect = group.displaySkillList[selector].activeEffect
 	local granted, src = effect.grantedEffect, effect.srcInstance
@@ -2632,8 +2632,11 @@ local function use_part(group, selector, label)
 		if set.label == label then
 			src.statSet, src.statSetCalcs = src.statSet or {}, src.statSetCalcs or {}
 			local main, calcs = src.statSet[granted.id], src.statSetCalcs[granted.id]
-			src.statSet[granted.id], src.statSetCalcs[granted.id] = index, index
-			return function() src.statSet[granted.id], src.statSetCalcs[granted.id] = main, calcs end
+			local function switch(on)
+				src.statSet[granted.id], src.statSetCalcs[granted.id] = on and index or main, on and index or calcs
+			end
+			switch(true)
+			return switch
 		end
 	end
 end
@@ -2743,10 +2746,11 @@ function M.set_main_skill(wanted)
 	end
 	select_skill(at, found.selector)
 	-- A part that the skill no longer has leaves the skill as the build has it.
-	local part = found.part and use_part(list[at], found.selector, found.part) and found.part
+	local switch = found.part and use_part(list[at], found.selector, found.part)
+	local part = switch and found.part
 	if part then recalc() end
 	STATE.weapon_set = nil
-	STATE.choice = { wanted = wanted, part = part, id = choice_id(main_skill_identity(), part) }
+	STATE.choice = { wanted = wanted, part = part, switch_part = switch, id = choice_id(main_skill_identity(), part) }
 	return { id = STATE.choice.id }
 end
 
@@ -2755,6 +2759,9 @@ function M.measure_skills()
 	local snap = snapshot_skill_state()
 	local before = collect_metrics()
 	local rows, seen = {}, {}
+	-- The parts are the ones of the build's own skill, also with one of them already chosen.
+	local switch_part = STATE.choice and STATE.choice.switch_part
+	if switch_part then switch_part(false) end
 	local function measure(index, selector, identity, part)
 		local id = choice_id(identity, part)
 		if seen[id] then return end
@@ -2769,12 +2776,13 @@ function M.measure_skills()
 	local ok, err = pcall(M.each_skill, function(index, group, selector, identity)
 		if identity.damage_target ~= false then measure(index, selector, identity) end
 		for _, part in ipairs(skill_parts(group, selector)) do
-			local undo = use_part(group, selector, part)
+			local switch = use_part(group, selector, part)
 			measure(index, selector, identity, part)
-			undo()
+			switch(false)
 		end
 	end)
 	restore_skill_state(snap)
+	if switch_part then switch_part(true) end
 	recalc()
 	-- Not exactly as before: the next load reads the file again.
 	if not metrics_equal(collect_metrics(), before, 0.5) then STATE.revision = nil end
