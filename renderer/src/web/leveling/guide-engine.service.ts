@@ -12,6 +12,8 @@ const MANUAL_GRACE_MS = 2000;
 const SYNC_LOOKAHEAD = 8;
 // Steps removed from the guide, mapped to where a saved run should resume (1.0: Una is summoned in The Grim Tangle).
 const REMOVED_STEPS: Record<string, string> = { 'a1-10': 'a1-11' };
+// The road after this boss starts inside its own area, so coming back from town is not a sign that it is still alive.
+const CROSSED_AGAIN = 'a1-16';
 
 @Injectable({ providedIn: 'root' })
 export class GuideEngine {
@@ -247,7 +249,7 @@ export class GuideEngine {
       let k = this.index() + 1;
       while (k < steps.length - 1 && steps[k].tags?.includes('optional') && steps[k].area !== areaId) k++;
       this.setIndex(k, false);
-      if (reached === cur.act && this.data.isTown(areaId)) this.leftForTown = cur.id;
+      if (reached === cur.act && this.data.isTown(areaId) && cur.id !== CROSSED_AGAIN) this.leftForTown = cur.id;
       return;
     }
 

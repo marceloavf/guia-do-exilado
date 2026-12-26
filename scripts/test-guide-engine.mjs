@@ -402,7 +402,8 @@ test('live waypoint back to an earlier act keeps the progress', () => {
 
 test('portal to town in the middle of a boss area: the step comes back with the player, every time', () => {
   const steps = realGuide.acts.flatMap((a) => a.steps.map((s) => ({ ...s, act: a.act })));
-  const inTown = steps.filter((s) => s.target === `g${s.act}_town`);
+  // Lachlann (a1-16) has its own test below.
+  const inTown = steps.filter((s) => s.target === `g${s.act}_town` && s.id !== 'a1-16');
   assert.ok(inTown.length > 15);
   for (const s of inTown) {
     const next = steps[steps.indexOf(s) + 1];
@@ -416,6 +417,14 @@ test('portal to town in the middle of a boss area: the step comes back with the 
     go(s.target, next.target);
     assert.equal(id(), steps[steps.indexOf(next) + 1].id, `${s.id}: boss killed, on with the route`);
   }
+});
+
+test('Lachlann dead and Una visited: crossing the Cemetery again to Hunting Grounds does not ask for him again', () => {
+  const { go, id } = open({ step: 'a1-16', initial: 'g1_7' });
+  go('g1_town', 'g1_7');
+  assert.equal(id(), 'a1-17');
+  go('g1_11');
+  assert.equal(id(), 'a1-18');
 });
 
 test('a finished boss area does not come back: next area entered, next act reached, step picked by hand or another character', () => {
