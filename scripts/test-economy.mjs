@@ -305,6 +305,18 @@ test('app: só campos conhecidos do arquivo passam', () => {
   assert.equal(c.league, 'L');
 });
 
+test('resumo do item: a variação de 30 dias não depende de uma hora só', () => {
+  const s = m.emptyState('L');
+  const t0 = 600_000 * HOUR;
+  for (let t = t0; t < t0 + 30 * DAY; t += HOUR) {
+    const h = (t - t0) / HOUR;
+    // The Omen has no trade in the first hour, and the rune has a wild one.
+    const rows = [market(DIV, EX, 10, 2000), market(RUNE, EX, 2, h === 0 ? 4000 : h < 360 ? 40 : 60)];
+    m.addHour(s, t, m.readMarkets(h === 0 ? rows : [...rows, market(OMEN, EX, 2, h < 360 ? 1000 : 1500)]));
+  }
+  assert.deepEqual([OMEN, RUNE, DIV].map((id) => m.itemSummary(s, id).c30), [0.5, 0.5, 0]);
+});
+
 test('resumo do item: sem troca há dias sai com a hora da última, sem variação inventada', () => {
   const s = m.emptyState('L');
   const t0 = 600_000 * HOUR;

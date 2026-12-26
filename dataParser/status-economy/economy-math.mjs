@@ -270,7 +270,8 @@ export function itemSummary(state, id, meta = {}) {
   const at = (t) => indexAt(hours, t);
   const i24 = at(tEnd - DAY);
   const i7 = at(tEnd - 7 * DAY);
-  const i30 = hours[0] <= tEnd - 29 * DAY ? 0 : -1;
+  // Twelve hours in: priceAt looks back that far, and the first hour alone may have no trade or one wild price.
+  const i30 = hours[0] <= tEnd - 29 * DAY ? at(hours[0] + 12 * HOUR) : -1;
   const c24 = since(i24);
   const c7 = since(i7);
   const c30 = since(i30);
