@@ -141,6 +141,9 @@ if (fs.existsSync(gemsLua)) {
   same(['Herald of Ice', 'Raging Spirits', 'Cast on Critical', 'Archmage', 'Skeletal Warrior', 'Blink'].map(typeOf), Array(6).fill('spirit'), 'PoB2: gemas espirituais');
   same(['Ice Shot', 'Arc', 'Ball Lightning', 'Tornado Shot'].map(typeOf), Array(4).fill('skill'), 'PoB2: gemas de habilidade');
   same(typeOf('Shock Conduction I'), 'support', 'PoB2: reforço');
+  // The build names the monster; the picture and the colour are found by "Companion: {0}" and "Spectre: {0}".
+  const bound = (n) => { const i = gl.catalogGem(real, n); return [gl.gemTypeOf({ name: n, support: false }, i), i?.color]; };
+  same(['Companion: Vaal Guard', 'Spectre: Vaal Guard'].map(bound), [['skill', 'green'], ['spirit', 'blue']], 'PoB2: companheiro sai do Tame Beast, uma gema de habilidade; espectro é espiritual');
   same(['Skeletal Arsonist', 'Skeletal Sniper', 'Skeletal Storm Mage', 'Tame Beast'].map(typeOf), Array(4).fill('skill'), 'PoB2: esqueletos e Tame Beast saem da gema bruta de habilidade');
 } else console.log('(PoB2 não instalado: parte com o Gems.lua real pulada)');
 

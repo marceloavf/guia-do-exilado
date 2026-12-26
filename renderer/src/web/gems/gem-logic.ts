@@ -133,6 +133,8 @@ export function stepSet(count: number, current: number, step: number): number {
 // an Uncut Skill Gem: those have odd tiers (1 to 13), the Uncut Spirit Gems' are 4, 8 and 14, and 0 is not cut at all.
 export function gemTypeOf(gem: Pick<GemLike, 'name' | 'support'>, info?: GemInfoLike | null): GemType {
   if (gem.support || info?.support) return 'support';
+  // A companion starts as a Tame Beast gem.
+  if (boundTo(gem.name) === 'Companion') return 'skill';
   if (info?.tags?.includes('persistent') && !((info.tier ?? 0) % 2)) return 'spirit';
   return 'skill';
 }

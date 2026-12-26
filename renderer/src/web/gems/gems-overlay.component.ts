@@ -12,6 +12,7 @@ import { GemChainComponent } from './gem-chain.component';
 import { DEMO_BUILD, DEMO_GEMS } from './gems-demo';
 import {
   buildSearches,
+  catalogGem,
   copiedToEnglish,
   cutGroups,
   findGem,
@@ -108,7 +109,7 @@ export class GemsOverlayComponent implements AfterViewInit, OnDestroy {
   protected readonly mode = computed(() => this.payload()?.mode ?? 'gem');
   private readonly uncutType = computed<GemType>(() => this.payload()?.uncut?.type ?? 'skill');
 
-  private readonly infoOf = (name: string): Pob2GemInfo | null => this.info()?.[name] ?? null;
+  private readonly infoOf = (name: string): Pob2GemInfo | null => catalogGem(this.info() ?? {}, name) ?? null;
   private readonly nameMode = computed(() => this.data.namesMode());
 
   private readonly candidates = computed(() => {
