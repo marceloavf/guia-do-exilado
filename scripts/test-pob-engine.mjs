@@ -219,6 +219,21 @@ try {
   }
   for (const { filters } of await queries({ includeCorrupted: false, includeMirrored: true })) assert.deepEqual(filters.misc_filters.filters, { corrupted: { option: 'false' } });
   for (const { filters } of await queries({ includeCorrupted: true, includeMirrored: true })) assert.equal(filters.misc_filters, undefined, 'com as duas marcadas, nada fica de fora');
+  const wanted = { id: 'explicit.stat_3299347043', text: '# to maximum Life', min: 50 };
+  const unwanted = { id: 'explicit.stat_1050105434', text: '# to maximum Mana', min: 10 };
+  for (const { status, stats, filters } of await queries({ tradeType: 'online', maxPrice: 5, maxPriceType: 'divine', maxLevel: 38, sockets: 2, requiredMods: [wanted], blockedMods: [unwanted] })) {
+    assert.equal(status.option, 'online', 'tipo de anúncio escolhido');
+    assert.deepEqual(filters.trade_filters.filters.price, { max: 5, option: 'divine' }, 'preço máximo');
+    assert.deepEqual(filters.req_filters.filters.lvl, { max: 38 }, 'nível máximo exigido');
+    assert.deepEqual(filters.equipment_filters.filters.rune_sockets, { min: 2 }, 'encaixes');
+    const group = (type) => stats.filter((g) => g.type === type).flatMap((g) => g.filters);
+    assert.deepEqual([group('and'), group('not')], [[{ id: wanted.id, value: { min: 50 } }], [{ id: unwanted.id, value: { min: 10 } }]], 'mods pedidos e mods recusados');
+  }
+
+  // Prices in another currency are compared in Divine Orbs; without its rate the price stays unknown.
+  const priced = [['one', 1, 'divine'], ['cheap', 100, 'exalted'], ['none', 3, 'chaos']].map(([id, amount, currency]) => ({ ...listing, id, listing: { price: { amount, currency } } }));
+  const { items: paid } = must(await worker.traderEvaluateResults({ ...build, slotName: 'Weapon 2', listings: priced, league: 'Standard', currencyRates: { exalted: 0.005 } }));
+  assert.deepEqual(Object.fromEntries(paid.map((i) => [i.id, i.price_div ?? null])), { one: 1, cheap: 0.5, none: null }, 'preço em Divine Orbs');
 
   // An item sent from the comparison is searched for the slot it was compared with, when it fits there.
   const slotFor = async (itemRaw, slotName) => {
