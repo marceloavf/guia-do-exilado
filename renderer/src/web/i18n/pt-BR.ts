@@ -3929,7 +3929,7 @@ export const PT_BR: Record<string, string> = {
   'rxb.rx': 'Regex para o baú',
   'rxb.count': '{n} de {max}',
   'rxb.warn.atleast': 'No baú, "pelo menos {n}" vira "qualquer um"; no trade fica certo.',
-  'rxb.warn.avoid': '"Não quero" na regex usa o ! do jogo (a confirmar no jogo).',
+  'rxb.warn.avoid': 'Itens com um mod marcado em "Não quero" ficam apagados na busca do jogo.',
   'rxb.leftOne': '1 modificador ficou de fora da regex.',
   'rxb.leftMany': '{n} modificadores ficaram de fora da regex.',
   'rxb.cut': 'Ficou de fora da regex: {names}',
