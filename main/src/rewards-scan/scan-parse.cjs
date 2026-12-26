@@ -15,7 +15,7 @@ const REMNANT_TITLE = /runeshape|combina(tions|coes|ções)/;
 const TITLE_X = 0.58;
 const TITLE_SPREAD = 0.2;
 
-const GRID = { cols: 12, rows: 10, cell: 0.0488, dx: -0.2928, dy: 0.1056, x: 0.2856, y: 0.2472 };
+const GRID = { cols: 12, rows: 10, cell: 0.0488, dx: -0.2928, x: 0.2856, y: 0.2472 };
 // The item's slot in the Well, from the middle of the title.
 const SLOT = { dy: 0.131, w: 0.12, h: 0.21 };
 const WELL_WIDTH = 0.5;
@@ -76,20 +76,19 @@ function wellLines(list, title, imgH) {
   return list.filter((l) => l !== title && l.y > title.y + title.h && Math.abs(midX(l) - cx) < 0.04 * imgH && l.w < WELL_WIDTH * imgH);
 }
 
-// In cells. The background drags the title's box: real captures move it up to 0.2, while the icons only bear 0.05.
+// In cells, when the title tells between two places.
 const TITLE_SLACK = 0.1;
 
-// Reward grid of the Ritual window: its usual place, tuned by the title only when both agree. The config can move it (experimental.json "ritualGrid").
+// Reward grid of the Ritual window: always at its own place. The background drags the title's box (up to 0.2 cells in real captures)
+// and the icons only bear 0.05. The config can move it (experimental.json "ritualGrid").
 function ritualGrid(header, imgW, imgH, custom, left = 0) {
   const cell = (custom?.cellFrac || GRID.cell) * imgH;
-  const home = { x: left + GRID.x * imgH, y: GRID.y * imgH };
-  const read = header ? { x: midX(header) + GRID.dx * imgH, y: midY(header) + GRID.dy * imgH } : home;
-  const slack = TITLE_SLACK * GRID.cell * imgH;
-  // A window a little wider than 16:9 has no left: there the title can also say that the panels are in the middle.
+  const x = left + GRID.x * imgH;
+  // A window a little wider than 16:9 has no left: there the title says if the panels are in the middle.
   const band = left ? 0 : Math.max(0, (imgW - (imgH * 16) / 9) / 2);
-  const agrees = [home.x, home.x + band].some((x) => Math.abs(read.x - x) < slack) && Math.abs(read.y - home.y) < slack;
-  const at = agrees ? read : home;
-  return { x: custom?.left ? custom.left * imgW : at.x, y: custom?.top ? custom.top * imgH : at.y, cell, cols: GRID.cols, rows: GRID.rows };
+  const off = header ? midX(header) + GRID.dx * imgH - x : 0;
+  const centred = Math.abs(off - band) < Math.min(TITLE_SLACK * GRID.cell * imgH, Math.abs(off));
+  return { x: custom?.left ? custom.left * imgW : centred ? x + band : x, y: (custom?.top || GRID.y) * imgH, cell, cols: GRID.cols, rows: GRID.rows };
 }
 
 function wellSlot(header, imgW, imgH) {

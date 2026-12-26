@@ -243,6 +243,11 @@ const real = ninja.flatMap(([name, rel]) => {
 const shot = decodePng(fs.readFileSync(path.join(root, 'scripts/fixtures/rewards/ritual-4k.png')));
 const found = findInGrid(shot.bgra, shot.w, shot.h, { x: 10, y: 10, cell: 105.4, cols: 2, rows: 5 }, real);
 same(found.map((h) => h.name), ['omen of dextral crystallisation', 'omen of sinistral crystallisation', 'omen of gambling'], 'foto real: os três Omens e nada nos únicos apagados');
+// A title read a few pixels off its place: the icons do not bear a grid that follows it.
+for (const [dx, dy] of [[8, 0], [10, 0], [-10, 0], [0, 10], [-7, 7]]) {
+  const moved = ritualGrid({ ...rit.header, x: rit.header.x + dx, y: rit.header.y + dy }, ...UHD, null);
+  same(findInGrid(shot.bgra, shot.w, shot.h, { x: 10 + moved.x - loose.x, y: 10 + moved.y - loose.y, cell: 105.4, cols: 2, rows: 5 }, real).map((h) => h.name), found.map((h) => h.name), `foto real, título lido fora do lugar (${dx}, ${dy}): os mesmos três Omens`);
+}
 
 // The same capture at 1080p, with the cells starting at each half pixel.
 for (const [ox, oy] of [[0, 0], [1, 0], [0, 1], [1, 1]]) {
