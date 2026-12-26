@@ -311,7 +311,8 @@ let castles = [];
 // ---------- Trade requests ----------
 {
   const real = ['trade/whisper-parse.cjs', 'trade/request-list.cjs', 'trade/request-item.cjs'];
-  const requests = load('trade/trade-requests-ipc.cjs', real, { 'app/constants.cjs': { RENDERER_DIR: '' } });
+  const logged = [];
+  const requests = load('trade/trade-requests-ipc.cjs', real, { 'app/constants.cjs': { RENDERER_DIR: '' }, 'app/debug-log.cjs': { dlog: (...line) => logged.push(line) } });
   shared.config = { tradeRequests: {} };
   const whisper = (player) => {
     const text = 'Hi, I would like to buy your Tabula Rasa listed for 3 divine in Standard (stash tab "Q1"; position: left 1, top 2)';
@@ -328,6 +329,11 @@ let castles = [];
   desk.front = 'browser';
   requests.onWhisper({ player: 'Amigo', text: 'oi, tudo bem?' });
   same(texts(newNotices()), [], 'pedido: conversa comum não avisa');
+  logged.length = 0;
+  requests.onWhisper({ player: 'Amigo', text: 'Olá, tudo bem? Quero comprar seu arco' });
+  same(logged, [], 'pedido: conversa comum não vai para o registro');
+  requests.onWhisper({ player: 'Beto', text: 'Olá, eu gostaria de comprar seus 40 Exalted Orb pelos meus 10 Orbe do Caos na Conquerors of Wraeclast, me chama no 9999-1234' });
+  same([texts(newNotices()), logged.map(([, about]) => about)], [[], [{ forma: 'Olá, eu gostaria de comprar seus _ pelos meus _ na _, _ no _' }]], 'pedido: frase de compra que o app não conhece deixa só a forma dela no registro, sem nome, item nem conversa');
   shared.config = { tradeRequests: { sound: false } };
   same(whisper('Cinza')[0]?.silent, true, 'pedido: som desligado deixa o aviso mudo');
   shared.config = { tradeRequests: { notify: false } };
