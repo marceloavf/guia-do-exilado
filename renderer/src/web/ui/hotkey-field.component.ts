@@ -143,7 +143,7 @@ export class HotkeyFieldComponent implements OnDestroy {
       return;
     }
     if (ev.key === 'Escape' || ev.key === 'Backspace' || ev.key === 'Delete') {
-      this.cfg.patch('hotkeys', { [name]: '' } as never);
+      this.cfg.patch('hotkeys', { [name]: '' });
       (ev.target as HTMLElement | null)?.blur?.();
       return;
     }
@@ -183,9 +183,9 @@ export class HotkeyFieldComponent implements OnDestroy {
   }
 
   private assign(key: string, ev: KeyboardEvent): void {
-    const hotkeys = this.cfg.config().hotkeys as unknown as Record<string, string>;
+    const hotkeys = this.cfg.config().hotkeys;
     this.showMoved(swappedActions(hotkeys, this.name(), key));
-    this.cfg.patch('hotkeys', assignHotkey(hotkeys, this.name(), key) as never);
+    this.cfg.patch('hotkeys', assignHotkey(hotkeys, this.name(), key));
     // Done: the field shows the new key instead of "press a key".
     (ev.target as HTMLElement | null)?.blur?.();
   }

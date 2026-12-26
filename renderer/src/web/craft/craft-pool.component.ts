@@ -280,8 +280,8 @@ export class CraftPoolComponent {
     return numberText(x * 100, this.i18n.locale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + '%';
   }
 
-  protected tierNo(row: { fam: string; gen: 1 | 2; lvl: number }): number {
-    return tierOf(this.state.tm(), row as never);
+  protected tierNo(row: CraftRow): number {
+    return tierOf(this.state.tm(), row);
   }
 
   protected canAdd(row: CraftRow, onItem: boolean): boolean {

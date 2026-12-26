@@ -11,6 +11,9 @@ const CONFIG_VERSION = 24;
 
 export const APP_SCALE_DEFAULT = 1;
 
+/** The on/off settings of a section: a wrong name in a template stops the build. */
+export type BoolKey<T> = { [K in keyof T]-?: NonNullable<T[K]> extends boolean ? K : never }[keyof T];
+
 const DEFAULT_CONFIG: AppConfig = {
   version: CONFIG_VERSION,
   log: { file: null, character: '' },

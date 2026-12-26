@@ -75,7 +75,7 @@ export class UpgraderGearService {
   icon(s: GearSlot): string {
     if (s.kind === 'jewel') return 'gem';
     const kind = slotKind(s.slot);
-    return s.item ? fallbackIcon(s.item, kind) : fallbackIcon({ slot: s.slot, name: '', base: '', rarity: '', mods: [], implicitCount: 0 } as never, kind);
+    return fallbackIcon(s.item ?? { name: '', base: '' }, kind);
   }
 
   baseName(base: string | undefined): string {
