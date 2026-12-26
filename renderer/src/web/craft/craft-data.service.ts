@@ -3,6 +3,7 @@ import { bridge } from '../background/bridge';
 import { IconsService } from '../background/icons.service';
 import { ConfigService } from '../background/config.service';
 import type { CraftClassData, CraftIndex, CraftItem, Omen } from './craft-types';
+import type { Reveal } from './craft.state';
 import { MaterialInfo, readPrices, withoutPrices } from './craft-prices';
 import { ninjaImage } from '../ui/ninja-image';
 
@@ -16,6 +17,7 @@ export interface CraftSession {
   item: CraftItem | null;
   history: { item: CraftItem; used: Record<string, number>; label: string }[];
   used: Record<string, number>;
+  rolled: Map<string, Reveal>;
   omens: Omen[];
   keepOmens: boolean;
   repeat: number;

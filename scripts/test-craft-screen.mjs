@@ -19,6 +19,8 @@ installTsHarness({
     '@angular/common': { NgTemplateOutlet: class {} },
     '../background/data.service': { DataService },
     '../i18n/i18n': { I18n, TPipe: class {} },
+    '../ui/click-outside.directive': { ClickOutsideDirective: class {} },
+    '../ui/select.component': { SelectComponent: class {} },
     './craft-data.service': { CraftDataService },
     './craft-price.component': { CraftPriceComponent: class {} },
     './trimmed-icon.directive': { TrimmedIconDirective: class {} },
@@ -27,7 +29,7 @@ installTsHarness({
 transpileTs();
 const nothing = () => () => undefined;
 Object.assign(globalThis.__harnessModules['@angular/core'], { HostListener: nothing, Input: nothing });
-const { signal } = useAngularSignals();
+const { signal, flush } = useAngularSignals();
 
 const PRICES = {};
 const classes = new Map();
@@ -106,6 +108,25 @@ const make = (slug) => {
     t.same(Object.keys(shown).sort(), Object.keys(came).sort(), `chances: com ${omen}, só aparecem os modificadores que podem vir`);
     t.ok(Object.keys(came).every((fam) => Math.abs((shown[fam] ?? 0) - came[fam]) < 0.002), `chances: com ${omen}, cada uma é a do jogo simulado`);
   }
+}
+
+// ---------- Another screen and back ----------
+{
+  const visit = async () => {
+    const state = new CraftState();
+    provide(CraftState, state);
+    const screen = await open('craft.component', 'CraftComponent');
+    await screen.ngOnInit();
+    flush();
+    return { state, card: await open('craft-card.component', 'CraftCardComponent') };
+  };
+  const options = ({ state, card }) => (card.openReveal(), state.openReveal()?.opts.map((r) => r.id));
+  const first = await visit();
+  const rare = { ...first.state.item(), rarity: 'rare' };
+  first.state.item.set(apply(rare, first.state.data(), first.state.bones().find((m) => m.name === 'Preserved Jawbone'), []).item);
+  const seen = options(first);
+  flush();
+  t.same([seen.length, options(await visit())], [3, seen], 'revelar: sair do Craft e voltar mostra as mesmas opções, sem sorteio de graça');
 }
 
 t.done();

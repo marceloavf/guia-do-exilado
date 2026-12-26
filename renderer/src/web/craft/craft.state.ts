@@ -110,8 +110,8 @@ export class CraftState {
   readonly open = signal<Set<string>>(new Set());
 
   readonly revealing = signal<Reveal | null>(null);
-  // Rolled once per hidden modifier, as in the game: closing, clicking again, undoing or changing the sockets shows the same options.
-  private readonly rolled = new Map<string, Reveal>();
+  // Rolled once per hidden modifier, as in the game: closing, clicking again, undoing, changing the sockets or leaving the screen shows the same options.
+  rolled = new Map<string, Reveal>();
   // Only open while the item is the one it was rolled for.
   readonly openReveal = computed(() => {
     const r = this.revealing();
