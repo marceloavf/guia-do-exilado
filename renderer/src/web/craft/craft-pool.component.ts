@@ -274,7 +274,7 @@ export class CraftPoolComponent {
       this.state.say(this.i18n.t('craft.blocked', { why: this.i18n.t(res.key, res.params) }), 'err');
       return;
     }
-    this.state.history.update((h) => [...h.slice(-(MAX_HISTORY - 1)), { item: it, used: this.state.used(), label: 'manual' }]);
+    this.state.history.update((h) => [...h.slice(-(MAX_HISTORY - 1)), { item: it, used: this.state.used(), omens: this.state.omens(), label: 'manual' }]);
     this.state.item.set(res.item);
     this.state.flashUids(new Set(res.added.map((m) => m.uid)));
     this.state.say(this.i18n.t('craft.manualAdded', { mod: modText(res.added[0], this.state.lang()) }), 'ok');

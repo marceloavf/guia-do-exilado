@@ -10,6 +10,7 @@ import type { ApplyResult, CraftClassData, CraftItem, CraftMod, CraftRow, Materi
 export interface Step {
   item: CraftItem;
   used: Record<string, number>;
+  omens: Omen[];
   label: string;
 }
 
@@ -268,7 +269,7 @@ export class CraftState {
       this.say(this.i18n.t('craft.blocked', { why: this.i18n.t(r.key, r.params) }), 'err');
       return;
     }
-    this.history.update((h) => [...h.slice(-(MAX_HISTORY - 1)), { item: it, used: this.used(), label: 'reforge' }]);
+    this.history.update((h) => [...h.slice(-(MAX_HISTORY - 1)), { item: it, used: this.used(), omens: this.omens(), label: 'reforge' }]);
     this.item.set(r.item);
     this.flashUids(new Set(r.added.map((m) => m.uid)));
     this.say([this.i18n.t('craft.reforged'), ...r.added.map((m) => this.i18n.t('craft.added', { mod: modText(m, this.lang()) }))].join(' · '), 'ok');
@@ -397,6 +398,8 @@ export class CraftState {
     this.undoTo(this.history().length - 1);
   }
 
+  private givenBack: Omen[] | null = null;
+
   // Item level field included.
   undoTo(i: number): void {
     const h = this.history();
@@ -406,6 +409,9 @@ export class CraftState {
     this.item.set(st.item);
     this.ilvl.set(st.item.ilvl);
     this.used.set(st.used);
+    // An omen chosen after that step stays.
+    const omens = this.omens();
+    if (omens === this.givenBack || omens.every((o) => st.omens.includes(o))) this.omens.set((this.givenBack = st.omens));
     this.flashUids(new Set());
     this.toast.set(null);
     this.revealing.set(null);

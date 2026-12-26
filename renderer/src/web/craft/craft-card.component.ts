@@ -81,7 +81,7 @@ export class CraftCardComponent {
       setTimeout(() => this.state.shake.set(false), 450);
       return;
     }
-    this.state.history.update((h) => [...h.slice(-(MAX_HISTORY - 1)), { item: it, used: this.state.used(), label: m.name + (done > 1 ? ` ×${done}` : '') }]);
+    this.state.history.update((h) => [...h.slice(-(MAX_HISTORY - 1)), { item: it, used: this.state.used(), omens: os, label: m.name + (done > 1 ? ` ×${done}` : '') }]);
     this.state.item.set(cur);
     const spent = os.filter((o) => !unspent.includes(o.id));
     this.state.used.update((u) => {
@@ -111,7 +111,7 @@ export class CraftCardComponent {
       this.state.say(this.i18n.t('craft.err.bound'), 'err');
       return;
     }
-    this.state.history.update((h) => [...h.slice(-(MAX_HISTORY - 1)), { item: it, used: this.state.used(), label: 'unsocket' }]);
+    this.state.history.update((h) => [...h.slice(-(MAX_HISTORY - 1)), { item: it, used: this.state.used(), omens: this.state.omens(), label: 'unsocket' }]);
     this.state.item.set({ ...it, socketed: it.socketed.filter((_, k) => k !== i) });
   }
 

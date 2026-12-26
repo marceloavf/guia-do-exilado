@@ -17,7 +17,7 @@ export interface CraftSession {
   slug: string;
   ilvl: number;
   item: CraftItem | null;
-  history: { item: CraftItem; used: Record<string, number>; label: string }[];
+  history: { item: CraftItem; used: Record<string, number>; omens: Omen[]; label: string }[];
   used: Record<string, number>;
   rolled: Map<string, Reveal>;
   omens: Omen[];

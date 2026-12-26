@@ -252,6 +252,39 @@ const make = (slug) => {
   t.ok(pool.poolShown().every((g) => !g.chance || g.gen === 1), 'presságio de outra moeda: o da moeda em uso continua valendo nas chances');
   card.applyOnItem({});
   t.same([state.item().mods.at(-1).row.gen, on()], [1, ['om-whit']], 'presságio de outra moeda: só o da moeda usada é gasto');
+  // Undo: the omens of before the step, as long as no other was chosen since.
+  state.undo();
+  t.same(on().sort(), ['om-sin-exal', 'om-whit'], 'desfazer: o presságio gasto volta a ficar ativo, junto com o que esperava');
+  const spend = (id) => (wear(id), orb('exalt'), card.applyOnItem({}));
+  spend('om-sin-exal');
+  spend('om-dex-exal');
+  const back = [on()];
+  for (let i = 0; i < 2; i++) back.push((state.undo(), on()));
+  t.same(back, [[], ['om-dex-exal'], ['om-sin-exal']], 'desfazer: passo a passo, volta o presságio de cada uso');
+  spend('om-sin-exal');
+  wear('om-gr-exal');
+  state.undo();
+  t.same(on(), ['om-gr-exal'], 'desfazer: o presságio escolhido depois do uso fica');
+  state.keepOmens.set(true);
+  spend('om-dex-exal');
+  state.undo();
+  t.same(on(), ['om-dex-exal'], 'desfazer: com "manter ativo", ele continua ativo');
+  state.keepOmens.set(false);
+  // Abyssal Echoes is spent on the options of a hidden modifier: it comes back with the bone, together with its cost.
+  wear();
+  state.used.set({});
+  state.sel.set(state.allMats().find((m) => m.name === 'Preserved Jawbone'));
+  card.applyOnItem({});
+  const reveal = await open('craft-reveal.component', 'CraftRevealComponent');
+  card.openReveal();
+  wear('om-echoes');
+  reveal.rerollReveal();
+  reveal.pickReveal(state.openReveal().opts[0]);
+  t.same([on(), state.used()['om-echoes']], [[], 1], 'desfazer: o presságio dos ecos foi gasto');
+  state.undo();
+  t.same([on(), state.used()['om-echoes']], [[], 1], 'desfazer a escolha: as opções trocadas continuam, e o presságio também');
+  state.undo();
+  t.same([on(), state.used()], [['om-echoes'], {}], 'desfazer o osso: o presságio dos ecos volta com o custo');
 }
 
 // ---------- Forgemarks and the Reforging Bench ----------
