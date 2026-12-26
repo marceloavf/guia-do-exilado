@@ -1,6 +1,6 @@
 import type { ItemMod, ModPart, ParsedItem } from '../../parser/item-parser';
 import { catalystMaterials, dataFor, defaultSockets, essenceRow, newUid, rareCap, sideMax, tierMap, tierOf, unrevealedMod, variantOf } from './craft-engine';
-import type { CraftBase, CraftClassData, CraftItem, CraftMod, CraftRow, Rarity } from './craft-types';
+import type { CraftBase, CraftClassData, CraftItem, CraftMod, CraftRow, CraftSocket, Rarity } from './craft-types';
 
 const RANGE = /\(([+-]?\d+(?:\.\d+)?)[—–-]([+-]?\d+(?:\.\d+)?)\)/g;
 const RARITY: Record<string, Rarity> = { Normal: 'normal', Magic: 'magic', Rare: 'rare' };
@@ -101,6 +101,21 @@ function catalysed(p: ParsedItem, data: CraftClassData): CraftItem['quality'] {
   return undefined;
 }
 
+const times = (text: string, n: number): string => text.replace(/\d+(?:\.\d+)?/g, (x) => String(Math.round(Number(x) * n * 100) / 100));
+
+// The copy has the text of what is socketed, not the names; equal ones come added up in one line.
+function socketedIn(p: ParsedItem, data: CraftClassData, sockets: number): CraftSocket[] {
+  const out: CraftSocket[] = [];
+  for (const text of p.mods.filter((m) => m.kind === 'rune').flatMap((m) => m.lines.map(lineText)))
+    for (let n = 1; n <= sockets - out.length; n++) {
+      const found = data.sockets?.find((s) => (n === 1 || !s.limit) && [s.en, s.en.split(', ')[0]].some((line) => times(line, n) === text));
+      if (!found) continue;
+      out.push(...Array<CraftSocket>(n).fill(found));
+      break;
+    }
+  return out;
+}
+
 // Builds the simulator item from a copied item: base, item level, rarity, sockets and every modifier found in the class data.
 export function importItem(p: ParsedItem, cls: CraftClassData): ImportResult | null {
   const [base] = cls.bases.filter((b) => b.name === p.base).sort((a, b) => baseOff(p, a) - baseOff(p, b));
@@ -111,9 +126,11 @@ export function importItem(p: ParsedItem, cls: CraftClassData): ImportResult | n
   const tm = tierMap(data);
   const cap = rareCap(data);
   const rowOf = new Map(p.mods.map((m) => [m, pickRow(m, data, ilvl, tm)]));
+  const sockets = Math.max((p.sockets ?? '').split(/\s+/).filter(Boolean).length, 0) || defaultSockets(data);
+  const socketed = socketedIn(p, data, sockets);
   const found = [...rowOf].flatMap(([m, row]) => (row ? [toMod(m, row, [])] : []));
-  // Some bases and modifiers hold more on one side ("+2 Prefix Modifiers allowed").
-  const sideCap = (gen: 1 | 2): number => sideMax({ slug: data.slug, base, ilvl, rarity: 'rare', mods: found, sockets: 0, socketed: [], cap }, gen);
+  // Some bases, runes and modifiers hold more on one side ("+2 Prefix Modifiers allowed").
+  const sideCap = (gen: 1 | 2): number => sideMax({ slug: data.slug, base, ilvl, rarity: 'rare', mods: found, sockets, socketed, cap }, gen);
   const mods: CraftMod[] = [];
   const enchants = p.mods.flatMap((m) => {
     const rows = m.kind === 'enchant' ? (data.sources ?? []).filter((s) => s.id === 'corrupted' || s.id === 'sacrifice').flatMap((s) => s.rows.filter((r) => variantOf(r) === lineKey(m))) : [];
@@ -139,10 +156,9 @@ export function importItem(p: ParsedItem, cls: CraftClassData): ImportResult | n
     mods.push(toMod(m, row, mods));
   }
   const quality = catalysed(p, data);
-  const sockets = Math.max((p.sockets ?? '').split(/\s+/).filter(Boolean).length, 0) || defaultSockets(data);
   const magicFits = mods.length <= 2 && ([1, 2] as const).every((g) => mods.filter((x) => x.row.gen === g).length <= 1);
   return {
-    item: { slug: data.slug, base, ilvl, rarity: rarity === 'magic' && !magicFits ? 'rare' : rarity, mods, sockets, socketed: [], cap, corrupted: p.corrupted || undefined, ...(enchants.length ? { enchants } : {}), ...(quality ? { quality } : {}), sanctified: p.sanctified || undefined },
+    item: { slug: data.slug, base, ilvl, rarity: rarity === 'magic' && !magicFits ? 'rare' : rarity, mods, sockets, socketed, cap, corrupted: p.corrupted || undefined, ...(enchants.length ? { enchants } : {}), ...(quality ? { quality } : {}), sanctified: p.sanctified || undefined },
     missed,
     off: baseOff(p, base),
   };

@@ -137,6 +137,27 @@ const paste = (slug, lines, { base = read(slug).bases[0].name, extra = '', end =
   console.log('ok (anel ou amuleto com qualidade de catalisador)');
 }
 {
+  // What is socketed comes along: these boots have a fourth suffix and a modifier only their runes allow.
+  const boots = (runes, sockets = 'S S') =>
+    paste(
+      'Boots_str_dex',
+      [
+        ...(runes.length ? [runes.map((r) => r + ' (rune)').join('\n') + '\n--------'] : []),
+        '{ Suffix Modifier "of Archaeology" }\n16(15-18)% increased Rarity of Items found',
+        '{ Suffix Modifier "of the Magma" }\n+38(36-40)% to Fire Resistance',
+        '{ Suffix Modifier "of the Fox" }\n+20(17-20) to Dexterity',
+        '{ Desecrated Suffix Modifier "of Chronomancy" }\n29(24-30)% increased Cooldown Recovery Rate',
+      ].join('\n'),
+      { extra: `--------\nSockets: ${sockets} \n` },
+    );
+  const seen = ({ item, missed }) => [item.sockets, item.socketed.map((s) => s.name.en), item.mods.length, missed];
+  assert.deepEqual(seen(boots(['+1 Suffix Modifier allowed', 'Can roll Chronomancy modifiers'])), [2, ["Serle's Triumph", "Uhtred's Sidereus"], 4, 0]);
+  assert.deepEqual(seen(boots([])), [2, [], 3, 1]);
+  // Equal runes come in one line, and a line no rune of the class has leaves the socket empty.
+  assert.deepEqual(seen(boots(['+36% to Cold Resistance', '1% to nothing'], 'S S S')), [3, ['Greater Glacial Rune', 'Greater Glacial Rune'], 3, 1]);
+  console.log('ok (runas do item copiado)');
+}
+{
   // Modifiers no essence and no ordinary roll gives: from an alloy, a Liquid Emotion and the Altered Collarbone.
   const side = (r) => (r.gen === 1 ? 'Prefix' : 'Suffix');
   const lines = (r) => r.en.replace(/\(([+-]?[\d.]+)—([+-]?[\d.]+)\)/g, '$2($1-$2)');
