@@ -199,6 +199,24 @@ test('no permanent bonus is left as an optional: each one is a reward of its own
   assert.deepEqual(got, [['a5-04', 'g5_3_1'], ['a5-05b', 'g5_6'], ['a5-07b', 'g5_8_2'], ['a5-09b', 'g5_4']]);
 });
 
+test('Act 5 notes read right with the game names in Portuguese, in the app in Portuguese and in English', () => {
+  const json = (file) => JSON.parse(fs.readFileSync(path.join(import.meta.dirname, '../renderer/public/data', file), 'utf8'));
+  const none = { classes: {}, bases: {}, uniques: {}, areas: {}, items: {}, monsters: {} };
+  const notes = (lang) => {
+    const { app } = open({ config: { ...defaultConfig(), ui: { lang, gameNames: 'pt' } } });
+    app.data.namesPt.set({ ...none, ...json('names-pt.json') });
+    app.data.guideEn.set(json('en/guide.json'));
+    return Object.fromEntries(app.data.allSteps().map((s) => [s.id, (s.notes ?? []).map((n) => app.data.localize(n)).join(' ')]));
+  };
+  const [pt, en] = ['pt-BR', 'en'].map(notes);
+  assert.match(pt['a5-09b'], /^A entrada de Propriedade do Sumo Templário fica em Propriedades Caídas\./);
+  assert.match(en['a5-09b'], /^The entrance to Propriedade do Sumo Templário is in Propriedades Caídas\./);
+  // The same words as the bonus right below it.
+  assert.equal(pt['a5-07'], 'Cripta Infestada dá +40 de espírito.');
+  assert.match(pt['a5-07b'], /fale com Elwynian no Refúgio para receber a recompensa\./);
+  assert.match(en['a5-07b'], /talk to Elwynian in O Refúgio to get the reward\./);
+});
+
 test('Act 6 dreams in any order stay on the dreams step until Oriana\'s Dream', () => {
   for (const order of [['g6_2', 'g6_3', 'g6_4'], ['g6_4', 'g6_3', 'g6_2'], ['g6_3', 'g6_2', 'g6_4']]) {
     const { go, id } = open({ step: 'a6-01', initial: 'g6_town' });
