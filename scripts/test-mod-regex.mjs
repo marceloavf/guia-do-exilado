@@ -9,6 +9,7 @@ registerHooks({
 });
 const { statLines, modTokens, numberAtLeast, hasMin } = await import('../renderer/src/web/stash-search/mod-regex.ts');
 const { BASE_CLASS_IDS } = await import('../renderer/src/web/stash-search/base-classes.ts');
+const { withCraftLines } = await import('../dataParser/import-poe2db-regex.mjs');
 
 const root = path.resolve(import.meta.dirname, '..');
 const dir = path.join(root, 'renderer', 'public', 'data', 'regex');
@@ -95,8 +96,18 @@ for (const id of BASE_CLASS_IDS) {
   }
 }
 
-// Lines from runes and alloys, seen on real items.
+// The lines to avoid follow the Craft data (after a Craft import: node dataParser/import-poe2db-regex.mjs --avoid).
+for (const file of fs.readdirSync(dir)) {
+  const { extra } = JSON.parse(fs.readFileSync(path.join(dir, file), 'utf8'));
+  const id = path.basename(file, '.json');
+  const now = withCraftLines(id, JSON.parse(fs.readFileSync(path.join(dir, file), 'utf8'))).extra;
+  for (const lang of ['en', 'pt']) if ((checked++, now[lang].length !== extra[lang].length)) fail(`${id} ${lang}: faltam linhas do craft, como "${now[lang].find((l) => !extra[lang].includes(l))}"`);
+}
+
+// Lines from runes, alloys and liquids, seen on real items or in the Craft data.
 for (const [id, key, line] of [
+  ['jewels', '+#% to Maximum Cold Resistance', '+1% to Maximum Chaos Resistance'],
+  ['traps', '#% reduced Attribute Requirements', '+9 to all Attributes'],
   ['helmets', '+# to maximum Life', 'Regenerate 0.35% of maximum Life per second'],
   ['staves', '#% chance when you gain a Power Charge to gain an additional Power Charge', "38% chance to gain Nature's Archon when your Plants Overgrow"],
 ]) {
@@ -298,6 +309,9 @@ const baseCases = [
   ['gloves', 'en', 'Stocky Mitts', ['Stocky Mitts', 'Burnished Stocky Mitts of the Lynx'], ['Runeforged Stocky Mitts', 'Runemastered Stocky Mitts', 'Burnished Runeforged Stocky Mitts']],
   ['flails', 'en', 'Ring Flail', ['Ring Flail'], ['Tearing Flail']],
   ['rings', 'en', 'Dusk Ring', ['Dusk Ring'], ['Dusk Flight']],
+  ['jewels', 'en', 'Ruby', ['Ruby', 'Blasting Ruby', 'Ruby of Archery', 'Exceptional Ruby'], ['Time-Lost Ruby', 'Blind Enemies on Hit while you have a Ruby and a Sapphire socketed in your tree']],
+  ['jewels', 'en', 'Emerald', ['Emerald', 'Blasting Emerald of Archery'], ['Inflict Elemental Exposure on Hit while you have a Ruby and an Emerald socketed in your tree']],
+  ['jewels', 'pt', 'Ruby', ['Rubi', 'Rubi Estourador', 'Rubi Excepcional'], ['Rubi Perdido no Tempo', 'Cega inimigos ao atingir enquanto você tiver um Rubi e uma Safira encaixadas']],
 ];
 for (const [id, lang, en, yes, no] of baseCases) {
   const data = load(id);

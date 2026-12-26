@@ -480,13 +480,19 @@ function craftFiles(id) {
   return fs.readdirSync(craftDir).filter((f) => f !== 'index.json' && starts.some((s) => f === `${s}.json` || (CRAFT_SLUGS[id] && f.startsWith(s))));
 }
 
+// The effects of an augment come in one line ("+30 to Armour, +30 to Evasion Rating"), some with the name of a hidden stat at the end.
+const augmentLines = (row) => {
+  const cut = (s) => s.replace(/, (?:local|display) [^,]*\[\d+\]$/, '').replace(/, (?!\w+,? and )(?=[-+ㅤ\d\p{Lu}])/gu, '\n');
+  return { en: cut(row.en), pt: cut(row.pt) };
+};
+
 export function withCraftLines(id, data) {
   const extra = { en: new Set(data.extra.en), pt: new Set(data.extra.pt) };
   for (const lang of ['en', 'pt']) {
     const own = new Set(data.mods.flatMap((m) => [...m[lang], ...(m.alt ?? []).flatMap((a) => a[lang])]).map((l) => l.toLowerCase()));
     for (const f of craftFiles(id)) {
       const d = JSON.parse(fs.readFileSync(path.join(craftDir, f), 'utf8'));
-      for (const row of [...d.mods, ...(d.desecrated ?? []), ...(d.sockets ?? []), ...(d.essences ?? []), ...(d.alloys ?? []), ...(d.sources ?? []).flatMap((s) => s.rows)]) {
+      for (const row of [...d.mods, ...(d.desecrated ?? []), ...(d.sockets ?? []).map(augmentLines), ...(d.essences ?? []), ...(d.alloys ?? []), ...(d.liquids ?? []), ...(d.sources ?? []).flatMap((s) => s.rows)]) {
         for (const l of String(row[lang] ?? '').split('\n').map((x) => template(x))) if (l && !own.has(l.toLowerCase())) extra[lang].add(l);
       }
     }

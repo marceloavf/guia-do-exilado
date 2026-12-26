@@ -374,7 +374,9 @@ export function modTokens(data: RegexModData, lang: ModLang): ModTokens {
       const i = data.bases.findIndex((b) => b.en === en);
       if (i < 0) return '';
       const name = dotted(names[i], lang);
-      const holders = names.filter((o, j) => j !== i && o !== names[i] && o.includes(names[i]));
+      // A modifier that names the base ("while you have a Ruby and a Sapphire socketed") is told apart by the word before it.
+      const inLines = [...all, ...extra].filter((l) => l.includes(` ${names[i]}`)).map((l) => l.slice(0, l.indexOf(names[i]) + names[i].length));
+      const holders = [...names.filter((o, j) => j !== i && o !== names[i] && o.includes(names[i])), ...inLines];
       if (holders.length) return guardedName(name, holders.map((h) => dotted(h, lang)), (data.affixes?.[lang] ?? []).map((a) => dotted(clean(a), lang)));
       const others = wrap([...names.filter((_, j) => j !== i), ...all, ...extra]);
       const token = shortestToken(name, others, 4, false, { must: data.word?.[lang], hitsName: baseGuard });
