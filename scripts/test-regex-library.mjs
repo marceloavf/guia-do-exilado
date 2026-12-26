@@ -312,7 +312,7 @@ const importText = async (c, text) => {
 
 const SAMPLE = [
   { id: 'a', name: 'Botas rápidas', category: 'Vendedor', variants: ['"s: boo" "(3\\d|[4-9]\\d)% i.*mov"'], fav: true, sel: { ...vendorEmpty, classes: ['boots'], moveSpeed: 30 } },
-  { id: 'b', name: 'Anéis "vida" | (res)', category: 'Bases de itens', variants: ['"m life|ld res"', '"^\\+.*ills$"'], kind: 'base', sel: { cls: 'rings', bases: ['Iron Ring'], attr: '', rarity: ['rare'], mods: { '+# to maximum Life': 40 }, mode: 'all', minUses: 0, minItemLevel: 75, allMods: false } },
+  { id: 'b', name: 'Anéis "vida" | (res)', category: 'Bases de itens', variants: ['"m life|m mana$"', '"^\\+.*ills$"'], kind: 'base', sel: { cls: 'rings', bases: ['Iron Ring'], attr: '', rarity: ['rare'], mods: { '+# to maximum Life': 40 }, mode: 'all', minUses: 0, minItemLevel: 75, allMods: false } },
   { id: 'c', name: 'Tábua', category: 'Tablets', variants: ['"irradi"'], kind: 'tablet', fav: false },
   { id: 'd', name: 'Sem nada', category: '', variants: ['"x"'] },
 ];
@@ -352,6 +352,15 @@ const SAMPLE = [
   await importText(c, text);
   same(c.cfg.config().regex.saved.map((s) => s.variants[0]), ['"m: bo" "movimento aumentada em (3\\d|[4-9]\\d)%"', '"s: boo"'], 'importar de outro idioma: a busca do Criar passa para o do jogo, a escrita à mão fica');
   same(await importText(c, text), 'regex.saved.importedSkip {"n":0,"s":2}', 'importar de novo de outro idioma: nada duplicado');
+}
+{
+  // A collection exported by an older version, with patterns that hit the wrong items.
+  const c = makeComponents([]);
+  c.cfg.update((x) => ({ ...x, ui: { ...x.ui, gameNames: 'pt' } }));
+  const text = JSON.stringify({ kind: 'regex-collection', items: [{ name: 'Bestas', variants: ['"s: cr"'], sel: { ...vendorEmpty, classes: ['crossbows'] } }, { name: 'À mão', variants: ['"ridade: m" "minha"'] }] });
+  await importText(c, text);
+  same(c.cfg.config().regex.saved.map((s) => s.variants[0]), ['"m: be"', '"ridade: m.g" "minha"'], 'importar de uma versão antiga: os trechos velhos já entram corrigidos, e no idioma do jogo');
+  same(await importText(c, text), 'regex.saved.importedSkip {"n":0,"s":2}', 'importar de novo de uma versão antiga: nada duplicado');
 }
 {
   // A copy in the other language finds nothing in this game, so the ready-made one can still be saved.
