@@ -7,6 +7,7 @@ import { IconsService } from '../background/icons.service';
 import { plainText } from '../background/plain-text';
 import { I18n, TPipe } from '../i18n/i18n';
 import { IconComponent } from '../ui/icon.component';
+import { numberText } from '../ui/number-text';
 import { ACCOUNT_RE, CHART_H, type TabRow, UNPRICED, activeKind, chartNote, chips, sparkPoints, tabRows, valueDelta, valueHistory, visibleItems } from './patrimony-view';
 import { PatrimonyService } from './patrimony.service';
 
@@ -216,7 +217,7 @@ export class PatrimonyComponent {
   }
 
   protected num(v: number, digits = 1): string {
-    return v.toLocaleString(this.i18n.locale(), { minimumFractionDigits: digits, maximumFractionDigits: digits });
+    return numberText(v, this.i18n.locale(), { minimumFractionDigits: digits, maximumFractionDigits: digits });
   }
 
   protected int(v: number): string {

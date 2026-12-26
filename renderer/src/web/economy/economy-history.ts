@@ -1,4 +1,6 @@
 // Types and pure helpers for the hourly Currency Exchange history (status repo file) and the league start list.
+import { numberText } from '../ui/number-text';
+
 export const DIVINE_ID = 'Metadata/Items/Currency/CurrencyModValues';
 export const EXALTED_ID = 'Metadata/Items/Currency/CurrencyAddModToRare';
 // The hourly file keeps 12-hour blocks.
@@ -258,7 +260,7 @@ export function pctText(v: number | null | undefined, locale: string): string {
   const n = Math.round(v * 1000) / 10 || 0;
   const digits = Math.abs(n) >= 10 ? 0 : 1;
   const shown = Number(n.toFixed(digits)) || 0;
-  return (shown > 0 ? '+' : '') + shown.toLocaleString(locale, { maximumFractionDigits: digits }) + '%';
+  return (shown > 0 ? '+' : '') + numberText(shown, locale, { maximumFractionDigits: digits }) + '%';
 }
 
 // The file holds the hour that just closed; old data shows its date so it never passes for today's.

@@ -3,6 +3,7 @@ import { NgTemplateOutlet } from '@angular/common';
 import { plainText } from '../background/plain-text';
 import { I18n, TPipe } from '../i18n/i18n';
 import { IconComponent } from '../ui/icon.component';
+import { numberText } from '../ui/number-text';
 import { addManual, chaosPoolItem, desecratedGroups, essenceType, genericText, modText, poolGroups, sideMax, sideOf, tierOf, variantOf } from './craft-engine';
 import type { PoolGroup } from './craft-engine';
 import { held } from './craft-core';
@@ -276,7 +277,7 @@ export class CraftPoolComponent {
 
 
   protected pct(x: number): string {
-    return (x * 100).toLocaleString(this.i18n.locale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + '%';
+    return numberText(x * 100, this.i18n.locale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + '%';
   }
 
   protected tierNo(row: { fam: string; gen: 1 | 2; lvl: number }): number {

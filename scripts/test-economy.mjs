@@ -14,6 +14,7 @@ registerHooks({
   resolve: (spec, ctx, next) => (/^\.\.?\//.test(spec) && !path.extname(spec) && ctx.parentURL?.endsWith('.ts') ? next(spec + '.ts', ctx) : next(spec, ctx)),
 });
 const view = await import('../renderer/src/web/economy/economy-history.ts');
+const { numberText } = await import('../renderer/src/web/ui/number-text.ts');
 const trade = await import('../renderer/src/web/economy/economy-trade.ts');
 
 const { EXALTED: EX, DIVINE: DIV, CHAOS: CH, HOUR, DAY } = m;
@@ -497,6 +498,23 @@ test('porcentagem: nunca -0%', () => {
   assert.equal(view.pctText(-0.05, 'en'), '-5%');
   assert.equal(view.pctText(0.123, 'en'), '+12%');
   assert.equal(view.pctText(null, 'en'), '—');
+});
+
+test('número das listas: igual ao do sistema, sem montar um formatador por linha', () => {
+  const { NumberFormat } = Intl;
+  let built = 0;
+  Intl.NumberFormat = function (...args) {
+    built++;
+    return new NumberFormat(...args);
+  };
+  const ways = [{ minimumFractionDigits: 1, maximumFractionDigits: 1 }, { maximumFractionDigits: 0 }, { maximumFractionDigits: 2, notation: 'compact' }];
+  try {
+    for (const n of [0, -0.05, 0.123, 9.96, 1234.5, 1e6]) for (const locale of ['pt-BR', 'en']) for (const way of ways) assert.equal(numberText(n, locale, way), n.toLocaleString(locale, way));
+  } finally {
+    Intl.NumberFormat = NumberFormat;
+  }
+  // None built here would mean the numbers go through toLocaleString again, which builds its own each time.
+  assert.ok(built > 0 && built <= 6, `${built} formatadores`);
 });
 
 test('hora dos dados: com data quando não é de hoje e aviso de dado velho', () => {

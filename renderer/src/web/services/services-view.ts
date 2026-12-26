@@ -1,6 +1,7 @@
 import type { BulkCategory, ServiceCategory, ServiceCurrency, ServiceEta, ServiceItem, ServiceKind, ServiceRepTier, ServiceRequest, ServiceSchedule } from '../background/bridge';
 import { plainText } from '../background/plain-text';
 import type { I18n } from '../i18n/i18n';
+import { numberText } from '../ui/number-text';
 
 export type ServicesView = 'services' | 'market' | 'mine' | 'history';
 export const VIEWS: readonly ServicesView[] = ['services', 'market', 'mine', 'history'];
@@ -91,7 +92,7 @@ export function span(i18n: I18n, ms: number): string {
 export function fmtAmount(n: number, lang: string, short = false): string {
   // A table column fits up to 99,999.99.
   const compact = short && n >= 1e5 ? ({ notation: 'compact' } as const) : {};
-  return (Math.round(n * 100) / 100).toLocaleString(lang === 'en' ? 'en-US' : 'pt-BR', { maximumFractionDigits: 2, ...compact });
+  return numberText(Math.round(n * 100) / 100, lang === 'en' ? 'en-US' : 'pt-BR', { maximumFractionDigits: 2, ...compact });
 }
 
 // "1500", "1.500" or "1,500".
