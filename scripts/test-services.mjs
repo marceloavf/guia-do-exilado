@@ -232,7 +232,7 @@ await test('resposta: lista suja vira só anúncios válidos', () => {
   assert.equal('price' in s, false);
   assert.equal(s.verified, false);
   assert.deepEqual(s.schedule, SCHED);
-  assert.deepEqual(s.rep, { count: 3, average: null, tier: 'none' });
+  assert.deepEqual(s.rep, { count: 3, average: null, tier: 'none', total: null });
   assert.ok(r.at > 0);
   assert.deepEqual(m.cleanServices('lixo').services, []);
   assert.equal(m.cleanServices({ services: Array.from({ length: 300 }, (_, i) => ({ ...good, id: i + 1 })) }).services.length, 180);
@@ -272,7 +272,7 @@ await test('resposta: me, pedidos e claim', () => {
   assert.equal(me.user.name, 'eu');
   assert.equal(me.links.length, 1);
   assert.deepEqual(me.services, []);
-  assert.deepEqual(me.rep, { count: 0, average: null, tier: 'none' });
+  assert.deepEqual(me.rep, { count: 0, average: null, tier: 'none', total: null });
   assert.throws(() => m.cleanMe({ user: { id: 'abc' } }), (e) => e.code === 'server');
   const reqs = m.cleanRequests({ requests: [{ id: 3, serviceId: null, character: 'Brasa', title: 't', createdAt: 9, canVouch: 1, vouched: true }, { id: 0 }] });
   assert.deepEqual(reqs, [{ id: 3, serviceId: null, character: 'Brasa', title: 't', qty: null, kind: null, createdAt: 9, canVouch: false, vouched: true, ratedSeller: null }]);
@@ -430,6 +430,17 @@ await test('menos de um minuto: o tempo combina com a frase em volta', async () 
   assert.deepEqual(say(PT_BR, 59_000), ['há instantes', 'expira em instantes', 'Avalie daqui a instantes']);
   assert.deepEqual(say(EN, 59_000), ['moments ago', 'expires in moments', 'Rate in moments']);
   assert.deepEqual(say(PT_BR, 60_000), ['há 1 min', 'expira em 1 min', 'Avalie daqui a 1 min']);
+});
+
+await test('avaliação: poucas notas ruins não ficam iguais a nenhuma', async () => {
+  const { repText } = await import('../renderer/src/web/services/services-view.ts');
+  const { PT_BR } = await import('../renderer/src/web/i18n/pt-BR.ts');
+  // As the app does: ".one" is the text for one.
+  const t = (key, { n } = {}) => (PT_BR[n === 1 ? key + '.one' : key] ?? PT_BR[key]).replace('{n}', n);
+  const say = (rep) => repText({ t }, m.cleanRep(rep));
+  assert.deepEqual([say({ count: 0, average: null, total: 1 }), say({ count: 0, average: null, total: 2 })], ['1 avaliação, ainda sem média', '2 avaliações, ainda sem média']);
+  assert.deepEqual([say({ count: 0, average: 1, total: 6 }), say({ count: 1, average: null, total: 2 }), say({ count: 5, average: 4.8, total: 5 })], ['0 avaliações boas', '1 avaliação boa', '5 avaliações boas']);
+  assert.deepEqual([say({ count: 0, average: null, total: 0 }), say({ count: 0, average: null })], ['Sem avaliação', 'Sem avaliação'], 'sem nota nenhuma, ou um servidor antigo que não diz');
 });
 
 await test('lista grande do servidor cabe, e resposta sem fim continua recusada', async () => {

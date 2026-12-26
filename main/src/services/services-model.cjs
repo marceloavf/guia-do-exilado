@@ -236,7 +236,9 @@ function cleanRep(r) {
   const o = isObj(r) ? r : {};
   const count = Number.isSafeInteger(o.count) && o.count > 0 ? o.count : 0;
   const average = typeof o.average === 'number' && o.average >= 1 && o.average <= 5 ? Math.round(o.average * 10) / 10 : null;
-  return { count, average, tier: TIERS.includes(o.tier) ? o.tier : 'none' };
+  // Missing on an older Worker: null, not zero.
+  const total = Number.isSafeInteger(o.total) && o.total >= 0 ? o.total : null;
+  return { count, average, tier: TIERS.includes(o.tier) ? o.tier : 'none', total };
 }
 
 function cleanUser(u) {

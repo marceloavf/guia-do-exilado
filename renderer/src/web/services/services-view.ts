@@ -1,4 +1,4 @@
-import type { BulkCategory, ServiceCategory, ServiceCurrency, ServiceEta, ServiceItem, ServiceKind, ServiceRepTier, ServiceRequest, ServiceSchedule } from '../background/bridge';
+import type { BulkCategory, ServiceCategory, ServiceCurrency, ServiceEta, ServiceItem, ServiceKind, ServiceRep, ServiceRepTier, ServiceRequest, ServiceSchedule } from '../background/bridge';
 import { plainText } from '../background/plain-text';
 import type { I18n } from '../i18n/i18n';
 
@@ -151,6 +151,12 @@ export function hoursText(i18n: I18n, h: ViewerHours): string {
   const lang = i18n.lang();
   const time = h.fromMin === h.toMin ? i18n.t('svc.days.allDay') : `${fmtTime(h.fromMin, lang)}–${fmtTime(h.toMin, lang)}`;
   return `${daysText(i18n, h.days)} · ${time}`;
+}
+
+// A few bad ratings have no average yet, and must not look like none.
+export function repText(i18n: Pick<I18n, 't'>, { count, average, total }: ServiceRep): string {
+  if (count || average !== null) return i18n.t(count === 1 ? 'svc.rep.n1' : 'svc.rep.n', { n: count });
+  return total ? i18n.t('svc.rep.few', { n: total }) : i18n.t('svc.rep.none');
 }
 
 // Value of one of each currency in Divine (poe.ninja).

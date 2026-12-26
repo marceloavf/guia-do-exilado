@@ -49,7 +49,7 @@ function item(kind: ServiceKind, o: DemoOwner, fields: Partial<ServiceItem> & Pi
     character: o.character,
     verified: true,
     owner: { id: String(1000 + nextId), name: o.name },
-    rep: { count: o.count, average: o.average, tier: o.tier },
+    rep: { count: o.count, average: o.average, tier: o.tier, total: o.count },
     createdAt: created,
     expiresAt: created + 7 * DAY,
     ...fields,
@@ -93,7 +93,7 @@ export function demoMe(): ServicesMe {
       own(item('sell', me, { type: 'bases', title: 'Utility Belt', amount: 0.12, currency: 'divine', qty: 300, minQty: 30, schedule: hours(BR, false) }, 96), 3 * 24),
       own(item('sell', me, { type: 'waystone', title: 'Waystone (Tier 16)', amount: 5, currency: 'exalted', qty: 40, minQty: 5, schedule: hours(BR, true) }, 150), 18),
     ],
-    rep: { count: 6, average: 4.7, tier: 'bronze' },
+    rep: { count: 6, average: 4.7, tier: 'bronze', total: 6 },
     verifyUrl: 'https://discord.com/channels/0/0',
   };
 }

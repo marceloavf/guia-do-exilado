@@ -348,7 +348,7 @@ await test('auth: rotas com usuário pedem Bearer; logout apaga a sessão', asyn
   assert.equal((await call('GET', '/v1/me', { token: 'A'.repeat(43) })).status, 401);
   const me = await call('GET', '/v1/me', { token: tokens.ana });
   assert.equal(me.status, 200);
-  assert.deepEqual(me.data, { user: { id: users.ana.id, name: 'Ana' }, links: [], services: [], rep: { count: 0, average: null, tier: 'none' }, verifyUrl: null });
+  assert.deepEqual(me.data, { user: { id: users.ana.id, name: 'Ana' }, links: [], services: [], rep: { count: 0, average: null, tier: 'none', total: 0 }, verifyUrl: null });
   assert.equal(me.headers.get('access-control-allow-origin'), null, 'no CORS');
 
   const t = await login(users.ana);
@@ -449,7 +449,7 @@ await test('serviços: criar, validar textos, postar no canal do tipo', async ()
   assert.equal(s.character, 'Ançelote_1');
   assert.equal(s.league, 'Rise of the Abyssal');
   assert.deepEqual(s.owner, { id: users.ana.id, name: 'Ana' });
-  assert.deepEqual(s.rep, { count: 0, average: null, tier: 'none' });
+  assert.deepEqual(s.rep, { count: 0, average: null, tier: 'none', total: 0 });
   assert.equal(s.expiresAt - s.createdAt, 7 * DAY);
   assert.equal(s.verified, true);
   assert.deepEqual(
@@ -890,7 +890,7 @@ await test('vouch: cedo, de si mesmo, duas vezes, depois de 14 dias', async () =
   assert.equal((await call('GET', '/v1/requests', { token: tokens.bruno })).data.requests[0].canVouch, true);
   const ok = await vouch(tokens.bruno, reqId);
   assert.equal(ok.status, 200, ok.text);
-  assert.deepEqual(ok.data, { ok: true, rep: { count: 1, average: null, tier: 'none' } });
+  assert.deepEqual(ok.data, { ok: true, rep: { count: 1, average: null, tier: 'none', total: 1 } });
   const vposts = discordCalls(/channels\/800000000000000009\/messages/);
   assert.equal(vposts.length, 1, 'posted in CHANNEL_VOUCHES');
   const vcard = JSON.parse(vposts[0].body);
@@ -941,7 +941,7 @@ await test('vouch: a mesma pessoa conta uma vez; outra avaliação só no dia se
   DB.raw.prepare("UPDATE users SET status = 'ok' WHERE discord_id = ?").run(users.ana.id);
   const ok = await vouch(again.id, 5);
   assert.equal(ok.status, 200, ok.text);
-  assert.deepEqual(ok.data.rep, { count: 1, average: null, tier: 'none' }, 'latest vouch replaces the old one');
+  assert.deepEqual(ok.data.rep, { count: 1, average: null, tier: 'none', total: 1 }, 'latest vouch replaces the old one');
   assert.equal(DB.raw.prepare('SELECT COUNT(*) n FROM vouches WHERE voter_id = ? AND provider_id = ?').get(users.bruno.id, users.ana.id).n, 3);
   assert.deepEqual({ ...DB.raw.prepare('SELECT rep_total, rep_good, rep_sum FROM users WHERE discord_id = ?').get(users.ana.id) }, { rep_total: 1, rep_good: 1, rep_sum: 5 });
   // Sessions last 30 days: sign in again.
@@ -966,14 +966,14 @@ await test('rep: um voto por pessoa, média só com 3+ e níveis 5/15/40/100 com
     DB.raw.exec(backfill);
     return (await call('GET', `/v1/rep/${pid}`)).data.rep;
   };
-  assert.deepEqual((await call('GET', '/v1/rep/100000000000000099')).data.rep, { count: 0, average: null, tier: 'none' }, 'unknown user');
+  assert.deepEqual((await call('GET', '/v1/rep/100000000000000099')).data.rep, { count: 0, average: null, tier: 'none', total: 0 }, 'unknown user');
   add(5, 1, pid, '1');
   add(3, 1, pid, '1');
-  assert.deepEqual(await rep(), { count: 0, average: null, tier: 'none' }, 'same voter: only the latest counts');
+  assert.deepEqual(await rep(), { count: 0, average: null, tier: 'none', total: 1 }, 'same voter: only the latest counts');
   add(5, 20, pid, '2');
-  assert.deepEqual(await rep(), { count: 1, average: null, tier: 'none' }, '20 vouches of one voter = 1');
+  assert.deepEqual(await rep(), { count: 1, average: null, tier: 'none', total: 2 }, '20 vouches of one voter = 1');
   add(4);
-  assert.deepEqual(await rep(), { count: 2, average: 4, tier: 'none' });
+  assert.deepEqual(await rep(), { count: 2, average: 4, tier: 'none', total: 3 });
   add(5, 3);
   assert.equal((await rep()).tier, 'bronze');
   add(5, 10);
@@ -992,11 +992,33 @@ await test('rep: um voto por pessoa, média só com 3+ e níveis 5/15/40/100 com
   advance(HOUR);
   const before = discordCalls(/roles\/700000000000000003$/, 'PUT').length;
   const v = await call('POST', '/v1/vouches', { token: tokens.caio, body: { requestId: req, stars: 4 } });
-  assert.deepEqual(v.data.rep, { count: 5, average: 4.8, tier: 'bronze' });
+  assert.deepEqual(v.data.rep, { count: 5, average: 4.8, tier: 'bronze', total: 5 });
   assert.equal(discordCalls(/members\/100000000000000001\/roles\/700000000000000003$/, 'PUT').length, before + 1);
   const me = await call('GET', '/v1/me', { token: tokens.ana });
-  assert.deepEqual(me.data.rep, { count: 5, average: 4.8, tier: 'bronze' });
+  assert.deepEqual(me.data.rep, { count: 5, average: 4.8, tier: 'bronze', total: 5 });
   assert.ok(me.data.services.every((x) => x.rep.count === 5));
+});
+
+await test('rep: quem só recebeu nota ruim não aparece como novo no Discord', async () => {
+  const token = await login({ id: '100000000000007070', username: 'ruim' });
+  const { link } = (await call('POST', '/v1/links', { token, body: { character: 'RuimDeNota', account: 'ruim#7070', league: 'Standard' } })).data;
+  const post = async (extra) => (await call('POST', '/v1/services', { token, body: ad(link.id, extra) })).data.service.id;
+  const last = (channel) => JSON.parse(discordCalls(new RegExp(`channels/${channel}/messages$`), 'POST').at(-1).body).embeds[0];
+  const onCard = () => last('800000000000000001').fields.find((x) => x.name === 'Reputação').value;
+  const serviceId = await post();
+  assert.equal(onCard(), 'Novo');
+  const footers = [];
+  for (const i of [1, 2, 3]) {
+    const voter = await login({ id: `14000000000000000${i}`, username: `nota${i}` });
+    const { request } = (await call('POST', '/v1/requests', { token: voter, body: { serviceId } })).data;
+    advance(16 * 60e3);
+    await call('POST', '/v1/vouches', { token: voter, body: { requestId: request.id, stars: 1 } });
+    footers.push(last('800000000000000009').footer.text.split(' · ')[0]);
+  }
+  assert.deepEqual(footers, ['Reputação: 1 avaliação, ainda sem média', 'Reputação: 2 avaliações, ainda sem média', 'Reputação: 0 avaliações boas ★ 1']);
+  await post({ title: 'Outro chefe' });
+  assert.equal(onCard(), '0 avaliações boas ★ 1');
+  await call('POST', '/v1/logout', { token });
 });
 
 await test('serviços: só anuncia com personagem conferido; /v1/me traz o link do Discord', async () => {
@@ -1206,7 +1228,7 @@ await test('discord: /banir bloqueia escrita e esconde; /desbanir; /desligar apa
   }
   assert.equal(DB.raw.prepare('SELECT COUNT(*) n FROM vouches WHERE voter_id = ?').get(users.bruno.id).n, 0, 'ratings he gave are gone');
   assert.equal(DB.raw.prepare('SELECT COUNT(*) n FROM vouches WHERE provider_id = ?').get(users.bruno.id).n, receivedBefore, 'ratings he received stay');
-  assert.deepEqual((await call('GET', `/v1/rep/${users.ana.id}`)).data.rep, { count: 4, average: 4.8, tier: 'none' }, "bruno's vouch for ana is gone");
+  assert.deepEqual((await call('GET', `/v1/rep/${users.ana.id}`)).data.rep, { count: 4, average: 4.8, tier: 'none', total: 4 }, "bruno's vouch for ana is gone");
   assert.equal(anaBronzeOff(), bronzeOffBefore + 1, 'ana falls below Bronze and loses the role');
   assert.equal((await call('GET', '/v1/me', { token: tokens.bruno })).status, 401);
   await login(users.bruno);

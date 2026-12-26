@@ -1563,6 +1563,8 @@ export interface ServiceRep {
   // Only with 3 vouches or more.
   average: number | null;
   tier: ServiceRepTier;
+  // Everyone who rated; null when the server does not say.
+  total: number | null;
 }
 
 export interface ServiceUser {

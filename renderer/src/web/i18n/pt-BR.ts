@@ -3821,6 +3821,8 @@ export const PT_BR: Record<string, string> = {
   'svc.minN': 'mínimo {n}',
   'svc.rep.n': '{n} avaliações boas',
   'svc.rep.n1': '1 avaliação boa',
+  'svc.rep.few': '{n} avaliações, ainda sem média',
+  'svc.rep.few.one': '1 avaliação, ainda sem média',
   'svc.rep.none': 'Sem avaliação',
   'svc.eta.15m': 'Até 15 min',
   'svc.eta.30m': 'Até 30 min',

@@ -3827,6 +3827,8 @@ export const EN: Record<string, string> = {
   'svc.minN': 'minimum {n}',
   'svc.rep.n': '{n} good ratings',
   'svc.rep.n1': '1 good rating',
+  'svc.rep.few': '{n} ratings, no average yet',
+  'svc.rep.few.one': '1 rating, no average yet',
   'svc.rep.none': 'No ratings',
   'svc.eta.15m': 'Up to 15 min',
   'svc.eta.30m': 'Up to 30 min',
