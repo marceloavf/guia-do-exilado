@@ -101,9 +101,9 @@ export function demoMe(): ServicesMe {
 export function demoReminders(): VouchReminder[] {
   const now = Date.now();
   return [
-    { id: 1, character: 'BrasaViva', title: '4ª Ascensão', type: 'ascendancy', askedAt: now - HOUR, until: now + DAY },
-    { id: 4, character: 'MarteloDeCobre', title: 'Arbiter of Ash', type: 'boss', askedAt: now - 3 * HOUR, until: now + DAY },
-    { id: 5, character: 'GuiaNoturno', title: 'Mapa T16 com chefe', type: '', askedAt: now - DAY, until: now + DAY },
+    { id: 1, character: 'BrasaViva', title: '4ª Ascensão', type: 'ascendancy', askedAt: now - HOUR, from: 0, until: now + DAY },
+    { id: 4, character: 'MarteloDeCobre', title: 'Arbiter of Ash', type: 'boss', askedAt: now - 3 * HOUR, from: 0, until: now + DAY },
+    { id: 5, character: 'GuiaNoturno', title: 'Mapa T16 com chefe', type: '', askedAt: now - DAY, from: 0, until: now + DAY },
   ];
 }
 

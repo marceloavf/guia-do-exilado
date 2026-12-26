@@ -1618,7 +1618,8 @@ export interface VouchReminder {
   // Category of the listing; '' when it was asked on Discord.
   type: string;
   askedAt: number;
-  // The server refuses a rating after this.
+  // The server refuses a rating before `from` and after `until`.
+  from: number;
   until: number;
 }
 
