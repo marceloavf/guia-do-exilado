@@ -36,13 +36,14 @@ for (const b of BOSSES) {
     await sleep(450);
     if (!res.ok) continue;
     const m = /<title>([^<]+?) - PoE2DB/.exec(await res.text());
-    if (!m) continue;
+    // A page without a translation repeats the address as its title.
+    if (!m || m[1].includes('_')) continue;
     const pt = m[1].replace(/&#0?39;/g, "'").replace(/&amp;/g, '&').trim();
     data.monsters[cand === b ? b : short] = pt;
     break;
   }
 }
-fs.writeFileSync(file, JSON.stringify(data, null, 1));
+fs.writeFileSync(file, JSON.stringify(data, null, 1) + '\n');
 for (const b of BOSSES) {
   const k = data.monsters[b] ? b : b.split(',')[0];
   console.log(b, '→', data.monsters[k] ?? '(sem tradução)');

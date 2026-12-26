@@ -84,13 +84,14 @@ await test('boss importer finds the names with a title, and knows every one the 
   fs.writeFileSync(file, JSON.stringify({ monsters: { 'The Crowbell': 'O Sinorvo', Balbala: 'Balbala' } }));
   // PoE2DB answers 404 to an address with a plain comma.
   const site = `globalThis.setTimeout = (fn) => queueMicrotask(fn);
-    globalThis.fetch = async (url) => ({ ok: !url.includes(','), text: async () => '<title>pt ' + decodeURIComponent(url.split('/').pop()).replace(/_/g, ' ') + ' - PoE2DB</title>' });`;
+    globalThis.fetch = async (url) => ({ ok: !url.includes(','), text: async () => '<title>' + (url.includes('Yama') ? 'Yama_the_White' : 'pt ' + decodeURIComponent(url.split('/').pop()).replace(/_/g, ' ')) + ' - PoE2DB</title>' });`;
   try {
     execFileSync(process.execPath, ['--import', 'data:text/javascript,' + encodeURIComponent(site), path.resolve('dataParser/import-boss-names.mjs')], { cwd: dir });
     const { monsters } = JSON.parse(fs.readFileSync(file, 'utf8'));
     assert.equal(monsters['Rudja, the Dread Engineer'], 'pt Rudja, the Dread Engineer');
     assert.equal(monsters['Balbala, the Traitor'], 'pt Balbala, the Traitor');
     assert.equal(monsters['The Crowbell'], 'O Sinorvo', 'a name already there stays');
+    assert.equal(monsters['Yama the White'], undefined, 'a page without a translation has its address as the title');
     const guide = JSON.parse(fs.readFileSync('renderer/public/data/guide.json', 'utf8'));
     const titled = guide.acts.flatMap((a) => a.steps).filter((s) => s.kind === 'boss').flatMap((s) => s.title.match(/[A-Z]\w+, (?:the )?[A-Z]\w+(?: (?:of |the )*[A-Z]\w+)*/g) ?? []);
     assert.ok(titled.length > 10);
