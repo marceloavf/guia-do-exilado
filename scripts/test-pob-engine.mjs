@@ -209,6 +209,17 @@ try {
   assert.equal(query.category_query, 'weapon.wand');
   assert.equal(query.anonymous_post_body.query.stats[0].type, 'count');
 
+  // The options of the screen are in both searches, with login and without.
+  const queries = async (options) => {
+    const made = must(await worker.traderGenerateQuery({ ...build, slotName: 'Belt', ...options }));
+    return [made.post_body.query, made.anonymous_post_body.query];
+  };
+  for (const { filters } of await queries({ includeCorrupted: false, includeMirrored: false })) {
+    assert.deepEqual(filters.misc_filters.filters, { corrupted: { option: 'false' }, mirrored: { option: 'false' } }, 'corrompidos e espelhados ficam de fora');
+  }
+  for (const { filters } of await queries({ includeCorrupted: false, includeMirrored: true })) assert.deepEqual(filters.misc_filters.filters, { corrupted: { option: 'false' } });
+  for (const { filters } of await queries({ includeCorrupted: true, includeMirrored: true })) assert.equal(filters.misc_filters, undefined, 'com as duas marcadas, nada fica de fora');
+
   // A main skill without damage: the player picks another one, and every number comes from it.
   const mute = path.join(dir, 'mute.xml');
   const muteXml = fs.readFileSync(buildPath, 'utf8').replace('mainSocketGroup="8"', 'mainSocketGroup="11"');

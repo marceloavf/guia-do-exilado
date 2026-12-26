@@ -1175,14 +1175,17 @@ function M.generate_query(params)
 			if unique_target then
 				budget = budget - 4
 			end
+			local misc = {}
 			if params.include_mirrored ~= true then
 				budget = budget - 3
-				filters.misc_filters = {
-					disabled = false,
-					filters = {
-						mirrored = { option = "false" },
-					},
-				}
+				misc.mirrored = { option = "false" }
+			end
+			if params.include_corrupted == false then
+				budget = budget - 3
+				misc.corrupted = { option = "false" }
+			end
+			if next(misc) then
+				filters.misc_filters = { disabled = false, filters = misc }
 			end
 			-- A chosen currency filters on its own (e.g. only Chaos Orb listings, no limit), with or without a max price.
 			local has_max_price = type(params.max_price) == "number" and params.max_price > 0
