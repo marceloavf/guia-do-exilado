@@ -123,6 +123,8 @@ bridge.regex.pick = (id, variant) => desk.say(null, 'regex:pick', id, variant);
     moved.push(regexItems().map((s) => s.name).join());
   }
   same(moved, ['Duas,Botas', 'Botas,Duas', 'Duas,Botas'], 'F6: descer e subir na lista muda o menu, só com as favoritas');
+  const names = (regexMenu) => (config.set({ ...config(), hotkeys: { regexMenu } }), [state.starTitle(), state.orderTitle(), order.title()]);
+  same([names('F4'), names('')], [['rxl.star F4', 'rxl.f6.order F4', 'rxl.f6.order F4'], ['rxl.starNoKey', 'rxl.f6.orderNoKey', 'rxl.f6.orderNoKey']], 'estrela e ordem dizem a tecla que o jogador escolheu, ou nenhuma');
 
   const menu = new QuickRegexComponent();
   const press = async (...list) => {

@@ -33,7 +33,9 @@ export class RegexState {
   // The saved-searches view or Create; the shell keeps it in step with #/regex?view=.
   readonly view = signal<RegexView>('create');
 
-  readonly f6Key = computed(() => this.cfg.config().hotkeys.regexMenu || 'F6');
+  private readonly menuKey = computed(() => this.cfg.config().hotkeys.regexMenu);
+  readonly starTitle = computed(() => (this.menuKey() ? this.i18n.t('rxl.star', { key: this.menuKey() }) : this.i18n.t('rxl.starNoKey')));
+  readonly orderTitle = computed(() => (this.menuKey() ? this.i18n.t('rxl.f6.order', { key: this.menuKey() }) : this.i18n.t('rxl.f6.orderNoKey')));
 
   readonly toast = signal('');
   readonly classes = this.vendor.classes;
