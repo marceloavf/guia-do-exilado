@@ -71,6 +71,29 @@ shared.config = {};
   ok(isInside(await priceAt({ x: 300, y: 400 }, 300), MONITOR), 'preço com a janela do jogo passando da tela à esquerda: o cartão não sai da tela');
 }
 
+// ---------- Price check: the keyboard is the game's, but for its number fields ----------
+{
+  desk.gameWindow = MONITOR;
+  desk.cursor = { x: 1700, y: 700 };
+  price.startPriceCheck(true);
+  price.takePendingPrice();
+  price.showPrice(RING, true);
+  await desk.wait(600);
+  const win = shared.priceWin;
+  const keyboard = () => (desk.front === win ? 'preço' : desk.front);
+  same([seen(win), keyboard()], [true, 'game'], 'preço: abre e o jogo continua com o teclado');
+  desk.front = 'taskbar';
+  await desk.wait(100);
+  same(keyboard(), 'game', 'preço: se outra janela pega o teclado logo que ele abre, o jogo recebe de volta');
+  desk.say(win, 'price:focus');
+  same(keyboard(), 'preço', 'preço: clicar num número traz o teclado para o campo');
+  desk.say(win, 'price:blur');
+  same([keyboard(), win.isVisible()], ['game', true], 'preço: sair do campo devolve o teclado ao jogo na hora, com o cartão aberto');
+  desk.say(win, 'price:focus');
+  price.hidePrice();
+  same([keyboard(), win.isVisible()], ['game', false], 'preço: fechar no meio da digitação devolve o teclado ao jogo');
+}
+
 // ---------- Tooltip of a listing: the first hover creates its window ----------
 {
   const live = new BrowserWindow({ x: 1000, y: 100, width: 400, height: 500 });
