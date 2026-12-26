@@ -102,8 +102,10 @@ export class EconomyBynameComponent implements OnInit {
     void this.siteData.load().catch(() => undefined);
     const r = await fetch('data/item-catalog.json').catch(() => null);
     if (!r?.ok) return;
-    const j = (await r.json().catch(() => ({}))) as { uniques?: Record<string, { base: string }> };
-    this.bases.set([...new Set(Object.values(j.uniques ?? {}).map((u) => u.base))].filter(Boolean).sort());
+    const j = (await r.json().catch(() => ({}))) as { uniques?: Record<string, { base: string }>; uniqueOnlyBases?: string[] };
+    // Bases no white item has are never for sale by themselves.
+    const only = new Set(j.uniqueOnlyBases);
+    this.bases.set([...new Set(Object.values(j.uniques ?? {}).map((u) => u.base))].filter((b) => b && !only.has(b)).sort());
   }
 
   private async loadKinds(): Promise<void> {

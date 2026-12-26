@@ -336,6 +336,15 @@ async function openPart(Part) {
   same(gamble.rows().find((r) => r.base === 'Utility Belt').uniques.some((u) => u.name === 'Ingenuity'), false, 'gamble: nem como "+1 outro"');
 }
 
+// ---------- Pelo nome ----------
+{
+  const { ready } = open();
+  await ready;
+  const byName = await openPart(EconomyBynameComponent);
+  const found = (text) => (byName.text.set(text), byName.suggestions().map((p) => p.name));
+  same([found('ancient mail'), found('heavy belt')], [[], ['Heavy Belt']], 'pelo nome: base que só existe em um único não é sugerida para comprar');
+}
+
 // ---------- Hourly history ----------
 {
   const { screen, state, hist, ready } = open({ tab: 'rates' });
