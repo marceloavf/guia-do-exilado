@@ -16,7 +16,8 @@ const { JsonStore } = require('../host-files/store.cjs');
 const { LIVE_LIMITS } = require('./trade.cjs');
 const { pickItem } = require('./request-item.cjs');
 const { tokenExp } = require('./hideout-token.cjs');
-const { LiveSearches, LiveError, parseLink, readSaved, validPrice, LEAGUE_RE, WARN_MS, MAX_SEARCHES, MAX_SAVED, RUN_MS } = require('./trade-live.cjs');
+const { leagueEnded } = require('./league.cjs');
+const { LiveSearches, LiveError, parseLink, describeQuery, readSaved, validPrice, LEAGUE_RE, WARN_MS, MAX_SEARCHES, MAX_SAVED, RUN_MS } = require('./trade-live.cjs');
 
 const { SITE } = require('./trade-site.cjs');
 const MAX_FOUND = 30;
@@ -178,9 +179,14 @@ function warnings(now) {
     .map((s) => ({ id: s.id, name: s.name || s.league, expiresAt: s.expiresAt }));
 }
 
+// Unknown while the site's league list is not loaded: then no search counts as ended.
+function ended(s) {
+  return leagueEnded(s.league, shared.trade?.leagueList?.value);
+}
+
 // The max price gets the currency's name and picture too.
 function searchList() {
-  return live ? live.list().map((s) => ({ ...s, maxPrice: s.maxPrice ? priceOf(s.maxPrice) : null })) : [];
+  return live ? live.list().map((s) => ({ ...s, ended: ended(s), maxPrice: s.maxPrice ? priceOf(s.maxPrice) : null })) : [];
 }
 
 function state() {
@@ -267,6 +273,8 @@ function liveMessage(err) {
   switch (err?.code) {
     case 'full':
       return tr(`Limite de ${MAX_SEARCHES} buscas ligadas. Desligue ou apague uma antes.`, `Limit of ${MAX_SEARCHES} searches on. Turn one off or delete it first.`);
+    case 'ended':
+      return tr('As buscas desligadas são de uma liga que já acabou.', 'The searches that are off belong to a league that has ended.');
     case 'saved-full':
       return tr(`Limite de ${MAX_SAVED} buscas guardadas. Apague uma para adicionar outra.`, `Limit of ${MAX_SAVED} saved searches. Delete one to add another.`);
     case 'duplicate':
@@ -349,7 +357,8 @@ function registerTradeLiveIpc() {
           },
         );
       }
-      await getLive().add({ league: parsed.league, searchId, name: String(name ?? '') });
+      const own = parsed.query ? describeQuery(parsed.query) : null;
+      await getLive().add({ league: parsed.league, searchId, name: String(name ?? '').trim() || own?.name || '', maxPrice: own?.maxPrice ?? null });
       return state();
     }),
   );
@@ -388,7 +397,10 @@ function registerTradeLiveIpc() {
     call(async () => {
       needGame();
       if (!(await tradeAuth.canSign())) throw new LiveError('login');
-      if (!(await getLive().startAll()) && getLive().list().some((s) => s.status === 'paused')) throw new LiveError('full');
+      if (!(await getLive().startAll(ended))) {
+        const off = getLive().list().filter((s) => s.status === 'paused');
+        if (off.length) throw new LiveError(off.every(ended) ? 'ended' : 'full');
+      }
       return state();
     }),
   );

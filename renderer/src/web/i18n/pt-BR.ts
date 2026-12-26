@@ -3405,6 +3405,7 @@ export const PT_BR: Record<string, string> = {
   'live.foundN.one': '1 achado',
   'live.renew': 'Renovar',
   'live.renewHint': 'Dá mais 1 hora a esta busca',
+  'live.ended': 'A liga acabou',
   'live.turnOn': 'Ligar',
   'live.turnOff': 'Desligar',
   'live.more': 'Mais opções',

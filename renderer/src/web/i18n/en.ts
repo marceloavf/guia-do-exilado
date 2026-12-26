@@ -3411,6 +3411,7 @@ export const EN: Record<string, string> = {
   'live.foundN.one': '1 found',
   'live.renew': 'Renew',
   'live.renewHint': 'Gives this search 1 more hour',
+  'live.ended': 'The league has ended',
   'live.turnOn': 'Turn on',
   'live.turnOff': 'Turn off',
   'live.more': 'More options',

@@ -1325,6 +1325,8 @@ export interface LiveSearchInfo {
   reason: LivePauseReason;
   // 0 while paused.
   expiresAt: number;
+  // Its league is over: "Turn all on" leaves it out.
+  ended?: boolean;
   found: number;
   maxPrice: { amount: number; currency: LiveCurrency; text?: string; image?: string } | null;
 }
