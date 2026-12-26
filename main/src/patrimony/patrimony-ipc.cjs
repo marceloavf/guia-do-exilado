@@ -51,7 +51,7 @@ function chosenLeague(leagues) {
 
 function state() {
   const mine = current();
-  return { account: account(), league: chosenLeague(shared.trade?.leagueList?.value) || mine?.league || '', reading: !!reading, progress, saved: mine, noTabs: !!saved?.noTabs && saved.noTabs === account(), readyAt: readyAt(saved?.lockAt || 0) };
+  return { account: account(), league: chosenLeague(shared.trade?.leagueList?.value) || mine?.league || '', reading: !!reading, progress, saved: mine && { ...mine, others: undefined }, noTabs: !!saved?.noTabs && saved.noTabs === account(), readyAt: readyAt(saved?.lockAt || 0) };
 }
 
 function sendProgress(p) {

@@ -366,6 +366,59 @@ await test('histórico: um ponto por atualização, até 200, recomeça em outra
   assert.deepEqual(s.off, []);
 });
 
+// One item per [tab, value].
+const readingIn = (league, account, at, tabs) => ({ league, account, at, pricesAt: at, exPerDiv: 1, unread: 0, capped: false, partial: null, items: tabs.map(([tab, price]) => ({ name: 'Divine Orb', base: 'Divine Orb', icon: '', qty: 1, price, tab, kind: 'Currency', unique: false })) });
+const reopen = (s) => store.cleanSaved(JSON.parse(JSON.stringify(s)));
+
+await test('histórico: ver outra liga ou a conta de um amigo não apaga o da liga', () => {
+  const [me, friend] = ['Exilado#1234', 'Amigo#9999'];
+  const mine = [['Moedas', 10], ['Venda', 5]];
+  let s = store.nextSaved(null, readingIn('Liga', me, 1, mine));
+  s = store.withTabs(store.nextSaved(s, readingIn('Liga', me, 2, mine)), ['Venda']);
+  s = store.nextSaved(reopen(s), readingIn('Standard', me, 3, [['Velharia', 700]]));
+  assert.deepEqual([s.history.map((h) => h.div), s.off], [[700], []], 'a outra liga começa o gráfico dela');
+  s = store.nextSaved(reopen(s), readingIn('Liga', friend, 4, [['Moedas', 90]]));
+  assert.deepEqual([s.history.map((h) => h.div), s.off], [[90], []], 'a conta do amigo na mesma liga também');
+  s = store.nextSaved(reopen(s), readingIn('Liga', me, 5, mine));
+  assert.deepEqual([s.history.map((h) => [h.at, h.div]), s.off], [[[1, 15], [2, 15], [5, 10]], ['Venda']], 'de volta: os pontos e as abas fora do total continuam');
+  s = store.nextSaved(reopen(s), readingIn('Standard', me, 6, [['Velharia', 710]]));
+  assert.deepEqual(s.history.map((h) => h.div), [700, 710]);
+  const none = store.nextSaved(reopen(s), readingIn('Liga', 'Errada#0000', 7, []));
+  assert.deepEqual(store.nextSaved(reopen(none), readingIn('Liga', me, 8, mine)).history.map((h) => h.at), [1, 2, 5, 8], 'conta digitada errado no caminho não perde nada');
+});
+
+await test('histórico das outras ligas: o arquivo abre no app antigo, que ignora o maior que 4 MB', () => {
+  const played = (leagues, tabs) => {
+    let s = null;
+    for (let l = 0; l < leagues; l++) {
+      for (let at = 1; at <= 200; at++) s = store.nextSaved(s, readingIn(`Liga ${l}`, 'Exilado#1234', l * 1000 + at, tabs));
+    }
+    return s;
+  };
+  const named = (n) => Array.from({ length: n }, (_, i) => [`Aba de nome comprido com muita coisa ${i}`, 1234.5678]);
+  const back = (s, league, tabs) => store.nextSaved(s, readingIn(league, 'Exilado#1234', 9999, tabs)).history;
+  let s = played(9, named(75));
+  const item = { ...s.items[0], icon: 'https://web.poecdn.com/' + 'x'.repeat(230) };
+  s = reopen({ ...s, items: Array.from({ length: store.MAX_ITEMS }, () => item) });
+  assert.equal(s.items.length, store.MAX_ITEMS);
+  assert.ok(Buffer.byteLength(JSON.stringify(s, null, 2)) < store.MAX_FILE_BYTES, `${Buffer.byteLength(JSON.stringify(s, null, 2))} bytes`);
+  assert.deepEqual([s.v, s.league, s.history.length], [1, 'Liga 8', 200], 'a leitura atual fica onde o app antigo procura');
+  const most = back(s, 'Liga 7', named(75));
+  assert.ok(most.length > 100 && most.at(-2).at === 7200, 'com 75 abas saem só os pontos mais velhos da outra liga');
+  assert.equal(back(played(2, named(40)), 'Liga 0', named(40)).length, 200, 'com 40 abas ela volta inteira');
+  const few = played(9, [['Moedas', 1]]);
+  assert.deepEqual([back(few, 'Liga 3', named(1)).length, back(few, 'Liga 2', named(1)).length], [200, 1], 'ficam as cinco últimas');
+});
+
+await test('histórico das outras ligas: arquivo antigo abre e o que estiver estragado sai', () => {
+  const { others, ...old } = store.nextSaved(null, readingIn('Liga', 'Exilado#1234', 1, [['Moedas', 10]]));
+  assert.deepEqual(others, []);
+  assert.deepEqual(reopen(old), { ...old, others: [] });
+  const good = { league: 'Standard', account: 'Exilado#1234', off: ['Venda'], history: [{ at: 1, div: 2 }] };
+  assert.deepEqual(reopen({ ...old, others: [good, null, { ...good, account: 'x' }, { ...good, league: '' }, { ...good, league: 'HC', off: 'x', history: 'x' }] }).others, [good, { ...good, league: 'HC', off: [], history: [] }]);
+  assert.deepEqual(reopen({ ...old, others: 'x' }).others, []);
+});
+
 await test('trava de 30 min: conta da última leitura com itens e vale depois de reabrir', () => {
   const items = [{ name: 'Divine Orb', base: 'Divine Orb', icon: '', qty: 3, price: 1, tab: 'Moedas', kind: 'Currency', unique: false }];
   const base = { league: 'Standard', account: 'Exilado#1234', pricesAt: 0, exPerDiv: 0, unread: 0, capped: false, items };
