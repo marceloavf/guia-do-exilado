@@ -127,9 +127,11 @@ let castles = [];
 // ---------- Live search ----------
 {
   let socket;
+  let connections = 0;
   globalThis.WebSocket = class {
     constructor() {
       socket = this;
+      connections++;
     }
     close() {}
   };
@@ -179,6 +181,33 @@ let castles = [];
   desk.front = 'game';
   await pass(RUN_MS - WARN_MS);
   same([texts(newNotices()), card.warnings, card.shown], [[], 1, 2], 'busca ao vivo: dentro do jogo a pausa avisa no card');
+
+  const siteSearches = [];
+  shared.trade.search = async (_league, { query }) => (siteSearches.push(query.type), { id: 'efgh5678' });
+  const { id } = searches[0];
+  const query = { query: { type: 'Silk Robe' } };
+  const actions = {
+    'live:add-link': [`${SITE}/trade/search/poe2/Standard/zzzz9999`, 'Outra'],
+    'live:add-query': ['Standard', query, 'Silk Robe', { amount: 40, currency: 'exalted' }],
+    'live:renew': [id],
+    'live:start': [id],
+    'live:start-all': [],
+  };
+  const tryAll = async () => {
+    const out = [];
+    for (const [channel, args] of Object.entries(actions)) {
+      await ask('live:stop', id);
+      const before = connections;
+      const r = await ask(channel, ...args);
+      await settle();
+      out.push([r.ok || r.error, connections - before]);
+    }
+    return out;
+  };
+  shared.gameMissing = true;
+  same([await tryAll(), siteSearches], [Array(5).fill(['Abra o jogo para usar a busca ao vivo.', 0]), []], 'busca ao vivo: com o jogo fechado nada liga nem vai ao site, e o motivo aparece');
+  shared.gameMissing = false;
+  same([await tryAll(), siteSearches], [Array(5).fill([true, 1]), ['Silk Robe']], 'busca ao vivo: com o jogo aberto, cada botão liga a busca');
   live.stopTradeLive();
 }
 
