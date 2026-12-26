@@ -758,6 +758,22 @@ same(
   ['-20% to Fire Resistance', '38% reduced Duration of Bleeding on You'],
   'Maxroll: valor negativo mantém o sinal; "reduced" fica positivo',
 );
+// Desecrated, Genesis Tree, bloodmarked and assassin coin mods come in files of their own in PoB2; Maxroll ends some unique ids with "_".
+same(
+  oddItems(
+    {
+      1: { rarity: 'rare', mods: { explicit: { AbyssModArmourJewelleryAmanamuSuffixFireChaosResistance: { x: 15 }, ConquerorsMarakethRingWindSkillLevel1: { x: 1 }, AssassinCoinPrefixAllDefences1: { x: 12 } } } },
+      2: { rarity: 'unique', unique: 'FourUniqueOneHandSword6_' },
+    },
+    { Helm: 1, Weapon: 2 },
+  ).map((i) => [i.name, i.mods]),
+  [
+    ['', ['+15% to Fire and Chaos Resistances', '+1 to Level of all Wind Skill Gems', '12% increased Global Armour, Evasion and Energy Shield']],
+    ['Elysium', []],
+  ],
+  'Maxroll: mods do abismo, de sangue e da moeda do assassino, e único com _ no fim do id',
+);
+same(Object.values(require('../renderer/public/data/item-catalog.json').mods).flat().filter((l) => l.includes('{')), [], 'catálogo de itens: nenhum mod com {0} no texto');
 same(
   await codeOf(() => maxroll.buildFromMaxrollPlanner({ data: '{oops' })),
   'invalid',

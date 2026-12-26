@@ -32,9 +32,11 @@ function loadItemCatalog() {
   return itemCatalog;
 }
 
+// Maxroll ends a few ids with "_" ("FourUniqueOneHandSword6_").
 function uniqueById(id) {
   const u = loadItemCatalog().uniques;
-  return Object.hasOwn(u, String(id || '')) ? u[id] : null;
+  const key = [String(id || ''), String(id || '').replace(/_+$/, '')].find((k) => Object.hasOwn(u, k));
+  return key ? u[key] : null;
 }
 
 function modLinesById(id) {

@@ -9,7 +9,8 @@ const discovery = require('../main/src/pob/pob-discovery.cjs');
 
 const root = path.resolve(import.meta.dirname, '..');
 const out = path.join(root, 'renderer', 'public', 'data', 'item-catalog.json');
-const MOD_FILES = ['ModItem.lua', 'ModItemExclusive.lua', 'ModFlask.lua', 'ModCharm.lua', 'ModCorrupted.lua', 'ModJewel.lua'];
+// ModVeiled = Abyss, Genesis Tree and Heart mods.
+const MOD_FILES = ['ModItem.lua', 'ModItemExclusive.lua', 'ModFlask.lua', 'ModCharm.lua', 'ModCorrupted.lua', 'ModJewel.lua', 'ModVeiled.lua', 'ModBloodmarked.lua', 'ModAssassinCoin.lua'];
 
 const found = process.env.POB2_PATH || discovery.detectCommonPobInstallation?.();
 const pobPath = typeof found === 'string' ? found : found?.path;
@@ -27,7 +28,8 @@ function parseMods(text) {
   const mods = {};
   for (const m of text.matchAll(/^\t\["([^"]+)"\] = \{(.*?)statOrder =/gm)) {
     const body = m[2].replace(/\b(?:type|affix)\s*=\s*"(?:[^"\\]|\\.)*",?/g, '');
-    const lines = [...body.matchAll(STRING)].map((s) => unquote(s[1])).filter(Boolean);
+    // One Abyss line has no text for its number ("You take {0:+%}% of damage...").
+    const lines = [...body.matchAll(STRING)].map((s) => unquote(s[1])).filter((l) => l && !l.includes('{'));
     if (lines.length) mods[m[1]] = lines;
   }
   return mods;
