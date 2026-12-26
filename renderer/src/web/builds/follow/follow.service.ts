@@ -5,7 +5,7 @@ import { DataService } from '../../background/data.service';
 import { PobService } from '../../background/pob.service';
 import { LogWatcherService } from '../../background/log-watcher.service';
 import type { FollowBuild } from '../../background/models';
-import { actStarts, areaAct, currentStageIndex, diffStages, enteredStage, nextStageStart, noticeGroups, previousStageIndex, progressionOrder, stageStart, type StageProgress } from './follow-stage';
+import { actStarts, anyReached, areaAct, currentStageIndex, diffStages, enteredStage, nextStageStart, noticeGroups, previousStageIndex, progressionOrder, stageStart, type StageProgress } from './follow-stage';
 
 // The followed build lives in the main window (the level only reaches it); the Alt+B card and the notice get what it publishes.
 // Its PoB, when it has one, joins the saved builds and is marked there as the followed one.
@@ -55,6 +55,8 @@ export class FollowService {
     const b = this.build();
     return b ? currentStageIndex(b.stages, this.progress(), this.acts(), this.saved()?.stages) : -1;
   });
+  // The character is in the current stage (a build that starts at 65 has none before that).
+  readonly reached = computed(() => anyReached(this.saved()?.stages ?? [], this.progress(), this.acts()));
   // Stage on screen in Minha build, Alt+B and Alt+T alike: a pick (tab or Q/E) holds until the level moves to another stage.
   readonly viewed = linkedSignal({
     source: () => `${this.build()?.id}:${this.build()?.importedAt}:${this.current()}`,
@@ -101,7 +103,7 @@ export class FollowService {
       level,
       starts: kept.map(({ i }) => all[i] ?? null),
       bases: stages.map((_, i) => previousStageIndex(stages, i, this.acts())),
-      here,
+      here: this.reached() ? here : -1,
     };
   }
 

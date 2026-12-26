@@ -17,6 +17,8 @@ class ConfigService {}
 class DataService {}
 class PobService {}
 class FollowImportStore {}
+class FollowGemData {}
+class I18n {}
 const game = { event: () => undefined };
 const screen = { card: null, notices: [], build: null };
 const bridge = {
@@ -40,7 +42,8 @@ installTsHarness({
     './bridge': { bridge },
     '../../background/bridge': { bridge },
     './follow-import.store': { FollowImportStore },
-    '../../i18n/i18n': { TPipe: class {} },
+    '../../i18n/i18n': { I18n, TPipe: class {} },
+    './card/follow-gem-data': { FollowGemData },
     '../../ui/icon.component': { IconComponent: class {} },
   },
 });
@@ -249,6 +252,29 @@ const PRICED = ['Endgame (50+ div)', 'Act 1', 'Act 2', 'Early maps (Level 65+)',
   settle();
   same([service.testNotice(), screen.card.build], [false, null], 'sem build não há aviso para testar');
   mock.timers.reset();
+}
+
+// ---------- "you" only on a stage the character reached ----------
+{
+  const { FollowStagesComponent } = await import(web + 'builds/follow/follow-stages.component.ts');
+  provide(I18n, { t: (key) => key });
+  provide(FollowGemData, { load: () => undefined, icon: () => '' });
+  const build = buildOf(['Mapping (Level 65+)', 'Level 81+']);
+  const service = await start(build);
+  // What the list on the page marks and the steps of the Alt+B card.
+  const marks = () => {
+    settle();
+    const list = new FollowStagesComponent();
+    Object.assign(list, { stages: () => service.build().stages, starts: service.starts, bases: service.bases, current: service.current, reached: service.reached, level: service.level });
+    return [list.views().map((s) => (s.here ? 'você' : s.done ? 'feita' : '')), screen.card.current, screen.card.here];
+  };
+  game.event({ type: 'area', areaId: 'g1_1', areaLevel: null, seed: null, initial: false });
+  game.event({ type: 'level', character: 'Brasa', className: 'Witch', level: 5, initial: false });
+  same(marks(), [['', ''], 0, -1], 'nível 5 numa build que começa no 65: abre na primeira etapa, sem dizer que você está nela');
+  game.event({ type: 'level', character: 'Brasa', className: 'Witch', level: 65, initial: false });
+  same(marks(), [['você', ''], 0, 0], 'no nível 65 a etapa é a sua');
+  game.event({ type: 'level', character: 'Brasa', className: 'Witch', level: 82, initial: false });
+  same(marks(), [['feita', 'você'], 1, 1], 'no nível 82 a primeira está feita e a segunda é a sua');
 }
 
 // --- Import screen: a site the app reads but the screen does not name is one the player never tries

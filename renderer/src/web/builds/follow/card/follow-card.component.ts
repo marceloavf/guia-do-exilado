@@ -98,10 +98,7 @@ export class FollowCardComponent implements AfterViewInit, OnDestroy {
     return n ? Math.max(0, Math.min(n - 1, cur)) : -1;
   });
   protected readonly stage = computed(() => this.stages()[this.index()] ?? null);
-  private readonly here = computed(() => {
-    const at = this.state()?.here;
-    return at != null && at >= 0 ? at : levelStageIndex(this.starts(), this.level());
-  });
+  private readonly here = computed(() => this.state()?.here ?? levelStageIndex(this.starts(), this.level()));
   protected readonly steps = computed(() => stageSteps(this.stages(), this.starts(), this.here(), this.level()));
   protected readonly maxBigDots = MAX_BIG_DOTS;
   // More stages than this and the names would not fit: only the dots stay.

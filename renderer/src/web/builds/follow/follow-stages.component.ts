@@ -15,6 +15,7 @@ interface StageView {
   range: string;
   summary: string;
   icon: string;
+  here: boolean;
   done: boolean;
   skipped: boolean;
 }
@@ -36,7 +37,7 @@ interface StageView {
           <div class="bd">
             <button type="button" class="pick" [attr.aria-pressed]="i === selected()" [title]="s.title ? s.title + ' · ' + s.summary : s.summary" (click)="pick.emit(i)">
               <span class="t">{{ s.title || ('follow.stage.n' | t: { n: i + 1 }) }}</span>
-              @if (i === current() && level() != null) {
+              @if (s.here) {
                 <span class="you">{{ 'follow.stage.you' | t }}</span>
               }
             </button>
@@ -86,6 +87,8 @@ export class FollowStagesComponent {
   // The stage each one is compared with (-1 = none).
   readonly bases = input.required<readonly number[]>();
   readonly current = input(-1);
+  // False while the character has not got to any stage.
+  readonly reached = input(true);
   readonly selected = input(0);
   readonly level = input<number | null>(null);
   readonly pick = output<number>();
@@ -111,7 +114,8 @@ export class FollowStagesComponent {
         range: this.range(start, this.nextStart(list, starts, i)),
         summary: this.summary(prev, s),
         icon: this.icon(prev, s),
-        done: !s.skipped && lv != null && start != null && start <= lv && i !== this.current(),
+        here: this.reached() && lv != null && i === this.current(),
+        done: this.reached() && !s.skipped && lv != null && start != null && start <= lv && i !== this.current(),
         skipped: !!s.skipped,
       };
     });

@@ -1130,7 +1130,7 @@ export interface FollowCardState {
   starts: (number | null)[];
   // The stage each one is compared with (-1 = none), same order as build.stages.
   bases: number[];
-  // Stage the character is at (level and act entered); missing in older states: worked out from the levels.
+  // Stage the character is at (level and act entered; -1 = none yet); missing in older states: worked out from the levels.
   here?: number;
 }
 

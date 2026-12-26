@@ -174,6 +174,11 @@ export function currentStageIndex(
   return first >= 0 ? first : 0;
 }
 
+// False before the first stage: the current one is then only where the screens open.
+export function anyReached(stages: readonly FollowStage[], progress: StageProgress | number | null, acts: ReadonlyMap<number, number>): boolean {
+  return furthestReached(stages, progressOf(progress), acts) >= 0;
+}
+
 function furthestReached(stages: readonly FollowStage[], p: StageProgress, acts: ReadonlyMap<number, number>): number {
   let best = -1;
   let bestRank = -Infinity;
