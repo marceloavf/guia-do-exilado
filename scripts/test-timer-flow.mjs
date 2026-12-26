@@ -459,6 +459,24 @@ await test('reset clears the run and is saved at once', () => {
   assert.equal(bridgeCalls.stateSets.at(-1).timer.run, null);
 });
 
+await test('fechar o app: o passo do guia e os últimos segundos do cronômetro são gravados', async () => {
+  const listen = globalThis.addEventListener;
+  let close;
+  globalThis.addEventListener = (name, fn) => name === 'beforeunload' && (close = fn);
+  const { app, t, play, go } = boot();
+  await app.state.load();
+  globalThis.addEventListener = listen;
+  app.engine().init();
+  app.level('Zed', 1);
+  go('g1_1', 'g1_town');
+  bridgeCalls.stateSets.length = 0;
+  play(3);
+  assert.equal(bridgeCalls.stateSets.length, 0, 'durante o jogo a gravação espera');
+  close?.();
+  const last = bridgeCalls.stateSets.at(-1);
+  assert.deepEqual([last?.guide.stepId, last?.timer.run.acts[0], t.run().acts[0]], ['a1-02', 3, 3]);
+});
+
 // ---------- CSV ----------
 
 await test('CSV: header with the acts, one row per run, current run first, quotes escaped', async () => {
