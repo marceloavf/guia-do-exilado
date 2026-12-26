@@ -7,6 +7,7 @@ import { createRequire } from 'node:module';
 import { EMPTY_DATA, checkQuery, fixtureText, loadFixtures, loadTradeData, makePriceData, ptTranslator, runner } from './item-fixtures.mjs';
 
 const { parseItem } = await import('../renderer/src/parser/item-parser.ts');
+const { translateItemText } = await import('../renderer/src/parser/item-lang.ts');
 const { buildPlan } = await import('../renderer/src/web/price-check/filters/create-plan.ts');
 const { createStatFilters } = await import('../renderer/src/web/price-check/filters/create-stat-filters.ts');
 const { createBasePlan } = await import('../renderer/src/web/price-check/filters/create-item-filters.ts');
@@ -249,6 +250,40 @@ test('arma só com dano físico é buscada pelo DPS físico, não pelos mods que
     assert.deepEqual(on(cls, 'Unique'), ['pdps'], `${cls}: único`);
     assert.deepEqual(on(cls, 'Rare', '\nFire Damage: 60-90 (augmented)'), ['dps', 'edps'], `${cls}: com dano de fogo`);
   }
+});
+
+const bellySite = await makePriceData({
+  stats: [{ id: 'explicit', entries: [['stat_1062208444', '#% increased Armour'], ['stat_51994685', '#% increased Flask Life Recovery rate'], ['stat_2901986750', '#% to all Elemental Resistances'], ['stat_983749596', '#% increased maximum Life'], ['stat_3299347043', '# to maximum Life'], ['stat_4220027924', '#% to Cold Resistance'], ['stat_3372524247', '#% to Fire Resistance']].map(([id, text]) => ({ id: `explicit.${id}`, text })) }],
+  items: [],
+  static: [],
+});
+test('único cultivado: o mod novo entra marcado e a busca pede só cópias cultivadas, em inglês e português', () => {
+  const none = new Map();
+  const dicts = { statPtToEn: none, classes: new Map([['peitorais', 'Body Armours']]), bases: none, uniques: none, items: none, names: none };
+  const mods = ['{ Unique Modifier — Defences, Armour }', '200(150-200)% increased Armour', '{ Unique Modifier — Life }', '90(60-100)% increased Flask Life Recovery rate', '{ Unique Modifier — Elemental, Resistance }', '+14(10-15)% to all Elemental Resistances', '{ Unique Modifier — Fire, Resistance }', '+30(20-40)% to Fire Resistance', '{ Unique Modifier — Cold, Resistance }', '+30(20-40)% to Cold Resistance'];
+  const check = (header, line, { pt = false, range = BROAD, tail = 'Corrupted' } = {}) => {
+    const text = pt
+      ? ['Classe do Item: Peitorais', 'Raridade: Único', 'Belly of the Beast', 'Full Plate', '--------', 'Nível do Item: 82', '--------', ...mods, header, line, '--------', 'Corrompido']
+      : ['Item Class: Body Armours', 'Rarity: Unique', 'Belly of the Beast', 'Full Plate', '--------', 'Armour: 400 (augmented)', '--------', 'Item Level: 82', '--------', ...mods, header, line, '--------', tail];
+    const plan = buildPlan(parseItem(pt ? translateItemText(text.join('\n'), dicts) : text.join('\n')), bellySite, range);
+    return { plan, on: plan.stats.filter((s) => s.enabled && s.kind === 'stat').map((s) => [s.text, s.min]), misc: buildSearchQuery(plan, 'securable').query.filters.misc_filters.filters };
+  };
+  const life = '8(5-10)% increased maximum Life';
+  assert.equal(check('{ Unique Modifier — Life }', life).misc.mutated, undefined, 'cópia comum');
+  assert.deepEqual(check('{ Unique Modifier — Life }', life).on, []);
+  for (const [header, pt] of [['{ Vaal Unique Modifier — Life }', false], ['{ Modificador Único Vaal — Vida }', true]]) {
+    const { on, misc } = check(header, life, { pt });
+    assert.deepEqual(on, [['8% increased maximum Life', 7]], header);
+    assert.deepEqual(misc, { twice_corrupted: { option: 'false' }, mutated: { option: 'true' } }, header);
+  }
+  assert.deepEqual(check('{ Vaal Unique Modifier — Defences, Armour }', '180(150-300)% increased Armour').on, [['380% increased Armour', 360]], 'somado ao mod igual que já existia');
+  assert.deepEqual(check('{ Vaal Unique Modifier }', 'Line the site does not know').on, [], 'sem filtro no site não há o que marcar');
+  assert.deepEqual(check('{ Vaal Unique Modifier }', 'Line the site does not know').misc.mutated, { option: 'true' });
+  const twice = check('{ Vaal Unique Modifier — Life }', life, { tail: 'Twice Corrupted' });
+  assert.deepEqual([twice.on, twice.misc.mutated], [[], { option: 'true' }], 'corrompido duas vezes não marca mod nenhum');
+  const off = check('{ Vaal Unique Modifier — Life }', life).plan;
+  off.filters.mutated = 'any';
+  assert.equal(buildSearchQuery(off, 'securable').query.filters.misc_filters.filters.mutated, undefined, 'o jogador pode desligar');
 });
 
 test('applyQuality: simular qualidade igual à atual não muda nada; 0% sobe para 20%', () => {

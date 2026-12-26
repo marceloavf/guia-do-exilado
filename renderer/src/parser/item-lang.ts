@@ -338,7 +338,7 @@ function translateHeader(raw: string): string {
   if (!m) return line;
   const words = m[1].toLowerCase();
   const origin = /rompid|fratur/.test(words) ? 'Fractured' : /profan/.test(words) ? 'Desecrated' : /cri(ou|ado)|mestre/.test(words) ? 'Crafted' : /ess[êe]ncia/.test(words) ? 'Essence' : /corromp/.test(words) ? 'Corrupted' : '';
-  const kind = /prefixo/.test(words) ? 'Prefix Modifier' : /sufixo/.test(words) ? 'Suffix Modifier' : /impl[íi]cito/.test(words) ? 'Implicit Modifier' : /[úu]nico/.test(words) ? 'Unique Modifier' : /runa/.test(words) ? 'Rune Modifier' : /melhoria/.test(words) ? 'Enchant Modifier' : 'Modifier';
+  const kind = /prefixo/.test(words) ? 'Prefix Modifier' : /sufixo/.test(words) ? 'Suffix Modifier' : /impl[íi]cito/.test(words) ? 'Implicit Modifier' : /[úu]nico/.test(words) ? (/vaal/.test(words) ? 'Vaal Unique Modifier' : 'Unique Modifier') : /runa/.test(words) ? 'Rune Modifier' : /melhoria/.test(words) ? 'Enchant Modifier' : 'Modifier';
   const name = m[2] ? ` "${m[2]}"` : '';
   const tier = m[3] ? ` (Tier: ${m[3]})` : '';
   const tags = m[4] ? ` — ${translateTags(m[4])}` : '';

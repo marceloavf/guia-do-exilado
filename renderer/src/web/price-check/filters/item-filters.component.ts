@@ -51,7 +51,7 @@ export class ItemFiltersComponent {
 
   protected readonly hasFlags = computed(() => {
     const p = this.state.plan();
-    return !!p && (!!p.foilItem || !p.isWaystone || this.showFlags());
+    return !!p && (!!p.foilItem || !!p.mutatedItem || !p.isWaystone || this.showFlags());
   });
 
   protected icon(name: string): string {
@@ -64,8 +64,8 @@ export class ItemFiltersComponent {
     this.state.setFilter('corrupted', order[(order.indexOf(cur) + 1) % 3]);
   }
 
-  protected cycleFlag(key: 'mirrored' | 'sanctified' | 'foil'): void {
-    const order: ('any' | 'yes' | 'no')[] = key === 'foil' ? ['any', 'yes'] : ['any', 'yes', 'no'];
+  protected cycleFlag(key: 'mirrored' | 'sanctified' | 'foil' | 'mutated'): void {
+    const order: ('any' | 'yes' | 'no')[] = key === 'foil' || key === 'mutated' ? ['any', 'yes'] : ['any', 'yes', 'no'];
     const cur = this.state.plan()?.filters[key] ?? 'any';
     this.state.setFilter(key, order[(order.indexOf(cur) + 1) % order.length]);
   }
