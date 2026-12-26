@@ -266,6 +266,24 @@ const act = (action, id = ids()[0], sender = cardPage) => click('treq:act', [id,
   play();
   pc.leaves = 1;
   same(await search(), [{ ok: false, reason: 'no-game' }, ['Ctrl+F']], 'Instill: jogo saiu da frente no meio, o texto não é colado em outro programa');
+  await pass(1000);
+  play();
+  setTimeout(() => (pc.front = 'browser'), 30);
+  same(await search(), [{ ok: false, reason: 'no-game' }, []], 'Instill: jogo saiu da frente logo antes, nem o Ctrl+F vai para o outro programa');
+  await pass(1000);
+  play();
+  pc.clip = 'segredo do jogador';
+  void require('../main/src/shortcuts/chat.cjs').sendChatCommand('/hideout');
+  await pass(1500);
+  pc.front = 'guide';
+  // A slow clipboard, and the macro's restore due while the search is being copied.
+  const { write, writeText } = clipboard;
+  const late = (fn, ms) => async (arg) => (await new Promise((r) => setTimeout(r, ms)), fn(arg));
+  Object.assign(clipboard, { write: late(write, 100), writeText: late(writeText, 30) });
+  same(await search(), [{ ok: true }, ['/hideout', 'Ctrl+F', 'colou: "ire|guilt"']], 'Instill: a macro de antes não devolve o texto do jogador no meio da busca');
+  Object.assign(clipboard, { write, writeText });
+  same(shared.suppressClipUntil > Date.now(), true, 'Instill: o texto copiado para a busca não é lido como item');
+  await pass(1000);
   play();
   same([await search('a'.repeat(251)), await search('ire\nguilt'), await search(null)], Array(3).fill([{ ok: false, reason: 'invalid' }, []]), 'Instill: texto que a busca do jogo não aceita não é colado');
 }
