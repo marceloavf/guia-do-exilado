@@ -244,9 +244,10 @@ class HostState {
     if (this.damageSkills?.key === key) return this.damageSkills.list;
     const measured = this.host.dispatchBridge('measure_skills', {})?.skills;
     const list = (Array.isArray(measured) ? measured : [])
-      .map(({ id, identity, metrics }) => ({
+      .map(({ id, part, identity, metrics }) => ({
         id,
         name: identity.skill_name,
+        ...(part && { part }),
         dps: normalizeMetrics(metrics, { main_skill_identity: identity }).offense.primary_dps ?? 0,
       }))
       .filter((s) => s.dps >= MIN_DAMAGE)

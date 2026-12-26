@@ -38,7 +38,7 @@ export class UpgraderSkillService {
 
   readonly options = computed<SelectOption[]>(() => {
     if (!this.list.hasValue()) return [];
-    const skills = this.list.value().map((s) => ({ value: s.id, label: `${this.gems.name(s.name)} · ${sheetNumber(s.dps, this.i18n.locale())}` }));
+    const skills = this.list.value().map((s) => ({ value: s.id, label: `${this.gems.name(s.name)}${s.part ? ` (${s.part})` : ''} · ${sheetNumber(s.dps, this.i18n.locale())}` }));
     return this.chosen() ? [{ value: '', label: this.i18n.t('upg.skill.own') }, ...skills] : skills;
   });
 

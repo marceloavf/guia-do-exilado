@@ -142,6 +142,8 @@ export interface PobDamageSkill {
   id: string;
   // English name.
   name: string;
+  // English name of the part, for a skill whose first part deals no damage.
+  part?: string;
   dps: number;
 }
 
