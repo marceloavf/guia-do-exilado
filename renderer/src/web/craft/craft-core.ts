@@ -108,7 +108,8 @@ export const fitsItem = (item: CraftItem, r: CraftRow): boolean => fitsBase(item
 export function eligibleRows(item: CraftItem, data: CraftClassData, opts: { minLvl?: number; side?: 1 | 2; rarity?: Rarity } = {}): CraftRow[] {
   const fams = famsOf(item);
   const rarity = opts.rarity ?? item.rarity;
-  const rows = poolOf(item, data).filter((r) => r.w > 0 && fitsItem(item, r) && r.lvl <= item.ilvl && !fams.has(r.fam) && (!opts.side || r.gen === opts.side) && slotOpen(item, r.gen, rarity));
+  const open = { 1: slotOpen(item, 1, rarity), 2: slotOpen(item, 2, rarity) };
+  const rows = poolOf(item, data).filter((r) => r.w > 0 && fitsItem(item, r) && r.lvl <= item.ilvl && !fams.has(r.fam) && (!opts.side || r.gen === opts.side) && open[r.gen]);
   return aboveMinimum(rows, opts.minLvl ?? 0, item.ilvl);
 }
 
