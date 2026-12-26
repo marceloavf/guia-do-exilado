@@ -95,6 +95,15 @@ for (const [dx, dy] of [[22, 0], [0, -22], [135, 40], [-60, 0]]) ok(near(ritualG
 const wideHeader = { ...rit.header, x: rit.header.x + 640 + 120 };
 ok(near(ritualGrid(wideHeader, 5120, 2160, null, 640), { ...loose, x: loose.x + 640 }), 'título fora do lugar no ultrawide: lugar fixo depois da faixa');
 same(ritualGrid(wideHeader, 5120, 2160, { left: 0.2 }, 640).x, 1024, 'título fora do lugar: a grade calibrada continua valendo');
+// A window a little wider than 16:9 (hidden taskbar) counts as 16:9: only the title tells that the panels are in the middle.
+{
+  const [w, h] = [1920, 1049];
+  const usual = 0.2856 * h;
+  const at = (x) => ({ t: 'FAVOURS', x: usual + 0.2928 * h + x - 60, y: (0.2472 - 0.1056) * h - 10, w: 120, h: 20 });
+  const band = (w - (h * 16) / 9) / 2;
+  same([0, band, band / 2, 300].map((x) => Math.round(ritualGrid(at(x), w, h, null).x - usual)), [0, Math.round(band), 0, 0], 'janela um pouco mais larga que 16:9: a grade segue o título quando ele está no meio');
+  same(Math.round(ritualGrid(at(band), w, h, { left: 0.2 }).x), 384, 'nela a grade calibrada continua valendo');
+}
 const slot = wellSlot(well.header, ...UHD);
 ok(slot.x < 1138 && slot.x + slot.width > 1370 && slot.y < 515 && slot.y + slot.height > 940, `lugar do item no Well: ${JSON.stringify(slot)}`);
 same(wellSlot(L('x', 0, 0, 10, 10), 200, 200), null, 'lugar do item fora da foto');

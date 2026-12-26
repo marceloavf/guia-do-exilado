@@ -85,7 +85,10 @@ function ritualGrid(header, imgW, imgH, custom, left = 0) {
   const home = { x: left + GRID.x * imgH, y: GRID.y * imgH };
   const read = header ? { x: midX(header) + GRID.dx * imgH, y: midY(header) + GRID.dy * imgH } : home;
   const slack = TITLE_SLACK * GRID.cell * imgH;
-  const at = Math.abs(read.x - home.x) < slack && Math.abs(read.y - home.y) < slack ? read : home;
+  // A window a little wider than 16:9 has no left: there the title can also say that the panels are in the middle.
+  const band = left ? 0 : Math.max(0, (imgW - (imgH * 16) / 9) / 2);
+  const agrees = [home.x, home.x + band].some((x) => Math.abs(read.x - x) < slack) && Math.abs(read.y - home.y) < slack;
+  const at = agrees ? read : home;
   return { x: custom?.left ? custom.left * imgW : at.x, y: custom?.top ? custom.top * imgH : at.y, cell, cols: GRID.cols, rows: GRID.rows };
 }
 
