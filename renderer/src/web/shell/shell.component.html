@@ -110,7 +110,7 @@
       <div class="st-item update">
         <app-icon name="download" [size]="15" />
         @if (!up.installError) {
-          <span>{{ (up.state === 'ready' ? 'update.ready' : 'update.available') | t: { v: up.latest ?? '' } }}</span>
+          <span [title]="up.state === 'ready' ? ('update.ready' | t: { v: up.latest ?? '' }) : ''">{{ (up.state === 'ready' ? 'update.readyShort' : 'update.available') | t: { v: up.latest ?? '' } }}</span>
         }
         @switch (up.state) {
           @case ('downloading') {

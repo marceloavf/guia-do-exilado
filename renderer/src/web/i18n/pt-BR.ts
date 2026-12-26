@@ -1418,6 +1418,7 @@ export const PT_BR: Record<string, string> = {
   'update.available': 'Nova versão {v}',
   'update.install': 'Atualizar agora',
   'update.ready': 'A versão {v} será instalada quando você sair do app.',
+  'update.readyShort': 'Instala a {v} ao sair',
   'update.installNow': 'Instalar agora',
   'update.notes': 'Novidades',
   'update.downloading': 'Baixando… {p}%',

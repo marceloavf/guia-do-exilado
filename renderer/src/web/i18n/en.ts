@@ -1423,6 +1423,7 @@ export const EN: Record<string, string> = {
   'update.available': 'New version {v}',
   'update.install': 'Update now',
   'update.ready': 'Version {v} will be installed when you quit the app.',
+  'update.readyShort': 'Installs {v} on quit',
   'update.installNow': 'Install now',
   'update.notes': "What's new",
   'update.downloading': 'Downloading… {p}%',
