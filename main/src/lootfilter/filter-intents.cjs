@@ -197,7 +197,8 @@ const rulesOf = (block) =>
 function sourceOfBase(filter, intent, targetIndex) {
   const holds = (c) => c.kind === 'block' && c.enabled && !!baseLineOf(c, intent.base);
   const from = findTier(filter, intent.target.type, intent.from);
-  if (from >= 0 && from !== targetIndex && holds(filter.chunks[from])) return { index: from };
+  // Also from a tier that is off now: the item was moved out while the player had it on.
+  if (from >= 0 && from !== targetIndex && baseLineOf(filter.chunks[from], intent.base)) return { index: from };
   // Already in the target tier: taking it from elsewhere would drop the "exhide" copy.
   if (holds(filter.chunks[targetIndex])) return { index: -1 };
   const found = [];

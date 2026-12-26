@@ -874,6 +874,18 @@ test('a tier that lost its last item is switched on again with the last one take
   assert.deepEqual(play(base, [out('b', 'Orb C'), on('rules')]).list, [out('b', 'Orb C'), on('rules')]);
 });
 
+test('turning a tier off again after moving an item out of it takes the item from no other tier', () => {
+  const base = parseFilter(['#Show # $type->cur $tier->low', '#\tBaseType == "Orb A" "Orb B"', '', 'Show # $type->cur $tier->stacks', '\tStackSize >= 10', '\tBaseType == "Orb C"', '', 'Hide # $type->cur $tier->exhide', '\tBaseType == "Orb C" "Orb A"', ''].join('\n'));
+  const low = (enabled) => intent({ type: 'set-enabled', target: { type: 'cur', tier: 'low' }, enabled });
+  const lists = (r) => Object.fromEntries(r.filter.blocks.map((b) => [(b.enabled ? '' : 'off ') + b.tag.tier, b.conditions.find((c) => c.key === 'BaseType').values.join()]));
+  const steps = [low(true), move('cur', 'Orb A', 'low', 'stacks'), low(false)];
+  const off = play(base, steps);
+  assert.deepEqual(lists(off), { 'off low': 'Orb B', stacks: 'Orb C,Orb A', exhide: 'Orb C,Orb A' });
+  assert.deepEqual(off.unresolved, []);
+  // On once more: the item is still only where it was moved to.
+  assert.deepEqual(lists(play(base, [...steps, low(true)])), { low: 'Orb B', stacks: 'Orb C,Orb A', exhide: 'Orb C,Orb A' });
+});
+
 test('a move saved by an older version that no longer applies gives way to a new one', () => {
   const base = parseFilter(MANY);
   const broken = [move('cur', 'Orb A', 'b', 'd')];
