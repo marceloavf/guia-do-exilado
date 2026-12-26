@@ -30,7 +30,7 @@ export class AugmentEditorComponent {
     const rows: { name: string; icon: string; tier: string; text: string; id: string; value: number }[] = [];
     for (const a of this.state.augAll()) {
       if (a.kind !== kind) continue;
-      const e = a.effects.find((x) => x.cats.includes(p.augCategory!));
+      const e = a.effects.find((x) => x.cats.some((c) => p.augCategory!.includes(c)));
       if (!e) continue;
       let i = 0;
       const text = e.text.replace(/#/g, () => String((e.values[i++] ?? 0) * n));

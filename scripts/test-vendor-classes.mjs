@@ -94,9 +94,9 @@ assert.deepEqual(fixed?.map((s) => s.variants[0]), ['"s: cro" "adds.*phy"', '"s:
 assert.equal(fixed?.[1], saved[1], 'busca sem trecho antigo fica igual');
 assert.equal(refreshSavedSearches([saved[1]]), null, 'nada a corrigir');
 
-for (const [cls, category] of [['Tower Shields', 'armour.towershield'], ['Crest Shields', 'armour.crestshield'], ['Targes', 'armour.targe']]) {
+for (const [cls, category, runes] of [['Tower Shields', 'armour.towershield', 'TowerShield'], ['Crest Shields', 'armour.crestshield', 'CrestShield'], ['Targes', 'armour.targe', 'Targe']]) {
   assert.equal(CLASS_TO_CATEGORY[canonicalClass(cls)], category, `${cls}: categoria do trade`);
-  assert.equal(augCategoryOf(cls), 'Shield', `${cls}: categoria de runa`);
+  assert.deepEqual(augCategoryOf(cls), ['Shield', runes], `${cls}: runas de todo escudo e as da própria classe`);
   assert.equal(baseRuneSockets(cls), 1, `${cls}: soquetes normais`);
 }
 const shield = (itemClass, labels) => ({ itemClass, base: '', name: '', properties: labels.map((label) => ({ label })) });

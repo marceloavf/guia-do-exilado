@@ -21,6 +21,7 @@ const { CATALYSTS, TAG_TERMS } = await import('../renderer/src/web/price-check/i
 const { GAME_TERMS } = await import('../renderer/src/web/background/game-terms.ts');
 const { lowerIsBetter } = await import('../renderer/src/web/price-check/trade/stat-extra.ts');
 const { emptySockets } = await import('../renderer/src/web/price-check/item-editor/empty-sockets.ts');
+const { socketedAugments } = await import('../renderer/src/web/price-check/item-editor/price-extraction.ts');
 const { augCategoryOf, AUG_CLASSES } = await import('../renderer/src/web/price-check/filters/item-classes.ts');
 const { numChipsOf } = await import('../renderer/src/web/price-check/filters/num-chips.ts');
 const { buildSearchQuery } = await import('../renderer/src/web/price-check/trade/pathofexile-trade.ts');
@@ -288,8 +289,9 @@ test('números do cabeçalho: ficam na tela com 0 ou vazios, e o máximo escrito
 test('encaixes vazios: runas iguais ou somadas numa linha contam uma a uma, e uma runa de vários efeitos conta uma vez', () => {
   const augments = JSON.parse(fs.readFileSync(new URL('../renderer/public/data/augments.json', import.meta.url), 'utf8'));
   const cats = new Set(augments.flatMap((a) => a.effects.flatMap((e) => e.cats)));
-  assert.deepEqual([...AUG_CLASSES].filter((c) => c !== 'Shields' && !cats.has(augCategoryOf(c))), [], 'classe sem runa nenhuma');
-  const empty = (cls, sockets, ...runes) => emptySockets(parseItem([`Item Class: ${cls}`, 'Rarity: Rare', 'Test Item', 'Test Base', '--------', `Sockets: ${sockets} `, '--------', 'Item Level: 80', ...(runes.length ? ['--------', ...runes.map((r) => `${r} (rune)`)] : [])].join('\n')), augments);
+  assert.deepEqual([...AUG_CLASSES].filter((c) => c !== 'Shields' && !augCategoryOf(c).every((x) => cats.has(x))), [], 'classe sem runa nenhuma');
+  const socketed = (cls, sockets, ...runes) => parseItem([`Item Class: ${cls}`, 'Rarity: Rare', 'Test Item', 'Test Base', '--------', `Sockets: ${sockets} `, '--------', 'Item Level: 80', ...(runes.length ? ['--------', ...runes.map((r) => `${r} (rune)`)] : [])].join('\n'));
+  const empty = (...it) => emptySockets(socketed(...it), augments);
   assert.equal(empty('Helmets', 'S S'), 2);
   assert.equal(empty('Helmets', 'S S', '40% increased Armour, Evasion and Energy Shield'), 0, 'duas Perfect Iron');
   assert.equal(empty('Helmets', 'S S', '20% increased Armour, Evasion and Energy Shield'), 1);
@@ -301,6 +303,11 @@ test('encaixes vazios: runas iguais ou somadas numa linha contam uma a uma, e um
   const lines = two.effects.map((e) => { let i = 0; return e.text.replace(/#/g, () => e.values[i++]); });
   assert.equal(empty('Gloves', 'S S', ...lines), 1, two.name);
   assert.equal(empty('Two Hand Swords', 'J'), 0, 'encaixe de joia');
+  for (const cls of ['Tower Shields', 'Crest Shields', 'Targes']) {
+    assert.equal(empty(cls, 'S S', '30% increased Block chance'), 0, `${cls}: dois Ox Idol, que só servem em escudos`);
+    assert.equal(empty(cls, 'S S', '40% increased Armour, Evasion and Energy Shield'), 0, `${cls}: duas Perfect Iron`);
+    assert.deepEqual(socketedAugments(socketed(cls, 'S', 'Recover 15 Life when you Block'), augments), [{ name: 'Rune of Vitality', count: 1 }], cls);
+  }
 });
 
 test('catalisador: toda etiqueta tem nome nos dois idiomas, igual ao que o jogo escreve', () => {

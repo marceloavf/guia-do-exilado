@@ -93,7 +93,7 @@ installTsHarness({
   },
 });
 // Names these files import that the harness does not have.
-Object.assign(globalThis.__harnessModules['@angular/core'], { Pipe: null });
+Object.assign(globalThis.__harnessModules['@angular/core'], { Pipe: null, Directive: null, HostListener: null });
 
 const { inject } = await import('@angular/core');
 const web = '../renderer/src/web/';
@@ -104,6 +104,7 @@ const { PriceDataService } = await import(web + 'price-check/trade/price-data.se
 const { PriceService } = await import(web + 'price-check/trade/price.service.ts');
 const { PriceCheckState } = await import(web + 'price-check/price-check.state.ts');
 const { ItemFiltersComponent } = await import(web + 'price-check/filters/item-filters.component.ts');
+const { AugmentEditorComponent } = await import(web + 'price-check/item-editor/augment-editor.component.ts');
 const { toTip } = await import(web + 'price-check/trade/price-tip.ts');
 
 const config = {
@@ -185,6 +186,19 @@ const check = (text) => {
   same([state.plan()?.preset, fields()], ['pseudo', all], 'de volta à busca pelos mods, ele volta');
   await check(bow('Item Level: 80'));
   same(fields(), ['ilvl'], 'outro item: só os campos dele');
+}
+
+// --- Runes that only fit the three shield classes of 1.0
+{
+  const editor = new AugmentEditorComponent();
+  editor.augKind.set('idol');
+  await editor.toggleAug();
+  const offers = async (cls) => {
+    await check(item(cls, 'Dread Ward', 'Test Base', 'Sockets: S ', 'Item Level: 80'));
+    return ['Ox Idol', 'Idol of Silk'].filter((name) => editor.augRows().some((r) => r.name === name));
+  };
+  for (const cls of ['Tower Shields', 'Crest Shields', 'Targes']) same(await offers(cls), ['Ox Idol', 'Idol of Silk'], `${cls}: o editor de runas oferece os ídolos de escudo`);
+  same(await offers('Helmets'), [], 'e não em elmos');
 }
 
 // --- The listing's item next to the results, with the game in Portuguese

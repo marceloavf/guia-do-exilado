@@ -10,9 +10,10 @@ export interface SocketedAugment {
 
 // Two equal runes show summed ("+18", not "+9" twice), so a line value may be an integer multiple of the rune value.
 export function socketedAugments(item: ParsedItem, augments: Augment[]): SocketedAugment[] {
-  const cat = augCategoryOf(item.itemClass);
-  if (!cat) return [];
-  const pool = augments.filter((a) => (a.kind === 'rune' || a.kind === 'soulcore') && a.effects.some((e) => e.cats.includes(cat)));
+  const cats = augCategoryOf(item.itemClass);
+  if (!cats) return [];
+  const fits = (e: Augment['effects'][number]) => e.cats.some((c) => cats.includes(c));
+  const pool = augments.filter((a) => (a.kind === 'rune' || a.kind === 'soulcore') && a.effects.some(fits));
   const found = new Map<string, { lines: number; effects: number }>();
   for (const mod of item.mods) {
     if (mod.kind !== 'rune') continue;
@@ -21,7 +22,7 @@ export function socketedAugments(item: ParsedItem, augments: Augment[]): Sockete
       const { key, values } = normalizeStat(text);
       let best: { aug: Augment; k: number; effects: number } | null = null;
       for (const a of pool) {
-        const effs = a.effects.filter((e) => e.cats.includes(cat));
+        const effs = a.effects.filter(fits);
         for (const e of effs) {
           // The data has ranges (min, max): only the first numbers, one per "#" of the text, count.
           const ev = e.values.slice(0, (e.text.match(/#/g) ?? []).length);
