@@ -287,8 +287,8 @@ async function readStash({ trade, league, account, signal, onProgress = () => {}
         if (leftOut(s.of) && budget - used - main.length >= EXTRA_COST) await lookUp(s, SEARCHES.length);
       }
     } catch (err) {
-      // No free slot soon enough (429 has a status): the reading goes on without them.
-      if (!err?.retry || err.status) throw err;
+      // They only add to what was found: without them the reading goes on, unless the player has to act.
+      if (signal?.aborted || err?.code === 'cancelled' || err?.code === 'login' || err?.code === 'blocked' || err?.authExpired || err?.blocked) throw err;
     }
 
     const pages = [...main, ...batches(without(extra, ids)), ...batches(without(every, ids, extra))];

@@ -190,6 +190,16 @@ await test('gemas brutas à venda no meio de centenas de raros: todas são lidas
   assert.deepEqual([busy.partial, busy.count('currency'), busy.saved.history.length], [false, 20, 1], 'sem vaga para a busca a mais: a leitura segue sem ela');
 });
 
+await test('uma busca a mais que falha não joga fora o resto da leitura, menos quando o jogador precisa agir', async () => {
+  const totals = { currency: 40, 'map.fragment': 0, unique: 0, all: 900 };
+  const failing = (extra) => p.readStash({ trade: fakeTrade({ totals, fail: { at: 6, err: Object.assign(new Error('site'), extra) } }), league: 'Standard', account: 'Exilado#1234' });
+  for (const extra of [{ status: 500 }, { status: 400 }, { status: 429, retry: 30 }, { network: true }]) {
+    const r = await failing(extra);
+    assert.deepEqual([r.partial, r.listings.length], [false, 240], JSON.stringify(extra));
+  }
+  for (const extra of [{ code: 'cancelled' }, { status: 403, blocked: true, code: 'blocked' }, { status: 401, authExpired: true }]) await assert.rejects(failing(extra), JSON.stringify(extra));
+});
+
 await test('baú enorme: o que ficou de fora são raros, então a leitura ainda vira ponto do gráfico', async () => {
   const r = await readFrom([...many(300, 'currency', 'Divine Orb'), ...many(60, 'map.fragment', 'Fragment'), ...many(250, 'unique', 'Headhunter'), ...rares(1200)]);
   assert.ok(r.count('currency') >= 200 && r.count('map.fragment') === 60 && r.count('unique') === 200, 'moedas, fragmentos e únicos lidos antes dos raros');
