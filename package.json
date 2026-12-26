@@ -18,6 +18,7 @@
     "test:craft-matrix": "node --no-warnings scripts/test-craft-matrix.mjs",
     "test:craft-league": "node --no-warnings scripts/test-craft-league.mjs",
     "test:craft-tactics": "node --no-warnings scripts/test-craft-tactics.mjs",
+    "test:craft-screen": "node --no-warnings scripts/test-craft-screen.mjs",
     "test:regex": "node --no-warnings scripts/test-mod-regex.mjs",
     "test:regex-all": "node --no-warnings scripts/test-mod-regex-all.mjs",
     "test:map-regex": "node --no-warnings scripts/test-map-regex.mjs",

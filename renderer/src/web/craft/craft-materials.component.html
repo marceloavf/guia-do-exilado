@@ -3,9 +3,9 @@
   <input class="search" type="text" [placeholder]="'craft.searchMat' | t" [value]="state.matQuery()" (input)="state.matQuery.set($any($event.target).value)" />
 
   <div class="tabs" role="tablist">
-    <button role="tab" [class.on]="state.matTab() === 'all'" [attr.aria-selected]="state.matTab() === 'all'" (click)="pickTab('all')">{{ 'craft.all' | t }}</button>
+    <button role="tab" [class.on]="tab() === 'all'" [attr.aria-selected]="tab() === 'all'" (click)="pickTab('all')">{{ 'craft.all' | t }}</button>
     @for (t of tabs(); track t.id) {
-      <button role="tab" [class.on]="state.matTab() === t.id" [attr.aria-selected]="state.matTab() === t.id" (click)="pickTab(t.id)">
+      <button role="tab" [class.on]="tab() === t.id" [attr.aria-selected]="tab() === t.id" (click)="pickTab(t.id)">
         @if (state.iconAny(t.icon)) {
           <img [src]="state.iconAny(t.icon)" alt="" draggable="false" />
         }
