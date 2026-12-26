@@ -196,16 +196,32 @@ ok(page(shared.hudWin)?.state === 'ready' && isInside(shared.hudWin.getBounds(),
   }
   same([await screen(BIG), await screen(SMALL)], corners, 'alarme e nota que o jogador não moveu: ao mudar a tela, vão para o canto da nova');
 
+  const drag = async (kind, by) => {
+    const win = shared.widgetWins[kind];
+    desk.cursor = { x: win.getBounds().x + 10, y: win.getBounds().y + 10 };
+    desk.say(win, 'widget:drag-start', kind);
+    desk.cursor = { x: desk.cursor.x + by.x, y: desk.cursor.y + by.y };
+    await desk.wait(40);
+    desk.say(win, 'widget:drag-end', kind);
+  };
   const { alarm } = shared.widgetWins;
-  desk.cursor = { x: alarm.getBounds().x + 10, y: alarm.getBounds().y + 10 };
-  desk.say(alarm, 'widget:drag-start', 'alarm');
-  desk.cursor = { x: desk.cursor.x - 300, y: desk.cursor.y + 200 };
-  await desk.wait(40);
-  desk.say(alarm, 'widget:drag-end', 'alarm');
+  await drag('alarm', { x: -300, y: 200 });
   const home = alarm.getBounds();
   await screen(BIG);
   await screen(SMALL);
   same([home.x, home.y, alarm.getBounds()], [corners[1][0].x - 300, corners[1][0].y + 200, home], 'alarme que o jogador moveu: fica onde ele deixou');
+
+  // The app opened again: what it knows comes from the disk.
+  await drag('note', { x: 1200, y: 100 });
+  const sides = () => ['alarm', 'note'].map((kind) => page(shared.widgetWins[kind]).heardOn('widgets:state').at(-1).right);
+  const left = [places(), sides()];
+  await show([]);
+  require('../main/src/windowing/widgets.cjs').loadWidgetPositions(userData);
+  await show(running);
+  desk.say(shared.widgetWins.alarm, 'widgets:ready');
+  desk.say(shared.widgetWins.note, 'widgets:ready');
+  same([places(), sides()], left, 'alarme e nota: ao abrir o app de novo, estão onde o jogador deixou, abrindo para o mesmo lado');
+  same(left[1], [true, true], 'nota levada para a direita da tela: abre para a esquerda');
 }
 
 // ---------- The mouse over the HUD: looked at 5x more often only close to what is drawn ----------
