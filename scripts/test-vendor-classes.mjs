@@ -42,7 +42,7 @@ const lineCases = [
   ['speed', 'crit', 'en', ['27% increased Critical Hit Chance', '+1.5% to Critical Hit Chance', '27% increased Critical Hit Chance for Spells'], ['Critical Hit Chance: 5.00%']],
   ['speed', 'crit', 'pt', ['Chance de golpe crítico aumentada em 27%', 'Chance de golpe crítico de magias aumentada em 18% (rune)'], ['Chance de Golpe Crítico: 5.00%']],
   ['rarity', 'rare', 'pt', ['Raridade: Raro'], ['Concede Habilidade: Rasgar Alma nível 17', 'Raridade de Itens: +20% (augmented)']],
-  ['rarity', 'magic', 'pt', ['Raridade: Mágico'], ['Concede Habilidade: Malícia nível 20']],
+  ['rarity', 'magic', 'pt', ['Raridade: Mágico'], ['Raridade: Moeda', 'Concede Habilidade: Malícia nível 20']],
   ['rarity', 'normal', 'pt', ['Raridade: Normal'], ['Concede Habilidade: Nível 17']],
   ['damage', 'spelldmg', 'en', ['40% increased Spell Damage', '20% more Spell Damage'], ['+25% to Critical Spell Damage Bonus']],
   ['damage', 'spelldmg', 'pt', ['Dano mágico aumentado em 40%', '+20% de dano mágico'], ['Bônus de dano mágico crítico aumentado em 25%', 'Dano mágico ignora 5% das resistências elementais do inimigo com a Salvaguarda Rúnica baixa']],
@@ -94,6 +94,7 @@ for (const [key, cls] of [['defmods:mana', 'wands'], ['defmods:mana', 'staves'],
 // Old saved searches: still open in "Personalizar" and get the new patterns (F6 pastes the saved text).
 assert.deepEqual(recoverVendorSel('"s: da" "l hit c"')?.options, ['speed:crit'], 'busca antiga de crítico');
 assert.deepEqual(recoverVendorSel('"m: ad" "de: r"')?.options, ['rarity:rare'], 'busca antiga de raridade em português');
+for (const old of ['de: m', 'ridade: m']) assert.deepEqual(recoverVendorSel(`"m: ad" "ridade: r|${old}"`)?.options, ['rarity:rare', 'rarity:magic'], `busca antiga de raridade mágica em português (${old})`);
 assert.deepEqual(recoverVendorSel('"m: arc" "golpe cr.tico( |$)"')?.options, ['speed:crit'], 'busca antiga de crítico em português');
 assert.deepEqual(recoverVendorSel('"m: arc" "^armad"')?.options, ['defence:ar'], 'busca antiga de armadura em português');
 assert.deepEqual(recoverVendorSel('"m: va" "dano m.gico"')?.options, ['damage:spelldmg'], 'busca antiga de dano de feitiço em português');

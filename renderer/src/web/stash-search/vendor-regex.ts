@@ -36,8 +36,10 @@ export const LEGACY_CLASS_PATTERNS: Record<string, string> = {
   '^armad': '^armadura:',
   // Hit "Concede Habilidade: Malícia".
   'de: r': 'ridade: r',
-  'de: m': 'ridade: m',
+  'de: m': 'ridade: m.g',
   'de: n': 'ridade: n',
+  // Hit "Raridade: Moeda".
+  'ridade: m': 'ridade: m.g',
   // Missed Targes ("Tarjas"); the three 1.0 shield classes now have patterns of their own.
   'm: esc': 'm: (esc|tarj)',
   // Hit "Critical Spell Damage Bonus" and "taken from Mana before Life".
@@ -163,7 +165,7 @@ export const VENDOR_GROUPS: VendorGroup[] = [
     pt: 'Raridade',
     options: [
       o('rare', 'Rare', 'Raro', 'y: r', 'ridade: r'),
-      o('magic', 'Magic', 'Mágico', 'y: m', 'ridade: m'),
+      o('magic', 'Magic', 'Mágico', 'y: m', 'ridade: m.g'),
       o('normal', 'Normal', 'Normal', 'y: n', 'ridade: n'),
     ],
   },
