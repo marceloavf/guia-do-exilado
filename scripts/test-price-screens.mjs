@@ -21,6 +21,8 @@ let downloads = 0;
 // Times the index of the Portuguese lists was asked for.
 let indexes = 0;
 let showItem = null;
+// Live searches the price check asked for.
+const watched = [];
 const bridge = {
   price: {
     data: async () => (downloads++, lists('# to maximum Life')),
@@ -31,6 +33,7 @@ const bridge = {
     logUnmatched: () => undefined,
   },
   item: { onShow: (cb) => (showItem = cb) },
+  live: { addQuery: async (...sent) => (watched.push(sent), { ok: true, data: {} }) },
 };
 class ConfigService {}
 class DataService {}
@@ -44,6 +47,8 @@ class PriceDataService {}
 class PriceService {}
 // Components drawn inside the windows: only their templates use them.
 const parts = {
+  '../../ui/icon.component': 'IconComponent',
+  '../filters/num-field.component': 'NumFieldComponent',
   '../header/item-title.component': 'ItemTitleComponent',
   './num-field.component': 'NumFieldComponent',
   './action-bar/action-bar.component': 'ActionBarComponent',
@@ -65,6 +70,8 @@ installTsHarness({
     '../background/config.service': { ConfigService },
     '../background/data.service': { DataService },
     '../background/icons.service': { IconsService },
+    '../../background/bridge': { bridge },
+    '../../background/config.service': { ConfigService },
     '../../background/icons.service': { IconsService },
     '../builds/follow/card/follow-gem-data': { FollowGemData },
     '../builds/follow/follow-art.service': { FollowArtService },
@@ -99,7 +106,9 @@ provide(PriceService, {
   reset: none,
   syncLeague: none,
   loadAugmentPrices: async () => new Map(),
-  league: () => '',
+  league: () => 'Dawn',
+  listings: () => [],
+  simplified: () => false,
   busy: () => false,
 });
 
@@ -108,6 +117,7 @@ const { ItemLangService } = await import(web + 'item-check/item-lang.service.ts'
 const { GameTextService } = await import(web + 'price-check/game-text.service.ts');
 const { PriceCheckState } = await import(web + 'price-check/price-check.state.ts');
 const { PriceCheckComponent } = await import(web + 'price-check/price-check.component.ts');
+const { ActionBarComponent } = await import(web + 'price-check/action-bar/action-bar.component.ts');
 const { ItemFiltersComponent } = await import(web + 'price-check/filters/item-filters.component.ts');
 const { ItemInfoComponent } = await import(web + 'item-check/item-info.component.ts');
 const { ItemInfoState } = await import(web + 'item-check/item-info.state.ts');
@@ -150,6 +160,27 @@ const openItemWindow = async (language) => {
   t.same(chips(), ['ilvl', 'quality', 'sockets'], 'apagar o número para digitar outro também não');
   await state.start(item('breach-ring.txt'));
   t.same(chips(), ['ilvl'], 'o item seguinte mostra só os filtros dele');
+}
+
+// ---------- Live search of the item on screen ----------
+{
+  start('en');
+  await inject(PriceCheckState).start(item('breach-ring.txt'));
+  const bar = new ActionBarComponent();
+  bar.watchCur.set('divine');
+  for (const typed of ['', '0', 'dez']) {
+    bar.watchMax.set(typed);
+    await bar.startWatch();
+  }
+  t.same([watched, bar.watchMsg()], [[], { text: 'live.badPrice', bad: true }], 'busca ao vivo: sem um preço máximo válido nada é ligado');
+  bar.watchMax.set('2,5');
+  await bar.startWatch();
+  const [league, search, , max] = watched[0] ?? [];
+  t.same(
+    [watched.length, league, search?.query.filters.trade_filters?.filters.price, max, bar.watchMsg()?.text],
+    [1, 'Dawn', { option: 'divine', max: 2.5 }, { amount: 2.5, currency: 'divine' }, 'live.started'],
+    'busca ao vivo: acompanha os anúncios da liga até o preço digitado, na moeda escolhida',
+  );
 }
 
 // ---------- Portuguese lists ready before the first item ----------
