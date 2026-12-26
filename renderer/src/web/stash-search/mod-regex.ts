@@ -92,6 +92,7 @@ const COMMON: Record<ModLang, string[]> = {
   en: [
     'item class: #', ...CLASS_NAMES.en.map((c) => 'item class: ' + c), 'rarity: normal', 'rarity: magic', 'rarity: rare', 'rarity: unique', 'item level: #', 'quality: +#% (augmented)',
     'corrupted', 'unidentified', 'sockets: s s s', 'can be used in a map device',
+    'mirrored', 'unmodifiable', 'sanctified', 'twice corrupted', 'fractured item', 'desecrated prefix', 'desecrated suffix', 'foil unique', 'charm slots: #', 'runic ward: #',
     'requires: level # (unmet), # (augmented) str, # (unmet) dex, # int', 'requires: # (unmet) strength, # dexterity, # intelligence', 'requires: level #, # str, # dex, # int',
     'physical damage: #-# (augmented)', 'elemental damage: #-# (fire), #-# (cold), #-# (lightning)', 'fire damage: #-# (fire)', 'cold damage: #-# (cold)',
     'lightning damage: #-# (lightning)', 'chaos damage: #-# (chaos)', 'critical hit chance: #.#%', 'attacks per second: #.#', 'reload time: #.#', 'block chance: #%',
@@ -105,6 +106,8 @@ const COMMON: Record<ModLang, string[]> = {
   pt: [
     'classe do item: #', ...CLASS_NAMES.pt.map((c) => 'classe do item: ' + c), 'raridade: normal', 'raridade: mágico', 'raridade: raro', 'raridade: único', 'nível do item: #',
     'qualidade: +#% (augmented)', 'corrompido', 'não identificado', 'encaixes: s s s',
+    'espelhado', 'não modificável', 'santificado', 'corrompido duas vezes', 'item rompido', 'prefixo profanado', 'sufixo profanado', 'único metalizado', 'espaços de patuás: #',
+    'salvaguarda rúnica: #', 'tempo de recarregamento: #.#',
     'requer: nível # (unmet), # (augmented) for, # (unmet) des, # int', 'requer: # (unmet) força, # destreza, # inteligência', 'requer: nível #, # for, # des, # int',
     'dano físico: #-# (augmented)', 'dano elemental: #-# (fire), #-# (cold), #-# (lightning)', 'dano de fogo: #-# (fire)', 'dano de frio: #-# (cold)',
     'dano elétrico: #-# (lightning)', 'dano de caos: #-# (chaos)', 'chance de golpe crítico: #.#%', 'ataques por segundo: #.#', 'tempo de recarga: #.#',

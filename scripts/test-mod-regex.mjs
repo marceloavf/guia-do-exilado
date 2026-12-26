@@ -238,6 +238,23 @@ for (const id of fs.readdirSync(dir).map((f) => path.basename(f, '.json'))) {
   notHit(id, 'pt', priceNotes('Nota'), `preço em ${id}`);
 }
 
+// Lines any item of the class may show, whatever its modifiers and base.
+const STATE_LINES = {
+  en: ['Mirrored', 'Unmodifiable', 'Sanctified', 'Twice Corrupted', 'Fractured Item', 'Desecrated Prefix', 'Desecrated Suffix', 'Foil Unique', 'Charm Slots: 2', 'Runic Ward: 120 (augmented)'],
+  pt: ['Espelhado', 'Não Modificável', 'Santificado', 'Corrompido Duas Vezes', 'Item Rompido', 'Prefixo Profanado', 'Sufixo Profanado', 'Único Metalizado', 'Espaços de Patuás: 2', 'Salvaguarda Rúnica: 120 (augmented)', 'Tempo de Recarregamento: 0.75'],
+};
+for (const id of fs.readdirSync(dir).map((f) => path.basename(f, '.json')))
+  for (const lang of ['en', 'pt']) {
+    notHit(id, lang, STATE_LINES[lang], `linha do item em ${id}`);
+    const data = load(id);
+    const tokens = modTokens(data, lang);
+    for (const b of data.bases) {
+      checked++;
+      const hit = STATE_LINES[lang].find((line) => new RegExp(tokens.base(b.en), 'i').test(line));
+      if (hit) fail(`${id} ${lang}: base "${tokens.base(b.en)}" de "${b[lang]}" acende "${hit}"`);
+    }
+  }
+
 // Real items copied on the Portuguese client (21/12/2026): each token lights only lines of its own stat, and every one of them.
 // The rare name line is left out: the Portuguese words of rare names are not known yet.
 {
