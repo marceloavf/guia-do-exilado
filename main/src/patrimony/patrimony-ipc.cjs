@@ -10,7 +10,7 @@ const { JsonStore } = require('../host-files/store.cjs');
 const storeProblem = require('../host-files/store-problem.cjs');
 const { leagueEnded } = require('../trade/league.cjs');
 const overlays = require('../windowing/overlays.cjs');
-const { readStash, buildPriceIndex, aggregate, cleanAccount, pricesUsable, PatrimonyError } = require('./patrimony.cjs');
+const { readStash, buildPriceIndex, aggregate, fillPrices, cleanAccount, pricesUsable, PatrimonyError } = require('./patrimony.cjs');
 const { cleanSaved, nextSaved, withTabs, readyAt, MAX_FILE_BYTES, MAX_TABS } = require('./patrimony-store.cjs');
 
 const PRICE_PAGES = ['Currency', 'Fragments', 'Abyss', 'UncutGems', 'LineageSupportGems', 'Essences', 'SoulCores', 'Idols', 'Runes', 'Ritual', 'Expedition', 'Delirium', 'Breach', 'Verisium', 'Forgemarks', 'UniqueWeapons', 'UniqueArmours', 'UniqueAccessories', 'UniqueFlasks', 'UniqueCharms', 'UniqueJewels', 'UniqueSanctumRelics', 'UniqueTablets'];
@@ -69,6 +69,7 @@ async function currentLeague() {
 
 async function loadPrices(league, signal) {
   const pages = {};
+  const failed = [];
   let oldest = 0;
   const queue = [...PRICE_PAGES];
   const worker = async () => {
@@ -81,12 +82,15 @@ async function loadPrices(league, signal) {
         pages[type] = page;
         if (page.at && (!oldest || page.at < oldest)) oldest = page.at;
       } catch (err) {
+        // poe.ninja has no such page (any more): its items have no price. Every league has the Currency one.
+        if (err?.status === 404 && type !== 'Currency') pages[type] = { lines: {}, rates: {} };
+        else failed.push(type);
         dlog('patrimônio: preços não vieram', { type, msg: String(err?.message || err).slice(0, 120) });
       }
     }
   };
   await Promise.all(Array.from({ length: PRICE_PARALLEL }, worker));
-  return { pages, at: oldest || Date.now(), ok: pricesUsable(pages, PRICE_PAGES.length) };
+  return { pages, failed, at: oldest || Date.now(), ok: pricesUsable(pages, PRICE_PAGES.length) };
 }
 
 // Why a reading stopped early, kept with the partial reading.
@@ -135,9 +139,11 @@ async function refresh(sender) {
     if (!prices.ok) throw new PatrimonyError('prices');
     const r = await readStash({ trade: shared.trade, league, account: acc, signal: controller.signal, onProgress: sendProgress });
     const index = buildPriceIndex(prices.pages);
-    const items = aggregate(r.listings, index);
-    const partial = r.partial ? stopReason(r.error) : null;
-    saved = nextSaved(saved, { league, account: acc, at: Date.now(), pricesAt: prices.at, exPerDiv: index.exPerDiv, unread: r.unread, capped: r.capped, missed: r.missed, partial, items });
+    const last = saved?.league === league ? saved : null;
+    const { items, used, lost } = fillPrices(aggregate(r.listings, index), prices.failed, last);
+    const partial = r.partial ? stopReason(r.error) : lost ? { code: 'prices', retry: 0 } : null;
+    const pricesAt = used ? Math.min(prices.at, last.pricesAt) : prices.at;
+    saved = nextSaved(saved, { league, account: acc, at: Date.now(), pricesAt, exPerDiv: index.exPerDiv, unread: r.unread, capped: r.capped, missed: r.missed, partial, items });
     store.write(saved);
     dlog('patrimônio: leitura', { itens: items.length, pedidos: r.requests, naoLidos: r.unread, comPreco: r.missed, teto: r.capped, parcial: partial?.code, status: r.error?.status });
     return { ok: true, data: state() };

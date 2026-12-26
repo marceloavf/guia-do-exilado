@@ -16,7 +16,7 @@ const MAX_PRICE_DIV = 1_000_000;
 const MAX_EX_PER_DIV = 100_000;
 // One Update every 30 min, counted from the last reading that read items (also after reopening the app).
 const REFRESH_COOLDOWN_MS = 30 * 60 * 1000;
-const PARTIAL_CODES = new Set(['wait', 'login', 'blocked', 'error']);
+const PARTIAL_CODES = new Set(['wait', 'login', 'blocked', 'error', 'prices']);
 const KIND_RE = /^(?:[A-Z][A-Za-z]{1,30}|unique)?$/;
 const LEAGUE_RE = /^[\w .'()-]{1,80}$/;
 

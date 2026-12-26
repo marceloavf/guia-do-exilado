@@ -21,10 +21,11 @@ mock.timers.enable({ apis: ['Date'], now: START });
 const settle = () => new Promise((r) => setImmediate(r));
 
 // ---------- The site ----------
-// `stash`: account -> [item, stack, tab]. `hidden`: listings over what a search shows. `asked`: every request to the trade site. `before`: runs as each request leaves,
+// `stash`: account -> [item, stack, tab]. `hidden`: listings over what a search shows. `asked`: every request to the trade site. `down`: price pages that fail and
+// with which status. `before`: runs as each request leaves,
 // `onPrice` as each page of prices does.
 const ME = 'Eu#1234';
-const site = { stash: {}, hidden: 0, prices: true, leagues: { suggested: 'Standard', list: [] }, asked: [], priced: new Set(), before: () => {}, onPrice: () => {} };
+const site = { stash: {}, hidden: 0, prices: true, down: {}, leagues: { suggested: 'Standard', list: [] }, asked: [], priced: new Set(), before: () => {}, onPrice: () => {} };
 const fail = (extra) => Object.assign(new Error('site'), extra);
 async function request(kind) {
   await site.before(kind, site.asked.push(kind));
@@ -44,6 +45,7 @@ const trade = {
     site.onPrice();
     site.priced.add(type);
     if (!site.prices) throw fail({ network: true });
+    if (type in site.down) throw fail({ status: site.down[type] });
     if (type === 'Forgemarks') return { lines: { 'sovereign-iron': { name: 'Sovereign Iron', value: 4.5 } }, rates: {}, at: Date.now() };
     if (type !== 'Currency') return { lines: {}, rates: {}, at: Date.now() };
     return { lines: { a: { name: 'Divine Orb', value: 1 }, b: { name: 'Exalted Orb', value: 0.01 } }, rates: { exalted: 100 }, at: Date.now() };
@@ -231,4 +233,32 @@ site.stash[ME].push(...Array.from({ length: 27 }, (_, i) => ['Divine Orb', 1, `A
   ok(some.unread === 40 && some.history.at(-1).missed > 0 && !some.history[0].missed, 'mais itens do que o site mostra: o ponto do gráfico sabe que a leitura não alcançou tudo');
 }
 same([...site.priced].filter((t) => t.startsWith('Unique')).sort(), [...NINJA_UNIQUES].sort(), 'únicos no baú: pede o preço de toda categoria do poe.ninja, relíquias também');
+
+// ---------- A page of prices that does not come (the app was just opened: nothing in its memory) ----------
+{
+  const smith = 'Ferreira#3333';
+  site.stash[smith] = [['Divine Orb', 20, 'Moedas'], ['Sovereign Iron', 2, 'Forja'], ['Sapphire Ring', 1, 'Venda']];
+  const read = async (down, minutes = 31) => {
+    site.down = down;
+    openApp();
+    shared.config.price = { accountName: smith, league: 'Standard' };
+    return (await update(minutes)).data.saved;
+  };
+  const good = await read({});
+  const day = 24 * 60;
+  const failed = await read({ Forgemarks: 503 }, day);
+  same([points({ saved: failed }), failed.partial, failed.pricesAt], [[29, 29], null, good.pricesAt], 'uma página de preços falhou: vale o preço da última leitura, com a data dele, e o gráfico não mostra uma perda');
+  same([(await read({ Forgemarks: 503, Ritual: 503 })).pricesAt, points(await ask('state'))], [good.pricesAt, [29, 29, 29]], 'falhou de novo: o preço continua com a data em que veio');
+  same(points({ saved: await read({ Ritual: 503 }) }).at(-1), 29, 'a página que falhou não tem nada do jogador: nada muda');
+  const old = await read({ Forgemarks: 503 }, 8 * day);
+  same([old.partial, old.history.length, old.items.find((i) => i.tab === 'Forja').price], [{ code: 'prices', retry: 0 }, 4, null], 'o preço que falta já é velho: a leitura avisa que está incompleta e não vira ponto do gráfico');
+  openApp();
+  shared.config.price.accountName = smith;
+  same((await ask('state')).saved.partial, { code: 'prices', retry: 0 }, 'o aviso continua depois de reabrir');
+  same([(await read({})).partial, points(await ask('state')).at(-1)], [null, 29], 'os preços voltaram: a leitura conta de novo');
+  const gone = await read({ Forgemarks: 404 });
+  same([gone.partial, gone.history.at(-1).div], [null, 20], 'o poe.ninja não tem mais essa página: o item fica sem preço e o gráfico continua');
+  same((await read({ Currency: 404 }))?.history.length, 6, 'sem a página das moedas: a leitura não conta');
+  site.down = {};
+}
 done();

@@ -607,6 +607,7 @@ export const PT_BR: Record<string, string> = {
   'pat.partial.login': 'Leitura incompleta: seu login do trade venceu.',
   'pat.partial.blocked': 'Leitura incompleta: o site pediu uma verificação.',
   'pat.partial.error': 'Leitura incompleta: o site deu erro.',
+  'pat.partial.prices': 'Leitura incompleta: alguns preços do poe.ninja não vieram.',
   'tools.tab.macros': 'Macros',
   'eco.results': 'Resultados da busca',
   'eco.league': 'Liga',

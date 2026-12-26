@@ -142,6 +142,17 @@ await test('soma por aba e por tipo; itens sem preço contados', () => {
   assert.equal(off.byTab.Moedas.value, 17, 'mas a aba continua com o valor dela');
 });
 
+await test('página de preços que falhou: só os itens dela ficam com o preço da última leitura', () => {
+  const unique = (name, base, price) => ({ name, base, icon: '', qty: 1, price, tab: 'Únicos', kind: price == null ? '' : 'unique', unique: true });
+  const flux = (price) => ({ name: 'Blazing Flux', base: 'Blazing Flux', icon: '', qty: 9, price, tab: 'Exp', kind: price == null ? '' : 'Expedition', unique: false });
+  const last = { pricesAt: 1000, items: [unique('Headhunter', 'Heavy Belt', 41), unique('Mageblood', 'Heavy Belt', null), flux(0.12)] };
+  const now = [unique('Headhunter', 'Heavy Belt', null), unique('Mageblood', 'Heavy Belt', null), unique('Headhunter', 'Runemastered Belt', 30), flux(null)];
+  const r = p.fillPrices(now, ['UniqueAccessories'], last, 2000);
+  assert.deepEqual(r, { items: [last.items[0], now[1], now[2], now[3]], used: true, lost: false }, 'o Flux sem preço é da página que veio');
+  assert.deepEqual(p.fillPrices(now, ['UniqueAccessories'], last, 1000 + 8 * 24 * 60 * 60 * 1000), { items: now, used: false, lost: true }, 'preço de mais de uma semana não vale');
+  assert.deepEqual(p.fillPrices(now, ['UniqueAccessories'], null, 2000), { items: now, used: false, lost: false }, 'primeira leitura da liga');
+});
+
 await test('leitura: buscas por tipo, segunda busca só passando de 100, anúncios de 10 em 10', async () => {
   const t = fakeTrade({ totals: { currency: 150, 'map.fragment': 20, unique: 5, all: 400 } });
   const seen = [];

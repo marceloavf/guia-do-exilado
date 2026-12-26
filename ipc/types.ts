@@ -1723,8 +1723,8 @@ export interface PatrimonySaved {
   // Items the reading could not reach (request cap or the 100-per-search limit).
   unread: number;
   capped: boolean;
-  // Set when the reading stopped early on a site error; what was read is kept, with no chart point.
-  partial: { code: 'wait' | 'login' | 'blocked' | 'error'; retry: number } | null;
+  // Set when the reading stopped early on a site error, or when prices it needed did not come ('prices'); what was read is kept, with no chart point.
+  partial: { code: 'wait' | 'login' | 'blocked' | 'error' | 'prices'; retry: number } | null;
   items: PatrimonyItem[];
   // Unchecked tabs (left out of the value).
   off: string[];

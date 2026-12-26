@@ -607,6 +607,7 @@ export const EN: Record<string, string> = {
   'pat.partial.login': 'Incomplete reading: your trade login expired.',
   'pat.partial.blocked': 'Incomplete reading: the site asked for a check.',
   'pat.partial.error': 'Incomplete reading: the site returned an error.',
+  'pat.partial.prices': 'Incomplete reading: some poe.ninja prices did not come.',
   'tools.tab.macros': 'Macros',
   'eco.results': 'Search results',
   'eco.league': 'League',

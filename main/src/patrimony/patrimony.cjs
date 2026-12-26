@@ -14,6 +14,8 @@ const SEARCH_IDS = 100;
 const MAX_TEXT = 80;
 const MAX_TAB = 40;
 const MAX_QTY = 1_000_000;
+// A saved price stands in for a page that failed only this long.
+const OLD_PRICE_MS = 7 * 24 * 60 * 60 * 1000;
 const ICON_HOST = 'https://web.poecdn.com/';
 const ACCOUNT_RE = /^[^#\s][^#]{1,40}#\d{4}$/;
 const CONTROL = /[\u0000-\u001f\u007f]/;
@@ -158,6 +160,25 @@ function aggregate(listings, index) {
     rows.set(key, { name: l.name, base: l.base, icon: l.icon, qty: l.qty, price: p ? p.div : null, tab: l.tab, kind: p ? p.kind : l.unique ? 'unique' : '', unique: l.unique });
   }
   return [...rows.values()];
+}
+
+// Some price pages did not come (`failed`): their items keep the price of `last`, the previous reading of the same league.
+// lost = an item had a price there, too old to stand in now.
+function fillPrices(items, failed, last, now = Date.now()) {
+  const kinds = new Set(failed.map((type) => (type.startsWith('Unique') ? 'unique' : type)));
+  const key = (it) => `${it.unique ? 'u' : ''}\u0001${it.name}\u0001${it.base}`;
+  const before = new Map((last?.items ?? []).filter((it) => it.price != null && kinds.has(it.kind)).map((it) => [key(it), it]));
+  const recent = now - (last?.pricesAt ?? 0) <= OLD_PRICE_MS;
+  let used = false;
+  let lost = false;
+  const filled = items.map((it) => {
+    const old = it.price == null ? before.get(key(it)) : null;
+    if (!old) return it;
+    if (recent) used = true;
+    else lost = true;
+    return recent ? { ...it, price: old.price, kind: old.kind } : it;
+  });
+  return { items: filled, used, lost };
 }
 
 // Totals in Divine for the tabs that count (off = unchecked tab names).
@@ -316,6 +337,7 @@ module.exports = {
   buildPriceIndex,
   priceFor,
   aggregate,
+  fillPrices,
   summarize,
   readStash,
   pricesUsable,
