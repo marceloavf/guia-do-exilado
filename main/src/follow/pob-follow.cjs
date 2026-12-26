@@ -17,9 +17,10 @@ function key(title) {
   return model.fold(model.cleanTitle(title)).replace(/[^a-z0-9]+/g, ' ').trim();
 }
 
+// A skill granted by an item is only worth showing for the supports the player sockets in it.
 function groupsOf(skillSet) {
   return (skillSet?.groups || [])
-    .filter((g) => !g.source)
+    .filter((g) => !g.source || g.gems.some((x) => x.support && x.name))
     .map((g) => ({
       label: g.label,
       enabled: g.enabled,

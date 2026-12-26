@@ -267,6 +267,16 @@ ok(st.items.every((i) => model.SLOT_ORDER.includes(i.slot) || /^(flask|charm)\d$
   same(pobFollow.activeStageFromPobXml(offXml).groups.map((g) => g.gems.length), [3, 2], 'Meu personagem continua mostrando todas as gemas dele');
 }
 
+// --- skills granted by an item: PoB2 0.28 keeps the supports the player sockets in them in the item's own group ---
+{
+  const gem = (name, id, on = true) => `<Gem nameSpec="${name}" ${id} level="1" enabled="${on}"/>`;
+  const granted = (name, ...supports) => `<Skill enabled="true" slot="Weapon 1" source="Item:4:Adonia&apos;s Ego, Siphoning Wand">${gem(name, 'skillId="PinnacleOfPowerPlayer"')}${supports.join('')}</Skill>`;
+  const support = (name, on) => gem(name, `gemId="Metadata/Items/Gems/SupportGem${name.replace(/ /g, '')}"`, on);
+  const grantedXml = `<PathOfBuilding2><Build className="Sorceress" level="90"/><Skills activeSkillSet="1"><SkillSet id="1">${granted('Pinnacle of Power', support('Heightened Charges'))}${granted('Power Siphon')}${granted('Wither', support('Chain', false))}</SkillSet></Skills></PathOfBuilding2>`;
+  const shown = (groups) => groups.map((g) => g.gems.map((x) => x.name));
+  same(shown(pobFollow.buildFromPobXml(grantedXml, { id: 'granted' }).stages.flatMap((s) => s.groups)), [['Pinnacle of Power', 'Heightened Charges']], 'reforços encaixados na habilidade do item aparecem; sem reforço, ela fica de fora');
+}
+
 // --- stage pairing by title, by position and shared single sets ---
 const pairs = pobFollow.pairStages(
   [{ title: 'Act 1' }, { title: 'Act 2' }, { title: 'Endgame' }],

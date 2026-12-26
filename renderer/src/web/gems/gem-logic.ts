@@ -137,16 +137,16 @@ export function gemTypeOf(gem: Pick<GemLike, 'name' | 'support'>, info?: GemInfo
 
 type InfoOf = (name: string) => GemInfoLike | null | undefined;
 
-// Skills granted by items or passives cannot be cut.
-function socketed(g: GroupLike): boolean {
-  return !g.source && g.gems.length > 0;
+// Skills granted by items or passives cannot be cut, only the supports socketed in them.
+function socketed(g: GroupLike, type: GemType): boolean {
+  return (!g.source || type === 'support') && g.gems.length > 0;
 }
 
 export function cutGroups(set: SetLike | undefined, type: GemType, infoOf: InfoOf): { index: number; group: GroupLike }[] {
   if (!set) return [];
   return set.groups
     .map((group, index) => ({ index, group }))
-    .filter(({ group }) => socketed(group) && group.gems.some((gem) => gemTypeOf(gem, infoOf(gem.name)) === type));
+    .filter(({ group }) => socketed(group, type) && group.gems.some((gem) => gemTypeOf(gem, infoOf(gem.name)) === type));
 }
 
 export function gemsOfType(groups: GroupLike[], type: GemType, infoOf: InfoOf): string[] {

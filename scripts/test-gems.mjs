@@ -119,6 +119,9 @@ const withSpirit = {
 same(gl.cutGroups(withSpirit, 'skill', infoOf).map((g) => g.index), [0], 'brutas de habilidade: grupos com habilidade (item de fora não entra)');
 same(gl.cutGroups(withSpirit, 'support', infoOf).map((g) => g.index), [0], 'brutas de reforço: grupos com reforço');
 same(gl.cutGroups(withSpirit, 'spirit', infoOf).map((g) => g.index), [2], 'brutas espirituais: grupos persistentes');
+// PoB2 0.28 keeps the supports of an item's skill in the item's own group.
+const granted = { id: 10, title: '', active: true, groups: [{ label: '', enabled: true, slot: 'Weapon 1', source: 'Item:4:Wand', gems: [{ name: 'Ice Shot', support: false, enabled: true, level: 18 }, { name: 'Fork', support: true, enabled: true, level: 1 }] }] };
+same(['skill', 'support'].map((type) => gl.cutGroups(granted, type, infoOf).length), [0, 1], 'habilidade do item não se corta, os reforços dela sim');
 same(gl.cutGroups(undefined, 'skill', infoOf), [], 'sem conjunto');
 same(gl.gemsOfType(withSpirit.groups, 'support', infoOf), ["Garukhan's Resolve", 'Rapid Attacks II'], 'todos os reforços da build');
 same(gl.gemsOfType([...withSpirit.groups, ...withSpirit.groups], 'skill', infoOf), ['Tornado Shot'], 'sem repetir');
