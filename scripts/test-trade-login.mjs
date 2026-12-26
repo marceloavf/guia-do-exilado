@@ -242,7 +242,29 @@ same([disk.map((c) => c.sealed), await signedIn()], [[true, true], true], 'sess�
   same([win.gone, win.gone && (await answered).data.loggedIn, await canTravel()], [true, true, true], 'entrar de novo logo depois da recusa: a conta vale na hora');
 }
 
-// ---------- Live search: going to the seller's hideout ----------
+// ---------- Going to the seller's hideout ----------
+// One click on the button, a while after the last: the answer, and what went to the site.
+const clickHideout = async (click) => {
+  await pass(0.2);
+  site.trips.length = 0;
+  const r = await click();
+  return [r.ok ? r.data : r.error, site.trips.map((x) => (x === `convite-do-vendedor-${site.invites}` ? 'viagem' : x))];
+};
+{
+  // The price window and the Upgrader, through the real preload.
+  let page;
+  const ipcRenderer = { invoke: (channel, ...args) => handlers[channel]({}, ...args), on() {}, send() {} };
+  requireMain('preload.cjs', { electron: { ipcRenderer, contextBridge: { exposeInMainWorld: (_name, api) => (page = api) } } });
+  const [{ listing }] = (await page.price.fetch(['cc'], 'q1')).data;
+  const visit = () => clickHideout(() => page.price.travel(listing.hideout_token, 'cc', 'q1', { amount: 1, currency: 'divine' }));
+  same(await visit(), [{ success: true }, ['viagem']], 'preço: o primeiro clique vai direto ao hideout');
+  same(await visit(), [{ success: true }, ['leu cc de q1', 'viagem']], 'preço: clicar de novo lê só aquele anúncio e vai com um convite novo');
+  site.price = 40;
+  const [answer, sent] = await visit();
+  same([answer.success, answer.changed?.listing.price.amount, sent], [false, 40, ['leu cc de q1']], 'preço: se o vendedor mudou o valor que está na tela, a viagem espera');
+  site.price = 1;
+}
+
 let socket;
 globalThis.WebSocket = class {
   constructor() {
@@ -254,13 +276,7 @@ await ask('live:add-link', `${SITE}/trade/search/poe2/Standard/abcd1234`, 'Arco'
 {
   const AD = 'ab'.repeat(8);
   const read = `leu ${AD} de abcd1234`;
-  const invite = () => `convite-do-vendedor-${site.invites}`;
-  const visit = async () => {
-    await pass(0.2);
-    site.trips.length = 0;
-    const r = await handlers['live:travel']({}, AD);
-    return [r.ok ? r.data : r.error, site.trips.map((x) => (x === invite() ? 'viagem' : x))];
-  };
+  const visit = () => clickHideout(() => handlers['live:travel']({}, AD));
   const found = async () => (await ask('live:state')).found.map((f) => [f.price.amount, f.canTravel]);
   socket.onopen();
   socket.onmessage({ data: JSON.stringify({ new: [AD] }) });
