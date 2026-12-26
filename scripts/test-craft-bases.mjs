@@ -48,6 +48,9 @@ const setup = new CraftSetupComponent();
 const picked = () => [state.item().base.name, ...state.item().base.implicit];
 const bodyOf = ({ name, implicit, props, req }) => JSON.stringify([name, implicit, props, req]);
 
+// ---------- Augment texts ----------
+same([...new Set([...classes.values()].flatMap((d) => d.sockets.flatMap((s) => [s.en, s.pt])))].filter((t) => /, .*\[\d+\]$/.test(t)), [], 'nenhum augment mostra o nome interno de uma linha escondida');
+
 // ---------- The list ----------
 await state.pickClass('Rings');
 const twoStone = setup.baseOptions().filter((o) => o.label.startsWith('Two-Stone Ring'));
