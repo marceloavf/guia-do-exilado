@@ -10,6 +10,7 @@ import { FollowHowtoComponent } from './follow-howto.component';
 import { FollowImportComponent } from './follow-import.component';
 import { FollowImportStore } from './follow-import.store';
 import { FollowNotesComponent } from './follow-notes.component';
+import { sharesTree } from './follow-stage';
 import { FollowStagesComponent } from './follow-stages.component';
 import { FollowSwapDialogComponent } from './follow-swap-dialog.component';
 import { FollowTreeComponent } from './follow-tree.component';
@@ -46,6 +47,7 @@ export class FollowPageComponent {
   protected readonly selected = computed(() => Math.max(0, this.follow.viewed()));
   protected readonly stage = computed(() => this.build()?.stages[this.selected()] ?? null);
   protected readonly prev = computed(() => this.build()?.stages[this.follow.bases()[this.selected()]] ?? null);
+  protected readonly sharedTree = computed(() => sharesTree(this.build()?.stages ?? [], this.selected(), this.follow.bases()[this.selected()] ?? -1, this.follow.starts()[this.selected()] ?? null));
   protected readonly stageTitle = computed(() => this.stage()?.title.trim() || this.i18n.t('follow.stage.n', { n: this.selected() + 1 }));
   protected readonly hasGems = computed(() => !!this.stage()?.groups.some((g) => g.gems.length));
   protected readonly hasTree = computed(() => !!this.stage()?.tree?.nodes.length);

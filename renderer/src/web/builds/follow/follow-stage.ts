@@ -282,3 +282,23 @@ export function diffStages(prev: FollowStage | null, cur: FollowStage): StageDif
     addedNodes: prev?.tree && cur.tree ? cur.tree.nodes.filter((n) => !prevNodes.has(n)).length : 0,
   };
 }
+
+// Passive points from quests by the end of the campaign, and the ascendancy points (with their start node) a list of points may carry.
+const QUEST_POINTS = 24;
+const ASCENDANCY_POINTS = 10;
+
+const sameTree = (a: FollowStage | null | undefined, b: FollowStage): boolean => {
+  const [x, y] = [a?.tree?.nodes ?? [], new Set(b.tree?.nodes ?? [])];
+  return x.length === y.size && x.every((n) => y.has(n));
+};
+
+// Many guides give one tree to several stages in a row, with more points than their level has: those points are taken little by little,
+// so none of them is "already taken". base = the stage it is compared with (-1 = none); start = level where the stage begins.
+export function sharesTree(stages: readonly FollowStage[], index: number, base: number, start: number | null): boolean {
+  const cur = stages[index];
+  const tree = cur?.tree;
+  if (!tree || start === null) return false;
+  const points = tree.nodes.length - Math.min(tree.set1?.length ?? 0, tree.set2?.length ?? 0);
+  if (points <= start - 1 + QUEST_POINTS + ASCENDANCY_POINTS) return false;
+  return sameTree(stages[base], cur) || sameTree(stages[index + 1], cur);
+}
