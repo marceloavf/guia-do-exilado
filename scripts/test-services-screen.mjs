@@ -256,6 +256,12 @@ function typeIn(run, label, text, source = page) {
     return server.published.map((d) => (kind === 'sell' ? [d.amount, d.qty, d.minQty] : d.amount));
   };
   const price = (text) => publish('service', { 'svc.new.price': text });
+  const timeZone = process.env.TZ;
+  process.env.TZ = 'America/Sao_Paulo';
+  await price('1');
+  same(server.published.map((d) => [d.fromMin, d.toMin, d.tz]), [[19 * 60, 23 * 60, -180]], 'criar anúncio: o horário vai com o fuso do PC, UTC-3 no Brasil');
+  if (timeZone === undefined) delete process.env.TZ;
+  else process.env.TZ = timeZone;
   // Regression: "0.5" was published as 5, and 1.500 units as 500.
   for (const [text, want] of [['0.5', 0.5], ['0,5', 0.5], ['1.25', 1.25], ['1,25', 1.25], ['12', 12]]) same(await price(text), [want], `criar anúncio: preço ${text}`);
   for (const text of ['1.500', '1.5.0', '0', '', 'dez', '-1', '1e3']) same(await price(text), [], `criar anúncio: preço "${text}" não é publicado como outro número`);

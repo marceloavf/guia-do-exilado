@@ -353,6 +353,29 @@ await test('lista: categoria, busca e só quem está no horário', async () => {
   assert.deepEqual(listRows([], now, true), []);
 });
 
+await test('horário: passa da meia-noite e aparece no fuso de quem olha', async () => {
+  const { inHours, toViewer } = await import('../renderer/src/web/services/services-view.ts');
+  // Monday to Friday, 19:00 to 01:00, in UTC-3.
+  const night = { days: 62, fromMin: 1140, toMin: 60, tz: -180 };
+  // December 2026: the 25th is a Friday. Hour in UTC-3.
+  const at = (day, hour, min) => inHours(night, Date.UTC(2026, 11, day, hour + 3, min));
+  assert.deepEqual([at(25, 18, 59), at(25, 19, 0), at(26, 0, 30), at(26, 1, 1)], [false, true, true, false], 'sexta à noite vai até a madrugada de sábado');
+  assert.deepEqual([at(28, 0, 30), at(28, 19, 0)], [false, true], 'domingo não tem horário: a madrugada de segunda está fora');
+  const from = process.env.TZ;
+  const seen = (tz) => {
+    process.env.TZ = tz;
+    return toViewer(night, Date.UTC(2026, 11, 25));
+  };
+  try {
+    assert.deepEqual(seen('America/Sao_Paulo'), { days: 62, fromMin: 19 * 60, toMin: 60 });
+    assert.deepEqual(seen('Africa/Lagos'), { days: 62, fromMin: 23 * 60, toMin: 5 * 60 }, 'UTC+1: 23:00 às 05:00');
+    assert.deepEqual(seen('Asia/Tokyo'), { days: 62 << 1, fromMin: 7 * 60, toMin: 13 * 60 }, 'UTC+9: já é o dia seguinte');
+  } finally {
+    if (from === undefined) delete process.env.TZ;
+    else process.env.TZ = from;
+  }
+});
+
 await test('filtros: jogador, nível e preço', async () => {
   const { NO_FILTER, filterItems, playersNamed, tierCounts } = await import('../renderer/src/web/services/services-view.ts');
   const now = Date.UTC(2026, 11, 23, 15, 0);
