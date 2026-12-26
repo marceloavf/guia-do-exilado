@@ -132,6 +132,23 @@ test('Act 5: each side area with a permanent bonus has its own step, and the way
   }
 });
 
+test('Act 5: with the side area done, relogging or opening the app on the way back does not ask for it again', () => {
+  for (const [step, area, side, sideStep, next, nextStep] of ACT5_BONUS_AREAS) {
+    const { app, go, id } = open({ step, initial: area });
+    go(side, area);
+    app.login();
+    go(area);
+    assert.equal(id(), sideStep, `relog in ${area}`);
+    app.login();
+    go('g5_town', area, next);
+    assert.equal(id(), nextStep, `relog, then ${next}`);
+    const reopened = open({ step: sideStep, initial: area });
+    assert.equal(reopened.id(), sideStep, `app opened in ${area}`);
+    reopened.go(next);
+    assert.equal(reopened.id(), nextStep, `app opened, then ${next}`);
+  }
+});
+
 test('Act 5: who skips a side area goes on with the main route, and entering it later does not go back', () => {
   for (const [step, area, side, , next, nextStep] of ACT5_BONUS_AREAS) {
     const { go, id } = open({ step, initial: area });

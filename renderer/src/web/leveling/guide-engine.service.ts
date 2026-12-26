@@ -248,7 +248,9 @@ export class GuideEngine {
       return;
     }
     // Another character in the same act: if the area is unrelated to the current step, goes to its step.
-    if (act && act === cur.act && backward && !this.data.isTown(areaId) && cur.area !== areaId && cur.target !== areaId) {
+    // The area a side one opens from is related: it is the way back.
+    const wayBack = !!cur.side && steps[this.index() - 1]?.area === areaId;
+    if (act && act === cur.act && backward && !wayBack && !this.data.isTown(areaId) && cur.area !== areaId && cur.target !== areaId) {
       const k = this.steps().findIndex((s) => s.act === act && s.area === areaId);
       if (k >= 0) {
         this.setIndex(k, false);
