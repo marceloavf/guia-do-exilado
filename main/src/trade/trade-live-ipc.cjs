@@ -288,6 +288,10 @@ function describe(row) {
   return price ? `${item} · ${amount} ${price.text}` : item;
 }
 
+function tell(title, body) {
+  notify({ title, body, silent: shared.config?.live?.sound === false }, openTab);
+}
+
 function onFound(searchId, listings) {
   const s = getLive().get(searchId);
   if (!s) return;
@@ -299,7 +303,7 @@ function onFound(searchId, listings) {
   push();
   if (cardWanted() && cardRows(at).length) return refreshCard({ show: true, ding: true });
   const title = rows.length > 1 ? tr(`${rows.length} anúncios novos`, `${rows.length} new listings`) : tr('Anúncio novo', 'New listing');
-  notify({ title: `${title} · ${s.name || s.league}`, body: describe(rows[0]) }, openTab);
+  tell(`${title} · ${s.name || s.league}`, describe(rows[0]));
 }
 
 function onWarn(searchId) {
@@ -309,7 +313,7 @@ function onWarn(searchId) {
   if (cardWanted()) return refreshCard({ show: true, ding: false });
   refreshCard();
   const name = s.name || s.league;
-  notify({ title: tr('Busca ao vivo pausa em 2 min', 'Live search pauses in 2 min'), body: tr(`${name}: renove na aba Busca ao vivo.`, `${name}: renew it in the Live search tab.`) }, openTab);
+  tell(tr('Busca ao vivo pausa em 2 min', 'Live search pauses in 2 min'), tr(`${name}: renove na aba Busca ao vivo.`, `${name}: renew it in the Live search tab.`));
 }
 
 function onStop(searchId) {
@@ -333,7 +337,7 @@ function tellStops() {
   if (cardWanted()) return refreshCard({ show: true, ding: false });
   refreshCard();
   const title = list.length > 1 ? tr(`${list.length} buscas ao vivo pararam`, `${list.length} live searches stopped`) : tr(`Busca ao vivo parou · ${list[0].name || list[0].league}`, `Live search stopped · ${list[0].name || list[0].league}`);
-  notify({ title, body: STOP_TEXT[list[0].reason]?.() ?? '' }, openTab);
+  tell(title, STOP_TEXT[list[0].reason]?.() ?? '');
 }
 
 function openTab() {

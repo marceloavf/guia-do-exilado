@@ -285,6 +285,23 @@ let castles = [];
   same(card.stopped, [], 'busca ao vivo: desligada pelo jogador, a busca não aparece como parada');
   desk.front = 'browser';
   for (const { id: each } of (await ask('live:state')).data.searches) await ask('live:start', each);
+  // Each notice again, with the sound of the live search on and off.
+  const muted = async (sound) => {
+    shared.config = { live: { sound } };
+    for (const s of (await ask('live:state')).data.searches) await ask('live:remove', s.id);
+    await ask('live:add-link', `${SITE}/trade/search/poe2/Standard/abcd1234`, 'Arco novo');
+    socket.onopen();
+    newNotices();
+    socket.onmessage({ data: JSON.stringify({ new: [hex(id2++)] }) });
+    await settle();
+    await pass(RUN_MS - WARN_MS);
+    socket.onmessage({ data: '{"auth":false}' });
+    await pass(5000);
+    return newNotices().map((n) => [n.title.split(' · ')[0], !!n.silent]);
+  };
+  const titles = ['Anúncio novo', 'Busca ao vivo pausa em 2 min', 'Busca ao vivo parou'];
+  same([await muted(true), await muted(false)], [titles.map((x) => [x, false]), titles.map((x) => [x, true])], 'busca ao vivo: com o som desligado, os avisos do Windows também ficam mudos');
+  await ask('live:start-all');
   live.pauseLiveForLogout();
   await pass(5000);
   same(texts(newNotices()), [], 'busca ao vivo: sair da conta do trade não avisa que as buscas pararam');
