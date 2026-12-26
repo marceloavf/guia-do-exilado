@@ -156,6 +156,7 @@
     "test:overlay-resize": "node --no-warnings scripts/test-overlay-resize.mjs",
     "test:game-overlays": "node --no-warnings scripts/test-game-overlays.mjs",
     "test:page-transition": "node --no-warnings scripts/test-page-transition.mjs",
+    "test:intro": "node --no-warnings scripts/test-intro.mjs",
     "test:package-files": "node --no-warnings scripts/test-package-files.mjs",
     "test:partner-badge": "node --no-warnings scripts/test-partner-badge.mjs",
     "test:screens": "node --no-warnings scripts/test-screens.mjs",
