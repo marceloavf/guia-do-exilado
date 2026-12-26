@@ -100,6 +100,29 @@ same(await well.copyWellItem('F9'), tiara, 'preço pedido junto: a leitura receb
 await sleep(100);
 same([game.prices.length, game.shown.length, well.hasPendingWell(), board.text], [1, 0, false, 'outro texto'], 'preço pedido junto: cada um com a sua cópia e o texto volta');
 
+// The slot was empty and the player copied an item of his own before the wait ended.
+const slot = game.mouse;
+const own = 'Item Class: Rings\nRarity: Rare\nFoo Bar\nRuby Ring\n--------\nItem Level: 70\n';
+game.shown = [];
+game.answer = null;
+const nothing = well.copyWellItem('F9');
+await sleep(60);
+game.mouse = { x: 1500, y: 700 };
+put(own);
+same(await nothing, '', 'item copiado pelo jogador não é o do Well');
+await sleep(450);
+same([game.shown, board.text], [[own], own], 'o card dele abre e o item continua copiado');
+// The mouse leaves the slot before the game answers: it is still the Well's item.
+put('mais um texto');
+await sleep(250);
+Object.assign(game, { mouse: slot, answer: tiara, delay: 60 });
+const quick = well.copyWellItem('F9');
+game.mouse = { x: 1500, y: 700 };
+same(await quick, tiara, 'mouse que sai logo depois da tecla: a leitura recebe o item');
+await sleep(60);
+same([game.shown.length, board.text], [1, 'mais um texto'], 'e o texto do jogador volta');
+game.mouse = slot;
+
 watch.stopClipboardWatch();
 console.log(errors ? `${errors} erro(s)` : `área de transferência na leitura do Well: ${checked} conferências OK`);
 process.exit(errors ? 1 : 0);
