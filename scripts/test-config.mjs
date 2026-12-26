@@ -10,7 +10,7 @@ const { ok, same, fail, throwsNot, done } = collector('config');
 const require = createRequire(import.meta.url);
 
 // ---------- JsonStore (main/src/host-files/store.cjs) ----------
-const { JsonStore } = require('../main/src/host-files/store.cjs');
+const { JsonStore, replaceOnDisk } = require('../main/src/host-files/store.cjs');
 const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'gde-config-'));
 const newStore = (name = 'config') => {
   const problems = [];
@@ -159,6 +159,25 @@ for (const step of ['writeFileSync', 'renameSync']) {
   fs[step] = heldFor(2, real);
   same([filter, follow.saveBuild({ format: FOLLOW_FORMAT, id: 'b1', stages: [{ id: 's1' }] })], [true, true], `filtro e build seguida: arquivo preso por um instante grava mesmo assim (${step})`);
   fs[step] = real;
+}
+// Held for good: the file stays as it was, and the unfinished copy does not stay behind.
+for (const step of ['writeFileSync', 'renameSync']) {
+  const { dir } = newStore();
+  const file = path.join(dir, 'build.xml');
+  fs.writeFileSync(file, 'antes');
+  const real = fs[step];
+  fs[step] = (target, ...rest) => {
+    if (step === 'writeFileSync') real(target, 'met');
+    return heldFor(1, real)(target, ...rest);
+  };
+  let error;
+  try {
+    replaceOnDisk(file, file + '.tmp', 'depois');
+  } catch (err) {
+    error = err.code;
+  }
+  fs[step] = real;
+  same([error, fs.readFileSync(file, 'utf8'), fs.readdirSync(dir)], ['EPERM', 'antes', ['build.xml']], `arquivo preso de vez: fica o de antes, sem cópia pela metade (${step})`);
 }
 Atomics.wait = wait;
 

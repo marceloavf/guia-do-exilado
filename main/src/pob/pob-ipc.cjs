@@ -2,7 +2,7 @@
 const { app, BrowserWindow, dialog, ipcMain } = require('electron');
 const fs = require('node:fs');
 const { PobWorker } = require('./pob-worker.cjs');
-const { parseBuildData, isPobXml } = require('./pob-build-data.cjs');
+const { parseBuildData, isPobXml, MAX_POB_BYTES } = require('./pob-build-data.cjs');
 const pob2Data = require('./pob2-data.cjs');
 const shared = require('../app/shared.cjs');
 const { tr } = require('../app/lang.cjs');
@@ -216,8 +216,6 @@ function registerTraderIpc() {
   });
 }
 
-const MAX_BUILD_BYTES = 16 * 1024 * 1024;
-
 function profileFor(profileId) {
   const pob = shared.config?.pob || {};
   const list = Array.isArray(pob.profiles) ? pob.profiles.filter((p) => p && p.xmlPath) : [];
@@ -235,7 +233,7 @@ async function buildData(profileId) {
   if (!profile) return { ok: false, code: 'NO_BUILD', error: tr('Nenhuma build do Path of Building 2 foi adicionada.', 'No Path of Building 2 build was added.') };
   try {
     const st = await fs.promises.stat(profile.xmlPath);
-    if (st.size > MAX_BUILD_BYTES) throw new Error('build file too large');
+    if (st.size > MAX_POB_BYTES) throw new Error('build file too large');
     const xml = await fs.promises.readFile(profile.xmlPath, 'utf8');
     if (!isPobXml(xml)) return { ok: false, code: 'INVALID_XML', error: tr('O arquivo da build não é do Path of Building 2.', 'The build file is not a Path of Building 2 file.') };
     return { ok: true, data: { profileId: profile.id, name: profile.name || '', ...parseBuildData(xml) } };

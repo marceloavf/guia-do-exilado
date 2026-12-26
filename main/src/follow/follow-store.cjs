@@ -189,17 +189,11 @@ function saveBuild(build) {
   const clean = cleanBuild(build);
   if (!dir || !clean) return false;
   const file = fileOf(clean.id);
-  const tmp = file + '.tmp';
   const text = JSON.stringify(clean);
   if (Buffer.byteLength(text) > MAX_FILE_BYTES) return false;
   try {
-    replaceOnDisk(file, tmp, text);
+    replaceOnDisk(file, file + '.tmp', text);
   } catch {
-    try {
-      fs.unlinkSync(tmp);
-    } catch {
-      /* never written */
-    }
     return false;
   }
   try {

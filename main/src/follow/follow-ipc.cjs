@@ -7,7 +7,7 @@ const { app, ipcMain } = require('electron');
 const shared = require('../app/shared.cjs');
 const { dlog } = require('../app/debug-log.cjs');
 const { tr } = require('../app/lang.cjs');
-const { isPobXml } = require('../pob/pob-build-data.cjs');
+const { isPobXml, MAX_POB_BYTES } = require('../pob/pob-build-data.cjs');
 const { pobXmlOf, withPobXml } = require('./pob-follow.cjs');
 const followPob = require('./follow-pob.cjs');
 // Loaded on use: it needs a running Electron app, and this module also loads in plain Node checks.
@@ -19,7 +19,6 @@ const { canRefresh, classifyInput } = require('./import-input.cjs');
 const { FollowError, fail, toReply } = require('./follow-errors.cjs');
 const { CHARACTER_PROFILE_ID } = require('../character/character-profile.cjs');
 
-const MAX_POB_BYTES = 16 * 1024 * 1024;
 const WATCH_MS = 1500;
 // poe.ninja asks apps not to hammer its character pages: one refresh per click, with a gap.
 const REFRESH_GAP_MS = 30000;
@@ -107,16 +106,14 @@ function withPobFile(build) {
   // Same cap as reading it back, so a written file is never refused later.
   if (!xml || !pobDir || Buffer.byteLength(xml, 'utf8') > MAX_POB_BYTES) return build;
   const xmlPath = path.join(pobDir, pobFileName(build.id));
-  const tmp = `${xmlPath}.tmp`;
   try {
     fs.mkdirSync(pobDir, { recursive: true });
     keepEdited(build.id, xmlPath);
     // On the disk before the build that points to it: the check on start never writes the file of an unchanged build again.
-    replaceOnDisk(xmlPath, tmp, xml);
+    replaceOnDisk(xmlPath, `${xmlPath}.tmp`, xml);
     return { ...build, pob: { profileId: build.id, xmlPath, mtimeMs: fs.statSync(xmlPath).mtimeMs } };
   } catch (err) {
     dlog('seguir build: PoB não gravado', { code: err?.code || 'erro' });
-    fs.rmSync(tmp, { force: true });
     return null;
   }
 }

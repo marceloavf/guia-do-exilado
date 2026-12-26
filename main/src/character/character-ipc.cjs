@@ -8,15 +8,13 @@ const shared = require('../app/shared.cjs');
 const { dlog } = require('../app/debug-log.cjs');
 const { tr } = require('../app/lang.cjs');
 const { replaceOnDisk } = require('../host-files/store.cjs');
-const { parseBuildMeta, isPobXml } = require('../pob/pob-build-data.cjs');
+const { parseBuildMeta, isPobXml, MAX_POB_BYTES } = require('../pob/pob-build-data.cjs');
 const { classifyInput } = require('../follow/import-input.cjs');
 const { pobXmlFromText, xmlFromPaste } = require('../follow/import-paste.cjs');
 const { FollowError } = require('../follow/follow-errors.cjs');
 const { CHARACTER_FILE, characterProfile } = require('./character-profile.cjs');
 const { activeStageFromPobXml } = require('../follow/pob-follow.cjs');
 
-// Same cap as the follow PoB files, so the file is never refused when read back.
-const MAX_POB_BYTES = 16 * 1024 * 1024;
 const FETCH_CODES = new Set(['network', 'blocked', 'not-found']);
 
 let importing = false;
@@ -64,13 +62,7 @@ async function xmlFor(input, deps) {
 function writeAtomic(dir, xml) {
   fs.mkdirSync(dir, { recursive: true });
   const target = path.join(dir, CHARACTER_FILE);
-  const tmp = `${target}.${process.pid}.tmp`;
-  try {
-    replaceOnDisk(target, tmp, xml);
-  } catch (err) {
-    fs.rmSync(tmp, { force: true });
-    throw err;
-  }
+  replaceOnDisk(target, `${target}.${process.pid}.tmp`, xml);
   return target;
 }
 
