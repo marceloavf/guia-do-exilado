@@ -72,6 +72,13 @@ export class ActionBarComponent {
     void this.state.search(true);
   }
 
+  // Filters changed since the last search: the site opens with the ones on screen.
+  protected openSite(): void {
+    const p = this.state.plan();
+    if (p?.mode === 'search' && this.state.dirty()) void bridge.files.openExternal(this.svc.siteUrl(p, this.state.listing()));
+    else this.state.openTrade();
+  }
+
   protected readonly editText = startTyping;
   protected readonly doneText = stopTyping;
 

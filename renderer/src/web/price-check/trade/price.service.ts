@@ -343,6 +343,12 @@ export class PriceService {
     return this.cfg.config().ui?.gameNames === 'pt' ? 'pt' : 'en';
   }
 
+  // The search of this plan on the site, without asking for it first.
+  siteUrl(plan: PricePlan, listing: Listing): string {
+    return tradeSiteUrl(searchSiteUrl(this.league(), '', buildSearchQuery(plan, listing, undefined, this.simplified())), this.siteLang());
+  }
+
+  // The last search.
   readonly tradeUrl = computed(() => {
     const req = this.lastRequest();
     if (!req) return '';

@@ -2,6 +2,7 @@
 // Price check from the copied item to the search the site gets, the number fields on the card and the listing's item in Portuguese.
 import fs from 'node:fs';
 import path from 'node:path';
+import zlib from 'node:zlib';
 import { ROOT, collector, installTsHarness, provide } from './fixtures/test-harness.mjs';
 
 const { same, done } = collector('checagem de preço');
@@ -53,8 +54,10 @@ const PT = {
   ],
 };
 const searches = [];
+const opened = [];
 const bridge = {
   isElectron: true,
+  files: { openExternal: async (url) => opened.push(url) },
   price: {
     data: async () => ({ ok: true, data: EN }),
     statsPt: async () => ({ ok: true, data: PT }),
@@ -225,6 +228,34 @@ const askedDps = () => searches.map((q) => q.query.filters.equipment_filters?.fi
   await settle();
   same([askedDps(), state.isExact(), state.dirty()], [[225, 202], false, false], 'Amplo no meio de uma busca: ela sai de novo, com o mínimo menor');
   bridge.price.search = answer;
+}
+
+// --- The site button follows the filters on screen; the listings keep the search they came from
+{
+  const list = new StatListComponent();
+  const pdps = () => state.plan().stats.find((s) => s.propKey === 'pdps');
+  // Without the id of a search (q), the address carries the whole search.
+  const inAddress = (url) => (url.endsWith('/q') ? { filters: {} } : JSON.parse(zlib.gunzipSync(Buffer.from(url.split('/').at(-1), 'base64url'))));
+  await check(physBow);
+  bar.openSite();
+  same(opened.splice(0), ['https://pathofexile2.com/trade/search/poe2/Standard/q'], 'filtros sem mudança: o botão Trade abre a busca feita');
+  list.setMin(pdps(), '120');
+  state.setFilter('ilvl', { enabled: true, min: 50 });
+  bar.openSite();
+  state.openTrade();
+  const [now, before] = opened.splice(0);
+  const { filters } = inAddress(now);
+  same([filters.equipment_filters?.filters.pdps, filters.type_filters?.filters.ilvl], [{ min: 120 }, { min: 50 }], 'filtros mudados e ainda não buscados: o botão Trade abre os da tela');
+  same(before, 'https://pathofexile2.com/trade/search/poe2/Standard/q', 'e o carrinho de cada anúncio, a busca em que ele apareceu');
+  list.toggleStat(pdps());
+  config.ui.gameNames = 'pt';
+  bar.openSite();
+  const url = opened.pop();
+  same([url.startsWith('https://pathofexile2.com/br/trade/search/poe2/Standard/'), inAddress(url).filters.equipment_filters], [true, undefined], 'DPS desmarcado: fora da busca, e no site em português');
+  config.ui.gameNames = 'en';
+  await state.search();
+  bar.openSite();
+  same(opened.splice(0), ['https://pathofexile2.com/trade/search/poe2/Standard/q'], 'depois de buscar de novo, o botão volta à busca feita');
 }
 
 // --- What the player types and ticks survives Exact, Broad, the quality and a catalyst
