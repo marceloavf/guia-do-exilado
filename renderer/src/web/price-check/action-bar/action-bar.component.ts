@@ -69,7 +69,7 @@ export class ActionBarComponent {
     let next = applyRange(p, this.state.rangePct());
     if (it && q !== null) next = applyQuality(next, it, q, this.state.rangePct());
     this.state.plan.set(next);
-    void this.state.search();
+    void this.state.search(true);
   }
 
   protected readonly editText = startTyping;

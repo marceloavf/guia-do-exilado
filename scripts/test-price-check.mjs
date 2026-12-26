@@ -90,6 +90,8 @@ installTsHarness({
     '../builds/follow/card/follow-gem-data': { FollowGemData },
     '../header/item-title.component': { ItemTitleComponent: class {} },
     './num-field.component': { NumFieldComponent: class {} },
+    '../filters/num-field.component': { NumFieldComponent: class {} },
+    '../../ui/icon.component': { IconComponent: class {} },
   },
 });
 // Names these files import that the harness does not have.
@@ -104,6 +106,7 @@ const { PriceDataService } = await import(web + 'price-check/trade/price-data.se
 const { PriceService } = await import(web + 'price-check/trade/price.service.ts');
 const { PriceCheckState } = await import(web + 'price-check/price-check.state.ts');
 const { ItemFiltersComponent } = await import(web + 'price-check/filters/item-filters.component.ts');
+const { ActionBarComponent } = await import(web + 'price-check/action-bar/action-bar.component.ts');
 const { AugmentEditorComponent } = await import(web + 'price-check/item-editor/augment-editor.component.ts');
 const { toTip } = await import(web + 'price-check/trade/price-tip.ts');
 
@@ -111,7 +114,7 @@ const config = {
   ui: { lang: 'pt-BR', gameNames: 'en' },
   price: { league: '', exact: false, listing: 'online', coreCurrency: 'exalted', accountName: '', bestMods: false, defaultAll: false },
 };
-provide(ConfigService, { config: () => config, patch: () => undefined });
+provide(ConfigService, { config: () => config, patch: (key, values) => Object.assign(config[key], values) });
 provide(I18n, { t: (k) => k, lang: () => 'pt-BR' });
 for (const token of [IconsService, FollowArtService, FollowGemData]) provide(token, { load: async () => undefined });
 for (const Service of [DataService, ItemLangService, GameTextService, PriceDataService, PriceService, PriceCheckState]) provide(Service, new Service());
@@ -199,6 +202,28 @@ const check = (text) => {
   };
   for (const cls of ['Tower Shields', 'Crest Shields', 'Targes']) same(await offers(cls), ['Ox Idol', 'Idol of Silk'], `${cls}: o editor de runas oferece os ídolos de escudo`);
   same(await offers('Helmets'), [], 'e não em elmos');
+}
+
+// --- Exact and broad
+const bar = new ActionBarComponent();
+const settle = () => new Promise((r) => setTimeout(r));
+// 225 of Physical DPS.
+const physBow = item('Bows', 'Dread Nock', 'Crude Bow', 'Quality: +20% (augmented)\nPhysical Damage: 100-200 (augmented)\nAttacks per Second: 1.50', 'Item Level: 60', '{ Prefix Modifier "Hale" (Tier: 9) — Life }\n+12(10-19) to maximum Life');
+const askedDps = () => searches.map((q) => q.query.filters.equipment_filters?.filters.pdps?.min);
+{
+  bar.setExact(true);
+  const answer = bridge.price.search;
+  const held = [];
+  bridge.price.search = (league, query) => new Promise((resolve) => held.push(() => resolve(answer(league, query))));
+  const first = check(physBow);
+  while (!held.length) await settle();
+  bar.setExact(false);
+  await settle();
+  held.forEach((free) => free());
+  await first;
+  await settle();
+  same([askedDps(), state.isExact(), state.dirty()], [[225, 202], false, false], 'Amplo no meio de uma busca: ela sai de novo, com o mínimo menor');
+  bridge.price.search = answer;
 }
 
 // --- The listing's item next to the results, with the game in Portuguese
