@@ -89,7 +89,7 @@ const core = globalThis.__harnessModules['@angular/core'];
 Object.assign(core, { Pipe: () => () => undefined });
 let leave = () => undefined;
 provide(core.DestroyRef, { onDestroy: (fn) => (leave = fn) });
-const PT = { 'Divine Orb': 'Orbe Divino', 'Mirror of Kalandra': 'Espelho de Kalandra' };
+const PT = { 'Divine Orb': 'Orbe Divino', 'Mirror of Kalandra': 'Espelho de Kalandra', 'Vaal Gloves': 'Luvas Vaal', 'Vaal Mitts': 'Luvas Vaal' };
 provide(ConfigService, { config: () => ({ ui: { lang: 'pt-BR' } }) });
 provide(DataService, { namesMode: () => 'pt', ptName: (en) => PT[en], gameName: (en) => PT[en] ?? en });
 const web = '../renderer/src/web/';
@@ -288,6 +288,21 @@ same([/Regal Orb/.test(fs.readFileSync(local, 'utf8')), /1 mudança\(s\) não co
   await s.moveBase(tier(s, 'high', 'gems'), 'Uncut Skill Gem', 'gems|top');
   same([both, found('uncut skill')], [['low', 'high'], ['top', 'low']], 'tiers com regras diferentes pegam drops diferentes: os dois aparecem, e mover um não mexe no outro');
   s.query.set('');
+}
+
+// ---------- Two bases with the same Portuguese name ----------
+{
+  await s.resetAll();
+  const gloves = (id, list) => `Show # $type->endgame->normalcraft->any $tier->${id}\n\tRarity Normal\n\tBaseType ${list}\n\n`;
+  fs.writeFileSync(path.join(online, 'bbb'), filterText('Outro').replace('Show # $type->uniques', gloves('best', '"Vaal Gloves" "Vaal Mitts"') + gloves('good', '"Plate Belt"') + 'Show # $type->uniques'));
+  await s.refresh();
+  s.query.set('luvas vaal');
+  same(s.shownHits().map((h) => s.displayName(h.base)), ['Luvas Vaal (Vaal Gloves)', 'Luvas Vaal (Vaal Mitts)'], 'nome igual em português: o inglês entre parênteses separa os dois');
+  s.query.set('');
+  const good = () => tier(s, 'good', 'endgame->normalcraft->any');
+  const offered = s.baseNamesFor(good()).filter((n) => n.startsWith('Luvas'));
+  for (const name of offered) await s.addBase(good(), name);
+  same([offered.length, good().bases], [2, ['Plate Belt', 'Vaal Gloves', 'Vaal Mitts']], 'e os dois entram pelo nome que a caixa sugere');
 }
 
 // ---------- Sounds ----------

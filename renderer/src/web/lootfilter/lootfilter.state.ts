@@ -96,8 +96,24 @@ export class LootfilterState {
 
   // The filter itself always uses the English name.
   displayName(base: string): string {
-    return this.data.gameName(base);
+    const name = this.data.gameName(base);
+    return this.twins().has(base) ? `${name} (${base})` : name;
   }
+
+  // Two bases the game calls the same in Portuguese ("Luvas Vaal"): only the English name tells them apart.
+  private readonly twins = computed(() => {
+    const out = new Set<string>();
+    for (const tiers of this.byType().values()) {
+      const first = new Map<string, string>();
+      for (const base of new Set(tiers.flatMap((t) => t.bases))) {
+        const name = this.data.gameName(base);
+        const other = first.get(name);
+        if (other) out.add(other).add(base);
+        else first.set(name, base);
+      }
+    }
+    return out;
+  });
 
   // One more than shown, to know there are more.
   private readonly hits = computed<BaseHit[]>(() => {
@@ -355,6 +371,7 @@ export class LootfilterState {
         map.set(fold(b).trim(), b);
         const pt = this.data.ptName(b);
         if (pt) map.set(fold(pt), b);
+        map.set(fold(this.displayName(b)), b);
       }
       byType.set(type, map);
     }
