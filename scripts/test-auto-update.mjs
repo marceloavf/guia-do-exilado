@@ -25,6 +25,12 @@ cp.spawn = (file, args) => {
   return child;
 };
 
+// Where the installer noted itself: HKCU (only this user) or HKLM (every user of the PC).
+let hives = [];
+cp.execFileSync = (file, args) => {
+  if (file !== 'reg.exe' || !hives.some((hive) => args[1] === `${hive}\\Software\\${INSTALL_GUID}`)) throw new Error('not found');
+};
+
 let quits = 0;
 const electron = { app: { getVersion: () => '0.14.0', isPackaged: true, getPath: (k) => (k === 'userData' ? userData : os.tmpdir()), quit: () => void quits++ } };
 const real = ['app/lang.cjs', 'app/pending-update.cjs', 'app/update-key.cjs', 'app/update-mode.cjs'];
@@ -64,11 +70,11 @@ const release = (version, extra = {}) => {
 };
 const publish = (version, sig = sign(version)) => (web = { release: release(version), sig });
 
-function start({ current = '0.14.0', mode = 'auto', kind = 'installed', key = mine.publicKey, perUser = true, now } = {}) {
+function start({ current = '0.14.0', mode = 'auto', kind = 'installed', key = mine.publicKey, perUser = true, registry = false, now } = {}) {
   process.env.GDE_FAKE_VERSION = current;
   const events = [];
   const set = { mode };
-  const up = new Updater((s) => events.push(s.state), () => undefined, { mode: () => set.mode, publicKey: key, perUser: () => perUser, now });
+  const up = new Updater((s) => events.push(s.state), () => undefined, { mode: () => set.mode, publicKey: key, perUser: registry ? undefined : () => perUser, now });
   up.kind = kind;
   asked = [];
   spawned.length = 0;
@@ -195,6 +201,15 @@ for (const [name, opts, state, downloads] of [
   await up.tick();
   up.installOnQuit();
   same([up.status.state, asked.filter((u) => u.endsWith('.exe')).length, spawned.length], [state, downloads, 0], `${name}: nada é baixado nem instalado sozinho`);
+}
+// Who installed for all users would get the administrator's prompt at every quit.
+for (const [found, state] of [[['HKCU'], 'ready'], [['HKLM'], 'available'], [['HKCU', 'HKLM'], 'available'], [[], 'available']]) {
+  reset();
+  publish('0.15.0');
+  hives = found;
+  const { up } = start({ registry: true });
+  await up.tick();
+  same(up.status.state, state, `instalação anotada em ${found.join(' e ') || 'lugar nenhum'}`);
 }
 // Settings only says "installs when you quit" to who gets it; nothing new is out in these.
 {
