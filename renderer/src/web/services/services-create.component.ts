@@ -40,7 +40,6 @@ export class ServicesCreateComponent {
   protected readonly currencies = CURRENCIES;
   protected readonly currencyImages = CURRENCY_IMAGES;
   protected readonly currencyNames = CURRENCY_NAMES;
-  protected readonly etas = ETAS;
   protected readonly week = WEEK;
   protected readonly limits = { title: TITLE[1], needs: NEEDS_MAX, details: DETAILS_MAX };
   protected readonly maxActive = MAX_ACTIVE;

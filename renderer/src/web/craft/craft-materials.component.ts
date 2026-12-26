@@ -129,10 +129,6 @@ export class CraftMaterialsComponent {
     return this.state.omens().some((x) => x.id === o.id);
   }
 
-  protected clearOmens(): void {
-    this.state.omens.set([]);
-  }
-
   protected tierShort(m: Material): string {
     return this.state.tierLabel(m).charAt(0).toUpperCase();
   }

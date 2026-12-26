@@ -271,12 +271,6 @@ export class PobService implements OnDestroy {
     await this.loadActiveProfile();
   }
 
-  // My character shows under its own name, whatever the profile holds.
-  profileLabel(p: PobBuildProfile | null | undefined): string {
-    if (!p) return '';
-    return p.id === CHARACTER_PROFILE_ID ? this.i18n.t('nav.myCharacter') : p.name;
-  }
-
   // Only FollowService calls this: marks the saved build being followed ('' = none).
   setFollowed(id: string): void {
     if (this.pobConfig().activeProfileId !== id) this.cfg.patch('pob', { activeProfileId: id });

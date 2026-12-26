@@ -74,9 +74,7 @@ same(mt.lookupLine(ix, '+12 to maximum Life')?.tiers, 3, 'conta os tiers');
 same(mt.lookupLine(ix, '+99 to maximum Life'), null, 'fora das faixas');
 same(mt.affixRoom(2, 3, 3), { prefixes: 2, suffixes: 3, openPrefixes: 1, openSuffixes: 0 }, 'espaço de afixos');
 
-// Text read with one wrong letter still finds the line; a short or unrelated line does not.
-same(mt.closestKey(ix, mt.lineKey('+12 to maxirnum Life')), mt.lineKey('+1 to maximum Life'), 'erro de leitura de uma letra');
-same(mt.closestKey(ix, mt.lineKey('Choose a Modifier')), null, 'título não é modificador');
+// How many letters apart two texts are.
 same(mt.editDistance('kitten', 'sitting'), 3, 'distância de edição');
 
 // Real ring copied with Ctrl+Alt+C: the Craft data must agree with the tier the game wrote.

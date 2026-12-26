@@ -194,12 +194,6 @@ export class UpgradeSearchService {
     this.error.set(this.errorText({ error: err instanceof Error ? err.message : String(err) }));
   }
 
-  readonly weightsSummary = computed(() =>
-    this.statWeights()
-      .map((w) => `${this.statLabel(w.stat, w.label)} ${this.fmtNum(w.weightMult)}`)
-      .join(' · '),
-  );
-
   async loadAuth(force: boolean): Promise<void> {
     const r = await bridge.price.authStatus(force).catch(() => null);
     if (r?.ok) this.auth.set(r.data);

@@ -11,6 +11,7 @@
     "check:i18n": "node scripts/check-i18n.mjs",
     "check:ipc": "node scripts/check-ipc.mjs",
     "check:js": "node scripts/check-js.mjs",
+    "check:unused": "npm run content && knip",
     "test:craft": "node --no-warnings scripts/test-craft-engine.mjs",
     "test:craft-icons": "node --no-warnings scripts/test-craft-icons.mjs",
     "test:craft-classes": "node --no-warnings scripts/test-craft-classes.mjs",
