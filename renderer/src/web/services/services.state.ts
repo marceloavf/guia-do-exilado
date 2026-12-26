@@ -18,6 +18,8 @@ const NOTE_MS = 4000;
 const NOTE_MS_PER_LETTER = 60;
 const TICK_MS = 30_000;
 const LOGOUT_AGAIN_MS = 2 * 60_000;
+// Ads expire and are taken down while the list stays open.
+const LIST_OLD_MS = 5 * 60_000;
 const EMPTY_LISTS: PerKind<ServiceItem[] | null> = { service: null, sell: null };
 
 // One per open tab (provided by ServicesComponent): nothing keeps running after the tab closes.
@@ -125,12 +127,15 @@ export class ServicesState {
     }
   }
 
-  // Loads the list of the open screen once per league.
+  // Loads the list of the open screen; coming back to an old one reads it again.
   private async ensure(): Promise<void> {
     if (this.ownView() || !this.league()) return;
     const kind = this.kind();
-    if (!this.lists()[kind] && this.inFlight !== `${this.league()}|${kind}`) await this.loadList(kind, false);
+    const old = !this.lists()[kind] || Date.now() - this.readAt[kind] > LIST_OLD_MS;
+    if (old && this.inFlight !== `${this.league()}|${kind}`) await this.loadList(kind, false);
   }
+
+  private readAt: PerKind<number> = { service: 0, sell: 0 };
 
   // League and kind of the load in flight; a load for another league must not block this one.
   private inFlight = '';
@@ -147,6 +152,7 @@ export class ServicesState {
       // A slower reply for the previous league must not land under the new one.
       if (wanted !== this.league()) return;
       if (r.ok) {
+        this.readAt[kind] = Date.now();
         this.lists.update((l) => ({ ...l, [kind]: r.data.services }));
         this.errors.update((e) => ({ ...e, [kind]: '' }));
       } else this.errors.update((e) => ({ ...e, [kind]: r.error }));

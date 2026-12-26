@@ -279,7 +279,7 @@ function typeIn(run, label, text, source = page) {
 {
   const market = html('services-market');
   const box = market.slice(market.indexOf('class="neg"'));
-  const ad = { id: 9, kind: 'sell', title: 'Waystone', amount: 2, currency: 'exalted', qty: 2000, minQty: 200 };
+  const ad = { id: 9, kind: 'sell', title: 'Waystone', amount: 2, currency: 'exalted', qty: 2000, minQty: 200, expiresAt: Infinity };
   const [whisper] = /<button class="btn small buy" \[disabled\][^>]*>/.exec(box);
   const [all] = /<button [^>]*>\{\{ 'svc\.deal\.all'/.exec(box);
   const buy = async (act) => {

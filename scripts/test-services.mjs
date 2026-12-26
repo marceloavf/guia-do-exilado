@@ -530,7 +530,7 @@ await test('avaliar não tira da mão os anúncios que estão na tela', async ()
   let asked = 0;
   let token = null;
   let recorded = 0;
-  const service = { id: 1, kind: 'service', type: 'boss' };
+  const service = { id: 1, kind: 'service', type: 'boss', expiresAt: Infinity };
   const stubs = {
     electron: { app: { getPath: () => '' }, ipcMain: { handle: (c, f) => (handlers[c] = f), on() {} }, clipboard: { writeText: (t) => copied.push(t) } },
     '../host-files/store.cjs': { JsonStore: class { read() { return null; } write() {} } },
@@ -671,7 +671,7 @@ function openServices(userData, account, call = offline, BrowserWindow = class {
       'anoints/anoints-ipc.cjs': { bringGame: async () => true },
       'services/services-client.cjs': {
         BASE_URL: BASE,
-        clockSkew: () => 0,
+        clockSkew: () => account.skew ?? 0,
         getToken: async () => account.token,
         setToken: async (t) => (account.token = t),
         clearToken: async () => (account.token = ''),
@@ -705,7 +705,7 @@ await test('botão Sair sem servidor: o primeiro clique avisa, o segundo sai nes
   assert.deepEqual([second.ok, second.data?.loggedIn, account.token], [true, false, '']);
 });
 
-const listed = (id, character, o = {}) => ({ ...svc({ title: 'Carrego Arbiter', ...o }), id, character, owner: { id: String(id), name: character } });
+const listed = (id, character, o = {}) => ({ ...svc({ title: 'Carrego Arbiter', ...o }), id, character, owner: { id: String(id), name: character }, expiresAt: Date.now() + 60 * 60 * 1000 });
 
 await test('publicar não deu certo: os anúncios que estão na tela continuam respondendo', async () => {
   let refusal;
@@ -740,6 +740,21 @@ await test('comprar em quantidade: o sussurro vai para o vendedor da linha clica
   assert.deepEqual((await handlers['services:request']({}, 2, 'whisper', 20)).data, { sent: true, copied: false, recorded: true });
   assert.deepEqual(whispers, ['@AnaBoss Olá, quero comprar 20x Heavy Belt por 10 Exalted (Guia do Exilado).']);
   assert.deepEqual(saved, [['/v1/requests', { serviceId: 2, qty: 20 }]]);
+});
+
+await test('anúncio que expirou com a lista aberta: o app não manda nem copia o sussurro', async () => {
+  const HOUR = 60 * 60 * 1000;
+  const account = { token: '' };
+  const handlers = openServices(fs.mkdtempSync(path.join(userData, 'conta-')), account, async () => ({ services: [{ ...listed(1, 'AnaBoss'), expiresAt: Date.now() + 2 * HOUR }, { ...listed(2, 'BiaBoss'), expiresAt: Date.now() - 1000 }] }));
+  const ask = async (id, mode) => (await handlers['services:request']({}, id, mode)).code;
+  const expiry = async () => (await handlers['services:list']({}, 'Standard', 'service', true)).data.services.map((s) => Math.round((s.expiresAt - Date.now()) / HOUR));
+  await expiry();
+  whispers.length = 0;
+  assert.deepEqual([await ask(2, 'whisper'), await ask(2, 'copy'), whispers.length], ['not_found', 'not_found', 0]);
+  assert.deepEqual([await ask(1, 'whisper'), whispers.length], [undefined, 1]);
+  // This computer is 5 hours ahead of the server: its ads must not look expired.
+  account.skew = -5 * HOUR;
+  assert.deepEqual([await expiry(), await ask(2, 'whisper')], [[7, 5], undefined], 'vale o relógio do servidor');
 });
 
 await test('já avaliou o vendedor: o histórico e os lembretes não pedem outra nota que o servidor recusaria', async () => {

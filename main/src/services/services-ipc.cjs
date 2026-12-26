@@ -57,7 +57,9 @@ async function listServices(league, kind, force) {
   const hit = force ? null : listCache.get(key);
   if (hit && Date.now() - hit.at < LIST_TTL_MS) return hit.data;
   const reply = m.cleanServices(await client.call('GET', `/v1/services?league=${encodeURIComponent(name)}&kind=${k}`));
-  const data = { ...reply, services: reply.services.filter((s) => s.kind === k) };
+  // For this computer's clock, which may be wrong.
+  const skew = client.clockSkew() ?? 0;
+  const data = { ...reply, services: reply.services.filter((s) => s.kind === k).map((s) => ({ ...s, expiresAt: s.expiresAt - skew })) };
   listCache.delete(key);
   listCache.set(key, { at: Date.now(), data });
   while (listCache.size > MAX_CACHED_LISTS) listCache.delete(listCache.keys().next().value);
@@ -90,9 +92,10 @@ function listsOld() {
   for (const list of listCache.values()) list.at = 0;
 }
 
+// Nobody answers for an ad that expired with the list open.
 function findService(id) {
   for (const { data } of listCache.values()) {
-    const s = data.services.find((x) => x.id === id);
+    const s = data.services.find((x) => x.id === id && x.expiresAt > Date.now());
     if (s) return s;
   }
   return null;
