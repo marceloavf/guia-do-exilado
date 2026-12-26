@@ -173,6 +173,7 @@ export class FollowTreeComponent {
   protected readonly set1 = computed(() => new Set(this.tree().set1 ?? []));
   protected readonly set2 = computed(() => new Set(this.tree().set2 ?? []));
   protected readonly set3 = computed(() => new Set(this.tree().set3 ?? []));
+  private readonly sets = computed(() => [this.set1(), this.set2(), this.set3()]);
   private readonly attrs = computed(() => {
     const own = this.nodes();
     const all = attrMap(this.tree());
@@ -186,7 +187,7 @@ export class FollowTreeComponent {
   // With the tree file the class start and ascendancy points are left out of the count.
   private readonly points = computed(() => {
     const t = this.loaded();
-    return t ? stagePoints(t, this.nodes()) : { main: this.nodes().size, ascendancy: 0 };
+    return t ? stagePoints(t, this.nodes(), this.sets()) : { main: this.nodes().size, ascendancy: 0 };
   });
   protected readonly total = computed(() => this.points().main);
   protected readonly asc = computed(() => this.points().ascendancy);
@@ -216,7 +217,7 @@ export class FollowTreeComponent {
   protected readonly added = computed(() => {
     const t = this.loaded();
     const fresh = new Set([...this.nodes()].filter((id) => !this.before().has(id)));
-    return t ? stagePoints(t, fresh).main : fresh.size;
+    return t ? stagePoints(t, fresh, this.sets()).main : fresh.size;
   });
 
   // Another stage hands a new tree object with the same version: no reload (no loading flash), unless the last load failed.

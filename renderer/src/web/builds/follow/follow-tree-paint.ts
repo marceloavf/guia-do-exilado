@@ -46,16 +46,26 @@ function addSegment(ctx: CanvasPath, s: Segment): void {
 const shown = (n: GeoNode | undefined, asc: string | null): n is GeoNode => !!n && visibleIn(n, asc);
 
 // Main-tree points of the stage (the ascendancy sits elsewhere on the tree and is only counted).
-export function stagePoints(tree: GeoTree, nodes: ReadonlySet<number>): { main: number; ascendancy: number } {
+// As in PoB2, a weapon set point pays for one node in every set, so only the set with the most of them counts.
+export function stagePoints(tree: GeoTree, nodes: ReadonlySet<number>, sets: readonly ReadonlySet<number>[] = []): { main: number; ascendancy: number } {
   let main = 0;
   let ascendancy = 0;
+  let inAny = 0;
+  const inSet = sets.map(() => 0);
   for (const id of nodes) {
     const n = tree.nodes[String(id)];
     if (!n || n.onlyImage || n.classesStart?.length || n.ascendancyStart) continue;
     if (n.ascendancy) ascendancy++;
-    else main++;
+    else {
+      main++;
+      // A site build can list the same node in two sets.
+      if (sets.some((s) => s.has(id))) inAny++;
+      sets.forEach((s, i) => {
+        if (s.has(id)) inSet[i]++;
+      });
+    }
   }
-  return { main, ascendancy };
+  return { main: main - inAny + Math.max(0, ...inSet), ascendancy };
 }
 
 function frame(tree: GeoTree, ids: Iterable<number>, asc: string | null): { cx: number; cy: number; span: number } | null {

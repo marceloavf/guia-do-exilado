@@ -270,6 +270,17 @@ if (!real.ok) {
   }
 }
 
+// Points of a stage as PoB2 counts them: a weapon set point is spent once, for a node in every set.
+{
+  const node = (id, extra = {}) => ({ id, ...extra });
+  const tree = { nodes: Object.fromEntries([node(1, { classesStart: ['Witch'] }), ...[2, 3, 4, 5, 6, 7].map((id) => node(id)), node(8, { ascendancy: 'Lich' })].map((n) => [n.id, n])) };
+  const count = (nodes, ...sets) => Object.values(followPaint.stagePoints(tree, new Set(nodes), sets.map((s) => new Set(s))));
+  same(count([1, 2, 3, 4, 5, 6, 7, 8], [4, 5, 6], [7]), [5, 1], 'os dois conjuntos de arma dividem os mesmos pontos');
+  same(count([2, 3, 4, 5, 6, 7], [3], [4, 5], [6, 7]), [3, 0], 'com três conjuntos, só o que usa mais pontos conta');
+  same(count([2, 3, 4, 5], [5, 6, 7]), [4, 0], 'ponto do conjunto que não é desta contagem não desconta nada');
+  same(count([2, 3, 4, 5, 6], [4, 5], [4, 5]), [5, 0], 'o mesmo ponto nos dois conjuntos conta uma vez');
+}
+
 // Newest tree (read from tree.lua): every node where PoB2 puts it, and the Shadow class present.
 const newest = pob2.treeJson('', '');
 const newestDir = process.env.APPDATA && path.join(process.env.APPDATA, 'Path of Building Community (PoE2)', 'TreeData', newest.data?.version || '');
