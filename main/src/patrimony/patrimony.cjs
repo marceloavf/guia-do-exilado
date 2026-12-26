@@ -26,6 +26,15 @@ const SEARCHES = [
   // Everything else; its total is the count of all listed items.
   { id: 'all', filters: {}, split: true },
 ];
+const byCategory = (option) => ({ type_filters: { filters: { category: { option } } } });
+// Only when the search in `of` left something out: a narrower one shows its own 100 dearest and 100 cheapest.
+// map is the last one: most of it is waystones and tablets, which poe.ninja has no price for.
+const EXTRA = [
+  { of: 'all', filters: byCategory('gem'), split: true },
+  { of: 'all', filters: byCategory('map'), split: true },
+];
+// The most an extra search takes: itself, the reversed one and a page.
+const EXTRA_COST = 3;
 
 class PatrimonyError extends Error {
   constructor(code, message, extra = {}) {
@@ -172,6 +181,8 @@ function addIds(map, ids, queryId) {
   for (const id of Array.isArray(ids) ? ids : []) if (typeof id === 'string' && !map.has(id)) map.set(id, queryId);
 }
 
+const without = (map, ...known) => new Map([...map].filter(([id]) => !known.some((m) => m.has(id))));
+
 // Batches of up to 10 ids that share the query id they came from.
 function batches(idMap) {
   const byQuery = new Map();
@@ -210,37 +221,57 @@ async function readStash({ trade, league, account, signal, onProgress = () => {}
   };
   // anonRetry: false = a dead login stops the reading instead of sending the same request again signed out.
   const opts = { maxWaitMs: waitMs, reserve, signal, noCache: true, anonRetry: false };
+  // Read in this order: what the kinds with a price found, what the extra searches found and the rest.
   const ids = new Map();
+  const extra = new Map();
+  const every = new Map();
   const totals = {};
   const listings = [];
   let error = null;
 
+  const lookUp = async (s, step) => {
+    check();
+    if (!take()) return;
+    const keep = (r) => {
+      if (s.id !== 'all') addIds(s.of ? extra : ids, r?.result, r?.id);
+      addIds(every, r?.result, r?.id);
+    };
+    onProgress({ stage: 'search', cat: s.of ?? s.id, step, steps: SEARCHES.length, items: 0, itemsTotal: 0, etaS: 0 });
+    const first = await trade.search(league, buildQuery(s, acc, 'desc'), opts);
+    const total = Number(first?.total) || 0;
+    if (s.id) totals[s.id] = total;
+    keep(first);
+    const got = Array.isArray(first?.result) ? first.result.length : 0;
+    if (!s.split || total <= got || got < SEARCH_IDS) return;
+    check();
+    if (!take()) return;
+    keep(await trade.search(league, buildQuery(s, acc, 'asc'), opts));
+  };
+
   try {
-    for (let i = 0; i < SEARCHES.length; i++) {
-      const s = SEARCHES[i];
-      check();
-      if (!take()) break;
-      onProgress({ stage: 'search', cat: s.id, step: i + 1, steps: SEARCHES.length, items: 0, itemsTotal: 0, etaS: 0 });
-      const first = await trade.search(league, buildQuery(s, acc, 'desc'), opts);
-      totals[s.id] = Number(first?.total) || 0;
-      addIds(ids, first?.result, first?.id);
-      const got = Array.isArray(first?.result) ? first.result.length : 0;
-      if (!s.split || totals[s.id] <= got || got < SEARCH_IDS) continue;
-      check();
-      if (!take()) break;
-      const second = await trade.search(league, buildQuery(s, acc, 'asc'), opts);
-      addIds(ids, second?.result, second?.id);
+    for (let i = 0; i < SEARCHES.length && !capped; i++) await lookUp(SEARCHES[i], i + 1);
+    const main = batches(ids);
+    try {
+      for (const s of EXTRA) {
+        if (totals.all > every.size && budget - used - main.length >= EXTRA_COST) await lookUp(s, SEARCHES.length);
+      }
+    } catch (err) {
+      // No free slot soon enough (429 has a status): the reading goes on without them.
+      if (!err?.retry || err.status) throw err;
     }
 
-    const pages = batches(ids);
+    const pages = [...main, ...batches(without(extra, ids)), ...batches(without(every, ids, extra))];
     const t0 = now();
     let done = 0;
     for (const page of pages) {
       check();
-      if (!take()) break;
+      if (!take()) {
+        capped = done < main.length;
+        break;
+      }
       const left = pages.length - done;
       const etaS = done ? Math.ceil(((now() - t0) / done) * left / 1000) : 0;
-      onProgress({ stage: 'fetch', cat: '', step: done + 1, steps: pages.length, items: listings.length, itemsTotal: ids.size, etaS });
+      onProgress({ stage: 'fetch', cat: '', step: done + 1, steps: pages.length, items: listings.length, itemsTotal: every.size, etaS });
       const results = await trade.fetchListings(page.ids, page.queryId, opts);
       for (const r of Array.isArray(results) ? results : []) {
         const l = readListing(r);
@@ -253,7 +284,7 @@ async function readStash({ trade, league, account, signal, onProgress = () => {}
     if (err?.code === 'cancelled' || signal?.aborted || !listings.length) throw err;
     error = err;
   }
-  const found = totals.all != null ? Math.max(totals.all, ids.size) : Math.max(ids.size, Object.values(totals).reduce((a, b) => a + b, 0));
+  const found = totals.all != null ? Math.max(totals.all, every.size) : Math.max(every.size, Object.values(totals).reduce((a, b) => a + b, 0));
   return { listings, unread: Math.max(0, found - listings.length), requests: used, capped, partial: !!error, error };
 }
 

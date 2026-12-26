@@ -1,5 +1,6 @@
 // Usage: npm run test:patrimony
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
@@ -52,6 +53,36 @@ function fakeTrade({ totals = {}, fail } = {}) {
     },
   };
 }
+
+// A site with a real stash: each search gives at most 100 ids, in the order of the asking price.
+// `free`: searches that find a free slot; the app itself refuses the next one, before it leaves.
+function siteWith(stash, free = Infinity) {
+  const calls = [];
+  const matches = (it, f) => (f?.category ? `${it.cat}.`.startsWith(`${f.category.option}.`) : f?.rarity ? it.cat === 'unique' : true);
+  return {
+    calls,
+    async search(_league, q) {
+      if (calls.filter((c) => c === 'search').length >= free) throw Object.assign(new Error('Aguarde 20 s'), { retry: 20 });
+      calls.push('search');
+      const f = q.query.filters.type_filters?.filters;
+      const all = stash.map((it, i) => ({ it, i })).filter(({ it }) => matches(it, f)).sort((a, b) => a.it.ask - b.it.ask);
+      if (q.sort.price === 'desc') all.reverse();
+      return { id: 'q' + calls.length, total: all.length, result: all.slice(0, 100).map((x) => `${x.i}`) };
+    },
+    async fetchListings(ids) {
+      calls.push('fetch');
+      return ids.map((i) => cur(stash[i].name, 1, stash[i].cat));
+    },
+  };
+}
+const many = (n, cat, name, ask = (i) => i) => Array.from({ length: n }, (_, i) => ({ name, cat, ask: ask(i) }));
+const readFrom = async (stash, free) => {
+  const site = siteWith(stash, free);
+  const r = await p.readStash({ trade: site, league: 'Standard', account: 'Exilado#1234' });
+  assert.ok(site.calls.length <= p.MAX_REQUESTS && r.requests >= site.calls.length, `${site.calls.length} pedidos`);
+  const saved = store.nextSaved(null, { league: 'Standard', account: 'Exilado#1234', at: 1, pricesAt: 1, exPerDiv: 1, unread: r.unread, capped: r.capped, partial: null, items: p.aggregate(r.listings, p.buildPriceIndex(PAGES)) });
+  return { ...r, saved, count: (cat) => r.listings.filter((l) => l.tab === cat).length };
+};
 
 await test('busca: filtro de conta, status any e ordem pedida', () => {
   const q = p.buildQuery(p.SEARCHES[0], 'Exilado#1234', 'desc');
@@ -128,11 +159,30 @@ await test('leitura: buscas por tipo, segunda busca só passando de 100, anúnci
 });
 
 await test('mais de 100 itens comuns: segunda busca ao contrário lê até 200', async () => {
-  const t = fakeTrade({ totals: { currency: 0, 'map.fragment': 0, unique: 0, all: 250 } });
+  const t = fakeTrade({ totals: { currency: 0, 'map.fragment': 0, unique: 0, all: 250, gem: 0, map: 0 } });
   const r = await p.readStash({ trade: t, league: 'Standard', account: 'Exilado#1234' });
   assert.equal(r.listings.length, 200);
   assert.equal(r.unread, 50);
   assert.ok(r.requests <= p.MAX_REQUESTS);
+});
+
+// Half of them cheaper than everything else, half dearer.
+const rares = (n) => many(n, 'armour', 'Glacier Coil', (i) => (i < n / 2 ? i / 1e6 : 1000 + i));
+
+await test('gemas brutas à venda no meio de centenas de raros: todas são lidas', async () => {
+  const r = await readFrom([...rares(300), ...many(10, 'gem', 'Uncut Skill Gem (Level 20)', () => 3)]);
+  assert.equal(r.count('gem'), 10);
+  assert.equal(r.unread, 310 - r.listings.length);
+  const small = await readFrom([...many(40, 'armour', 'Glacier Coil'), ...many(10, 'gem', 'Uncut Skill Gem (Level 20)')]);
+  assert.deepEqual([small.requests, small.unread], [4 + 5, 0], 'baú que cabe nas buscas de sempre: nenhuma busca a mais');
+  const busy = await readFrom([...rares(300), ...many(20, 'currency', 'Divine Orb')], 5);
+  assert.deepEqual([busy.partial, busy.count('currency'), busy.saved.history.length], [false, 20, 1], 'sem vaga para a busca a mais: a leitura segue sem ela');
+});
+
+await test('baú enorme: o que ficou de fora são raros, então a leitura ainda vira ponto do gráfico', async () => {
+  const r = await readFrom([...many(300, 'currency', 'Divine Orb'), ...many(60, 'map.fragment', 'Fragment'), ...many(250, 'unique', 'Headhunter'), ...rares(1200)]);
+  assert.ok(r.count('currency') >= 200 && r.count('map.fragment') === 60 && r.count('unique') === 200, 'moedas, fragmentos e únicos lidos antes dos raros');
+  assert.deepEqual([r.capped, r.saved.history.length], [false, 1]);
 });
 
 await test('gema bruta: nível pelas propriedades quando não vem no nome', () => {
