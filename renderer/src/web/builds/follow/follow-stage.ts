@@ -170,6 +170,10 @@ export function currentStageIndex(
   if (!stages.length) return -1;
   const at = furthestReached(listed, progressOf(progress), acts);
   if (at >= 0) return stages.indexOf(listed[at]);
+  // Variants with no hint of when they start: the one the author left active.
+  const unordered = stages.every((s, i) => s.act == null && stageRank(stages, i, acts) == null && !isLeveling(s));
+  const active = unordered ? stages.findIndex((s) => s.active && !s.skipped) : -1;
+  if (active >= 0) return active;
   const first = stages.findIndex((s) => !s.skipped);
   return first >= 0 ? first : 0;
 }

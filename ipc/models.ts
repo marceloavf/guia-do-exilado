@@ -138,6 +138,8 @@ export interface FollowStage {
   userLevel: number | null;
   // The player skipped it (a branch of the build they do not take): no stage, notice, Caps or Alt+T for it.
   skipped?: boolean;
+  // The set the author left active in PoB2.
+  active?: boolean;
   groups: FollowGroup[];
   tree: FollowTree | null;
   items: FollowItem[];

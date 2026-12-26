@@ -136,6 +136,7 @@ function buildFromPobXml(xml, opts = {}) {
     model.makeStage({
       id: String(i + 1),
       title: p.title,
+      active: p.lead.active,
       groups: groups(p.skills),
       tree: tree(p.spec),
       items: gear(p.itemSet),

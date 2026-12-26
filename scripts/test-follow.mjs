@@ -632,6 +632,18 @@ const turnedOff = { groups: twoLinks.groups.map((g, i) => (i === 2 ? { ...g, ena
 same(stage.diffStages(twoLinks, turnedOff).removedGems, ['Herald of Ash'], 'grupo que foi desligado conta como saída');
 same(stage.noticeGroups(before, twoLinks), [{ skill: 'Explosive Grenade', isNew: false, supports: ['Short Fuse I'] }], 'aviso: mesma skill em dois grupos junta os suportes');
 
+// --- PoB whose sets say no level: opens on the one the author left active ---
+{
+  const set = (title, i) => `<SkillSet id="${i + 1}" title="${title}"><Skill enabled="true"><Gem nameSpec="Spark" level="1"/></Skill></SkillSet>`;
+  const opened = (list, active) => {
+    const xml = `<PathOfBuilding2><Build level="92" className="Witch"/><Skills activeSkillSet="${active}">${list.map(set).join('')}</Skills></PathOfBuilding2>`;
+    const { stages } = store.cleanBuild(pobFollow.buildFromPobXml(xml, { id: 'a-1' }));
+    return stage.currentStageIndex(stages, { level: 5, act: 1 }, acts);
+  };
+  same(opened(['', '', 'Lowlife', ''], 3), 2, 'PoB sem níveis: abre no conjunto que o autor deixou ativo');
+  same([opened(['Leveling', 'Budget', 'Rich'], 3), opened(['Act 3', 'Rich'], 2), opened(['Campanha', 'Endgame'], 2), opened(['Level 10', 'Rich'], 2)], [0, 0, 0, 0], 'PoB com etapa de campanha, ato, endgame ou nível: o conjunto ativo não conta');
+}
+
 // --- Alt+B card: the same stage as the main window ---
 const view = await import('../renderer/src/web/builds/follow/card/follow-card-view.ts');
 const lv = (level) => ({ groups: [], level, act: null, userLevel: null, title: '' });

@@ -95,6 +95,7 @@ function cleanStage(s) {
     act: int(s.act),
     userLevel: level(s.userLevel),
     skipped: s.skipped === true,
+    ...(s.active === true ? { active: true } : {}),
     groups: list(s.groups, MAX.groups).map(cleanGroup).filter(Boolean),
     tree: cleanTree(s.tree),
     items: list(s.items, MAX.items).map(cleanItem).filter(Boolean),

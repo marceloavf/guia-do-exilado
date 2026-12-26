@@ -155,6 +155,7 @@ function makeStage(fields) {
     act: hints.act,
     userLevel: null,
     skipped: false,
+    ...(fields.active ? { active: true } : {}),
     groups: Array.isArray(fields.groups) ? fields.groups.filter((g) => g && Array.isArray(g.gems) && g.gems.length) : [],
     tree,
     items: Array.isArray(fields.items) ? fields.items.filter((i) => i && i.slot && (i.name || i.mods?.length)) : [],
