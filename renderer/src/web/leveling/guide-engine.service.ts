@@ -28,6 +28,8 @@ export class GuideEngine {
   private respawnPending = 0;
   // The game regenerates the same area on "Respawn at checkpoint" and on reload.
   private lastAreaId: string | null = null;
+  // The step that ended by reaching the town of its act: coming straight back means it was only a portal.
+  private leftForTown: string | null = null;
   // A character with no saved campaign: the next campaign area says where it is.
   private unplaced = false;
   // The campaign on screen is not the one being played.
@@ -87,6 +89,7 @@ export class GuideEngine {
       this.allowBackward = true;
       this.respawnPending = 0;
       this.lastAreaId = null;
+      this.leftForTown = null;
     });
     this.log.death$.subscribe(() => (this.respawnPending = Date.now()));
   }
@@ -110,6 +113,7 @@ export class GuideEngine {
     const areaId = this.lastAreaId;
     this.unplaced = !saved?.stepId;
     this.lastManual = 0;
+    this.leftForTown = null;
     const stepId = saved?.stepId ?? null;
     this.currentId.set((stepId && REMOVED_STEPS[stepId]) || stepId);
     this.ended.set(!!stepId && !!saved?.finished);
@@ -176,6 +180,7 @@ export class GuideEngine {
     if (!step) return;
     if (manual) this.lastManual = Date.now();
     this.unplaced = false;
+    this.leftForTown = null;
     if (step.id !== this.current()?.id) this.setEnded(false);
     this.currentId.set(step.id);
     this.state.update((s) => (s.guide.stepId = step.id), true);
@@ -230,12 +235,19 @@ export class GuideEngine {
       return;
     }
 
+    if (this.leftForTown && reached && !this.data.isTown(areaId)) {
+      const left = steps.findIndex((s) => s.id === this.leftForTown);
+      this.leftForTown = null;
+      if (steps[left]?.area === areaId) return this.setIndex(left, false);
+    }
+
     // The app opened inside a side area: its step is the one being played.
     if (cur.target && cur.target === areaId && (!initial || steps[this.index() + 1]?.side)) {
       // Optional steps in other areas are passed over: the player went straight on with the main route.
       let k = this.index() + 1;
       while (k < steps.length - 1 && steps[k].tags?.includes('optional') && steps[k].area !== areaId) k++;
       this.setIndex(k, false);
+      if (reached === cur.act && this.data.isTown(areaId)) this.leftForTown = cur.id;
       return;
     }
 

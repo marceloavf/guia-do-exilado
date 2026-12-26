@@ -400,6 +400,47 @@ test('live waypoint back to an earlier act keeps the progress', () => {
   assert.equal(id(), 'a2-05');
 });
 
+test('portal to town in the middle of a boss area: the step comes back with the player, every time', () => {
+  const steps = realGuide.acts.flatMap((a) => a.steps.map((s) => ({ ...s, act: a.act })));
+  const inTown = steps.filter((s) => s.target === `g${s.act}_town`);
+  assert.ok(inTown.length > 15);
+  for (const s of inTown) {
+    const next = steps[steps.indexOf(s) + 1];
+    const { go, id } = open({ step: s.id, initial: s.area });
+    go(s.target);
+    assert.equal(id(), next.id, `${s.id}: in town`);
+    go(s.area);
+    assert.equal(id(), s.id, `${s.id}: back`);
+    go(s.target, 'hideoutfelled', s.target, s.area);
+    assert.equal(id(), s.id, `${s.id}: back again, through the hideout`);
+    go(s.target, next.target);
+    assert.equal(id(), steps[steps.indexOf(next) + 1].id, `${s.id}: boss killed, on with the route`);
+  }
+});
+
+test('a finished boss area does not come back: next area entered, next act reached, step picked by hand or another character', () => {
+  const at = () => open({ step: 'a4-03', initial: 'g4_1_2' });
+  const next = at();
+  next.go('g4_town', 'g4_2_1', 'g4_1_2');
+  assert.equal(next.id(), 'a4-05');
+  const other = at();
+  other.go('g4_town', 'g4_1_1', 'g4_1_2');
+  assert.equal(other.id(), 'a4-04', 'another area first');
+  const act = open({ step: 'a3-19', initial: 'g3_17' });
+  act.go('g4_town', 'g3_17');
+  assert.equal(act.id(), 'a4-01');
+  const picked = at();
+  picked.go('g4_town');
+  picked.e.goTo('a4-04');
+  picked.go('g4_1_2');
+  assert.equal(picked.id(), 'a4-04', 'picked by hand');
+  const changed = at();
+  changed.go('g4_town');
+  changed.e.takeOver({ stepId: 'a4-04', finished: false }, null);
+  changed.go('g4_1_2');
+  assert.equal(changed.id(), 'a4-04', 'another character');
+});
+
 test('app opened with the history in an earlier act: goes back to it', () => {
   assert.equal(open({ step: 'a3-05', initial: 'g1_4' }).id(), 'a1-06');
   assert.equal(open({ step: 'a4-10', initial: 'g2_town' }).id(), 'a2-02');
