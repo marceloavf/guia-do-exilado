@@ -23,6 +23,8 @@ const pass = async (minutes) => {
 };
 
 // ---------- The site and the browser ----------
+// A hideout invite: it says itself when it ends, 5 minutes after the listing was read.
+const invite = (n) => `convite-do-vendedor-${n}.${Buffer.from(JSON.stringify({ exp: Date.now() / 1000 + 300 })).toString('base64url')}.x`;
 // `session`: the cookie value it accepts. `check`: what the "is this account signed in" page answers instead of the truth.
 // `noSearch`: why it refuses every search. `price`: of the only listing, null once it is sold. Each hideout invite works once; `trips`: what the hideout button sent.
 const site = { online: true, session: 'S1', check: null, slow: null, noSearch: '', checks: 0, searches: 0, refused: 0, price: 1, invites: 0, used: new Set(), trips: [] };
@@ -52,7 +54,7 @@ async function answer(url, cookie, body) {
   // The site only sends the hideout invite to who is signed in.
   const [, id, query] = /\/fetch\/(\w+)\?query=(\w+)/.exec(url) ?? [];
   if (id) site.trips.push(`leu ${id} de ${query}`);
-  const listing = { price: { amount: site.price, currency: 'divine' }, ...(signed ? { hideout_token: `convite-do-vendedor-${++site.invites}` } : {}) };
+  const listing = { price: { amount: site.price, currency: 'divine' }, ...(signed ? { hideout_token: invite(++site.invites) } : {}) };
   return new Response(JSON.stringify(isSearch ? { id: 'q1', total: 1, result: ['aa'] } : { result: [site.price && { id, item: { name: 'Astramentis' }, listing }] }));
 }
 // The cookies on the disk: they outlive the app, except the ones with no expiry. `sealed`: written with encryption on.
@@ -249,7 +251,7 @@ const clickHideout = async (click) => {
   await pass(0.2);
   site.trips.length = 0;
   const r = await click();
-  return [r.ok ? r.data : r.error, site.trips.map((x) => (x === `convite-do-vendedor-${site.invites}` ? 'viagem' : x))];
+  return [r.ok ? r.data : r.error, site.trips.map((x) => (x.startsWith(`convite-do-vendedor-${site.invites}.`) ? 'viagem' : x))];
 };
 {
   // The price window and the Upgrader, through the real preload.
@@ -284,6 +286,8 @@ await ask('live:add-link', `${SITE}/trade/search/poe2/Standard/abcd1234`, 'Arco'
   await settle();
   same(await visit(), [{ success: true }, ['viagem']], 'busca ao vivo: o primeiro clique vai direto ao hideout');
   same([await visit(), await visit()], Array(2).fill([{ success: true }, [read, 'viagem']]), 'busca ao vivo: clicar de novo lê só aquele anúncio e vai com um convite novo');
+  await pass(10);
+  same(await visit(), [{ success: true }, [read, 'viagem']], 'busca ao vivo: dez minutos depois o anúncio ainda leva ao hideout, se não foi vendido');
   site.price = 40;
   same([await visit(), await found()], [['O vendedor mudou o preço. Confira o valor novo e clique de novo para ir.', [read]], [[40, true]]], 'busca ao vivo: preço que mudou aparece na lista antes da viagem');
   same(await visit(), [{ success: true }, ['viagem']], 'busca ao vivo: e o clique seguinte vai, sem ler o anúncio outra vez');

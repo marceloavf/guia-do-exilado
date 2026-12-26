@@ -3343,7 +3343,6 @@ export const PT_BR: Record<string, string> = {
   'live.listingsN': '{n} anúncios',
   'live.listingsN.one': '1 anúncio',
   'live.openTrade': 'Abrir no site',
-  'live.expiredShort': 'Expirou',
   'live.waiting': 'Esperando anúncios novos…',
   'live.title': 'Busca ao vivo',
   'live.count': '{n} de {max} ligadas',

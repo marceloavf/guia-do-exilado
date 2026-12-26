@@ -1324,7 +1324,7 @@ export interface LiveListing {
   // text and image: the currency's name and picture (empty when the site data is not loaded).
   price: { amount: number; currency: string; text: string; image: string } | null;
   online: boolean;
-  // When the hideout travel stops working (0 = no travel).
+  // When the hideout invite ends (0 = no travel); a click after that reads the listing again.
   tokenExp: number;
   canTravel: boolean;
   canWhisper: boolean;

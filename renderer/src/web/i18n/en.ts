@@ -3349,7 +3349,6 @@ export const EN: Record<string, string> = {
   'live.listingsN': '{n} listings',
   'live.listingsN.one': '1 listing',
   'live.openTrade': 'Open on the site',
-  'live.expiredShort': 'Expired',
   'live.waiting': 'Waiting for new listings…',
   'live.title': 'Live search',
   'live.count': '{n} of {max} on',

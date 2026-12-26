@@ -508,7 +508,6 @@ function registerTradeLiveIpc() {
     'live:travel',
     call(async (key) => {
       const row = rowOf(key);
-      if (!row.travelToken || (row.tokenExp && row.tokenExp <= Date.now())) throw new Error(tr('O anúncio expirou. Abra a busca no site.', 'The listing expired. Open the search on the site.'));
       checkClick(row);
       const r = await shared.trade.travelToHideout(row.travelToken, { id: row.key, queryId: row.queryId, price: row.price }).catch((err) => {
         if (err.code === 'sold') {

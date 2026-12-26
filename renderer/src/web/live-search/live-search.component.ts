@@ -237,10 +237,6 @@ export class LiveSearchComponent {
     return s.status !== 'paused' && !!s.expiresAt && this.left(s.expiresAt) <= this.st().warnMs;
   }
 
-  protected expired(f: LiveListing): boolean {
-    return f.canTravel && !!f.tokenExp && this.left(f.tokenExp) === 0;
-  }
-
   protected closeMenu(id: string): void {
     if (this.menuId() === id) this.menuId.set('');
   }
