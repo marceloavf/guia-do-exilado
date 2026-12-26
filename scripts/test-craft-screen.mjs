@@ -133,6 +133,21 @@ const make = (slug) => {
   }
 }
 
+// ---------- Modifiers: the chances of the Orb of Alchemy ----------
+{
+  const state = make('Bows');
+  const pool = await open('craft-pool.component', 'CraftPoolComponent');
+  const chances = () => pool.poolShown().map((g) => [g.fam, g.gen, g.chance]).sort();
+  state.sel.set(CURRENCIES.find((m) => m.id === 'alchemy'));
+  const normal = chances();
+  let magic = state.item();
+  for (const gen of [1, 2]) {
+    magic = addManual(magic, cls('Bows').mods.find((r) => r.gen === gen && r.w > 0), () => 0).item;
+    state.item.set(magic);
+    t.same([magic.rarity, chances()], ['magic', normal], `chances: Orb of Alchemy em item mágico com ${magic.mods.length} modificador(es) sorteia tudo de novo, como no normal`);
+  }
+}
+
 // ---------- Another screen and back ----------
 {
   const visit = async () => {

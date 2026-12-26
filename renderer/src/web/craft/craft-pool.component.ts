@@ -80,7 +80,7 @@ export class CraftPoolComponent {
     const adds = !m || ['transmute', 'augment', 'regal', 'alchemy', 'chaos', 'exalt'].includes(m.action);
     let rarity: Rarity = it.rarity;
     if (rarity === 'normal') rarity = m?.action === 'alchemy' ? 'rare' : 'magic';
-    else if (rarity === 'magic' && m?.action === 'regal') rarity = 'rare';
+    else if (rarity === 'magic' && (m?.action === 'regal' || m?.action === 'alchemy')) rarity = 'rare';
     const side = adds && m && os.length && os.every((o) => o.actions.includes(m.action)) ? sideOf(os) : undefined;
     // Chaos: the omen picks the side that loses a modifier; the new one can land on either side.
     if (m?.action === 'chaos') return poolGroups(it, d, { minLvl: m.minLvl ?? 0, rarity, draws: chaosDraws(it, side, os.some((o) => o.effect === 'whittling')) });
@@ -90,7 +90,9 @@ export class CraftPoolComponent {
       const own = weight ?? ((r: CraftRow) => r.w);
       weight = (r) => (r.tags.some((x) => tags.has(x)) ? own(r) : 0);
     }
-    return poolGroups(it, d, { minLvl: adds ? (m?.minLvl ?? 0) : 0, side, rarity, weight });
+    // Alchemy keeps only a fractured modifier.
+    const draws = m?.action === 'alchemy' && it.rarity !== 'rare' ? [{ ...it, mods: it.mods.filter((x) => x.fractured) }] : undefined;
+    return poolGroups(it, d, { minLvl: adds ? (m?.minLvl ?? 0) : 0, side, rarity, weight, draws });
   });
 
   protected readonly poolShown = computed(() => this.pool().groups.filter((g) => this.matches(g, true)));
