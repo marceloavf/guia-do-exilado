@@ -230,6 +230,26 @@ test('propertyFilters (arco): DPS físico, elemental e total pelas propriedades'
   assert.deepEqual(propertyFilters(ring, BROAD), []);
 });
 
+// Real ids and texts of the site.
+const physSite = await makePriceData({
+  stats: [{ id: 'explicit', entries: [['stat_1509134228', '#% increased Physical Damage'], ['stat_1940865751', 'Adds # to # Physical Damage'], ['stat_210067635', '#% increased Attack Speed']].map(([id, text]) => ({ id: `explicit.${id}`, text })) }],
+  items: [],
+  static: [],
+});
+test('arma só com dano físico é buscada pelo DPS físico, não pelos mods que já estão nele', () => {
+  const mods = ['{ Prefix Modifier "Tempered" (Tier: 1) — Damage, Physical, Attack }', 'Adds 20(16-24) to 35(28-42) Physical Damage', '{ Prefix Modifier "Cruel" (Tier: 1) — Damage, Physical, Attack }', '150(135-154)% increased Physical Damage', '{ Suffix Modifier "of Skill" (Tier: 1) — Attack, Speed }', '15(14-16)% increased Attack Speed'];
+  const on = (cls, rarity = 'Rare', fire = '') => {
+    const text = [`Item Class: ${cls}`, `Rarity: ${rarity}`, 'Test Name', 'Test Base', '--------', `Physical Damage: 100-200 (augmented)${fire}`, 'Attacks per Second: 2.00 (augmented)', '--------', 'Item Level: 80', '--------', ...mods, '--------', 'Corrupted'].join('\n');
+    const tiersOf = rarity === 'Rare' ? () => 8 : undefined;
+    return buildPlan(parseItem(text), physSite, EXACT, 'pseudo', tiersOf).stats.filter((s) => s.enabled).map((s) => s.propKey ?? s.text);
+  };
+  for (const cls of ['One Hand Swords', 'Daggers', 'Claws', 'Talismans']) {
+    assert.deepEqual(on(cls), ['pdps'], cls);
+    assert.deepEqual(on(cls, 'Unique'), ['pdps'], `${cls}: único`);
+    assert.deepEqual(on(cls, 'Rare', '\nFire Damage: 60-90 (augmented)'), ['dps', 'edps'], `${cls}: com dano de fogo`);
+  }
+});
+
 test('applyQuality: simular qualidade igual à atual não muda nada; 0% sobe para 20%', () => {
   const plan = { stats: propertyFilters(bow, EXACT), simQuality: null };
   const same = applyQuality(plan, bow, 20, EXACT);

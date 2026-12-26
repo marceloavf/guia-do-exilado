@@ -159,6 +159,9 @@ export const PDPS_CLASSES = new Set([
   'Crossbows',
   'Spears',
   'Flails',
+  'Daggers',
+  'Claws',
+  'Talismans',
   'Traps',
 ]);
 
