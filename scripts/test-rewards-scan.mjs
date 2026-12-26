@@ -235,6 +235,27 @@ const shot = decodePng(fs.readFileSync(path.join(root, 'scripts/fixtures/rewards
 const found = findInGrid(shot.bgra, shot.w, shot.h, { x: 10, y: 10, cell: 105.4, cols: 2, rows: 5 }, real);
 same(found.map((h) => h.name), ['omen of dextral crystallisation', 'omen of sinistral crystallisation', 'omen of gambling'], 'foto real: os três Omens e nada nos únicos apagados');
 
+// The same capture at 1080p, with the cells starting at each half pixel.
+for (const [ox, oy] of [[0, 0], [1, 0], [0, 1], [1, 1]]) {
+  const [w, h] = [(shot.w >> 1) - 1, (shot.h >> 1) - 1];
+  const small = Buffer.alloc(w * h * 4, 255);
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++)
+      for (let c = 0; c < 3; c++) {
+        const at = (dx, dy) => shot.bgra[((y * 2 + oy + dy) * shot.w + x * 2 + ox + dx) * 4 + c];
+        small[(y * w + x) * 4 + c] = (at(0, 0) + at(1, 0) + at(0, 1) + at(1, 1)) / 4;
+      }
+  same(findInGrid(small, w, h, { x: 5 - ox / 2, y: 5 - oy / 2, cell: 52.7, cols: 2, rows: 5 }, real).map((h) => h.name), found.map((h) => h.name), `foto real em 1080p (${ox}, ${oy}): os mesmos três Omens`);
+}
+// The whole reward grids of two captures, made small. The margin stands for the rest of the window.
+for (const [n, want] of [[1, ['omen of dextral crystallisation', 'omen of sinistral crystallisation', 'omen of gambling', 'omen of the ancients']], [2, ['omen of the ancients']]]) {
+  const pic = decodePng(fs.readFileSync(path.join(root, `scripts/fixtures/rewards/ritual-uniques-${n}.png`)));
+  const [w, h] = [pic.w + 16, pic.h + 16];
+  const wide = Buffer.alloc(w * h * 4, 10);
+  for (let y = 0; y < pic.h; y++) pic.bgra.copy(wide, ((y + 8) * w + 8) * 4, y * pic.w * 4, (y + 1) * pic.w * 4);
+  same(findInGrid(wide, w, h, { x: 8, y: 8, cell: pic.w / 12, cols: 12, rows: 10 }, real).map((h) => h.name), want, `foto real ${n} inteira: os Omens, e nada nos pedaços dos únicos`);
+}
+
 // Set-aside rewards that cannot be paid for lose their colour and get darker.
 const dull = Buffer.from(shot.bgra);
 for (let i = 0; i < dull.length; i += 4) dull[i] = dull[i + 1] = dull[i + 2] = 0.6 * (0.114 * dull[i] + 0.587 * dull[i + 1] + 0.299 * dull[i + 2]);
