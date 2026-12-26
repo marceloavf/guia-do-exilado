@@ -50,6 +50,7 @@ provide(DataService, { gameName: (n) => n, namesMode: () => 'en', term: (k) => k
 
 const web = '../renderer/src/web/craft/';
 const { CraftState } = await import(web + 'craft.state.ts');
+const { CURRENCIES, OMENS, addManual, apply } = await import(web + 'craft-engine.ts');
 const open = async (file, name) => new (await import(`${web}${file}.ts`))[name]();
 const make = (slug) => {
   const state = new CraftState();
@@ -82,6 +83,29 @@ const make = (slug) => {
   t.same(['Fire', 'Lightning', 'Cold'].flatMap((x) => found('destruction', `Explicit ${x} Modifier`)), ['Fire', 'Lightning', 'Cold'].map((x) => `#% increased Explicit ${x} Modifier magnitudes`), 'outras origens: a busca acha o modificador de cada elemento, não só o primeiro da família');
   state.classData.set(cls('Body_Armours_dex'));
   t.same([found('soul', 'Evasion').map((x) => x.replace('\n', ' | ')), found('soul', 'Armour')], [['#% increased Evasion Rating | +# to maximum Mana', '#% increased Evasion Rating | +# to Spirit'], []], 'outras origens: a armadura de evasão só mostra os modificadores que ela pode ter');
+}
+
+// ---------- Modifiers: the chances with an omen ----------
+{
+  const state = make('Rings');
+  const pool = await open('craft-pool.component', 'CraftPoolComponent');
+  const life = cls('Rings').mods.find((r) => r.fam === 'IncreasedLife');
+  const one = addManual(state.item(), life, () => 0).item;
+  for (const [rarity, orb, omen] of [['rare', 'exalt', 'om-hom-exal'], ['magic', 'regal', 'om-hom-coro']]) {
+    state.item.set({ ...one, rarity });
+    state.sel.set(CURRENCIES.find((m) => m.id === orb));
+    state.omens.set([OMENS.find((o) => o.id === omen)]);
+    // What the engine really gives, over evenly spread draws.
+    const n = 4000;
+    const came = {};
+    for (let i = 0; i < n; i++) {
+      const { fam } = apply(state.item(), state.data(), state.sel(), state.omens(), () => (i + 0.5) / n).added[0].row;
+      came[fam] = (came[fam] ?? 0) + 1 / n;
+    }
+    const shown = Object.fromEntries(pool.poolShown().filter((g) => g.chance).map((g) => [g.fam, g.chance]));
+    t.same(Object.keys(shown).sort(), Object.keys(came).sort(), `chances: com ${omen}, só aparecem os modificadores que podem vir`);
+    t.ok(Object.keys(came).every((fam) => Math.abs((shown[fam] ?? 0) - came[fam]) < 0.002), `chances: com ${omen}, cada uma é a do jogo simulado`);
+  }
 }
 
 t.done();

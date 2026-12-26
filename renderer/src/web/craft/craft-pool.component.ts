@@ -84,7 +84,12 @@ export class CraftPoolComponent {
     const side = adds && m && os.length && os.every((o) => o.actions.includes(m.action)) ? sideOf(os) : undefined;
     // Chaos: the omen picks the side that loses a modifier; the new one can land on either side.
     if (m?.action === 'chaos') return poolGroups(chaosPoolItem(it, side), d, { minLvl: m.minLvl ?? 0, rarity });
-    const weight = m?.action === 'exalt' && os.some((o) => o.effect === 'catalysing') ? (catalysedWeight(it) ?? undefined) : undefined;
+    let weight = m?.action === 'exalt' && os.some((o) => o.effect === 'catalysing') ? (catalysedWeight(it) ?? undefined) : undefined;
+    if (m && os.some((o) => o.effect === 'homogenising' && o.actions.includes(m.action))) {
+      const tags = new Set(it.mods.flatMap((x) => x.row.tags));
+      const own = weight ?? ((r: CraftRow) => r.w);
+      weight = (r) => (r.tags.some((x) => tags.has(x)) ? own(r) : 0);
+    }
     return poolGroups(it, d, { minLvl: adds ? (m?.minLvl ?? 0) : 0, side, rarity, weight });
   });
 
