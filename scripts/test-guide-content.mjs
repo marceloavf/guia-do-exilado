@@ -56,6 +56,29 @@ for (const id of fs.readdirSync(path.join(ROOT, 'content/guides')))
   }
 ok(searches >= 20, `só ${searches} buscas conferidas`);
 
+// ---------- Bow numbers: the ones of the app's own data ----------
+{
+  const bows = new Map(json('renderer/public/data/craft/Bows.json').bases.map((b) => [b.name, b]));
+  const damage = (name) => /Physical Damage: (\d+-\d+)/.exec(bows.get(name).props.join('|'))[1];
+  const perSecond = (name) => {
+    const [min, max] = damage(name).split('-').map(Number);
+    return Math.round(((min + max) / 2) * Number(/Attacks per Second: ([\d.]+)/.exec(bows.get(name).props.join('|'))[1]));
+  };
+  const guide = 'content/guides/equipamentos-campanha/';
+  for (const file of ['pt.json', 'en.json']) {
+    const { blocks } = json(guide + file).chapters.find((c) => c.id === 'degraus');
+    const { rows } = blocks.find((b) => b.t === 'table');
+    const right = rows.map(([, name]) => [bows.get(name).lvl, perSecond(name)]);
+    same(rows.map(([level, , hit]) => [Number(level), parseInt(hit, 10)]), right, `arcos da campanha (${file}): nível e dano de cada um na tabela`);
+    const chart = fs.readFileSync(path.join(ROOT, guide, 'bows-chart.svg'), 'utf8');
+    same([...chart.matchAll(/font-weight="700"[^>]*>(\d+)</g)].map((m) => Number(m[1])), right.map(([, hit]) => hit), `arcos da campanha (${file}): o gráfico tem os números da tabela`);
+    for (const { text } of blocks.filter((b) => b.t === 'p')) {
+      const named = [...bows.keys()].filter((name) => text.includes(name));
+      for (const [, min, max] of text.matchAll(/(\d+)–(\d+)/g)) ok(named.some((name) => damage(name) === `${min}-${max}`), `arcos da campanha (${file}): nenhum arco do texto tem ${min}–${max} de dano`);
+    }
+  }
+}
+
 // ---------- Names of the app ----------
 const APP_CHAPTERS = { 'regex-no-poe2': 'no-guia', 'defesas-resistencias': 'no-guia', 'equipamentos-campanha': 'no-guia', 'craft-basico': 'oficina' };
 for (const [file, dict, lang] of [['pt.json', PT_BR, 'pt'], ['en.json', EN, 'en']]) {
