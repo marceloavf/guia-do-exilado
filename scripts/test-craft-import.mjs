@@ -136,3 +136,21 @@ const paste = (slug, lines, { base = read(slug).bases[0].name, extra = '', end =
   assert.equal('quality' in paste('Amulets', life).item, false);
   console.log('ok (anel ou amuleto com qualidade de catalisador)');
 }
+{
+  // Modifiers no essence and no ordinary roll gives: from an alloy, a Liquid Emotion and the Altered Collarbone.
+  const side = (r) => (r.gen === 1 ? 'Prefix' : 'Suffix');
+  const lines = (r) => r.en.replace(/\(([+-]?[\d.]+)—([+-]?[\d.]+)\)/g, '$2($1-$2)');
+  const sources = { Crafted: (d) => [...(d.alloys ?? []), ...(d.liquids ?? [])], Desecrated: (d) => d.sources.find((s) => s.id === 'otherworldly')?.rows ?? [] };
+  for (const [slug, origin, src] of [['Gloves_str', 'Crafted', 'essence'], ['Ruby', 'Crafted', 'essence'], ['Rings', 'Desecrated', 'desecrated']]) {
+    const rows = sources[origin](read(slug));
+    const got = rows.map((r) => paste(slug, `{ ${origin} ${side(r)} Modifier "x" }\n${lines(r)}`)).map(({ item, missed }) => [item.mods.map((m) => [modText(m, 'en'), m.src]), missed]);
+    assert.ok(rows.length > 6);
+    assert.deepEqual(got, rows.map((r) => [[[lines(r).replace(/\([^)]*\)/g, ''), src]], 0]), slug);
+  }
+  // "+1 Suffix Modifier allowed" makes room for the third suffix, wherever it is on the list.
+  const ruby = read('Ruby');
+  const suffixes = [...new Map(ruby.mods.filter((r) => r.gen === 2 && r.w > 0).map((r) => [r.fam, r])).values()].slice(0, 3).map((r) => `{ Suffix Modifier "x" }\n${lines(r)}`);
+  const room = '{ Crafted Prefix Modifier "x" }\n+1 Suffix Modifier allowed';
+  assert.deepEqual([[room, ...suffixes], [...suffixes, room], suffixes].map((l) => paste('Ruby', l.join('\n'))).map((r) => [r.item.mods.length, r.missed]), [[4, 0], [4, 0], [2, 1]]);
+  console.log('ok (ligas, emoções líquidas e Altered Collarbone na importação)');
+}

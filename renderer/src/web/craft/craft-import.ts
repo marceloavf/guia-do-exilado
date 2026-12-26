@@ -48,7 +48,9 @@ function pickRow(m: ItemMod, data: CraftClassData, ilvl: number, tm: Map<string,
   if (!gen) return null;
   const key = lineKey(m);
   const essences = data.essences.map((r) => essenceRow(r, data));
-  const sources = m.origin === 'desecrated' ? [data.desecrated, data.mods] : m.origin === 'essence' || m.origin === 'crafted' ? [essences, data.mods] : [data.mods, data.desecrated, essences, ...(data.sources ?? []).map((s) => s.rows)];
+  const crafted = [data.alloys ?? [], data.liquids ?? []];
+  const others = (data.sources ?? []).map((s) => s.rows);
+  const sources = m.origin === 'desecrated' ? [data.desecrated, data.mods, ...others] : m.origin === 'essence' || m.origin === 'crafted' ? [essences, ...crafted, data.mods] : [data.mods, data.desecrated, essences, ...others, ...crafted];
   const lists = sources.map((list) => list.filter((r) => r.gen === gen && variantOf(r) === key)).filter((rows) => rows.length);
   for (const rows of lists) {
     const hit = rows.find((r) => m.tier && tierOf(tm, r) === m.tier && fits(r, m)) ?? rows.find((r) => fits(r, m));
@@ -108,8 +110,10 @@ export function importItem(p: ParsedItem, cls: CraftClassData): ImportResult | n
   const ilvl = p.itemLevel ?? 82;
   const tm = tierMap(data);
   const cap = rareCap(data);
-  // Some bases hold more on one side ("+2 Prefix Modifiers allowed").
-  const sideCap = (gen: 1 | 2): number => sideMax({ slug: data.slug, base, ilvl, rarity: 'rare', mods: [], sockets: 0, socketed: [], cap }, gen);
+  const rowOf = new Map(p.mods.map((m) => [m, pickRow(m, data, ilvl, tm)]));
+  const found = [...rowOf].flatMap(([m, row]) => (row ? [toMod(m, row, [])] : []));
+  // Some bases and modifiers hold more on one side ("+2 Prefix Modifiers allowed").
+  const sideCap = (gen: 1 | 2): number => sideMax({ slug: data.slug, base, ilvl, rarity: 'rare', mods: found, sockets: 0, socketed: [], cap }, gen);
   const mods: CraftMod[] = [];
   const enchants = p.mods.flatMap((m) => {
     const rows = m.kind === 'enchant' ? (data.sources ?? []).filter((s) => s.id === 'corrupted' || s.id === 'sacrifice').flatMap((s) => s.rows.filter((r) => variantOf(r) === lineKey(m))) : [];
@@ -126,7 +130,7 @@ export function importItem(p: ParsedItem, cls: CraftClassData): ImportResult | n
       else missed++;
       continue;
     }
-    const row = pickRow(m, data, ilvl, tm);
+    const row = rowOf.get(m);
     // Never more modifiers on a side than a rare item holds.
     if (!row || mods.some((x) => x.row.fam === row.fam) || mods.filter((x) => x.row.gen === row.gen).length >= sideCap(row.gen)) {
       missed++;
