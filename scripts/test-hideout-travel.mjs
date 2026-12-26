@@ -36,6 +36,12 @@ const TOKEN = 'eyJhbGciOiJIUzI1NiJ9.abc_DEF-123.sig';
   assert.equal(init.gate, 'travel');
 }
 
+{
+  const c = fakeClient();
+  c.http = async () => ({ success: false });
+  await assert.rejects(() => c.travelToHideout(TOKEN), /clique de novo|click again/, 'o site respondeu sem confirmar: diz o que fazer');
+}
+
 for (const bad of ['', 'curto', 'tem espaço no meio do token', '<script>alert(1)</script>xxxxxxxx', null, 42]) {
   const c = fakeClient();
   await assert.rejects(() => c.travelToHideout(bad), undefined, `recusa ${String(bad)}`);

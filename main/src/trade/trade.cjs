@@ -568,7 +568,8 @@ class TradeClient {
     });
     this.spendToken(asked, token);
     this.log('esconderijo: viagem pedida', { ok: !!j.success });
-    return { success: !!j.success };
+    if (!j.success) throw new TradeError(tr('O site não confirmou a viagem. Entre no jogo com um personagem e clique de novo.', 'The site did not confirm the travel. Enter the game with a character and click again.'));
+    return { success: true };
   }
 
   // `asked` is the one the screen still holds.
