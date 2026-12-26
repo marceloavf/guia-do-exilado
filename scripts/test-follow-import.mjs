@@ -690,6 +690,29 @@ same(newer.className, 'Witch', 'Maxroll: classe do formato novo');
   ok(ice.stages.every((s) => s.tree), 'Maxroll: toda etapa ganha uma árvore mesmo com contagens diferentes');
   same([ice.className, ice.ascendancy], ['Huntress', 'Amazon'], 'Maxroll: ascendência pelo número da classe');
 }
+// Levels the author gave (or not) to each part of a planner, with what each stage starts at and the stage a character is on.
+const profileOf = (name, minLevel, skills = [['s', null]], trees = [['t', null]], gear = []) => {
+  const meta = (lv) => (lv == null ? {} : { buildMetadata: { minLevel: lv } });
+  const gems = { skills: [{ gems: [{ id: 'Metadata/Items/Gems/SkillGemSpark', level: 9 }] }] };
+  const row = (extra) => ([title, lv, more]) => ({ name: title, ...meta(lv), ...extra, ...more });
+  return { name, ...meta(minLevel), skills: { steps: skills.map(row(gems)) }, passives: { variants: trees.map(row({ history: [1, 2] })) }, equipment: { variants: gear.map(row({ items: {} })) } };
+};
+const stagesFrom = (...profiles) => maxroll.buildFromMaxrollPlanner({ name: 'x', data: JSON.stringify({ profiles }) }).stages;
+const levelsFrom = (...profiles) => stagesFrom(...profiles).map((s) => s.level);
+{
+  const st = await import('../renderer/src/web/builds/follow/follow-stage.ts');
+  const acts = st.actStarts(JSON.parse(fs.readFileSync(path.join(root, 'renderer/public/data/areas.json'), 'utf8')).areas);
+  const at = (stages, ...where) => {
+    const shown = st.progressionOrder(stages);
+    return where.map(([level, act]) => shown[st.currentStageIndex(shown, { level, act }, acts, stages)].title);
+  };
+  const all1 = stagesFrom(profileOf('Campaign', 1, [['s', 1]]), profileOf('Maps', 1, [['s', 1]]), profileOf('End Game', 1, [['s', 1]]));
+  same(at(all1, [5, 1], [40, 4], [66, 9]), ['Campaign', 'Campaign', 'Maps'], 'Maxroll: com todos os perfis no nível 1, a campanha vem antes dos mapas');
+  for (const lv of [65, 1]) {
+    const endFirst = stagesFrom(profileOf('Endgame', lv), profileOf('Leveling', 1));
+    same(at(endFirst, [5, 1], [70, 9]), ['Leveling', 'Endgame'], `Maxroll: criador que lista o endgame primeiro, no nível ${lv}, continua certo`);
+  }
+}
 const oddItems = (items, map) =>
   maxroll.buildFromMaxrollPlanner({
     name: 'x',

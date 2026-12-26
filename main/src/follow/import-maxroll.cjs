@@ -145,7 +145,7 @@ function stagesOfProfile(profile, index, items, read) {
     const ownGear = pairs[i - 1]?.itemSet !== p.itemSet ? minLevel(p.itemSet) : null;
     const level = (i === 0 ? minLevel(profile) : null) ?? minLevel(p.skills) ?? ownGear;
     const sub = pairs.length > 1 ? p.title : '';
-    return model.makeStage({
+    return {
       id: `${index + 1}.${i + 1}`,
       title: sub && name ? `${name}: ${sub}` : name || sub,
       level,
@@ -153,8 +153,16 @@ function stagesOfProfile(profile, index, items, read) {
       tree: tree(p.spec),
       items: equip(p.itemSet),
       notes: i === 0 ? profileNotes(profile) : '',
-    });
+    };
   });
+}
+
+// Some authors leave level 1 on every profile, the endgame too: only one stage is where the character starts, the others say nothing.
+const RE_ENDGAME = /end\s*game|\bmap/i;
+function startOnce(stages) {
+  const ones = stages.filter((s) => s.level === 1);
+  const start = ones.find((s) => !RE_ENDGAME.test(s.title)) ?? ones[0];
+  return stages.map((s) => (s.level === 1 && s !== start ? { ...s, level: null } : s));
 }
 
 // The planner keeps class and ascendancy in the game's ascendancy code ("Huntress1"); internal ids from PoB2's tree 1_0.
@@ -220,7 +228,7 @@ function buildFromMaxrollPlanner(planner, opts = {}) {
     sourceKind: 'maxroll',
     sourceUrl: opts.sourceUrl,
     importedAt: opts.importedAt,
-    stages,
+    stages: startOnce(stages).map((s) => model.makeStage(s)),
   });
 }
 
