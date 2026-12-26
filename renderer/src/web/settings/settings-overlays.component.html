@@ -87,8 +87,8 @@
         <div class="set-row">
           <div class="set-label"><span class="t">{{ 'settings.hudOpacity' | t }}</span></div>
           <div class="set-ctrl">
-            <input type="range" min="0.4" max="1" step="0.02" [value]="state.c().hud.opacity" [attr.aria-label]="'settings.hudOpacity' | t" (input)="setOpacity($any($event.target).value)" />
-            <span class="val">{{ (state.c().hud.opacity * 100).toFixed(0) }}%</span>
+            <input type="range" min="0.4" max="1" step="0.02" [value]="state.c().hud.opacity" [attr.aria-label]="'settings.hudOpacity' | t" (input)="hudSync.setOpacity($any($event.target).value, false)" (change)="hudSync.setOpacity($any($event.target).value, true)" />
+            <span class="val">{{ (hudSync.opacity() * 100).toFixed(0) }}%</span>
           </div>
         </div>
         <ng-container *ngTemplateOutlet="sizeRow; context: { $implicit: 'hud' }" />

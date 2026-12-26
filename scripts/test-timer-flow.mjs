@@ -491,6 +491,43 @@ await test('formatSeconds: minutes, hours, rounding down, negatives', () => {
   for (const [s, want] of cases) assert.equal(formatSeconds(s), want, String(s));
 });
 
+await test('opacidade do painel: muda enquanto o controle anda, e só grava ao soltar', async () => {
+  const web = '../renderer/src/web/';
+  const { Injector } = await import('@angular/core');
+  const { HudSyncService } = await import(web + 'leveling/hud-sync.service.ts');
+  const { LevelService } = await import(web + 'leveling/level.service.ts');
+  const { ToolsService } = await import(web + 'tools/tools.service.ts');
+  const hud = { opacity: 0.9, showTimers: true, layout: 'panel', scale: 1, sizes: {} };
+  const app = createApp({ config: { ...defaultConfig(), hud, regex: { saved: [] }, hotkeys: {} } });
+  const saved = [];
+  app.cfg.patch = (section, values) => {
+    saved.push(values);
+    app.setConfig((c) => Object.assign(c[section], values));
+  };
+  const deps = [];
+  const sync = Injector.create({
+    parent: app.injector,
+    providers: [
+      { provide: ToolsService, useValue: { hudAlarms: () => [] } },
+      { provide: LevelService, useFactory: () => new LevelService(), deps },
+      { provide: HudSyncService, useFactory: () => new HudSyncService(), deps },
+    ],
+  }).get(HudSyncService);
+  const shown = () => sync.snapshot().opacity;
+  for (const step of ['0.8', '0.6', '0.5']) {
+    sync.setOpacity(step, false);
+    assert.equal(shown(), Number(step));
+  }
+  assert.deepEqual(saved, []);
+  sync.setOpacity('0.5', true);
+  assert.deepEqual([saved, shown()], [[{ opacity: 0.5 }], 0.5]);
+  // Dragged and brought back: no `change` comes, and the next change of the settings must still show.
+  sync.setOpacity('0.7', false);
+  sync.setOpacity('0.5', false);
+  app.setConfig((c) => (c.hud.opacity = 1));
+  assert.deepEqual([saved.length, shown()], [1, 1]);
+});
+
 await test('progresso gravado em formato errado: a campanha abre sem a parte estragada', async () => {
   const good = { id: 'a', startedAt: '2026-12-20T10:00:00.000Z', acts: [1, 2, 3, 4, 5, 6], finished: true };
   const { PersistedStateService } = await import('../renderer/src/web/leveling/persisted-state.service.ts');
