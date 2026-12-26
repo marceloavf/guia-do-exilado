@@ -322,6 +322,8 @@ ok(shockInfo.min <= 81 && shockInfo.max >= 81, 'well: faixa do maior número');
   };
   same(read('Boots_int', 'en', '+38% TO FIRE RESISTANCE', 'CORRUPTED BLOOD CANNOT BE INFLICTED ON YOU', '+30 TO INTELLIGENCE'), [2, '', false], 'well: mod sem número não é opção perdida');
   same(read('Quivers', 'en', '+30 TO ACCURACY RATING', 'INCREASES AND REDUCTIONS TO PROJECTILE SPEED ALSO\nAPPLY TO DAMAGE WITH BOWS', '22% INCREASED PROJECTILE SPEED'), [2, '', false], 'well: mod sem número em duas linhas');
+  const bolts = (t) => wm.classFits(wm.wellOptions([L(t, 0, 0, 9, 9)]), classes.filter((c) => c.slug === 'Crossbows'), 'pt', classes).map((f) => [f.tiers[0].tier, f.tiers[0].tiers]);
+  same([bolts('CARREGA 1 SETA ADICIONAL'), bolts('CARREGA 2 SETAS ADICIONAIS')], [[[2, 2]], [[1, 2]]], 'well: singular e plural em português são tiers do mesmo mod');
   same(read('Boots_int', 'pt', '+38% À RESISTÊNCIA A DANO DE FOGO', 'VOCÊ NÃO PODE SOFRER SANGUE CORROMPIDO', '+30 À INTELIGÊNCIA'), [2, '', false], 'well: mod sem número em português');
   for (const t of ['+E% TO COLD RESISTANCE', 'CORRUPTED']) same(read('Boots_int', 'en', '+38% TO FIRE RESISTANCE', t, '+30 TO INTELLIGENCE')[1], 'rscan.unread', `well: "${t}" continua faltando`);
 }

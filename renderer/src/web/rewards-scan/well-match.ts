@@ -135,15 +135,25 @@ type Row = ClassMods['rows'][number];
 const ladderOf = (r: Row): string => `${r.fam}|${r.gen}|${r.own ? 1 : 0}`;
 const rowText = (r: Row, lang: 'en' | 'pt'): string => (lang === 'pt' && r.pt ? r.pt : r.en);
 
+// "# seta adicional" and "# setas adicionais" give the same one.
+const singular = (key: string): string => key.replace(/(?:is|[ls])(?=\s|$)/g, '');
+
 // Modifiers of the class by the shape of their text, numbers left out.
 function rowsByKey(rows: readonly Row[], lang: 'en' | 'pt'): Map<string, Row[]> {
   const map = new Map<string, Row[]>();
-  for (const r of rows) {
-    const k = lineKey(rowText(r, lang));
+  const add = (k: string, r: Row): void => {
     const list = map.get(k);
     if (list) list.push(r);
     else map.set(k, [r]);
+  };
+  // Portuguese writes the tier of 1 in the singular: both texts lead to the whole ladder.
+  const texts = new Map<string, Set<string>>();
+  const ladder = (r: Row, k: string): string => `${ladderOf(r)}|${singular(k)}`;
+  for (const r of rows) {
+    const k = lineKey(rowText(r, lang));
+    texts.set(ladder(r, k), (texts.get(ladder(r, k)) ?? new Set()).add(k));
   }
+  for (const r of rows) for (const k of texts.get(ladder(r, lineKey(rowText(r, lang)))) ?? []) add(k, r);
   return map;
 }
 
