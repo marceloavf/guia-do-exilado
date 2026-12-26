@@ -272,10 +272,13 @@ export function whyNot(item: CraftItem, data: CraftClassData, mat: Material, ome
 
 export function apply(src: CraftItem, data: CraftClassData, mat: Material, omens: Omen[], rnd: () => number = Math.random, target?: number): ApplyResult {
   if (src.destroyed) return fail('craft.err.destroyed');
-  if (src.lock === undefined || mat.action === 'lock') return use(src, data, mat, omens, rnd, target);
+  // An omen waits for its own currency.
+  const mine = omens.filter((o) => o.actions.includes(mat.action));
+  const waiting = omens.filter((o) => !mine.includes(o)).map((o) => o.id);
   // Hinekora's Lock: whatever comes next was decided when it was used, and it is gone after that.
   const { lock, ...free } = src;
-  return use(free, data, mat, omens, seeded(lock!), target);
+  const r = lock === undefined || mat.action === 'lock' ? use(src, data, mat, mine, rnd, target) : use(free, data, mat, mine, seeded(lock), target);
+  return r.ok && waiting.length ? { ...r, unspent: [...(r.unspent ?? []), ...waiting] } : r;
 }
 
 // Why a lord omen cannot work on these sides.
@@ -297,7 +300,6 @@ function seeded(seed: number): () => number {
 }
 
 function use(src: CraftItem, data: CraftClassData, mat: Material, omens: Omen[], rnd: () => number, target?: number): ApplyResult {
-  if (omens.some((o) => !o.actions.includes(mat.action))) return fail('craft.err.omen');
   const has = (e: Omen['effect']): boolean => omens.some((o) => o.effect === e);
   const lordOmen = omens.find(isLord);
   if (omens.filter(isLord).length > 1) return fail('craft.err.oneLord');

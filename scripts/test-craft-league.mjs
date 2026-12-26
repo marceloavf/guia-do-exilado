@@ -476,6 +476,14 @@ test('linha de corrupção não entra como prefixo nem sufixo', () => {
   for (const s of d.sources) for (const r of s.rows) if (r.gen !== 1 && r.gen !== 2) assert.equal(E.addManual(fresh('Bows'), r).ok, false);
 });
 
+test('trança de Hinekora: um presságio de outra moeda não muda o resultado nem é gasto', () => {
+  for (let i = 0; i < 20; i++) {
+    const it = ok(use(rare('Rings'), cur('lock')));
+    const [r, w] = [use(it, cur('exalt')), use(it, cur('exalt'), om('om-whit', 'om-echoes'))];
+    assert.deepEqual([ok(w).mods.at(-1).row, w.unspent], [ok(r).mods.at(-1).row, ['om-whit', 'om-echoes']]);
+  }
+});
+
 test('Omen of Corruption: sempre muda, mesmo sem modificador no item', () => {
   for (const S of ['Bows', 'Ruby']) {
     const it = fresh(S);

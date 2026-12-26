@@ -65,6 +65,7 @@ export class CraftCardComponent {
     let res = apply(it, d, m, live, Math.random, target);
     let err: Extract<ReturnType<typeof apply>, { ok: false }> | null = res.ok ? null : res;
     let last: Extract<ReturnType<typeof apply>, { ok: true }> | null = null;
+    const unspent = (res.ok && res.unspent) || [];
     while (res.ok) {
       done++;
       cur = res.item;
@@ -82,7 +83,7 @@ export class CraftCardComponent {
     }
     this.state.history.update((h) => [...h.slice(-(MAX_HISTORY - 1)), { item: it, used: this.state.used(), label: m.name + (done > 1 ? ` ×${done}` : '') }]);
     this.state.item.set(cur);
-    const spent = os.filter((o) => !last.unspent?.includes(o.id));
+    const spent = os.filter((o) => !unspent.includes(o.id));
     this.state.used.update((u) => {
       const out = { ...u, [m.id]: (u[m.id] ?? 0) + done };
       for (const o of spent) out[o.id] = (out[o.id] ?? 0) + (keep ? done : 1);

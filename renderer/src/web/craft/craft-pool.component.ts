@@ -76,16 +76,16 @@ export class CraftPoolComponent {
     const d = this.state.data();
     if (!it || !d) return { groups: [], totalWeight: 0 };
     const m = this.state.sel();
-    const os = this.state.omens();
+    const os = m ? this.state.omens().filter((o) => o.actions.includes(m.action)) : [];
     const adds = !m || ['transmute', 'augment', 'regal', 'alchemy', 'chaos', 'exalt'].includes(m.action);
     let rarity: Rarity = it.rarity;
     if (rarity === 'normal') rarity = m?.action === 'alchemy' ? 'rare' : 'magic';
     else if (rarity === 'magic' && (m?.action === 'regal' || m?.action === 'alchemy')) rarity = 'rare';
-    const side = adds && m && os.length && os.every((o) => o.actions.includes(m.action)) ? sideOf(os) : undefined;
+    const side = adds ? sideOf(os) : undefined;
     // Chaos: the omen picks the side that loses a modifier; the new one can land on either side.
     if (m?.action === 'chaos') return poolGroups(it, d, { minLvl: m.minLvl ?? 0, rarity, draws: chaosDraws(it, side, os.some((o) => o.effect === 'whittling')) });
     let weight = m?.action === 'exalt' && os.some((o) => o.effect === 'catalysing') ? (catalysedWeight(it) ?? undefined) : undefined;
-    if (m && os.some((o) => o.effect === 'homogenising' && o.actions.includes(m.action))) {
+    if (os.some((o) => o.effect === 'homogenising')) {
       const tags = new Set(it.mods.flatMap((x) => x.row.tags));
       const own = weight ?? ((r: CraftRow) => r.w);
       weight = (r) => (r.tags.some((x) => tags.has(x)) ? own(r) : 0);

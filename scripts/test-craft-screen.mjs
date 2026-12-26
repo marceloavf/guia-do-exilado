@@ -226,6 +226,34 @@ const make = (slug) => {
   }
 }
 
+// ---------- Omens: another currency and undo ----------
+{
+  Object.assign(PRICES, { 'Exalted Orb': { ex: 1 }, 'Omen of Whittling': { ex: 10 }, 'Omen of Sinistral Exaltation': { ex: 5 } });
+  const state = make('Bows');
+  const card = await open('craft-card.component', 'CraftCardComponent');
+  const pool = await open('craft-pool.component', 'CraftPoolComponent');
+  const orb = (id) => state.sel.set(CURRENCIES.find((m) => m.id === id));
+  const wear = (...ids) => state.omens.set(OMENS.filter((o) => ids.includes(o.id)));
+  const on = () => state.omens().map((o) => o.id);
+  let rare = { ...state.item(), rarity: 'rare' };
+  for (const gen of [1, 2]) rare = addManual(rare, cls('Bows').mods.find((r) => r.gen === gen && r.w > 0), () => 0).item;
+  state.item.set(rare);
+  orb('exalt');
+  const plain = pool.poolShown().map((g) => g.chance);
+  wear('om-whit');
+  t.same(pool.poolShown().map((g) => g.chance), plain, 'presságio de outra moeda: não mexe nas chances');
+  state.repeat.set(2);
+  card.applyOnItem({});
+  state.repeat.set(1);
+  t.same([state.item().mods.length, on(), state.used()], [4, ['om-whit'], { exalt: 2 }], 'presságio de outra moeda: a Exalted Orb funciona, e ele fica ativo sem ser cobrado');
+  state.undo();
+  wear('om-sin-exal', 'om-whit');
+  orb('exalt');
+  t.ok(pool.poolShown().every((g) => !g.chance || g.gen === 1), 'presságio de outra moeda: o da moeda em uso continua valendo nas chances');
+  card.applyOnItem({});
+  t.same([state.item().mods.at(-1).row.gen, on()], [1, ['om-whit']], 'presságio de outra moeda: só o da moeda usada é gasto');
+}
+
 // ---------- Forgemarks and the Reforging Bench ----------
 {
   const state = make('Bows');
