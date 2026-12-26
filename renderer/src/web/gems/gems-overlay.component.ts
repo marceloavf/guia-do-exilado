@@ -22,6 +22,7 @@ import {
   groupGemNames,
   initialSet,
   matchRank,
+  plainKeys,
   reverseNames,
   stepSet,
   type GemType,
@@ -192,11 +193,11 @@ export class GemsOverlayComponent implements AfterViewInit, OnDestroy {
     void this.itemIcons.load();
     fetch('data/gem-names-pt.json')
       .then((r) => (r.ok ? r.json() : null))
-      .then((j: { gems?: Record<string, string> } | null) => this.ptByEn.set(j?.gems ?? {}))
+      .then((j: { gems?: Record<string, string> } | null) => this.ptByEn.set(plainKeys(j?.gems ?? {})))
       .catch(() => undefined);
     fetch('data/gem-icons.json')
       .then((r) => (r.ok ? r.json() : null))
-      .then((j: { names?: Record<string, string> } | null) => this.icons.set(j?.names ?? {}))
+      .then((j: { names?: Record<string, string> } | null) => this.icons.set(plainKeys(j?.names ?? {})))
       .catch(() => undefined);
     this.subs.push(
       bridge.gems.onShow((p) => void this.show(p)),

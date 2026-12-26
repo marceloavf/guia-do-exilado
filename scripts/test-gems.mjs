@@ -136,6 +136,17 @@ if (fs.existsSync(gemsLua)) {
 same(gl.gameGemName('Ice Shot', 'en', ptByEn), 'Ice Shot', 'jogo em inglês');
 same(gl.gameGemName('Ice Shot', 'pt', ptByEn), 'Disparo de Gelo', 'jogo em português');
 same(gl.gameGemName('Unknown Gem', 'pt', ptByEn), 'Unknown Gem', 'sem nome pt: inglês');
+// The name and picture files write "Oisín's Oath", Path of Building and its catalog "Oisin's Oath".
+{
+  const read = (file) => JSON.parse(fs.readFileSync(path.join(root, 'renderer/public/data', file), 'utf8'));
+  const [names, icons, catalog] = [gl.plainKeys(ptByEn), gl.plainKeys(read('gem-icons.json').names), read('gem-catalog.json').gems];
+  for (const [plain, accented] of [["Oisin's Oath", "Oisín's Oath"], ["Morrigan's Insight", "Mórrigan's Insight"]]) {
+    for (const name of [plain, accented]) {
+      same([gl.gameGemName(name, 'pt', names), !!gl.gemIcon(icons, name), !!gl.catalogGem(catalog, name)?.support], [ptByEn[accented], true, true], `${name}: nome em português, imagem e cor`);
+    }
+    same([gl.matchRank(plain, accented), gl.copiedToEnglish(ptByEn[accented], 'pt', gl.reverseNames(names))], [3, [plain]], `${plain} copiada do jogo é a mesma da build`);
+  }
+}
 same(gl.gameGemName('Fork IV', 'pt', ptByEn), ptByEn.Fork + ' IV', 'nível que falta: nome base + nível');
 
 same(gl.searchTerm("Garukhan's Resolve"), "garukhan's.resolve", 'termo com apóstrofo');

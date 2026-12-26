@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { itemArt } from '../renderer/src/web/builds/follow/follow-art-lookup.ts';
-import { catalogGem, gemIcon } from '../renderer/src/web/gems/gem-logic.ts';
+import { catalogGem, gemIcon, plainKeys } from '../renderer/src/web/gems/gem-logic.ts';
 import { changedSlots, fallbackIcon, itemLabel, labelOf, slotKind } from '../renderer/src/web/builds/follow/follow-doll-layout.ts';
 
 const require = createRequire(import.meta.url);
@@ -65,14 +65,12 @@ for (const [name, base, rarity, dir] of real) {
 }
 for (const [k, img] of Object.entries(realMaps.uniques)) ok(fs.existsSync(path.join(pub, img)), `imagem do único ${k} existe`);
 
-// Every gem the catalog knows has art (except the two poe2db has no page for).
-const gemIcons = data('gem-icons.json').names;
-const NO_ART = new Set(["morrigan's insight", "oisin's oath"]);
+// Every gem the catalog knows has art.
+const gemIcons = plainKeys(data('gem-icons.json').names);
 const tier = / (I|II|III|IV|V)$/;
 const appIcon = (name) => gemIcons[name.toLowerCase()] ?? gemIcons[name.toLowerCase().replace(tier, '').trim()];
 for (const name of Object.keys(data('gem-catalog.json').gems)) {
-  const k = name.toLowerCase();
-  if (/[{}]/.test(name) || NO_ART.has(k)) continue;
+  if (/[{}]/.test(name)) continue;
   const img = appIcon(name);
   ok(img && fs.existsSync(path.join(pub, img)), `gema sem arte: ${name}`);
 }

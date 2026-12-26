@@ -34,6 +34,13 @@ export const SEARCH_LIMIT = 250;
 
 const TIER = /\s+(?:I|II|III|IV|V)$/;
 
+// The game, poe.ninja and the name and picture files write "Oisín's Oath"; Path of Building and its catalog write "Oisin's Oath".
+const plain = (s: string): string => s.normalize('NFD').replace(/\p{M}/gu, '');
+
+export function plainKeys<T>(byName: Record<string, T>): Record<string, T> {
+  return Object.fromEntries(Object.entries(byName).map(([name, v]) => [plain(name), v]));
+}
+
 export function normName(s: string): string {
   return String(s || '')
     .normalize('NFKC')
@@ -49,8 +56,8 @@ export function stripTier(s: string): string {
 
 // 3 = same name, 2 = same gem in another tier, 1 = copied is "X of Y" and the build has X, 0 = another gem.
 export function matchRank(buildName: string, copied: string): number {
-  const a = normName(buildName);
-  const b = normName(copied);
+  const a = normName(plain(buildName));
+  const b = normName(plain(copied));
   if (!a || !b) return 0;
   if (a === b) return 3;
   if (normName(stripTier(buildName)) === normName(stripTier(copied))) return 2;
@@ -161,12 +168,13 @@ export function groupGemNames(group: GroupLike): string[] {
 }
 
 // A tiered support missing from the list takes its base name plus the tier.
+// The maps here and below come from plainKeys.
 export function gameGemName(en: string, mode: 'en' | 'pt', ptByEn: Record<string, string>): string {
   if (mode !== 'pt' || !en) return en;
-  const exact = ptByEn[en];
+  const exact = ptByEn[plain(en)];
   if (exact) return exact;
   const tier = TIER.exec(en)?.[0] ?? '';
-  const base = tier ? ptByEn[stripTier(en)] : undefined;
+  const base = tier ? ptByEn[plain(stripTier(en))] : undefined;
   return base ? base + tier : en;
 }
 
@@ -175,12 +183,12 @@ const boundTo = (en: string): string => en.split(':')[0];
 const BINDING_GEM: Record<string, string> = { spectre: 'bind spectre', companion: 'tame beast' };
 
 export function catalogGem<T>(catalog: Record<string, T>, en: string): T | undefined {
-  return catalog[en] ?? catalog[`${boundTo(en)}: {0}`];
+  return catalog[plain(en)] ?? catalog[`${boundTo(en)}: {0}`];
 }
 
 export function gemIcon(icons: Record<string, string>, en: string): string {
-  const name = en.toLowerCase();
-  return icons[name] ?? icons[stripTier(en).toLowerCase()] ?? icons[BINDING_GEM[boundTo(name)]] ?? '';
+  const name = plain(en).toLowerCase();
+  return icons[name] ?? icons[plain(stripTier(en)).toLowerCase()] ?? icons[BINDING_GEM[boundTo(name)]] ?? '';
 }
 
 // The game splits words on spaces, so spaces become ".".
