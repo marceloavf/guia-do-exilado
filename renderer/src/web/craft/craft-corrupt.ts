@@ -1,5 +1,5 @@
 import type { ApplyResult, CraftClassData, CraftItem, CraftMod, CraftRow, Material } from './craft-types';
-import { addRandom, clone, fail, makeMod, removeOne, rescale, sourceRows, variantOf } from './craft-core';
+import { addRandom, clone, fail, makeMod, removeOne, sourceRows, variantOf } from './craft-core';
 
 // Vaal Orb, Architect's Orb and the Orbs of Sacrifice. The odds are not published: every outcome counts the same.
 
@@ -17,8 +17,8 @@ const CASTER = new Set(['wand', 'staff', 'sceptre']);
 const MAX_CORRUPTED_QUALITY = 23;
 const MAX_QUALITY = 20;
 
-type Outcome = 'nothing' | 'reroll' | 'enchant' | 'special' | 'values';
-const OUTCOMES: Record<'jewel' | 'gear', Outcome[]> = { gear: ['nothing', 'reroll', 'enchant', 'special'], jewel: ['nothing', 'enchant', 'values', 'nothing'] };
+type Outcome = 'nothing' | 'reroll' | 'enchant' | 'special' | 'addOrRemove';
+const OUTCOMES: Record<'jewel' | 'gear', Outcome[]> = { gear: ['nothing', 'reroll', 'enchant', 'special'], jewel: ['nothing', 'reroll', 'enchant', 'addOrRemove'] };
 
 const int = (n: number, rnd: () => number): number => Math.floor(rnd() * n);
 
@@ -38,7 +38,7 @@ export function vaal(src: CraftItem, data: CraftClassData, rnd: () => number, al
   const caster = CASTER.has(data.kind);
   const loose = src.mods.filter((m) => !m.fractured);
   // "Will always result in change": an outcome with nothing to act on doesn't count.
-  const changes = (o: Outcome): boolean => (o === 'reroll' ? loose.length > 0 : o === 'values' ? loose.some((m) => m.vals.length) : o !== 'nothing');
+  const changes = (o: Outcome): boolean => (o === 'reroll' ? loose.length > 0 : o === 'addOrRemove' ? src.rarity !== 'normal' : o !== 'nothing');
   const list = OUTCOMES[data.group === 'jewel' ? 'jewel' : 'gear'].filter((o) => (!always || changes(o)) && (o !== 'special' || caster || src.sockets > 0));
   const outcome = list[int(list.length, rnd)];
   item.corrupted = true;
@@ -55,13 +55,18 @@ export function vaal(src: CraftItem, data: CraftClassData, rnd: () => number, al
   } else if (outcome === 'enchant') {
     const m = addEnchant(item, data, rnd);
     if (m) added.push(m);
-  } else if (outcome === 'values') {
-    for (const m of item.mods) if (!m.fractured) m.vals = rescale(m, rnd, Math.round);
+  } else if (outcome === 'addOrRemove' && src.rarity !== 'normal') {
+    // The new one can pass the usual limit.
+    const m = loose.length && rnd() < 0.5 ? null : addRandom({ ...item, rarity: 'rare', cap: Infinity }, data, rnd, 0);
+    const out = m ? null : removeOne(item, rnd);
+    if (m) added.push(m);
+    if (out) removed.push(out);
   } else if (outcome === 'special') {
     if (caster) item.quality = { value: Math.min(MAX_CORRUPTED_QUALITY, Math.max(0, (src.quality?.value ?? MAX_QUALITY) + int(21, rnd) - 10)) };
     else item.sockets++;
   }
-  return { ok: true, item, added, removed, rerolled: outcome === 'values', outcome };
+  const idle = (outcome === 'reroll' || outcome === 'addOrRemove') && !added.length && !removed.length;
+  return { ok: true, item, added, removed, rerolled: false, outcome: idle ? 'nothing' : outcome };
 }
 
 export function architect(src: CraftItem, data: CraftClassData, rnd: () => number): ApplyResult {
