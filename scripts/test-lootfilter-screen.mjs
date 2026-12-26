@@ -301,6 +301,10 @@ same([/Regal Orb/.test(fs.readFileSync(local, 'utf8')), /1 mudança\(s\) não co
   same(s.shownHits().map((h) => s.displayName(h.base)), ['Luvas Vaal (Vaal Gloves)', 'Luvas Vaal (Vaal Mitts)'], 'nome igual em português: o inglês entre parênteses separa os dois');
   s.query.set('');
   const good = () => tier(s, 'good', 'endgame->normalcraft->any');
+  const best = () => tier(s, 'best', 'endgame->normalcraft->any');
+  await s.removeBase(best(), 'Vaal Mitts');
+  same([best().bases, s.baseNamesFor(best()).filter((n) => n.startsWith('Luvas')), s.displayName('Vaal Gloves')], [['Vaal Gloves'], ['Luvas Vaal (Vaal Gloves)', 'Luvas Vaal (Vaal Mitts)'], 'Luvas Vaal (Vaal Gloves)'], 'um deles tirado: a caixa ainda diz qual é qual');
+  await s.addBase(best(), 'Luvas Vaal (Vaal Mitts)');
   const offered = s.baseNamesFor(good()).filter((n) => n.startsWith('Luvas'));
   for (const name of offered) await s.addBase(good(), name);
   same([offered.length, good().bases], [2, ['Plate Belt', 'Vaal Gloves', 'Vaal Mitts']], 'e os dois entram pelo nome que a caixa sugere');

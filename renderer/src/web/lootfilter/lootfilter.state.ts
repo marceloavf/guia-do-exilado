@@ -100,12 +100,18 @@ export class LootfilterState {
     return this.twins().has(base) ? `${name} (${base})` : name;
   }
 
+  // What can be added: the items of the filter, with the ones the player took out.
+  private readonly known = computed(() => {
+    const intents = (this.view()?.intents ?? []).filter((_, i) => this.unresolved().get(i) !== 'base-gone');
+    return knownItems([...this.byType().values()].flat(), intents);
+  });
+
   // Two bases the game calls the same in Portuguese ("Luvas Vaal"): only the English name tells them apart.
   private readonly twins = computed(() => {
     const out = new Set<string>();
-    for (const tiers of this.byType().values()) {
+    for (const bases of this.known().values()) {
       const first = new Map<string, string>();
-      for (const base of new Set(tiers.flatMap((t) => t.bases))) {
+      for (const base of bases) {
         const name = this.data.gameName(base);
         const other = first.get(name);
         if (other) out.add(other).add(base);
@@ -364,8 +370,7 @@ export class LootfilterState {
   // Only known names can be added: a typo would break the filter in the game.
   private readonly knownBases = computed(() => {
     const byType = new Map<string, Map<string, string>>();
-    const intents = (this.view()?.intents ?? []).filter((_, i) => this.unresolved().get(i) !== 'base-gone');
-    for (const [type, bases] of knownItems([...this.byType().values()].flat(), intents)) {
+    for (const [type, bases] of this.known()) {
       const map = new Map<string, string>();
       for (const b of bases) {
         map.set(fold(b).trim(), b);
