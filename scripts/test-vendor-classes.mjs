@@ -66,6 +66,13 @@ const lineCases = [
   ['skills', 'melee', 'pt', ['+2 ao nível de todas as habilidades corpo a corpo'], ['+2 ao nível de todas as habilidades de projétil']],
   ['skills', 'proj', 'pt', ['+2 ao nível de todas as habilidades de projétil'], ['+2 ao nível de todas as habilidades corpo a corpo']],
   ['skills', 'minion', 'pt', ['+2 ao nível de todas as habilidades de lacaio'], ['+2 ao nível de todas as habilidades']],
+  // Desecrated modifiers give two attributes in one line.
+  ['attr', 'str', 'en', ['+12 to Strength', '+12 to Strength and Dexterity', '+12 to Strength and Intelligence', '+13 to all Attributes'], ['+12 to Dexterity and Intelligence']],
+  ['attr', 'dex', 'en', ['+12 to Dexterity', '+12 to Strength and Dexterity', '+12 to Dexterity and Intelligence', '+13 to all Attributes'], ['+12 to Strength and Intelligence']],
+  ['attr', 'int', 'en', ['+12 to Intelligence', '+12 to Strength and Intelligence', '+12 to Dexterity and Intelligence', '+13 to all Attributes'], ['+12 to Strength and Dexterity']],
+  ['attr', 'str', 'pt', ['+12 à Força', '+12 à Força e à Destreza', '+12 à Força e à Inteligência', '+13 a todos os atributos'], ['+12 à Destreza e à Inteligência']],
+  ['attr', 'dex', 'pt', ['+12 à Destreza', '+12 à Força e à Destreza', '+12 à Destreza e à Inteligência', '+13 a todos os atributos'], ['+12 à Força e à Inteligência']],
+  ['attr', 'int', 'pt', ['+12 à Inteligência', '+12 à Força e à Inteligência', '+12 à Destreza e à Inteligência', '+13 a todos os atributos'], ['+12 à Força e à Destreza']],
   // Lines copied on the Portuguese client (21/12/2026, scripts/fixtures/itens-pt-21-12.txt).
   ['speed', 'crit', 'pt', ['+15% à chance de golpe crítico', 'Chance de golpe crítico aumentada em 44%'], ['Chance de Golpe Crítico: 20.00% (augmented)', 'Mutila ao causar golpe crítico — Valor não escalável']],
   ['defence', 'ar', 'pt', ['Armadura: 1200 (augmented)'], ['Armadura de Placas Maji', 'Armadura e evasão aumentadas em 230(200-260)%', 'Armadura, evasão e escudo de energia aumentados em 18% (rune)']],
@@ -91,6 +98,12 @@ assert.deepEqual(recoverVendorSel('"m: arc" "^armad"')?.options, ['defence:ar'],
 assert.deepEqual(recoverVendorSel('"m: va" "dano m.gico"')?.options, ['damage:spelldmg'], 'busca antiga de dano de feitiço em português');
 assert.deepEqual(recoverVendorSel('"s: ri" "re res|ld res"')?.options, ['res:fire', 'res:cold'], 'busca antiga de resistências');
 assert.deepEqual(recoverVendorSel('"m: an" "ia a dano de fogo|ia a dano de frio|ia a dano el.trico"')?.options, ['res:fire', 'res:cold', 'res:light'], 'busca antiga de resistências em português');
+assert.deepEqual(recoverVendorSel('"s: am" "o (all a|dex)|o (all a|int)"')?.options, ['attr:dex', 'attr:int'], 'busca antiga de atributos');
+assert.deepEqual(
+  recoverVendorSel('"m: am" "\\+\\d+ (. for.a|a todos os atributos)$|\\+\\d+ (. destreza|a todos os atributos)$|\\+\\d+ (. intelig.ncia|a todos os atributos)$"')?.options,
+  ['attr:str', 'attr:dex', 'attr:int'],
+  'busca antiga de atributos em português',
+);
 const oldSkill = '\\+\\d+ ao n.vel de todas as habilidades';
 assert.equal(
   refreshSavedText(`"m: va" "${oldSkill}|${oldSkill} de magia$|${oldSkill} de magias f.sicas$"`),

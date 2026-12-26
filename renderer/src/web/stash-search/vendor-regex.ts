@@ -57,6 +57,12 @@ export const LEGACY_CLASS_PATTERNS: Record<string, string> = {
   'ia a dano (de fogo|de frio|el.trico)': 'ia a dano.*(fogo|frio|el.trico)',
   // Hit "Bônus de dano mágico crítico" and "Dano mágico ignora".
   'dano m.gico': 'dano m.gico( a|$)',
+  // Missed the lines with two attributes ("+12 to Strength and Dexterity").
+  'o (all a|dex)': '(o|nd) (all a|dex)',
+  'o (all a|int)': '(o|nd) (all a|int)',
+  '\\+\\d+ (. for.a|a todos os atributos)$': '\\d (. for.a( e . |$)|a todos os atr)',
+  '\\+\\d+ (. destreza|a todos os atributos)$': '(\\d|a e) (. destreza( e . |$)|a todos os atr)',
+  '\\+\\d+ (. intelig.ncia|a todos os atributos)$': '(\\d|a e) (. intelig.ncia$|a todos os atr)',
   // Five or more of them together passed the 250 characters.
   '\\+\\d+ ao n.vel de todas as habilidades': '^\\+\\d+ .*as as hab',
   '\\+\\d+ ao n.vel de todas as habilidades de magia$': '^\\+.*de magia$',
@@ -255,9 +261,9 @@ export const VENDOR_GROUPS: VendorGroup[] = [
     en: 'Attributes',
     pt: 'Atributos',
     options: [
-      o('str', 'Strength', 'Força', 'o (all a|str)', '\\+\\d+ (. for.a|a todos os atributos)$'),
-      o('dex', 'Dexterity', 'Destreza', 'o (all a|dex)', '\\+\\d+ (. destreza|a todos os atributos)$'),
-      o('int', 'Intelligence', 'Inteligência', 'o (all a|int)', '\\+\\d+ (. intelig.ncia|a todos os atributos)$'),
+      o('str', 'Strength', 'Força', 'o (all a|str)', '\\d (. for.a( e . |$)|a todos os atr)'),
+      o('dex', 'Dexterity', 'Destreza', '(o|nd) (all a|dex)', '(\\d|a e) (. destreza( e . |$)|a todos os atr)'),
+      o('int', 'Intelligence', 'Inteligência', '(o|nd) (all a|int)', '(\\d|a e) (. intelig.ncia$|a todos os atr)'),
     ],
   },
 ];
