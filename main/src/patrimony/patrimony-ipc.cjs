@@ -137,9 +137,9 @@ async function refresh(sender) {
     const index = buildPriceIndex(prices.pages);
     const items = aggregate(r.listings, index);
     const partial = r.partial ? stopReason(r.error) : null;
-    saved = nextSaved(saved, { league, account: acc, at: Date.now(), pricesAt: prices.at, exPerDiv: index.exPerDiv, unread: r.unread, capped: r.capped, partial, items });
+    saved = nextSaved(saved, { league, account: acc, at: Date.now(), pricesAt: prices.at, exPerDiv: index.exPerDiv, unread: r.unread, capped: r.capped, missed: r.missed, partial, items });
     store.write(saved);
-    dlog('patrimônio: leitura', { itens: items.length, pedidos: r.requests, naoLidos: r.unread, teto: r.capped, parcial: partial?.code, status: r.error?.status });
+    dlog('patrimônio: leitura', { itens: items.length, pedidos: r.requests, naoLidos: r.unread, comPreco: r.missed, teto: r.capped, parcial: partial?.code, status: r.error?.status });
     return { ok: true, data: state() };
   } catch (err) {
     dlog('patrimônio: leitura parou', { code: err?.code, status: err?.status, retry: err?.retry, msg: String(err?.message || err).slice(0, 120) });

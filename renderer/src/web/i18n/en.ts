@@ -582,7 +582,7 @@ export const EN: Record<string, string> = {
   'pat.unpricedCount': '{n} items with no price',
   'pat.unread': '{n} not read',
   'pat.unread.one': '1 not read',
-  'pat.unread.tip': 'The site shows at most 200 items per type and each update has a request limit.',
+  'pat.unread.tip': 'The site shows at most 200 items per type and each update has a request limit. When an item with a price is left out, the change since the last update is not shown.',
   'pat.all': 'All',
   'pat.kind.unique': '{g:rarity.unique:pl}',
   'pat.search': 'Search item',

@@ -31,6 +31,10 @@ const byCategory = (option) => ({ type_filters: { filters: { category: { option 
 // map is the last one: most of it is waystones and tablets, which poe.ninja has no price for.
 const EXTRA = [
   { of: 'all', filters: byCategory('gem'), split: true },
+  { of: 'currency', filters: byCategory('currency.omen'), split: true },
+  { of: 'currency', filters: byCategory('currency.rune'), split: true },
+  { of: 'currency', filters: byCategory('currency.soulcore'), split: true },
+  { of: 'currency', filters: byCategory('currency.idol'), split: true },
   { of: 'all', filters: byCategory('map'), split: true },
 ];
 // The most an extra search takes: itself, the reversed one and a page.
@@ -225,6 +229,9 @@ async function readStash({ trade, league, account, signal, onProgress = () => {}
   const ids = new Map();
   const extra = new Map();
   const every = new Map();
+  // Search id -> the ids it found, its extra searches included.
+  const byKind = Object.fromEntries(SEARCHES.map((s) => [s.id, new Set()]));
+  const asked = new Set();
   const totals = {};
   const listings = [];
   let error = null;
@@ -235,6 +242,7 @@ async function readStash({ trade, league, account, signal, onProgress = () => {}
     const keep = (r) => {
       if (s.id !== 'all') addIds(s.of ? extra : ids, r?.result, r?.id);
       addIds(every, r?.result, r?.id);
+      for (const id of Array.isArray(r?.result) ? r.result : []) byKind[s.of ?? s.id].add(id);
     };
     onProgress({ stage: 'search', cat: s.of ?? s.id, step, steps: SEARCHES.length, items: 0, itemsTotal: 0, etaS: 0 });
     const first = await trade.search(league, buildQuery(s, acc, 'desc'), opts);
@@ -248,12 +256,14 @@ async function readStash({ trade, league, account, signal, onProgress = () => {}
     keep(await trade.search(league, buildQuery(s, acc, 'asc'), opts));
   };
 
+  const leftOut = (kind) => totals[kind] > (kind === 'all' ? every : byKind[kind]).size;
+
   try {
     for (let i = 0; i < SEARCHES.length && !capped; i++) await lookUp(SEARCHES[i], i + 1);
     const main = batches(ids);
     try {
       for (const s of EXTRA) {
-        if (totals.all > every.size && budget - used - main.length >= EXTRA_COST) await lookUp(s, SEARCHES.length);
+        if (leftOut(s.of) && budget - used - main.length >= EXTRA_COST) await lookUp(s, SEARCHES.length);
       }
     } catch (err) {
       // No free slot soon enough (429 has a status): the reading goes on without them.
@@ -273,6 +283,7 @@ async function readStash({ trade, league, account, signal, onProgress = () => {}
       const etaS = done ? Math.ceil(((now() - t0) / done) * left / 1000) : 0;
       onProgress({ stage: 'fetch', cat: '', step: done + 1, steps: pages.length, items: listings.length, itemsTotal: every.size, etaS });
       const results = await trade.fetchListings(page.ids, page.queryId, opts);
+      for (const id of page.ids) asked.add(id);
       for (const r of Array.isArray(results) ? results : []) {
         const l = readListing(r);
         if (l) listings.push(l);
@@ -285,7 +296,10 @@ async function readStash({ trade, league, account, signal, onProgress = () => {}
     error = err;
   }
   const found = totals.all != null ? Math.max(totals.all, every.size) : Math.max(every.size, Object.values(totals).reduce((a, b) => a + b, 0));
-  return { listings, unread: Math.max(0, found - listings.length), requests: used, capped, partial: !!error, error };
+  // The ones that have a price; what only the last search finds is mostly rares, which have none.
+  const missed = SEARCHES.filter((s) => s.id !== 'all').reduce((n, { id }) => n + Math.max(0, (totals[id] || 0) - [...byKind[id]].filter((x) => asked.has(x)).length), 0);
+  const unread = Math.max(0, found - listings.length);
+  return { listings, unread, missed: Math.min(missed, unread), requests: used, capped, partial: !!error, error };
 }
 
 module.exports = {

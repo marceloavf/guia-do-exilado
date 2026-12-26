@@ -80,7 +80,7 @@ const readFrom = async (stash, free) => {
   const site = siteWith(stash, free);
   const r = await p.readStash({ trade: site, league: 'Standard', account: 'Exilado#1234' });
   assert.ok(site.calls.length <= p.MAX_REQUESTS && r.requests >= site.calls.length, `${site.calls.length} pedidos`);
-  const saved = store.nextSaved(null, { league: 'Standard', account: 'Exilado#1234', at: 1, pricesAt: 1, exPerDiv: 1, unread: r.unread, capped: r.capped, partial: null, items: p.aggregate(r.listings, p.buildPriceIndex(PAGES)) });
+  const saved = store.nextSaved(null, { league: 'Standard', account: 'Exilado#1234', at: 1, pricesAt: 1, exPerDiv: 1, unread: r.unread, capped: r.capped, missed: r.missed, partial: null, items: p.aggregate(r.listings, p.buildPriceIndex(PAGES)) });
   return { ...r, saved, count: (cat) => r.listings.filter((l) => l.tab === cat).length };
 };
 
@@ -183,6 +183,28 @@ await test('baú enorme: o que ficou de fora são raros, então a leitura ainda 
   const r = await readFrom([...many(300, 'currency', 'Divine Orb'), ...many(60, 'map.fragment', 'Fragment'), ...many(250, 'unique', 'Headhunter'), ...rares(1200)]);
   assert.ok(r.count('currency') >= 200 && r.count('map.fragment') === 60 && r.count('unique') === 200, 'moedas, fragmentos e únicos lidos antes dos raros');
   assert.deepEqual([r.capped, r.saved.history.length], [false, 1]);
+});
+
+await test('abas especiais com mais de 200 pilhas: omens, runas, soul cores e ídolos têm busca própria', async () => {
+  const between = (i) => 1 + i / 1000;
+  const special = [...many(210, 'currency', 'Divine Orb', (i) => (i < 105 ? i / 1e6 : 1000 + i)), ...many(40, 'currency.omen', 'Omen', between), ...many(130, 'currency.rune', 'Rune', between), ...many(50, 'currency.soulcore', 'Core', between), ...many(30, 'currency.idol', 'Idol', between), ...many(20, 'map.fragment', 'Fragment')];
+  const r = await readFrom(special);
+  assert.deepEqual([r.count('currency.omen'), r.count('currency.rune'), r.count('currency.soulcore'), r.count('currency.idol')], [40, 130, 50, 30]);
+  assert.deepEqual([r.missed, r.saved.history.length], [10, 1]);
+  const big = await readFrom([...special, ...many(250, 'unique', 'Headhunter'), ...rares(1200)]);
+  assert.deepEqual([big.count('currency'), big.count('unique'), big.capped, big.saved.history.length], [200, 200, false, 1], 'as buscas a mais nunca tiram do baú enorme o que já era lido');
+});
+
+await test('ponto do gráfico diz quando ficou item com preço de fora; raro não conta', async () => {
+  const some = await readFrom(many(300, 'currency', 'Divine Orb'));
+  assert.deepEqual([some.unread, some.saved.history[0].missed], [100, 100]);
+  assert.equal(store.cleanSaved(JSON.parse(JSON.stringify(some.saved))).history[0].missed, 100, 'sobrevive a salvar e abrir');
+  assert.ok(!('missed' in store.cleanSaved({ ...some.saved, history: [{ at: 1, div: 1, missed: 'x' }] }).history[0]));
+  const t = fakeTrade({ totals: { currency: 205, 'currency.omen': 0, 'currency.rune': 0, 'currency.soulcore': 0, 'currency.idol': 0, 'map.fragment': 0, unique: 0, all: 205 } });
+  const other = await p.readStash({ trade: t, league: 'Standard', account: 'Exilado#1234' });
+  assert.deepEqual([other.unread, other.missed], [0, 0], 'o que uma busca não mostrou e outra achou não ficou de fora');
+  const onlyRares = await readFrom([...many(50, 'currency', 'Divine Orb'), ...rares(300)]);
+  assert.ok(onlyRares.unread >= 100 && !('missed' in onlyRares.saved.history[0]));
 });
 
 await test('gema bruta: nível pelas propriedades quando não vem no nome', () => {

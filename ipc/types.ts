@@ -1709,6 +1709,8 @@ export interface PatrimonyPoint {
   div: number;
   // Value of every tab, unchecked ones included; missing in old points.
   tabs?: [string, number][];
+  // Listings with a price that the reading could not reach; missing = none.
+  missed?: number;
 }
 
 export interface PatrimonySaved {

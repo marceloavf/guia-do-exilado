@@ -21,10 +21,10 @@ mock.timers.enable({ apis: ['Date'], now: START });
 const settle = () => new Promise((r) => setImmediate(r));
 
 // ---------- The site ----------
-// `stash`: account -> [item, stack, tab]. `asked`: every request to the trade site. `before`: runs as each request leaves,
+// `stash`: account -> [item, stack, tab]. `hidden`: listings over what a search shows. `asked`: every request to the trade site. `before`: runs as each request leaves,
 // `onPrice` as each page of prices does.
 const ME = 'Eu#1234';
-const site = { stash: {}, prices: true, leagues: { suggested: 'Standard', list: [] }, asked: [], priced: new Set(), before: () => {}, onPrice: () => {} };
+const site = { stash: {}, hidden: 0, prices: true, leagues: { suggested: 'Standard', list: [] }, asked: [], priced: new Set(), before: () => {}, onPrice: () => {} };
 const fail = (extra) => Object.assign(new Error('site'), extra);
 async function request(kind) {
   await site.before(kind, site.asked.push(kind));
@@ -53,7 +53,7 @@ const trade = {
     site.league = league;
     site.account = query.filters.trade_filters.filters.account.input;
     const own = site.stash[site.account] ?? [];
-    return { id: 'q', total: own.length, result: own.map((_, i) => `${i}`) };
+    return { id: 'q', total: own.length + site.hidden, result: own.map((_, i) => `${i}`) };
   },
   fetchListings: async (ids) => {
     await request('anúncios');
@@ -225,6 +225,10 @@ site.stash[ME].push(...Array.from({ length: 27 }, (_, i) => ['Divine Orb', 1, `A
   site.leagues = { suggested: 'Standard', list: [{ id: 'Standard' }] };
   const r = await update(31);
   same([r.ok, r.data.saved?.items.map((i) => [i.name, i.kind, i.price, i.qty])], [true, [['Sovereign Iron', 'Forgemarks', 4.5, 2]]], 'Marca da Forja no baú: vem com preço e com o tipo dela');
+  site.hidden = 40;
+  const some = (await update(31)).data.saved;
+  site.hidden = 0;
+  ok(some.unread === 40 && some.history.at(-1).missed > 0 && !some.history[0].missed, 'mais itens do que o site mostra: o ponto do gráfico sabe que a leitura não alcançou tudo');
 }
 same([...site.priced].filter((t) => t.startsWith('Unique')).sort(), [...NINJA_UNIQUES].sort(), 'únicos no baú: pede o preço de toda categoria do poe.ninja, relíquias também');
 done();

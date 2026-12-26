@@ -582,7 +582,7 @@ export const PT_BR: Record<string, string> = {
   'pat.unpricedCount': '{n} itens sem preço',
   'pat.unread': '{n} não lidos',
   'pat.unread.one': '1 não lido',
-  'pat.unread.tip': 'O site mostra no máximo 200 itens por tipo e cada atualização tem um limite de pedidos.',
+  'pat.unread.tip': 'O site mostra no máximo 200 itens por tipo e cada atualização tem um limite de pedidos. Se algum item com preço fica de fora, a mudança desde a última atualização não aparece.',
   'pat.all': 'Tudo',
   'pat.kind.unique': '{g:rarity.unique:pl}',
   'pat.search': 'Procurar item',

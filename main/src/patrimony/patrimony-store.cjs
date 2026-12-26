@@ -79,6 +79,12 @@ function fillLast(history, items, at) {
   return last && !last.tabs && last.at === at ? [...history.slice(0, -1), { ...last, tabs: tabValues(items) }] : history;
 }
 
+// Points whose reading left out items with a price: what they add up to is not compared with the others.
+function markMissed(history, raw) {
+  const missed = new Map((Array.isArray(raw) ? raw : []).map((p) => [p?.at, num(p?.missed, 1)]));
+  return history.map((p) => (missed.get(p.at) ? { ...p, missed: missed.get(p.at) } : p));
+}
+
 // Why the last reading stopped early (null = it went to the end).
 function cleanPartial(v) {
   if (!v || typeof v !== 'object' || !PARTIAL_CODES.has(v.code)) return null;
@@ -102,7 +108,7 @@ function cleanSaved(raw) {
     partial: cleanPartial(raw.partial),
     items,
     off: cleanTabs(raw.off),
-    history: fillLast(trimHistory(cleanHistory(raw.history)), items, raw.at),
+    history: fillLast(markMissed(trimHistory(cleanHistory(raw.history)), raw.history), items, raw.at),
     lockAt: num(raw.lockAt, 0) ?? 0,
     noTabs: cleanAccount(raw.noTabs),
   };
@@ -147,7 +153,7 @@ function nextSaved(prev, reading) {
     partial,
     items,
     off,
-    history: complete ? trimHistory([...history, point]) : history,
+    history: complete ? trimHistory([...history, reading.missed ? { ...point, missed: reading.missed } : point]) : history,
     // Kept across leagues and accounts: switching account does not skip the wait.
     lockAt: countsForCooldown({ partial, items }) ? reading.at : prev?.lockAt || 0,
     noTabs: '',
