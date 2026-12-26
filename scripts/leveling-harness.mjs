@@ -14,7 +14,7 @@ const dataDir = path.join(root, 'renderer', 'public', 'data');
 const STUBS = {
   'background/bridge.ts': 'export const bridge = globalThis.__gdeBridge;',
   'background/config.service.ts': 'export class ConfigService {}',
-  'i18n/i18n.ts': 'export class I18n {}',
+  'i18n/i18n.ts': 'export class I18n {} export class TPipe {}',
 };
 const stubFor = (url) => {
   if (!url.startsWith('file:')) return null;
