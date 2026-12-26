@@ -444,6 +444,7 @@ const FAMILIES = [
   [/DistilledEmotion/, 'Delirium'],
   [/^CurrencyVerisium|^CurrencyRerollRemnant$/, 'Verisium'],
   [/^CurrencyArcaneFlux|^CurrencyUpgradeInherentTo|^CurrencySetKalguuranSkillGem|^Expedition2Logbook$/, 'Expedition'],
+  [/^ConquerorsReforge/, 'Forgemarks'],
   [/^CurrencyBreach(Shard|Fragment)$/, 'Breach'],
   [/^CurrencyAfflictionShard$|PinnacleKey(Shard)?$/, 'Fragments'],
   [/^RuneWarping|^RuneConvert|^Emergent/, 'Runes'],

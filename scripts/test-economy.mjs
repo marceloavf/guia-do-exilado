@@ -211,6 +211,9 @@ test('categoria igual à do poe.ninja para o que o jogo guarda como moeda comum'
   assert.equal(cat('Currency/EndgameDistilledEmotion2', 'StackableCurrency', 'Potent Liquid Ferocity'), 'Delirium');
   assert.equal(cat('Currency/CurrencyVerisiumAlloy5', 'StackableCurrency', 'Swift Alloy'), 'Verisium');
   assert.equal(cat('Currency/CurrencyArcaneFluxChaos', 'StackableCurrency', 'Void Flux'), 'Expedition');
+  assert.equal(cat('Currency/ConquerorsReforgeWeapon', 'StackableCurrency', 'Sanguine Iron'), 'Forgemarks');
+  assert.equal(cat('Currency/ConquerorsReforgeEzomyte', 'StackableCurrency', 'Bloodvial of Eldra'), 'Forgemarks');
+  assert.equal(cat('Currency/Conquerors/EzomyteKey', 'PinnacleKey', "Sevira's First Signet"), 'Fragments');
   assert.equal(cat('MapFragments/CurrencyBreachFragment', 'Breachstone', 'Breachstone'), 'Breach');
   assert.equal(cat('Currency/Abyss/AbyssPinnacleKey', 'MapFragment', "Kulemak's Invitation"), 'Fragments');
   assert.equal(cat('Expedition/Expedition2LogbookUhtred', 'Omen', "Uhtred's Saga"), 'Ritual');
