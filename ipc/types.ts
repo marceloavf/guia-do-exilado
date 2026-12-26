@@ -1770,6 +1770,7 @@ export type ServiceEta = '15m' | '30m' | '1h' | 'deal';
 export type ServiceRepTier = 'none' | 'bronze' | 'silver' | 'gold' | 'platinum';
 export type ServicesErrorCode =
   | 'bad_input'
+  | 'text'
   | 'login'
   | 'banned'
   | 'not_found'

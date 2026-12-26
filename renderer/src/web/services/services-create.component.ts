@@ -20,6 +20,9 @@ const toMin = (hhmm: string): number => {
   const m = /^(\d{1,2}):(\d{2})$/.exec(hhmm);
   return m ? Number(m[1]) * 60 + Number(m[2]) : -1;
 };
+const toClock = (min: number): string => [Math.floor(min / 60) % 24, min % 60].map((n) => String(n).padStart(2, '0')).join(':');
+// Without a thousands mark, which the field refuses.
+const typed = (n: number, lang: string): string => String(n).replace('.', lang === 'en' ? '.' : ',');
 // "0,5" or "0.5", up to 2 places: "1.500" may mean a thousand, so it is refused instead of going out as 1.5.
 const priceOf = (text: string): number => (/^\d*[.,]?\d{0,2}$/.test(text.trim()) ? Number(text.trim().replace(',', '.')) : NaN);
 
@@ -45,24 +48,26 @@ export class ServicesCreateComponent {
   protected readonly limits = { title: TITLE[1], needs: NEEDS_MAX, details: DETAILS_MAX };
   protected readonly maxActive = MAX_ACTIVE;
 
-  protected readonly kind = signal<ServiceKind>(this.state.view() === 'market' ? 'sell' : 'service');
-  protected readonly type = signal<string>('');
+  // An ended ad being posted again fills the fields.
+  private readonly from0 = this.state.creatingFrom();
+  protected readonly kind = signal<ServiceKind>(this.from0?.kind ?? (this.state.view() === 'market' ? 'sell' : 'service'));
+  protected readonly type = signal<string>(this.from0?.type ?? '');
   protected readonly linkId = signal(0);
-  protected readonly title = signal('');
+  protected readonly title = signal(this.from0?.title ?? '');
   // The fields keep the text as typed: writing the number back would erase it halfway ("0.").
-  protected readonly qtyText = signal('100');
-  protected readonly minQtyText = signal('10');
-  protected readonly amountText = signal('1');
+  protected readonly qtyText = signal(String(this.from0?.qty ?? 100));
+  protected readonly minQtyText = signal(String(this.from0?.minQty ?? 10));
+  protected readonly amountText = signal(typed(this.from0?.amount ?? 1, this.i18n.lang()));
   protected readonly qty = computed(() => wholeOf(this.qtyText()));
   protected readonly minQty = computed(() => wholeOf(this.minQtyText()));
   protected readonly amount = computed(() => priceOf(this.amountText()));
-  protected readonly currency = signal<ServiceCurrency>('divine');
-  protected readonly eta = signal<ServiceEta>('30m');
-  protected readonly needs = signal('');
-  protected readonly days = signal(WEEKDAYS);
-  protected readonly from = signal('19:00');
-  protected readonly to = signal('23:00');
-  protected readonly details = signal('');
+  protected readonly currency = signal<ServiceCurrency>(this.from0?.currency ?? 'divine');
+  protected readonly eta = signal<ServiceEta>(this.from0?.eta ?? '30m');
+  protected readonly needs = signal(this.from0?.needs ?? '');
+  protected readonly days = signal(this.from0?.schedule?.days ?? WEEKDAYS);
+  protected readonly from = signal(toClock(this.from0?.schedule?.fromMin ?? 19 * 60));
+  protected readonly to = signal(toClock(this.from0?.schedule?.toMin ?? 23 * 60));
+  protected readonly details = signal(this.from0?.details ?? '');
 
   private pressedOut = false;
 
@@ -99,7 +104,7 @@ export class ServicesCreateComponent {
     });
     effect(() => {
       const links = this.links();
-      if (!links.some((l) => l.id === this.linkId())) this.linkId.set(links[0]?.id ?? 0);
+      if (!links.some((l) => l.id === this.linkId())) this.linkId.set((links.find((l) => l.character === this.from0?.character) ?? links[0])?.id ?? 0);
     });
   }
 
@@ -148,6 +153,8 @@ export class ServicesCreateComponent {
       details: this.details().trim(),
       ...(this.bulk() ? { qty: this.qty(), minQty: this.minQty() } : { eta: this.eta(), needs: this.needs().trim() }),
     };
-    if (await this.state.create(draft)) this.closed.emit(true);
+    if (!(await this.state.create(draft))) return;
+    if (this.from0) this.state.forgetAd(this.from0.id);
+    this.closed.emit(true);
   }
 }

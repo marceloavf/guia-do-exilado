@@ -464,7 +464,7 @@ export class LootfilterState {
     const from = this.view()?.bring;
     if (!from || !(await this.change(() => this.api.bring(from.name)))) return;
     const lost = from.total - from.changes;
-    const done = this.i18n.t(from.changes === 1 ? 'lf.bring.doneOne' : 'lf.bring.done', { n: from.changes });
+    const done = this.i18n.t('lf.bring.done', { n: from.changes });
     this.say(lost ? `${done} ${this.i18n.t('lf.bring.lost', { n: lost })}` : done);
   }
 

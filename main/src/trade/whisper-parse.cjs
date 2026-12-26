@@ -15,6 +15,15 @@ const RE_ITEM_PT = /^Olá, eu gostaria de comprar seu (?<item>.+) listado por (?
 // Not seen in a real PoE 2 log yet (checked = false).
 const RE_ITEM_PT_NOPRICE = /^Olá, eu gostaria de comprar seu (?<item>.+) na (?<league>.+) \(aba do baú: "(?<tab>.*)"; posição: esquerda (?<left>\d+), topo (?<top>\d+)\)(?<note>.+)?$/;
 const RE_ITEM_PT_OLD = /^Olá, eu gostaria de comprar o seu item (?<item>.+) listado por (?<price>.+) na (?<league>.+) \(aba do baú: "(?<tab>.*)"; posição: esquerda (?<left>\d+), topo (?<top>\d+)\)(?<note>.+)?$/;
+// Texts our own Services and Market write (services-model.cjs, and the Discord bot in cloudflare/servicos/worker.js). They carry no league.
+const AMOUNT = '\\d+(?:[.,]\\d+)? [A-Z][a-z]+';
+const APP = '\\(Guia do Exilado\\)\\.(?<note>.+)?$';
+const RE_HIRE_PT = new RegExp(`^Olá, quero contratar seu serviço "(?<item>.+)"(?: por (?<price>${AMOUNT}))? ${APP}`);
+const RE_HIRE_EN = new RegExp(`^Hi, I want to hire your "(?<item>.+)" service(?: for (?<price>${AMOUNT}))? ${APP}`);
+const RE_SALE_PT = new RegExp(`^Olá, quero comprar (?<item>\\d+x .+) por (?<price>${AMOUNT}) ${APP}`);
+const RE_SALE_EN = new RegExp(`^Hi, I want to buy (?<item>\\d+x .+) for (?<price>${AMOUNT}) ${APP}`);
+const RE_BOT_PT = /^Olá! Quero o seu serviço "(?<item>.+)" \((?<price>[^)]+)\)\.(?<note>.+)?$/;
+const RE_BOT_EN = /^Hi! I would like your service "(?<item>.+)" \((?<price>[^)]+)\)\.(?<note>.+)?$/;
 
 const FORMATS = [
   { re: RE_ITEM_EN, kind: 'item', lang: 'en', checked: true },
@@ -23,6 +32,8 @@ const FORMATS = [
   { re: RE_ITEM_PT, kind: 'item', lang: 'pt', checked: true },
   { re: RE_ITEM_PT_NOPRICE, kind: 'item', lang: 'pt', checked: false },
   { re: RE_ITEM_PT_OLD, kind: 'item', lang: 'pt', checked: false },
+  ...[RE_HIRE_PT, RE_SALE_PT, RE_BOT_PT].map((re) => ({ re, kind: 'bulk', lang: 'pt', checked: true })),
+  ...[RE_HIRE_EN, RE_SALE_EN, RE_BOT_EN].map((re) => ({ re, kind: 'bulk', lang: 'en', checked: true })),
 ];
 
 const MAX_TEXT = 200;

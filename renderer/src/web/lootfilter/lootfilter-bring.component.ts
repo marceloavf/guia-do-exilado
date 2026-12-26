@@ -13,7 +13,7 @@ import { LootfilterState } from './lootfilter.state';
     @if (state.view()?.bring; as from) {
       <div class="bring">
         <app-icon name="layers" [size]="16" />
-        <span>{{ (from.changes === 1 ? 'lf.bring.one' : 'lf.bring.text') | t: { n: from.changes, name: from.name } }}</span>
+        <span>{{ 'lf.bring.text' | t: { n: from.changes, name: from.name } }}</span>
         <button type="button" class="btn small" (click)="state.bring()" [disabled]="state.busy()" [appBusy]="state.busy()">{{ 'lf.bring.go' | t }}</button>
         @if (canClose()) {
           <button type="button" class="btn small ghost" (click)="state.offerBring.set(false)">{{ 'lf.bring.no' | t }}</button>

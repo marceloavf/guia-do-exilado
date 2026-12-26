@@ -26,6 +26,8 @@ async function test(name, fn) {
 }
 
 const badInput = (fn) => assert.throws(fn, (e) => e instanceof m.ServiceError && e.code === 'bad_input');
+// Free text says why it was refused.
+const badText = (fn) => assert.throws(fn, (e) => e instanceof m.ServiceError && e.code === 'text' && /@/.test(m.errorText('text')));
 const BASE = 'https://guia-servicos.zahduk.workers.dev';
 
 await test('personagem: aceita letras com acento, números e _', () => {
@@ -100,15 +102,15 @@ await test('horário: dias, minutos e fuso obrigatórios pelo app', () => {
 
 const HIDDEN_LINKS = ['discord\u2060.gg/abc', 'dis\u00adcord.gg/abc', 'discord。gg/abc', 'discord．gg/abc', 'loja․com', 'golpe.com™ barato', '[Pagar](discord://-/channels/1/2)', 'steam://run/1'];
 await test('serviço: sem links, comandos ou menções', () => {
-  for (const t of ['veja https://x.y', 'www.site.net', 'entra discord.gg/abc', 'loja.com/item', '/kick Nome', '@Nome oi']) badInput(() => m.validateService(svc({ type: 'other', title: t })));
-  badInput(() => m.validateService(svc({ details: 'http://golpe' })));
-  badInput(() => m.validateService(svc({ needs: 'loja.net' })));
-  badInput(() => m.validateService(bulk({ title: 'compra em site.com' })));
+  for (const t of ['veja https://x.y', 'www.site.net', 'entra discord.gg/abc', 'loja.com/item', '/kick Nome', '@Nome oi', 'Faço rápido.me chama no jogo']) badText(() => m.validateService(svc({ type: 'other', title: t })));
+  badText(() => m.validateService(svc({ details: 'http://golpe' })));
+  badText(() => m.validateService(svc({ needs: 'loja.net' })));
+  badText(() => m.validateService(bulk({ title: 'compra em site.com' })));
   for (const d of ['loja.net', 'meusite.gg agora', 'bit.ly/x', 'bit . ly barato', 'entra no discord .gg/abc', 'discord . gg abc', 'chama @everyone', 'oi @here', 'vendo.shop', 'meusite.pro', 'carry.ai barato', 'loja.de', 't . me/abc', 'T.me/abc', 'MEUSITE.ME', 'site.Me/abc', 'golpe.Shop?x=1', 'golpe.Shop:8080', 'golpe.Top#a']) {
-    badInput(() => m.validateService(svc({ details: d })));
+    badText(() => m.validateService(svc({ details: d })));
   }
   // Invisible characters, look-alike dots and addresses of apps.
-  for (const d of HIDDEN_LINKS) badInput(() => m.validateService(svc({ details: d })));
+  for (const d of HIDDEN_LINKS) badText(() => m.validateService(svc({ details: d })));
   for (const d of ['½ div 🙂', '[PT] Carry', 'Ação às 19h – 23h', 'Feito. Me chama, 1.5 div', 'T15+ e ato 3.', 'Craft.Rápido', 'boss.', 'Mapa T15.Me passa', 'Ato 3 pronto.To online', 'chefe.Prontinho', 'boss.debaixo', 'Craft pronto.Pro mapa eu levo', 'Fechado.Ai te chamo', "I can't. Me and you"]) {
     assert.equal(m.validateService(svc({ details: d })).details, d);
   }
@@ -291,7 +293,7 @@ await test('erros: código do servidor ou pelo status, texto nos dois idiomas', 
   setLang('pt-BR');
   assert.equal(pt, 'Abra o jogo para sussurrar.');
   assert.equal(en, 'Open the game to whisper.');
-  for (const c of ['bad_input', 'login', 'banned', 'not_found', 'taken', 'limit', 'full_service', 'full_sell', 'too_soon', 'self', 'already', 'server', 'offline', 'busy', 'failed', 'cancelled']) assert.ok(m.errorText(c).length > 5, c);
+  for (const c of ['bad_input', 'text', 'login', 'banned', 'not_found', 'taken', 'limit', 'full_service', 'full_sell', 'too_soon', 'self', 'already', 'server', 'offline', 'busy', 'failed', 'cancelled']) assert.ok(m.errorText(c).length > 5, c);
 });
 
 await test('lista: categoria, busca e só quem está no horário', async () => {
@@ -339,6 +341,35 @@ await test('lista: categoria, busca e só quem está no horário', async () => {
   assert.deepEqual(listRows(shown, now, true).map((r) => [r.s.id, r.group, r.striped]), [[1, { open: true, count: 2 }, true], [2, null, false], [3, { open: false, count: 1 }, true]]);
   assert.deepEqual(listRows(shown, now, false).map((r) => [r.group, r.striped]), [[null, true], [null, false], [null, true]]);
   assert.deepEqual(listRows([], now, true), []);
+});
+
+await test('busca: por palavras, em qualquer ordem, na categoria e nos detalhes', async () => {
+  const { NO_FILTER, filterItems, playersNamed } = await import('../renderer/src/web/services/services-view.ts');
+  const { PT_BR } = await import('../renderer/src/web/i18n/pt-BR.ts');
+  const ad = (id, type, title, details = '') => ({ id, kind: 'service', type, title, details, needs: '', character: 'Brasa', owner: { id: '1', name: 'dono' }, rep: { tier: 'none' }, schedule: null });
+  const ads = [ad(1, 'boss', 'Arbiter of Ash', 'carry completo'), ad(2, 'boss', 'Simulacrum'), ad(3, 'craft', 'Arco com mods bons'), ad(4, 'ascendancy', '4ª Ascensão (Trial of the Sekhemas)')];
+  const ids = (query) => filterItems(ads, { ...NO_FILTER, query }, 0, null, (s) => PT_BR['svc.type.' + s.type]).map((s) => s.id);
+  assert.deepEqual([ids('chefes'), ids('craft'), ids('arbiter carry'), ids('ash arbiter'), ids('sekhemas 4'), ids('ascensao')], [[1, 2], [3], [1], [1], [4], [4]]);
+  assert.deepEqual([ids('arbiter craft'), ids('  ')], [[], [1, 2, 3, 4]]);
+  assert.deepEqual(playersNamed(ads, 'arbiter'), [], 'as sugestões de jogador continuam só pelos nomes');
+});
+
+await test('meus anúncios: o que saiu do ar fica no PC para publicar de novo', async () => {
+  const { notePast, offAir, readPast } = await import('../renderer/src/web/services/services-past.ts');
+  const ad = (id, title, o = {}) => ({ id, kind: 'service', type: 'boss', title, amount: 2, currency: 'divine', qty: null, minQty: null, eta: '30m', needs: 'chaves', schedule: SCHED, details: 'x', character: 'Brasa', league: 'Standard', expiresAt: 1, ...o });
+  const titles = (l) => l.map((a) => a.title);
+  let past = notePast([], '7', [ad(1, 'Arbiter'), ad(2, 'Xesht')]);
+  assert.deepEqual(titles(offAir(past, '7', [ad(1, 'Arbiter'), ad(2, 'Xesht')])), [], 'no ar não aparece');
+  assert.deepEqual(titles(offAir(past, '7', [ad(2, 'Xesht')])), ['Arbiter']);
+  assert.deepEqual(offAir(past, '7', []).map((a) => [a.amount, a.eta, a.needs, a.schedule, a.character])[0], [2, '30m', 'chaves', SCHED, 'Brasa'], 'guarda os campos da janela');
+  assert.deepEqual(offAir(past, '8', []), [], 'de outra conta não aparece');
+  // Posted again with another price: the new one takes its place.
+  past = notePast(past, '7', [ad(9, 'Arbiter', { amount: 3 })]);
+  assert.deepEqual([titles(offAir(past, '7', [ad(9, 'Arbiter')])), past.find((a) => a.title === 'Arbiter').amount], [['Xesht'], 3]);
+  past = notePast(past, '7', Array.from({ length: 20 }, (_, i) => ad(100 + i, 'T' + i)));
+  assert.deepEqual([past.length, offAir(past, '7', []).length], [12, 6]);
+  assert.deepEqual(readPast(JSON.stringify(past)), past);
+  assert.deepEqual([readPast(null), readPast('{'), readPast('{"a":1}'), readPast('[null,{"id":1}]')], [[], [], [], []]);
 });
 
 await test('filtros: jogador, nível e preço', async () => {
