@@ -133,12 +133,16 @@ function profileNotes(profile) {
 function stagesOfProfile(profile, index, items, read) {
   const row = (v) => ({ ...v, title: String(v?.name || ''), level: minLevel(v) });
   const steps = arr(profile?.skills?.steps).map(row);
-  const trees = arr(profile?.passives?.variants).map(row);
+  const tree = model.once(treeOf);
+  const allTrees = arr(profile?.passives?.variants).map(row);
   const gear = arr(profile?.equipment?.variants).map(row);
+  // An empty step ("Step 1" with no points) is not a stage, unless the author drew no tree or the lists go step by step.
+  const drawn = allTrees.filter((v) => tree(v));
+  const trees = drawn.length && ![steps, gear].some((rows) => rows.length === allTrees.length) ? drawn : allTrees;
   const pairs =
     steps.length || trees.length || gear.length ? pairStages(steps, trees, gear) : [{ title: '' }];
   const name = String(profile?.name || '');
-  const [groups, tree, equip] = [model.once(groupsOf), model.once(treeOf), model.once((set) => itemsOf(set, items, read))];
+  const [groups, equip] = [model.once(groupsOf), model.once((set) => itemsOf(set, items, read))];
   return pairs.map((p, i) => {
     // The profile's level starts its first sub-step (a level 1 only when the row that splits the profile has none); the others use
     // that row's level, then the skill step's and the equipment's (a gear set shared with the stage before says nothing about this stage).

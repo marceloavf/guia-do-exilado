@@ -724,6 +724,15 @@ same(
   'Maxroll: perfil dividido pelo equipamento usa o nível de cada conjunto, também na primeira etapa',
 );
 same(levelsFrom(profileOf('A', 30, [['s1', 14], ['s2', 40]])), [30, 40], 'Maxroll: o nível do perfil continua valendo na primeira etapa');
+{
+  const undone = [{ add: [5, 6] }, { remove: [5, 6] }];
+  const stages = stagesFrom(profileOf('Eviscerate Swap', 41, [['s', null]], [['Step 1', null, { history: [] }], ['Step 1b', null, { history: undone }], ['Step 2', null, { history: [1, 2, 3] }]]));
+  same(stages.map((s) => [s.title, s.level, s.tree?.nodes.length]), [['Eviscerate Swap', 41, 3]], 'Maxroll: passo de árvore sem pontos não vira etapa');
+  const paired = stagesFrom(profileOf('A', 1, [['s1', 1], ['s2', 20], ['s3', 40]], [['t1', null, { history: [] }], ['t2', null, { history: [1, 2] }], ['t3', null, { history: [1, 2, 3] }]]));
+  same(paired.map((s) => s.tree?.nodes.length ?? 0), [0, 2, 3], 'Maxroll: passo sem pontos conta quando cada passo de gemas tem a sua árvore');
+  const noTree = stagesFrom(profileOf('A', 1, [['s1', 1], ['s2', 20]], [['t1', null, { history: [] }], ['t2', null, { history: [] }]]));
+  same(noTree.map((s) => [s.level, s.tree]), [[1, null], [20, null]], 'Maxroll: guia sem árvore mantém as etapas das gemas');
+}
 const oddItems = (items, map) =>
   maxroll.buildFromMaxrollPlanner({
     name: 'x',
