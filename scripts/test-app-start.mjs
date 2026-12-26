@@ -33,6 +33,7 @@ let pageSaves = 0;
 const defaultSession = { flushStorageData: () => void pageSaves++, setPermissionRequestHandler: (fn) => (asked.request = fn), setPermissionCheckHandler: (fn) => (asked.check = fn) };
 const logged = () => fs.readFileSync(path.join(userData, 'debug.log'), 'utf8').trimEnd().split('\n').map((line) => line.replace(/^\S+ /, ''));
 let sitePage = null;
+let cleanings = 0;
 const calls = [];
 requireMain('main.cjs', {
   electron: { ...desk.electron, globalShortcut, session: { defaultSession } },
@@ -40,6 +41,7 @@ requireMain('main.cjs', {
   stubs: {
     'app/win32.cjs': desk.win32,
     'host-files/config-items.cjs': { openConfig: () => config },
+    'app/updater.cjs': { Updater: class { installOnStart() {} tick() {} installOnQuit() {} cleanTemp() { cleanings++; } } },
     'trade/trade-check-window.cjs': { isCheckContents: (wc) => wc === sitePage },
   },
   calls,
@@ -52,6 +54,12 @@ const page = (win) => win?.webContents;
 
 ok(page(shared.mainWin).state === 'ready' && shared.mainWin.isVisible(), 'início: a janela principal abre');
 ok(page(shared.hudWin)?.state === 'ready' && isInside(shared.hudWin.getBounds(), BIG), 'início: o HUD deixado num monitor que não existe mais abre dentro da tela');
+{
+  await desk.wait(20_000);
+  const early = cleanings;
+  await desk.wait(20_000);
+  same([early, cleanings], [0, 1], 'início: a limpeza dos instaladores antigos só começa bem depois, e uma vez');
+}
 
 // ---------- The opening screen covers the middle of the app: a click ends it, and without one it plays to the end ----------
 {

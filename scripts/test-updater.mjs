@@ -240,4 +240,44 @@ for (const tag of ['', null, undefined, 'latest', 'nightly', 'abc.def.ghi', 'v',
   fs.rmSync(dir, { recursive: true, force: true });
 }
 
+// The installer of each update stayed in the temporary folder for good.
+{
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'gde-up-'));
+  const temp = path.join(root, 'Temp');
+  const elsewhere = path.join(root, 'fora');
+  electron.app.getPath = () => temp;
+  const write = (file) => {
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, 'x');
+  };
+  const old = ['Guia-do-Exilado-0.8.2-instalador.exe', 'Guia.do.Exilado-0.8.3-beta.1-instalador.exe', 'Guia do Exilado-0.8.3-instalador.exe', 'Guia-do-Exilado-0.8.1-instalador.exe.part'];
+  const keep = [
+    'Guia-do-Exilado-0.8.4-instalador.exe',
+    'Guia-do-Exilado-0.8.2-portatil.exe',
+    'Guia-do-Exilado-instalador.exe',
+    'cópia de Guia-do-Exilado-0.8.2-instalador.exe',
+    'Outro-App-0.8.2-instalador.exe',
+    'Guia-do-Exilado-0.8.2-instalador.exe.txt',
+  ];
+  for (const name of [...old, ...keep]) write(path.join(temp, name));
+  write(path.join(temp, 'Guia-do-Exilado-0.7.0-instalador.exe', 'pasta.txt'));
+  write(path.join(temp, 'pasta', old[0]));
+  write(path.join(elsewhere, 'arquivo.txt'));
+  fs.symlinkSync(elsewhere, path.join(temp, 'Guia-do-Exilado-0.6.0-instalador.exe'), 'junction');
+  const all = fs.readdirSync(temp).sort();
+  const clean = async (kind) => {
+    process.env.GDE_FAKE_VERSION = '0.8.3';
+    const up = new Updater(() => undefined);
+    up.kind = kind;
+    await throwsNot(() => up.cleanTemp(), `limpeza (${kind})`);
+    return fs.existsSync(temp) && fs.readdirSync(temp).sort();
+  };
+  same([await clean('dev'), await clean('portable')], [all, all], 'limpeza: só a versão instalada apaga instaladores');
+  same(await clean('installed'), all.filter((name) => !old.includes(name)), 'limpeza: saem só os instaladores do Guia até a versão atual, soltos na pasta temporária');
+  ok(fs.existsSync(path.join(temp, 'pasta', old[0])) && fs.existsSync(path.join(elsewhere, 'arquivo.txt')), 'limpeza: não entra em pastas nem em atalhos de pasta');
+  fs.rmSync(temp, { recursive: true, force: true });
+  same(await clean('installed'), false, 'limpeza sem a pasta temporária: não faz nada');
+  fs.rmSync(root, { recursive: true, force: true });
+}
+
 done();

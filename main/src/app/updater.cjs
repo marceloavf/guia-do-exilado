@@ -15,6 +15,8 @@ const REPO = 'zahduk/guia-do-exilado';
 /** Longest wait for the release check, and longest time the installer download may go without receiving any data. */
 const CHECK_TIMEOUT_MS = 15000;
 const DOWNLOAD_STALL_MS = 60 * 1000;
+/** The installer this app downloads (GitHub may change the spaces of the name), whole or cut in the middle of the download. */
+const INSTALLER = /^Guia[ .-]do[ .-]Exilado-(\d+\.\d+\.\d+(?:-[0-9a-z.]+)?)-instalador\.exe(?:\.part)?$/i;
 const HEADERS = { 'User-Agent': 'guia-do-exilado-updater', Accept: 'application/vnd.github+json' };
 
 // Semver-like "1.2.3" or "1.2" with optional "v" and "-pre.release"; anything else (release-2026, nightly) is not a version.
@@ -76,6 +78,15 @@ function hasInstall(hive) {
 
 // An install for every user of the PC asks for the administrator: never by itself.
 const isPerUserInstall = () => hasInstall('HKCU') && !hasInstall('HKLM');
+
+/** Up to the running version: a newer one may be on its way in. Never a folder or a link; a file in use goes next time. */
+async function removeOldInstallers(current) {
+  const dir = app.getPath('temp');
+  for (const entry of await fs.promises.readdir(dir, { withFileTypes: true })) {
+    const version = INSTALLER.exec(entry.name)?.[1];
+    if (version && entry.isFile() && !isNewer(version, current)) await fs.promises.unlink(path.join(dir, entry.name)).catch(() => {});
+  }
+}
 
 class Updater {
   constructor(emit, log, { mode = () => 'check', publicKey = PUBLIC_KEY, perUser = isPerUserInstall, now = Date.now } = {}) {
@@ -310,6 +321,15 @@ class Updater {
         /* the partial file stays; the next try overwrites it */
       }
       throw err;
+    }
+  }
+
+  /** What earlier updates left in the temporary folder. Nothing waits for it, and what fails is tried on the next start. */
+  async cleanTemp() {
+    try {
+      if (this.kind === 'installed') await removeOldInstallers(this.current);
+    } catch (err) {
+      this.log('limpeza dos temporários falhou', String(err.message || err));
     }
   }
 

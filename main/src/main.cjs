@@ -321,6 +321,7 @@ app.whenReady().then(() => {
   safeStep('updater', () => {
     const tick = () => void shared.updater?.tick();
     setTimeout(tick, 8000);
+    setTimeout(() => void shared.updater?.cleanTemp(), 30_000);
     updateTimer = setInterval(tick, 6 * 60 * 60 * 1000);
   });
   safeStep('channel', () => {
