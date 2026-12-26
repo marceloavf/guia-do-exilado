@@ -151,6 +151,20 @@ const PRICED = ['Endgame (50+ div)', 'Act 1', 'Act 2', 'Early maps (Level 65+)',
   same([stages.at(-1), notices], ['Level 80+', []], 'com o aviso desligado, só o cartão muda');
 }
 
+{
+  const service = await start(buildOf(['Act 1', 'Level 31+', 'Level 40+']));
+  // Both characters were already played here.
+  service.log.rankOf = () => 1;
+  const heard = [];
+  for (const [character, level] of [['Brasa', 30], ['Cinza', 31], ['Cinza', 40]]) {
+    if (character !== service.log.character()) game.event({ type: 'login' });
+    game.event({ type: 'level', character, className: 'Witch', level, initial: false });
+    settle();
+    heard.push(screen.notices.splice(0));
+  }
+  same(heard, [[], [], ['Level 40+']], 'trocou de personagem: o primeiro nível dele só marca de onde ele parte, e o seguinte volta a avisar');
+}
+
 // ---------- Following, changing and stopping ----------
 {
   const saved = { followed: '', linked: [], removed: [] };
