@@ -73,6 +73,29 @@ await test('a network path never reaches the host', async () => {
   stopIdle(w);
 });
 
+await test('every call about a build says which build, set and skill it is about', async () => {
+  const w = new PobWorker(os.tmpdir());
+  let sent;
+  w.request = async (_method, params) => ((sent = params), { ok: false });
+  const build = { build_path: 'b.xml', pob_path: 'C:\\PoB', context: 'BOSS', item_set: '2', tree_set: '3', loadout: 'Fim', skill: '4' };
+  const asked = { buildPath: 'b.xml', pobPath: 'C:\\PoB', context: 'BOSS', itemSet: '2', treeSet: '3', loadout: 'Fim', skill: '4' };
+  const calls = ['loadBuild', 'damageSkills', 'evaluateItem', 'traderGetMeta', 'traderDetectSlot', 'traderListSlotMods', 'traderGenerateQuery', 'traderEvaluateResults', 'traderParseUrl'];
+  for (const method of calls) {
+    await w[method](asked);
+    for (const [key, value] of Object.entries(build)) assert.equal(sent[key], value, `${method}: ${key}`);
+    // Not said: loading goes back to the build's own choices, the others keep what is open.
+    const loads = method === 'loadBuild' || method === 'damageSkills';
+    const choices = ['item_set', 'tree_set', 'loadout', 'skill'];
+    const sentChoices = () => choices.map((key) => sent[key]);
+    await w[method]({});
+    assert.deepEqual(sentChoices(), choices.map(() => (loads ? '' : undefined)), method);
+    assert.equal(sent.context, loads ? 'MAP' : undefined, method);
+    // Empty is a choice too, "the build's own", and it reaches the engine as it is.
+    await w[method]({ itemSet: '', treeSet: '', loadout: '', skill: '' });
+    assert.deepEqual(sentChoices(), ['', '', '', ''], method);
+  }
+});
+
 await test('a problem the Lua side reports reaches the app log, the rest of its output does not', async () => {
   const logs = [];
   const child = Object.assign(new EventEmitter(), { stderr: new EventEmitter(), send: (msg) => child.emit('message', { id: msg.id, ok: true, data: {} }) });
