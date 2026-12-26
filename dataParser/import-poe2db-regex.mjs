@@ -522,6 +522,11 @@ export function withJewelTypes(data) {
   return { ...data, bases, mods };
 }
 
+// Without a Portuguese text of its own, the client shows this line in English; the list pages still have the text of the stat it replaced.
+function pierceInEnglish(mods) {
+  for (const m of mods) m.pt = m.pt.map((l, i) => (/Surpassing chance to Pierce a target$/.test(m.en[i]) ? l.replace(/\+?#% de chance de perfurar um inimigo$/, '+#% Surpassing chance to Pierce a target') : l));
+}
+
 export function checkRegexData(id, data, { noBases = false } = {}) {
   if (!data?.mods?.length) throw new Error(`${id}: no mods read, ${id}.json kept as it was`);
   if (!data.bases?.length && !noBases) throw new Error(`${id}: no bases read, ${id}.json kept as it was`);
@@ -529,6 +534,7 @@ export function checkRegexData(id, data, { noBases = false } = {}) {
 
 function save(id, data, opts) {
   checkRegexData(id, data, opts);
+  pierceInEnglish(data.mods);
   fs.mkdirSync(outDir, { recursive: true });
   const typed = id === 'jewels' ? withJewelTypes(data) : data;
   fs.writeFileSync(path.join(outDir, `${id}.json`), JSON.stringify(withCraftLines(id, typed)));

@@ -116,6 +116,16 @@ for (const [id, key, line] of [
   if (!term || new RegExp(term, 'i').test(line)) fail(`${id}: "${term}" de "${key}" acende "${line}"`);
 }
 
+// The Portuguese client shows this line in English, as the Craft data has it.
+for (const [id, key, line, other] of [
+  ['quivers', '+#% Surpassing chance to Pierce a target', '+24% Surpassing chance to Pierce a target', 'Ataques com arco têm +45% de chance superior de disparar um projétil adicional'],
+  ['jewels', 'Notable Passive Skills in Radius also grant +#% Surpassing chance to Pierce a target', 'Habilidades passivas notáveis ao alcance também concedem +7% Surpassing chance to Pierce a target', '+15% Surpassing chance to Pierce a target'],
+]) {
+  const rx = new RegExp(modTokens(JSON.parse(fs.readFileSync(path.join(dir, `${id}.json`), 'utf8')), 'pt').term(key), 'i');
+  checked++;
+  if (!rx.test(line) || rx.test(other)) fail(`${id} pt: "${rx.source}" de "${key}"`);
+}
+
 // Real texts the lists must have (jewels and charms copied from the game).
 for (const [id, lang, line] of [
   ['charms', 'pt', 'Cargas máximas aumentadas em #%'],
