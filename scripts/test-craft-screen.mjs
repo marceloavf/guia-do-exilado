@@ -146,6 +146,32 @@ const make = (slug) => {
     state.item.set(magic);
     t.same([magic.rarity, chances()], ['magic', normal], `chances: Orb of Alchemy em item mágico com ${magic.mods.length} modificador(es) sorteia tudo de novo, como no normal`);
   }
+  // Prefixes that come, of the four, and what the panel says.
+  const share = () => [1, 2].map((gen) => Math.round(pool.poolShown().reduce((s, g) => s + (g.gen === gen ? g.chance * 4 : 0), 0) * 1e6) / 1e6);
+  for (const [slug, base] of [['Bows'], ['Ruby'], ['Rings', 'Dusk Ring'], ['Rings', 'Tenebrous Ring']]) {
+    state.classData.set(cls(slug));
+    state.resetItem(cls(slug).bases.find((b) => b.name === base));
+    state.sel.set(CURRENCIES.find((m) => m.id === 'alchemy'));
+    for (const omen of ['om-sin-alch', 'om-dex-alch']) {
+      state.omens.set(OMENS.filter((o) => o.id === omen));
+      const { mods } = apply(state.item(), state.data(), state.sel(), state.omens()).item;
+      t.same(share(), [1, 2].map((gen) => mods.filter((m) => m.row.gen === gen).length), `chances: Orb of Alchemy com ${omen} em ${base ?? slug} mostra os dois lados que ela preenche`);
+    }
+  }
+}
+
+// ---------- What a side omen chooses ----------
+{
+  const state = make('Bows');
+  const pool = await open('craft-pool.component', 'CraftPoolComponent');
+  const says = (id) => {
+    const o = OMENS.find((x) => x.id === id);
+    state.sel.set(state.allMats().find((m) => m.action === o.actions[0]));
+    state.omens.set([o]);
+    return pool.limits().side;
+  };
+  const { PT_BR } = await import('../renderer/src/web/i18n/pt-BR.ts');
+  t.same(['om-sin-alch', 'om-sin-eras', 'om-dex-ann', 'om-dex-crys', 'om-dex-exal', 'om-sin-coro', 'om-sin-necro', 'om-gr-exal'].map((id) => PT_BR[says(id)] ?? ''), ['o máximo de prefixos', 'remove só prefixos', 'remove só sufixos', 'remove só sufixos', 'só sufixos', 'só prefixos', 'só prefixos', ''], 'presságios de lado: o painel diz o que cada um escolhe, o que entra ou o que sai');
 }
 
 // ---------- Another screen and back ----------

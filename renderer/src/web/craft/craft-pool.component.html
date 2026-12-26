@@ -34,7 +34,7 @@
             <span class="pc"><app-icon name="trendUp" [size]="13" /> {{ 'craft.pinfo.min' | t: { n: lm.min } }}</span>
           }
           @if (lm.side) {
-            <span class="pc">{{ lm.side === 1 ? ('craft.pinfo.pre' | t) : ('craft.pinfo.suf' | t) }}</span>
+            <span class="pc">{{ lm.side }}</span>
           }
         </div>
       }

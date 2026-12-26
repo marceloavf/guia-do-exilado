@@ -236,10 +236,23 @@ export function chaosPoolItem(item: CraftItem, side?: 1 | 2): CraftItem {
   return copy;
 }
 
-// What the item can be when the new modifier is drawn, each as likely: Chaos removes any of them first.
-export function chaosDraws(item: CraftItem, side?: 1 | 2, whittling = false): CraftItem[] {
-  if (whittling) return [chaosPoolItem(item, side)];
-  return removable(item, side).map((out) => ({ ...item, mods: item.mods.filter((m) => m !== out) }));
+// What a new modifier is drawn on, each as likely.
+export interface Draw {
+  item: CraftItem;
+  side?: 1 | 2;
+}
+
+// Chaos removes any of them first.
+export function chaosDraws(item: CraftItem, side?: 1 | 2, whittling = false): Draw[] {
+  if (whittling) return [{ item: chaosPoolItem(item, side) }];
+  return removable(item, side).map((out) => ({ item: { ...item, mods: item.mods.filter((m) => m !== out) } }));
+}
+
+// Alchemy: only a fractured modifier stays. Sinistral/Dextral: "the maximum number of prefix/suffix modifiers" (3, or what the base allows), the rest on the other side.
+export function alchemyDraws(src: CraftItem, side?: 1 | 2): Draw[] {
+  const item: CraftItem = { ...src, rarity: 'rare', mods: src.mods.filter((m) => m.fractured) };
+  const most = side ? Math.min(sideMax(item, side), 4) - count(item, side) : 0;
+  return Array.from({ length: 4 - item.mods.length }, (_, i) => ({ item, side: !side || i < most ? side : side === 1 ? 2 : 1 }));
 }
 
 export const sideOf = (omens: Omen[]): 1 | 2 | undefined => (omens.some((o) => o.effect === 'sinistral') ? 1 : omens.some((o) => o.effect === 'dextral') ? 2 : undefined);
@@ -340,11 +353,8 @@ function use(src: CraftItem, data: CraftClassData, mat: Material, omens: Omen[],
       if (src.rarity === 'rare') return fail('craft.err.needNormalOrMagic');
       item.rarity = 'rare';
       item.mods = item.mods.filter((m) => m.fractured);
-      // Sinistral/Dextral Alchemy: "the maximum number of prefix/suffix modifiers" (3, or what the base allows), the rest on the other side.
-      const most = side ? Math.min(sideMax(item, side), 4) : 0;
-      for (let i = item.mods.length; i < 4; i++) {
-        const only = side ? (count(item, side) < most ? side : ((side === 1 ? 2 : 1) as 1 | 2)) : undefined;
-        const m = addRandom(item, data, rnd, min, only);
+      for (const draw of alchemyDraws(item, side)) {
+        const m = addRandom(item, data, rnd, min, draw.side);
         if (!m) return fail('craft.err.noPool');
         added.push(m);
       }
@@ -670,11 +680,11 @@ function groupRows(rows: CraftRow[], chanceOf: (r: CraftRow) => number, onItem: 
 }
 
 // With no free slot, or kept out by a modifier on the item, the chance is 0 and the list still shows it.
-// `draws`: what the item can be when the modifier comes; the chance is the average over them.
-export function poolGroups(item: CraftItem, data: CraftClassData, opts: { minLvl?: number; side?: 1 | 2; rarity?: Rarity; weight?: (r: CraftRow) => number; draws?: CraftItem[] } = {}): { groups: PoolGroup[]; totalWeight: number } {
+// The chance is the average over the `draws`.
+export function poolGroups(item: CraftItem, data: CraftClassData, opts: { minLvl?: number; side?: 1 | 2; rarity?: Rarity; weight?: (r: CraftRow) => number; draws?: Draw[] } = {}): { groups: PoolGroup[]; totalWeight: number } {
   const weight = opts.weight ?? ((r: CraftRow) => r.w);
-  const draws = (opts.draws?.length ? opts.draws : [item]).map((it) => {
-    const elig = new Set(eligibleRows(it, data, opts));
+  const draws = (opts.draws?.length ? opts.draws : [{ item, side: opts.side }]).map((x) => {
+    const elig = new Set(eligibleRows(x.item, data, { ...opts, side: x.side }));
     return { elig, total: [...elig].reduce((s, r) => s + weight(r), 0) };
   });
   const mean = (of: (d: (typeof draws)[number]) => number): number => draws.reduce((s, d) => s + of(d), 0) / draws.length;

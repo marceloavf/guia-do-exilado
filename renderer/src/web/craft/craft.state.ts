@@ -453,7 +453,14 @@ export class CraftState {
   }
 
   omenDesc(o: Omen): string {
-    return this.i18n.t('craft.desc.omen', { effect: this.i18n.t('craft.omenFx.' + o.effect) });
+    return this.i18n.t('craft.desc.omen', { effect: this.omenFx(o) });
+  }
+
+  // A side omen chooses what comes, or what leaves when the currency removes a modifier.
+  omenFx(o: Omen): string {
+    const on = o.actions[0];
+    const kind = o.effect !== 'sinistral' && o.effect !== 'dextral' ? '' : on === 'alchemy' ? '.most' : on === 'chaos' || on === 'annul' || on === 'essence' ? '.out' : '';
+    return this.i18n.t('craft.omenFx.' + o.effect + kind);
   }
 
   rowText(row: CraftMod['row']): string {

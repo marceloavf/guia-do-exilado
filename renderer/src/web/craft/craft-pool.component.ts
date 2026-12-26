@@ -3,7 +3,7 @@ import { NgTemplateOutlet } from '@angular/common';
 import { plainText } from '../background/plain-text';
 import { I18n, TPipe } from '../i18n/i18n';
 import { IconComponent } from '../ui/icon.component';
-import { addManual, chaosDraws, desecratedGroups, essenceType, genericText, modText, poolGroups, sideMax, sideOf, tierOf, variantOf } from './craft-engine';
+import { addManual, alchemyDraws, chaosDraws, desecratedGroups, essenceType, genericText, modText, poolGroups, sideMax, sideOf, tierOf, variantOf } from './craft-engine';
 import type { PoolGroup } from './craft-engine';
 import { held, variantKey } from './craft-core';
 import { catalysedWeight } from './craft-quality';
@@ -90,8 +90,7 @@ export class CraftPoolComponent {
       const own = weight ?? ((r: CraftRow) => r.w);
       weight = (r) => (r.tags.some((x) => tags.has(x)) ? own(r) : 0);
     }
-    // Alchemy keeps only a fractured modifier.
-    const draws = m?.action === 'alchemy' && it.rarity !== 'rare' ? [{ ...it, mods: it.mods.filter((x) => x.fractured) }] : undefined;
+    const draws = m?.action === 'alchemy' && it.rarity !== 'rare' ? alchemyDraws(it, side) : undefined;
     return poolGroups(it, d, { minLvl: adds ? (m?.minLvl ?? 0) : 0, side, rarity, weight, draws });
   });
 
@@ -217,8 +216,8 @@ export class CraftPoolComponent {
     const m = this.state.sel();
     if (!m) return null;
     const os = this.state.omens().filter((o) => o.actions.includes(m.action));
-    const side = sideOf(os);
-    return { mat: m, omens: os, min: m.minLvl, side };
+    const side = os.find((o) => o.effect === 'sinistral' || o.effect === 'dextral');
+    return { mat: m, omens: os, min: m.minLvl, side: side && this.state.omenFx(side) };
   });
 
   protected pickTag(id: string): void {
