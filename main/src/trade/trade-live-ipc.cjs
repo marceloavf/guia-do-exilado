@@ -360,6 +360,10 @@ function liveMessage(err) {
       return tr('Preço máximo inválido.', 'Invalid maximum price.');
     case 'complex':
       return tr('O site achou essa busca grande demais. Confira se está com a conta do trade conectada ou tire alguns filtros da busca.', 'The site says this search is too big. Check that you are signed in to the trade site, or remove some filters from the search.');
+    case 'item':
+      return tr('O site de trade não conhece este item. Ele pode ter mudado de nome.', 'The trade site does not know this item. It may have been renamed.');
+    case 'refused':
+      return tr('O site de trade não aceitou esta busca. Mude os filtros e tente de novo.', 'The trade site did not accept this search. Change the filters and try again.');
     case 'login':
       return tr('Entre na sua conta do trade para usar a busca ao vivo.', 'Sign in to the trade site to use live search.');
     case 'game':
@@ -376,6 +380,15 @@ function checkQuery(league, query, maxPrice) {
   const price = validPrice(maxPrice);
   if (!price) throw new LiveError('price');
   return price;
+}
+
+// The site explains a search it refuses in English only.
+function newSearch(league, query) {
+  return shared.trade.search(league, query).catch((err) => {
+    if (shared.trade._isComplexityError(err)) throw new LiveError('complex');
+    if (err.status === 400) throw new LiveError(/^unknown item/i.test(err.message) ? 'item' : 'refused');
+    throw err;
+  });
 }
 
 function rowOf(key) {
@@ -421,12 +434,7 @@ function registerTradeLiveIpc() {
       let searchId = parsed.searchId;
       if (parsed.query) {
         getLive().checkRoom();
-        searchId = await shared.trade.search(parsed.league, parsed.query).then(
-          (s) => s.id,
-          (err) => {
-            throw shared.trade._isComplexityError(err) ? new LiveError('complex') : err;
-          },
-        );
+        searchId = (await newSearch(parsed.league, parsed.query)).id;
       }
       await getLive().add({ league: parsed.league, searchId, name: String(name ?? '') });
       return state();
@@ -440,7 +448,7 @@ function registerTradeLiveIpc() {
       if (!(await tradeAuth.canSign())) throw new LiveError('login');
       getLive().checkRoom();
       const converted = await limitInExalted(league, query, price);
-      const s = await shared.trade.search(league, query);
+      const s = await newSearch(league, query);
       await getLive().add({ league, searchId: s.id, name: String(name ?? ''), maxPrice: price });
       return { ...state(), oneCurrency: !converted };
     }),

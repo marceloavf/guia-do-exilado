@@ -24,8 +24,8 @@ const pass = async (minutes) => {
 
 // ---------- The site and the browser ----------
 // `session`: the cookie value it accepts. `check`: what the "is this account signed in" page answers instead of the truth.
-// `price`: of the only listing, null once it is sold. Each hideout invite works once; `trips`: what the hideout button sent.
-const site = { online: true, session: 'S1', check: null, slow: null, checks: 0, searches: 0, refused: 0, price: 1, invites: 0, used: new Set(), trips: [] };
+// `noSearch`: why it refuses every search. `price`: of the only listing, null once it is sold. Each hideout invite works once; `trips`: what the hideout button sent.
+const site = { online: true, session: 'S1', check: null, slow: null, noSearch: '', checks: 0, searches: 0, refused: 0, price: 1, invites: 0, used: new Set(), trips: [] };
 async function answer(url, cookie, body) {
   if (!site.online) throw new Error('net::ERR_INTERNET_DISCONNECTED');
   const signed = !!cookie && cookie === site.session;
@@ -48,6 +48,7 @@ async function answer(url, cookie, body) {
   }
   const isSearch = url.includes('/search/');
   if (isSearch) site.searches++;
+  if (isSearch && site.noSearch) return new Response(JSON.stringify({ error: { code: 2, message: site.noSearch } }), { status: 400 });
   // The site only sends the hideout invite to who is signed in.
   const [, id, query] = /\/fetch\/(\w+)\?query=(\w+)/.exec(url) ?? [];
   if (id) site.trips.push(`leu ${id} de ${query}`);
@@ -126,7 +127,7 @@ function openApp(lang = 'pt-BR') {
     shell: { openExternal: async (url) => void pc.browser.push(url) },
     BrowserWindow,
   };
-  const trade = ['trade-ipc', 'trade', 'trade-auth', 'trade-site', 'trade-live', 'request-item', 'hideout-token'].map((name) => `trade/${name}.cjs`);
+  const trade = ['trade-ipc', 'trade', 'trade-upgrade', 'trade-auth', 'trade-site', 'trade-live', 'request-item', 'hideout-token'].map((name) => `trade/${name}.cjs`);
   const real = ['app/shared.cjs', 'app/lang.cjs', 'app/security.cjs', ...trade];
   const stubs = { 'trade/trade-check-window.cjs': { siteSession: () => ({ fetch: (url) => answer(url, '') }), siteUserAgent: () => 'x' }, 'app/win32.cjs': { foregroundInfo: () => ({ poeFocused: true }) } };
   live = requireMain('trade/trade-live-ipc.cjs', { electron, real, stubs });
@@ -289,6 +290,30 @@ await ask('live:add-link', `${SITE}/trade/search/poe2/Standard/abcd1234`, 'Arco'
   site.price = null;
   same([await visit(), await found()], [['Este item já foi vendido ou saiu da venda.', [read]], [[40, false]]], 'busca ao vivo: item vendido avisa e perde o botão');
   site.price = 1;
+}
+
+// ---------- What the site refuses, in the player's language ----------
+{
+  const query = { query: { type: 'Silk Robe' } };
+  const packed = encodeURIComponent(JSON.stringify(query));
+  const refused = [];
+  for (const [i, why] of ['Query is too complex. Please reduce the number of filters', 'Unknown item name', 'Invalid query'].entries()) {
+    site.noSearch = why;
+    for (const [channel, ...args] of [['live:add-query', 'Standard', { ...query, i }, 'Robe', { amount: 1, currency: 'divine' }], ['live:add-link', `${SITE}/trade/search/poe2/Standard?q=${packed}`, 'Robe']]) {
+      await pass(1);
+      refused.push((await handlers[channel]({}, ...args)).error);
+    }
+  }
+  site.noSearch = '';
+  const big = 'O site achou essa busca grande demais. Confira se está com a conta do trade conectada ou tire alguns filtros da busca.';
+  const unknown = 'O site de trade não conhece este item. Ele pode ter mudado de nome.';
+  const other = 'O site de trade não aceitou esta busca. Mude os filtros e tente de novo.';
+  same(refused, [big, big, unknown, unknown, other, other], 'busca ao vivo: busca que o site recusa diz o motivo em português');
+
+  const [{ listing }] = await ask('price:fetch', ['dd'], 'q1');
+  site.session = 'S3';
+  same(await clickHideout(() => handlers['price:travel']({}, listing.hideout_token, 'dd', 'q1')), ['Entre na sua conta do trade em Configurações → Preço.', []], 'viagem com o login vencido: pede para entrar de novo, em português');
+  site.session = 'S2';
 }
 
 // ---------- Signing out ----------
