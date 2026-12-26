@@ -356,17 +356,20 @@ test('runa com o efeito em duas linhas: um filtro só, e conta como uma runa', (
   const read = (cls, ...lines) => {
     const item = parseItem([`Item Class: ${cls}`, 'Rarity: Rare', 'Doom Grip', 'Test Base', '--------', 'Sockets: S S ', '--------', 'Item Level: 80', '--------', ...lines.map((l) => `${l} (rune)`), '--------', '{ Prefix Modifier "Healthy" (Tier: 5) — Life }', 'Unknown line'].join('\n'));
     const { stats, unmatched } = buildPlan(item, runeSite, EXACT);
-    return [stats.filter((s) => s.tag === 'rune').map((s) => s.tradeId), unmatched, emptySockets(item, allAugments)];
+    return [stats.filter((s) => s.tag === 'rune').map((s) => s.tradeId), unmatched, emptySockets(item, allAugments), socketedAugments(item, allAugments).map((r) => `${r.count} ${r.name}`)];
   };
   const CLASS = { Gloves: 'Gloves', Boots: 'Boots', 'Body Armour': 'Body Armours', 'One Hand Mace': 'One Hand Maces' };
-  const split = allAugments.flatMap((a) => a.effects.filter((e) => e.text.includes('\n')).map((e) => ({ ...e, name: a.name })));
+  const split = allAugments.flatMap((a) => a.effects.filter((e) => e.text.includes('\n')).map((e) => ({ ...e, name: a.name, kind: a.kind })));
   assert.ok(split.length >= 7, `só ${split.length} runas de duas linhas`);
-  for (const { name, id, cats, text, values } of split) {
+  for (const { name, kind, id, cats, text, values } of split) {
+    // The hint is only about runes and soul cores.
+    const hint = kind === 'other' ? [] : [`1 ${name}`];
+    const cold = cats[0] === 'One Hand Mace' ? [] : ['1 Greater Glacial Rune'];
     const lines = text.replace('#', String(values[0])).split('\n').map((l) => l.trim());
-    assert.deepEqual(read(CLASS[cats[0]], ...lines), [[id], ['Unknown line'], 1], name);
-    assert.deepEqual(read(CLASS[cats[0]], '+18% to Cold Resistance', ...lines), [['rune.stat_4220027924', id], ['Unknown line'], 0], `${name} ao lado de outra`);
+    assert.deepEqual(read(CLASS[cats[0]], ...lines), [[id], ['Unknown line'], 1, hint], name);
+    assert.deepEqual(read(CLASS[cats[0]], '+18% to Cold Resistance', ...lines), [['rune.stat_4220027924', id], ['Unknown line'], 0, [...cold, ...hint]], `${name} ao lado de outra`);
   }
-  assert.deepEqual(read('Gloves', '+18% to Cold Resistance', '+12% to Fire Resistance'), [['rune.stat_4220027924', 'rune.stat_3372524247'], ['Unknown line'], 0], 'duas runas de uma linha');
+  assert.deepEqual(read('Gloves', '+18% to Cold Resistance', '+12% to Fire Resistance'), [['rune.stat_4220027924', 'rune.stat_3372524247'], ['Unknown line'], 0, ['1 Greater Glacial Rune']], 'duas runas de uma linha');
 });
 
 test('catalisador: toda etiqueta tem nome nos dois idiomas, igual ao que o jogo escreve', () => {
