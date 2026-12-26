@@ -38,6 +38,8 @@ let cleanings = 0;
 let updaterMode = null;
 const updates = { quit: 0, changed: 0 };
 const calls = [];
+// The player's text on its way back to the clipboard, after a chat message.
+let giveBack = null;
 requireMain('main.cjs', {
   electron: { ...desk.electron, globalShortcut, session: { defaultSession } },
   real: [...app, 'host-files/store.cjs', 'shortcuts/one-press.cjs', ...windows, ...helpers],
@@ -46,6 +48,7 @@ requireMain('main.cjs', {
     'host-files/config-items.cjs': { openConfig: () => config },
     'app/updater.cjs': { Updater: class { constructor(_emit, _log, opts) { updaterMode = opts.mode; } async dropWithdrawn() {} installOnStart() {} tick() {} modeChanged() { updates.changed++; } installOnQuit() { updates.quit++; } cleanTemp() { cleanings++; } } },
     'trade/trade-check-window.cjs': { isCheckContents: (wc) => wc === sitePage },
+    'shortcuts/chat.cjs': { giveBackNow: () => giveBack },
   },
   calls,
 });
@@ -495,6 +498,25 @@ for (const [name, win] of [['janela principal', shared.mainWin], ['HUD', shared.
   desk.electron.app.emit('will-quit');
   same(updates.quit, 1, 'fechar o app: a atualização pronta é instalada, uma vez');
   same(logged().at(-1), 'fim', 'fechar o app: o log registra o fim');
+
+  const { app } = desk.electron;
+  let quits = 0;
+  app.quit = () => void quits++;
+  // True: the app stays open for now.
+  const close = () => {
+    let held = false;
+    app.emit('before-quit', { preventDefault: () => (held = true) });
+    return held;
+  };
+  same(close(), false, 'fechar o app sem nada para devolver à área de transferência: fecha na hora');
+  giveBack = new Promise((r) => setTimeout(r, 100));
+  const held = close();
+  await desk.wait(80);
+  const early = quits;
+  await desk.wait(40);
+  same([held, early, quits], [true, 0, 1], 'fechar o app logo depois de uma macro: espera o que o jogador tinha copiado voltar e fecha sozinho');
+  giveBack = new Promise(() => {});
+  same(close(), false, 'fechar o app: a área de transferência só segura a saída uma vez');
 }
 
 done();

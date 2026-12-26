@@ -100,7 +100,7 @@ const act = (action, id = ids()[0], sender = cardPage) => click('treq:act', [id,
   same(lines.en, commands("one minute, I'll invite you", 'thanks, good luck!'), 'card de pedidos: app em inglês responde em inglês');
   shared.config = { tradeRequests: { waitText: ' já vou, 2 min ', thanksText: '' } };
   same((await act('wait'))[1], ['@Comprador já vou, 2 min'], 'card de pedidos: usa a resposta que o jogador escreveu');
-  await pass(2000);
+  await pass(11_000);
   same(pc.clip, 'texto do jogador', 'depois de digitar: o texto que o jogador tinha copiado volta');
 
   same([await act('invite', ids()[0], {}), await act('/exit'), await act('invite', 'r99')], [[{ ok: false, error: 'invalid' }, []], [{ ok: false, error: 'invalid' }, []], [{ ok: false, error: 'gone' }, []]], 'outra tela, ação desconhecida ou pedido que já saiu: nada é digitado');
@@ -274,7 +274,8 @@ const act = (action, id = ids()[0], sender = cardPage) => click('treq:act', [id,
   play();
   pc.clip = 'segredo do jogador';
   void require('../main/src/shortcuts/chat.cjs').sendChatCommand('/hideout');
-  await pass(1500);
+  await pass(25);
+  await pass(9975);
   pc.front = 'guide';
   // A slow clipboard, and the macro's restore due while the search is being copied.
   const { write, writeText } = clipboard;

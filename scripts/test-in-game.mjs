@@ -13,7 +13,7 @@ delete process.env.GDE_SNAPSHOT_DIR;
 const item = (name) => `Item Class: Rings\r\nRarity: Rare\r\n${name}\r\nRuby Ring\r\n`;
 
 // ---------- The computer ----------
-const pc = { front: 'browser', ctrl: false, wakeUps: 0, clip: '', seq: 1, counts: true, reads: 0, heldUntil: 0, chat: [], popups: [], prices: [], price: null };
+const pc = { front: 'browser', ctrl: false, wakeUps: 0, clip: '', seq: 1, counts: true, reads: 0, heldUntil: 0, chat: [], late: 0, popups: [], prices: [], price: null };
 const copy = (text) => {
   pc.clip = text;
   pc.seq++;
@@ -88,7 +88,13 @@ const stubs = {
       }, 30),
     vkOf: () => 0x14,
     keyRepeatDelayMs: () => 250,
-    sendChatPaste: async () => !!pc.chat.push(pc.clip),
+    // `late`: the game is loading and only reads the keys after that long.
+    sendChatPaste: async () => {
+      const read = () => pc.chat.push(pc.clip);
+      if (pc.late) setTimeout(read, pc.late);
+      else read();
+      return true;
+    },
   },
   'windowing/price-window.cjs': {
     priceRequestAge: () => (pc.price ? Date.now() - pc.price.since : -1),
@@ -132,7 +138,7 @@ const pass = async (ms) => {
 const { pollEnv } = load('shortcuts/game-focus.cjs');
 const { startClipboardWatch, copyWaitEnded } = load('shortcuts/clipboard-watch.cjs');
 const { registerHotkeys } = load('shortcuts/hotkeys.cjs');
-const { sendChatCommand } = load('shortcuts/chat.cjs');
+const { sendChatCommand, giveBackNow } = load('shortcuts/chat.cjs');
 const { copySaved } = load('shortcuts/clip-restore.cjs');
 const { toggleWhiteboard } = load('windowing/whiteboard-window.cjs');
 // Counts how often the app's timers wake it up.
@@ -291,6 +297,58 @@ const tapCtrlC = async (text) => {
   startClipboardWatch();
 }
 
+// ---------- Chat macro with the game slow to answer ----------
+// A bit more than the message stays on the clipboard.
+const BACK_MS = 10_500;
+for (const counts of [true, false]) {
+  const how = counts ? '' : ' (sem o contador do Windows)';
+  Object.assign(pc, { counts, chat: [], prices: [] });
+  await goTo('game');
+  for (const late of [300, 3000, 9000]) {
+    copy('texto do jogador');
+    Object.assign(pc, { late, chat: [] });
+    await sendChatCommand('/hideout');
+    await pass(BACK_MS);
+    same([pc.chat, pc.clip], [['/hideout'], 'texto do jogador'], `macro com o jogo carregando por ${late} ms: vai o comando, e depois volta o que estava copiado${how}`);
+  }
+  Object.assign(pc, { late: 0, chat: [] });
+  await sendChatCommand('/hideout');
+  await pass(2200);
+  pc.front = '';
+  await pass(100);
+  pc.front = 'game';
+  await pass(2000);
+  same(pc.clip, '/hideout', `macro: um instante sem janela na frente não é sair do jogo${how}`);
+  pc.front = 'browser';
+  await pass(600);
+  same(pc.clip, 'texto do jogador', `macro: saindo do jogo, o que estava copiado volta logo${how}`);
+  await goTo('game');
+  Object.assign(pc, { late: 9000, chat: [] });
+  await sendChatCommand('/hideout');
+  await pass(6000);
+  await sendChatCommand('/kills');
+  await pass(6000);
+  same(pc.clip, '/kills', `segunda macro durante a espera: o texto do jogador não volta antes de o jogo ler a segunda${how}`);
+  await pass(BACK_MS - 6000);
+  same([pc.chat.at(-1), pc.clip], ['/kills', 'texto do jogador'], `segunda macro durante a espera: no fim volta o texto do jogador, e não o primeiro comando${how}`);
+  pc.late = 0;
+  await sendChatCommand('/hideout');
+  await pass(4000);
+  pc.price = { since: Date.now(), until: Date.now() + 1000, locked: true };
+  await pass(500);
+  ok(pc.price, `macro: o comando que ainda está copiado não encerra um preço pedido depois${how}`);
+  copy('texto que não é item');
+  await pass(200);
+  same(pc.price, null, `macro: poucos segundos depois, uma cópia sem item já encerra o preço pedido${how}`);
+  await pass(BACK_MS);
+  same(pc.clip, 'texto que não é item', `macro: a cópia feita durante a espera fica${how}`);
+  copy('texto do jogador');
+  await sendChatCommand('/hideout');
+  await pass(1000);
+  await giveBackNow();
+  same([pc.clip, giveBackNow()], ['texto do jogador', null], `macro e fechar o app em seguida: volta o que estava copiado${how}`);
+}
+
 // ---------- Chat macro during a price check ----------
 // With and without the clipboard counter of Windows.
 for (const counts of [true, false]) {
@@ -301,33 +359,33 @@ for (const counts of [true, false]) {
   copy(item('Anel Antigo'));
   await pass(200);
   await sendChatCommand('/hideout');
-  pc.price = { since: Date.now(), until: Date.now() + 5000, locked: true };
-  await pass(3000);
+  pc.price = { since: Date.now(), until: Date.now() + 15_000, locked: true };
+  await pass(BACK_MS);
   same([pc.chat, pc.clip, pc.prices], [['/hideout'], item('Anel Antigo'), []], `macro: devolve o que estava copiado sem abrir o preço do item antigo${how}`);
   copy(item('Anel Novo'));
   await pass(200);
   same(pc.prices, [item('Anel Novo')], `macro: o preço pedido abre com o item que o jogo copiou${how}`);
   await sendChatCommand('/kills');
   copy('texto do jogador');
-  await pass(3000);
+  await pass(BACK_MS);
   same(pc.clip, 'texto do jogador', `macro: o que o jogador copia logo depois não é trocado pelo antigo${how}`);
   pc.popups = [];
   await sendChatCommand('/hideout');
   await pass(700);
   await tapCtrlC(item('Gale Loop'));
-  await pass(3000);
+  await pass(BACK_MS);
   same([pc.popups, pc.clip], [[item('Gale Loop')], item('Gale Loop')], `macro: Ctrl+C num item logo depois abre o card dele, uma vez só${how}`);
   copy('texto do jogador');
   await sendChatCommand('/hideout');
   await pass(700);
   await sendChatCommand('/kills');
-  await pass(3000);
+  await pass(BACK_MS);
   same(pc.clip, 'texto do jogador', `duas macros seguidas: volta o que estava copiado antes da primeira${how}`);
   await sendChatCommand('/hideout');
   copy('copiado entre as duas');
   await pass(700);
   await sendChatCommand('/kills');
-  await pass(3000);
+  await pass(BACK_MS);
   same(pc.clip, 'copiado entre as duas', `duas macros seguidas: o que o jogador copia entre elas não se perde${how}`);
 }
 
@@ -350,7 +408,7 @@ for (const counts of [true, false]) {
   checkPrice(item('Anel Novo'));
   await pass(300);
   same([pc.prices, pc.clip], [[item('Anel Novo')], 'texto do jogador'], `macro e preço em seguida: o que o jogador tinha copiado volta${how}`);
-  await pass(3000);
+  await pass(BACK_MS);
   same(pc.clip, 'texto do jogador', `macro e preço em seguida: e continua lá${how}`);
   copy('texto do jogador');
   await sendChatCommand('/hideout');
@@ -359,13 +417,13 @@ for (const counts of [true, false]) {
   await pass(500);
   pc.price = null;
   copyWaitEnded();
-  await pass(3000);
+  await pass(BACK_MS);
   same(pc.clip, 'texto do jogador', `macro e preço sem item: o que o jogador tinha copiado volta${how}`);
   await sendChatCommand('/hideout');
   copy('cópia nova');
   await pass(700);
   checkPrice(item('Anel Novo'));
-  await pass(3000);
+  await pass(BACK_MS);
   same(pc.clip, 'cópia nova', `macro, cópia do jogador e preço: volta a cópia mais nova${how}`);
 }
 shared.config = {};
