@@ -36,6 +36,10 @@
       <p class="note"><app-icon name="download" [size]="16" /> {{ 'lf.updateAvailable' | t }}</p>
     } @else if (state.status()?.inGame === 'other') {
       <p class="note"><app-icon name="info" [size]="16" /> {{ 'lf.otherInGame' | t }}</p>
+    } @else if (state.status()?.inGame === 'original') {
+      @if (state.status()?.changes) {
+        <p class="note"><app-icon name="info" [size]="16" /> {{ 'lf.originalInGame' | t }}</p>
+      }
     } @else if (state.status()?.pending && !state.status()?.changes) {
       <p class="note"><app-icon name="info" [size]="16" /> {{ 'lf.pendingUndone' | t }}</p>
     }

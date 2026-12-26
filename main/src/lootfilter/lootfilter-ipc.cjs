@@ -34,6 +34,7 @@ let cache = { key: '', filter: null, text: '' };
 let lastSendAt = 0;
 let lastCheckAt = 0;
 let lastUpdateSent = null;
+let awaitingUpdate = null;
 
 function gameDir() {
   const saved = lfStore.getData().gameDir;
@@ -70,7 +71,13 @@ function loadBase(online) {
 }
 
 // The filter `/itemfilter` last gave the game; null when this one was never applied.
-const inGame = (name) => (!lfStore.getData().applied[name] ? null : lfStore.lastApplied() === name ? 'copy' : 'other');
+function inGame(name) {
+  const { applied, fetched } = lfStore.getData();
+  if (!applied[name]) return null;
+  if (!fetched) return lfStore.lastApplied() === name ? 'copy' : 'other';
+  if (fetched !== name) return 'other';
+  return awaitingUpdate ? null : 'original';
+}
 
 function status() {
   const dir = gameDir();
@@ -214,12 +221,22 @@ async function fetchUpdate() {
   const sent = await sendToGame(command);
   dlog('lootfilter: buscar atualização', { sent });
   // The game downloads the new version in the next seconds; unref so these never keep the app open.
-  if (sent) for (const ms of FETCH_RECHECK_MS) setTimeout(() => checkForUpdate(true), ms).unref();
+  if (sent) {
+    lfStore.markFetched(ctx.online.name);
+    const asked = (awaitingUpdate = {});
+    for (const ms of FETCH_RECHECK_MS) {
+      const last = ms === FETCH_RECHECK_MS.at(-1);
+      setTimeout(() => {
+        if (last && awaitingUpdate === asked) awaitingUpdate = null;
+        checkForUpdate(true, last);
+      }, ms).unref();
+    }
+  }
   return { sent, command };
 }
 
-// Cheap: a file is only read again when its date or size changed.
-function checkForUpdate(force = false) {
+// Cheap: a file is only read again when its date or size changed. `answer`: also tells the screen that nothing new came.
+function checkForUpdate(force = false, answer = false) {
   if (!force && Date.now() - lastCheckAt < CHECK_GAP_MS) return;
   lastCheckAt = Date.now();
   if (!lfStore.getData().active) return;
@@ -230,7 +247,7 @@ function checkForUpdate(force = false) {
     dlog('lootfilter: conferir versão falhou', { code: errorCode(err) });
     return;
   }
-  if (updateAvailable === lastUpdateSent) return;
+  if (updateAvailable === lastUpdateSent && (updateAvailable || !answer)) return;
   // Without the main window the answer is not marked as sent: the next check tells it again.
   if (!shared.mainWin || shared.mainWin.isDestroyed()) return;
   lastUpdateSent = updateAvailable;

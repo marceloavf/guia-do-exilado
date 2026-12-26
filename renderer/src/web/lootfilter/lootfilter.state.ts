@@ -392,7 +392,8 @@ export class LootfilterState {
 
   constructor() {
     const unsub = bridge.lootfilter.onUpdate((s) => {
-      if (s?.updateAvailable !== this.status()?.updateAvailable && this.loaded()) void this.refresh();
+      if (!this.loaded()) return;
+      void (s?.updateAvailable !== this.status()?.updateAvailable ? this.refresh() : this.refreshStatus());
     });
     inject(DestroyRef).onDestroy(() => {
       unsub();

@@ -66,7 +66,7 @@ export class LootfilterComponent implements OnInit {
 
   protected readonly toApply = computed(() => {
     const st = this.state.status();
-    return st?.pending || st?.inGame === 'other' ? st.changes : 0;
+    return st?.pending || st?.inGame === 'other' || st?.inGame === 'original' ? st.changes : 0;
   });
 
   // The first item of the category that has a picture.

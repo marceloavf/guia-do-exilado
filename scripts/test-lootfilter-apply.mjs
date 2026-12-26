@@ -180,8 +180,10 @@ same((await ask('status')).pending, false, 'Aplicar: não sobra mudança para ap
   const uses = async () => (await ask('status')).inGame;
   same(await uses(), 'copy', 'filtro aplicado: o jogo está com ele');
   await ask('select', 'def456');
-  same(await uses(), null, 'filtro que nunca foi aplicado: nada a dizer sobre o jogo');
   await pass(3000);
+  await click('fetch-update');
+  await pass(15000);
+  same(await uses(), null, 'filtro que nunca foi aplicado: nada a dizer sobre o jogo');
   await click('apply');
   await ask('select', 'abc123');
   const back = await ask('status');
@@ -189,6 +191,33 @@ same((await ask('status')).pending, false, 'Aplicar: não sobra mudança para ap
   await pass(3000);
   await click('apply');
   same(await uses(), 'copy', 'Aplicar de novo: o jogo volta a estar com ele');
+  typed();
+}
+
+// ---------- Get update with no new version: the game stays on the original filter ----------
+{
+  const uses = async () => (await ask('status')).inGame;
+  await pass(3000);
+  pc.updates.length = 0;
+  await click('fetch-update');
+  same([await uses(), pc.updates], [null, []], 'Buscar atualização: enquanto a versão nova pode chegar, nada é dito');
+  await pass(15000);
+  same([await uses(), pc.updates], ['original', [false]], 'versão nova não veio: o app avisa que o jogo ficou com o filtro original');
+  openApp();
+  same(await uses(), 'original', 'e continua avisando depois de reabrir o app');
+  await ask('select', 'def456');
+  same(await uses(), 'other', 'com outro filtro escolhido: o jogo está com o original do primeiro, e não com a cópia dele');
+  await ask('select', 'abc123');
+  same(typed(), ['/itemfilter Sample Filter'], 'nenhum comando sai sem um clique');
+  await click('apply');
+  same([await uses(), typed()], ['copy', [COMMAND]], 'Aplicar: o aviso some');
+
+  await pass(3000);
+  await click('fetch-update');
+  await pass(3000);
+  await click('apply');
+  await pass(15000);
+  same(await uses(), 'copy', 'Aplicar antes de a versão nova chegar: nenhum aviso depois');
   typed();
 }
 

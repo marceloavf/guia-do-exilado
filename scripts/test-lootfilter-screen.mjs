@@ -203,6 +203,13 @@ await s.fetchUpdate();
 const first = s.toast();
 await s.fetchUpdate();
 same([chat, /Pedimos a versão nova/.test(first), /Espere 2 segundos/.test(s.toast())], [['/itemfilter Meu Filtro'], true, true], '"Buscar atualização" clicado duas vezes manda uma mensagem só');
+// The rechecks after the click, with the same file in the folder.
+const waiting = s.status().inGame;
+for (const { fn } of later.filter((t) => [3000, 8000, 15000].includes(t.ms))) fn();
+await settle();
+same([waiting, s.status().inGame, s.status().updateAvailable, chat.length], ['copy', 'original', false, 1], 'versão nova não veio: a tela passa a dizer que o jogo ficou com o filtro original, sem mandar outra mensagem');
+await s.apply();
+same(s.status().inGame, 'copy', 'e Aplicar volta ao seu filtro');
 
 leave();
 fs.writeFileSync(path.join(online, 'aaa'), filterText('Meu Filtro').replace('#version:0.1', '#version:0.33'));
