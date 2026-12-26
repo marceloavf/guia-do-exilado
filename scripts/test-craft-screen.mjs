@@ -129,4 +129,37 @@ const make = (slug) => {
   t.same([seen.length, options(await visit())], [3, seen], 'revelar: sair do Craft e voltar mostra as mesmas opções, sem sorteio de graça');
 }
 
+// ---------- What the craft costs ----------
+{
+  Object.assign(PRICES, { 'Orb of Alchemy': { ex: 1 }, 'Chaos Orb': { ex: 3 }, 'Omen of Whittling': { ex: 10 }, 'Essence of the Abyss': { ex: 50 }, 'Omen of Sinistral Necromancy': { ex: 20 } });
+  const state = make('Bows');
+  const card = await open('craft-card.component', 'CraftCardComponent');
+  const spending = await open('craft-spending.component', 'CraftSpendingComponent');
+  const now = () => [state.item(), spending.usedList().map((x) => [x.name, x.n, x.total]), spending.usedCount(), spending.totalEx()];
+  const steps = [now()];
+  const use = (name, omen, { keep = false, repeat = 1 } = {}) => {
+    state.sel.set(state.allMats().find((m) => m.name === name));
+    state.omens.set(OMENS.filter((o) => o.name === omen));
+    state.keepOmens.set(keep);
+    state.repeat.set(repeat);
+    card.applyOnItem({});
+    steps.push(now());
+    return [...now().slice(1), state.omens().map((o) => o.name)];
+  };
+  use('Orb of Alchemy');
+  t.same(use('Chaos Orb', 'Omen of Whittling', { keep: true, repeat: 5 }), [[['Chaos Orb', 5, 15], ['Omen of Whittling', 5, 50], ['Orb of Alchemy', 1, 1]], 11, 66, ['Omen of Whittling']], 'gasto: 5 usos com o presságio mantido contam 5 orbes e 5 presságios');
+  t.same(use('Chaos Orb', 'Omen of Whittling', { repeat: 2 }), [[['Chaos Orb', 7, 21], ['Omen of Whittling', 6, 60], ['Orb of Alchemy', 1, 1]], 14, 82, []], 'gasto: sem manter, o presságio conta uma vez e sai');
+  use('Essence of the Abyss');
+  // No price: counted, and left out of the total.
+  t.same(use('Preserved Jawbone', 'Omen of Sinistral Necromancy').slice(1), [16, 132, ['Omen of Sinistral Necromancy']], 'gasto: com a marca do Abismo no item, o presságio do osso não é gasto nem cobrado');
+  t.ok(!spending.usedList().some((x) => x.name === 'Omen of Sinistral Necromancy') && state.item().mods.some((m) => m.unrevealed), 'gasto: o osso foi usado, sem o presságio na lista');
+  steps.pop();
+  while (steps.length) {
+    const before = steps.pop();
+    state.undo();
+    t.ok(state.item() === before[0], 'desfazer: volta o item de antes do uso');
+    t.same(now().slice(1), before.slice(1), 'desfazer: volta também o que tinha sido gasto');
+  }
+}
+
 t.done();
