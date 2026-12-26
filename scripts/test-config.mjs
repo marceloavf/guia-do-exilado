@@ -841,6 +841,15 @@ same(handlers.get('config:get')(), before, 'ipc: config:get devolve a config atu
   same(writes.at(-1), shared.config, 'ipc: grava o que ficou valendo');
   ok(!calls.some(([m, f]) => m === 'shortcuts/hotkeys.cjs' && f === 'registerHotkeys'), 'ipc: atalhos iguais não registram de novo');
 }
+// Each window over the game keeps the place and the pin of the main process: the page only knows older ones.
+for (const name of ['layouts', 'gems', 'tree', 'runes', 'follow', 'live', 'castles', 'tradeRequests']) {
+  const own = { pos: { x: 7, y: 8 }, pinned: true, ...(name === 'tree' && { scale: 2 }), ...(name === 'follow' && { activeId: 'b1' }) };
+  shared.config = { ...shared.config, [name]: { ...own, enabled: true } };
+  await setCfg({ sender }, { ...shared.config, [name]: { enabled: false, pos: null, pinned: false, scale: 1, activeId: '' } });
+  const { enabled, ...rest } = shared.config[name];
+  same([enabled, rest], [false, { ...rest, ...own }], `ipc: ${name} fica onde o jogador deixou`);
+}
+shared.config = structuredClone(writes[0]);
 {
   calls.length = 0;
   await setCfg({ sender }, { ...shared.config, hotkeys: { hideout: 'F9' } });
