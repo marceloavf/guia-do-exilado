@@ -364,6 +364,12 @@ for (const round of [false, true])
         is(see(profile({ ranks }), many), `${kind} ${n} 0`, `${n} mods evitados com nota ${rank}`);
       }
     });
+    // Every mod is one click away on the card, marked or not; the eye still keeps one out.
+    const names = (p) => card(many, p, D).v;
+    const listed = (v) => [...v.key, ...v.wanted, ...v.rest].map((m) => m.id).sort().join(' ');
+    check(listed(names(none)) === [...ids].sort().join(' '), 'todo mod da pedra devia estar em alguma lista do cartão');
+    check(names(profile({ ranks: only })).rest.length === ids.length, 'sem nada marcado, todos ficam em "outros mods"');
+    check(names(profile({ ranks: only, hidden: { [ids[0]]: true } })).rest.length === ids.length - 1, 'mod com o olho fechado fica fora da lista');
     const odd = chains.replace(/Players are periodically Cursed with Temporal Chains/, 'Players juggle while running');
     is(see(profile({ ranks: { ...only, '000': 3 } }), odd), 'low 1 0', 'modificador desconhecido conta como um');
     is(see(profile({ ranks: { ...only, '000': 3 }, hidden: { '000': true } }), odd), 'hid 0 1', 'modificador desconhecido e escondido');
