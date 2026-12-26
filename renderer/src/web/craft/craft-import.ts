@@ -1,5 +1,5 @@
 import type { ItemMod, ModPart, ParsedItem } from '../../parser/item-parser';
-import { dataFor, defaultSockets, essenceRow, newUid, rareCap, sideMax, tierMap, tierOf, unrevealedMod, variantOf } from './craft-engine';
+import { catalystMaterials, dataFor, defaultSockets, essenceRow, newUid, rareCap, sideMax, tierMap, tierOf, unrevealedMod, variantOf } from './craft-engine';
 import type { CraftBase, CraftClassData, CraftItem, CraftMod, CraftRow, Rarity } from './craft-types';
 
 const RANGE = /\(([+-]?\d+(?:\.\d+)?)[—–-]([+-]?\d+(?:\.\d+)?)\)/g;
@@ -27,10 +27,12 @@ export const canSimulate = (p: ParsedItem, classes: Parameters<typeof importCand
 
 const partText = (p: ModPart): string => p.text ?? p.shown ?? String(p.value ?? '');
 const lineText = (l: ModPart[]): string => l.map(partText).join('');
-const modLine = (m: ItemMod): string => m.lines.map(lineText).join('\n');
+// Tiers and ranges are the ones before a catalyst's bonus.
+const ownLines = (m: ItemMod): ModPart[][] => m.baseLines ?? m.lines;
+const modLine = (m: ItemMod): string => ownLines(m).map(lineText).join('\n');
 const lineKey = (m: ItemMod): string => modLine(m).replace(/\d+(?:\.\d+)?/g, '#');
 const numbers = (t: string): string => (t.match(/\d+(?:\.\d+)?/g) ?? []).map(Number).join();
-const rolled = (m: ItemMod): number[] => m.lines.flat().filter((p) => p.min !== undefined && p.value !== undefined).map((p) => p.value!);
+const rolled = (m: ItemMod): number[] => ownLines(m).flat().filter((p) => p.min !== undefined && p.value !== undefined).map((p) => p.value!);
 
 function fits(row: CraftRow, m: ItemMod): boolean {
   const vals = rolled(m);
@@ -87,6 +89,16 @@ function baseOff(p: ParsedItem, b: CraftBase): number {
   return wrong * 100 + [...props].filter(([k, v]) => shown.has(k) && shown.get(k) !== v).length;
 }
 
+// "Quality (Life Modifiers): +20%"
+function catalysed(p: ParsedItem, data: CraftClassData): CraftItem['quality'] {
+  for (const x of p.properties) {
+    const word = /^Quality \((\w+) Modifiers\)$/.exec(x.label)?.[1].toLowerCase();
+    const kind = word && catalystMaterials(data).find((c) => c.quality!.startsWith(word))?.quality;
+    if (kind) return { kind, value: Number(numbers(x.value)) };
+  }
+  return undefined;
+}
+
 // Builds the simulator item from a copied item: base, item level, rarity, sockets and every modifier found in the class data.
 export function importItem(p: ParsedItem, cls: CraftClassData): ImportResult | null {
   const [base] = cls.bases.filter((b) => b.name === p.base).sort((a, b) => baseOff(p, a) - baseOff(p, b));
@@ -122,10 +134,11 @@ export function importItem(p: ParsedItem, cls: CraftClassData): ImportResult | n
     }
     mods.push(toMod(m, row, mods));
   }
+  const quality = catalysed(p, data);
   const sockets = Math.max((p.sockets ?? '').split(/\s+/).filter(Boolean).length, 0) || defaultSockets(data);
   const magicFits = mods.length <= 2 && ([1, 2] as const).every((g) => mods.filter((x) => x.row.gen === g).length <= 1);
   return {
-    item: { slug: data.slug, base, ilvl, rarity: rarity === 'magic' && !magicFits ? 'rare' : rarity, mods, sockets, socketed: [], cap, corrupted: p.corrupted || undefined, ...(enchants.length ? { enchants } : {}), sanctified: p.sanctified || undefined },
+    item: { slug: data.slug, base, ilvl, rarity: rarity === 'magic' && !magicFits ? 'rare' : rarity, mods, sockets, socketed: [], cap, corrupted: p.corrupted || undefined, ...(enchants.length ? { enchants } : {}), ...(quality ? { quality } : {}), sanctified: p.sanctified || undefined },
     missed,
     off: baseOff(p, base),
   };

@@ -126,3 +126,13 @@ const paste = (slug, lines, { base = read(slug).bases[0].name, extra = '', end =
     assert.deepEqual(lines.map((l) => enchants(slug, l)), lines.map((l) => [l.replace(/\(.*?\)/, '')]), slug);
   console.log('ok (encantamento de corrupção com o valor dele)');
 }
+{
+  // The game prints the tier and the range without the catalyst's bonus: that is what the simulator keeps, with the quality beside it.
+  const life = '{ Prefix Modifier "Virile" (Tier: 3) — Life — 20% Increased }\n+116(100-119) to maximum Life';
+  const quality = (kind) => paste('Amulets', life, { extra: `--------\nQuality (${kind} Modifiers): +20% (augmented)\n` }).item;
+  const amulet = quality('Life');
+  assert.deepEqual([amulet.mods.map((m) => modText(m, 'en')), amulet.mods.map((m) => tierOf(tierMap(read('Amulets')), m.row)), amulet.quality], [['+116 to maximum Life'], [3], { kind: 'life', value: 20 }]);
+  assert.deepEqual([quality('Defence').quality.kind, quality('Attribute').quality.kind], ['defences', 'attribute']);
+  assert.equal('quality' in paste('Amulets', life).item, false);
+  console.log('ok (anel ou amuleto com qualidade de catalisador)');
+}
