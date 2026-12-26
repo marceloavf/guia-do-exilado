@@ -590,6 +590,17 @@ assert.deepEqual(sc.normalizeSession({ id: '1', start: 1, end: 2, time: {}, maps
   const [longest, other] = app.sess.mapsOf(app.sess.current()).map((m) => m.secs);
   assert.ok(longest < 6 * 60 && other === 5 * 60, `tempo parado fora da média da sessão: ${longest} s`);
 
+  // Updated in the middle of a map: what the version before saved has no time played apart.
+  await boot();
+  env();
+  enter('mapsteppe', '1');
+  secs(8 * 60);
+  const trip = JSON.parse(localStorage.getItem(TRIP));
+  assert.ok(trip.played > 0);
+  localStorage.setItem(TRIP, JSON.stringify({ ...trip, played: undefined }));
+  await boot(true);
+  assert.equal(app.sess.summaryOf(app.sess.current()).maps, 1, 'o mapa aberto na atualização continua na sessão');
+
   // A break in the middle of a long map must not lose the map nor its deaths.
   await boot();
   env();

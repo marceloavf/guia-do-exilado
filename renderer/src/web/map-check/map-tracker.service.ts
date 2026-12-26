@@ -109,7 +109,7 @@ export class MapTrackerService {
       const secs = Math.round(Number(t?.secs));
       if (!last || !t || t.mapId !== last.mapId || t.at !== last.at || !(secs > 0)) return list;
       this.storeTrip(null);
-      return [...list.slice(0, -1), withTime(last, secs, Number(t.played) || 0)];
+      return [...list.slice(0, -1), withTime(last, secs, Number(t.played ?? secs) || 0)];
     } catch {
       return list;
     }
