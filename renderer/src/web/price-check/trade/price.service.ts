@@ -300,11 +300,20 @@ export class PriceService {
     try {
       const r = await bridge.price.travel(row.hideoutToken, row.id, this.queryId());
       if (my !== this.token) return;
-      if (!r.ok && r.code === 'sold') this.listings.update((rows) => rows.map((x) => (x.id === row.id ? { ...x, gone: true } : x)));
+      if (!r.ok && r.code === 'sold') {
+        const rest = groupListings((row.rest ?? []).filter((x) => !x.gone));
+        this.swap(row.id, rest.length ? rest : [{ ...row, gone: true }]);
+        if (rest[0]?.hideoutToken) return this.travelMsg.set({ ok: false, text: this.i18n.t('price.travelNext') });
+      }
       this.travelMsg.set(r.ok && r.data.success ? { ok: true, text: this.i18n.t('price.travelOk') } : { ok: false, text: this.i18n.t('price.travelFail', { why: r.ok ? '' : r.error }) });
     } finally {
       this.travelling.set(false);
     }
+  }
+
+  private swap(id: string, now: ListingRow[]): void {
+    this.listings.update((rows) => rows.flatMap((x) => (x.id === id ? now : [x])));
+    this.refreshDiv();
   }
 
   readonly bulkChips = computed(() => {

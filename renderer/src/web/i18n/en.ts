@@ -1705,6 +1705,7 @@ export const EN: Record<string, string> = {
   'price.travel': 'Go to hideout',
   'price.travelOk': 'Done: the game will take you to the seller\'s hideout.',
   'price.travelFail': 'Could not go to the hideout. {why}',
+  'price.travelNext': 'That one was already sold. Click again to go to the same seller\'s next one.',
   'price.cat': 'Catalyst',
   'price.extract.runes': 'Runes',
   'price.extract.orb': 'Orb of Extraction',
