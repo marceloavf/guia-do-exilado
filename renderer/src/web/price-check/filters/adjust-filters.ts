@@ -24,3 +24,13 @@ export function applyRange(plan: PricePlan, percent: number): PricePlan {
   });
   return { ...plan, stats };
 }
+
+// Whether the broad search would ask for less than the numbers on screen (a player may have typed lower ones already).
+export function canWiden(plan: PricePlan, percent: number): boolean {
+  const wide = applyRange(plan, percent).stats;
+  return plan.stats.some((s, i) => {
+    const w = wide[i];
+    if (!s.enabled) return false;
+    return (s.min !== null && w.min !== null && w.min < s.min) || (s.max !== null && w.max !== null && w.max > s.max);
+  });
+}

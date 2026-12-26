@@ -64,7 +64,7 @@
       }
 
       @if (p.mode === 'search' && (svc.listings().length || svc.searched() || svc.busy())) {
-        <app-trade-listing [plan]="p" [extraction]="state.extraction()" (currency)="state.setCurrency($event)" (openSite)="state.openTrade()" />
+        <app-trade-listing [plan]="p" [extraction]="state.extraction()" (currency)="state.setCurrency($event)" (openSite)="state.openTrade()" [widenBy]="state.canWiden() ? state.broadPct() : 0" (widen)="state.setExact(false)" />
       }
     }
   </div>
