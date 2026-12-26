@@ -72,11 +72,12 @@ export function isStaleLevel(now: number | null | undefined, code: number | null
 }
 
 // What the followed build's stage has that the character lacks (and tree points the character took elsewhere).
+// nodeInfo = null while there is no tree to read (no PoB2).
 export function characterDiff(
   character: PobBuildData,
   stage: FollowStage | null,
   sourceKind: FollowSourceKind | null,
-  nodeInfo: (id: number) => TreeNodeInfo | null = () => null,
+  nodeInfo: ((id: number) => TreeNodeInfo | null) | null = null,
 ): CharacterDiff {
   const mine = supportsBySkill(activeOf(character.skillSets)?.groups ?? []);
   const wanted = supportsBySkill(stage?.groups ?? []);
@@ -102,7 +103,9 @@ export function characterDiff(
     const named: string[] = [];
     let small = 0;
     for (const id of ids) {
-      const info = nodeInfo(id);
+      const info = nodeInfo?.(id);
+      // Not a passive point: PoB2 lists the quest rewards among them.
+      if (nodeInfo && !info) continue;
       // PoB lists them among the points; the sites' planners do not.
       if (info?.classesStart?.length || info?.ascendancyStart) continue;
       if (info && (info.notable || info.keystone) && info.name) named.push(info.name);
