@@ -298,10 +298,14 @@ export class PriceService {
     this.travelling.set(true);
     const my = this.token;
     try {
-      const r = await bridge.price.travel(row.hideoutToken, row.id, this.queryId());
+      const r = await bridge.price.travel(row.hideoutToken, row.id, this.queryId(), { amount: row.amount, currency: row.currency });
       if (my !== this.token) return;
+      const rest = groupListings((row.rest ?? []).filter((x) => !x.gone));
+      if (r.ok && r.data.changed) {
+        this.swap(row.id, [...this.toRows([r.data.changed]), ...rest]);
+        return this.travelMsg.set({ ok: false, text: this.i18n.t('price.travelChanged') });
+      }
       if (!r.ok && r.code === 'sold') {
-        const rest = groupListings((row.rest ?? []).filter((x) => !x.gone));
         this.swap(row.id, rest.length ? rest : [{ ...row, gone: true }]);
         if (rest[0]?.hideoutToken) return this.travelMsg.set({ ok: false, text: this.i18n.t('price.travelNext') });
       }
@@ -396,13 +400,6 @@ export class PriceService {
     this.total.set(s.data.total);
     this.queryId.set(s.data.id);
     const ids = s.data.result;
-    const toRows = (data: unknown) => toListingRows(data as FetchedItem[], {
-      accountName: this.cfg.config().price.accountName,
-      league: this.league(),
-      lang: this.i18n.lang(),
-      currency: (id) => this.data.currency(id),
-      toDiv: (id, amount) => this.toDiv(id, amount),
-    });
     // The first two pages go together; the list shows as soon as the first arrives.
     const pages = [ids.slice(0, PAGE_SIZE), ids.slice(PAGE_SIZE, 2 * PAGE_SIZE)].filter((p) => p.length);
     const done: ListingRow[][] = [];
@@ -418,7 +415,7 @@ export class PriceService {
           }
           return;
         }
-        done[i] = toRows(f.data);
+        done[i] = this.toRows(f.data);
         // Only the pages that arrived in order from the first one: page 2 alone would pass for the cheapest listings.
         const ready: ListingRow[] = [];
         for (let k = 0; k < pages.length && done[k]; k++) ready.push(...done[k]);
@@ -437,10 +434,20 @@ export class PriceService {
         return;
       }
       if (my !== this.token || !f.ok) return;
-      raw = [...raw, ...toRows(f.data)];
+      raw = [...raw, ...this.toRows(f.data)];
       fetched += PAGE_SIZE;
       this.showListings(raw);
     }
+  }
+
+  private toRows(data: unknown): ListingRow[] {
+    return toListingRows(data as FetchedItem[], {
+      accountName: this.cfg.config().price.accountName,
+      league: this.league(),
+      lang: this.i18n.lang(),
+      currency: (id) => this.data.currency(id),
+      toDiv: (id, amount) => this.toDiv(id, amount),
+    });
   }
 
   // Rows fetched before the currency prices arrived get their value now.

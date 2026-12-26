@@ -201,8 +201,9 @@ test('Busca começa em qualquer moeda: a moeda da checagem de preço é só para
   const { signal } = useAngularSignals();
   provide(services.DataService, {});
   provide(services.I18n, { t: (k, p) => (EN[k] ?? k).replace(/\{(\w+)\}/g, (_, name) => p[name]), locale: () => 'en-US' });
-  provide(services.PobUpgradeStore, { sold: signal(new Set()), sortMode: signal('dps'), selectedId: signal('') });
   const result = signal(null);
+  const store = { sold: signal(new Set()), sortMode: signal('dps'), selectedId: signal(''), result };
+  provide(services.PobUpgradeStore, store);
   provide(services.UpgradeSearchService, { result, itemName: (n) => n });
   provide(services.WaystoneTradeService, {});
   provide(services.UpgraderGearService, {});
@@ -260,7 +261,31 @@ test('Busca começa em qualquer moeda: a moeda da checagem de preço é só para
     assert.equal(panel.canTravel(), true);
     result.set({ items: [], queryId: 'q1' });
     await panel.travel();
-    assert.deepEqual(site.sent, ['token-a', 'a', 'q1']);
+    assert.deepEqual(site.sent.slice(0, 3), ['token-a', 'a', 'q1']);
+  });
+
+  await test('viajar ao refúgio: preço que mudou aparece na lista e no botão, e o clique seguinte vai', async () => {
+    const ad = (id, amount, currency, div) => ({ id, name: id, price_amount: amount, price_currency: currency, price_div: div, whisper: 'old', hideout_token: `token-${id}`, card: {}, compare_lines: [] });
+    const tab = new SearchTabComponent();
+    store.sortMode.set('price');
+    store.sold.set(new Set());
+    result.set({ items: [ad('a', 1, 'divine', 1), ad('b', 200, 'exalted', 2)], queryId: 'q1' });
+    panel.item.set(tab.active());
+    const changed = { listing: { price: { amount: 600, currency: 'exalted' }, whisper: 'new', hideout_token: 'fresh' } };
+    site.answer = { ok: true, data: { success: false, changed } };
+    await panel.travel();
+    assert.deepEqual(site.sent[3], { amount: 1, currency: 'divine' });
+    assert.deepEqual(tab.items().map((x) => [x.id, x.price_div]), [['b', 2], ['a', 6]]);
+    assert.equal(tab.active().id, 'a');
+    panel.item.set(tab.active());
+    assert.deepEqual(panel.notice(), { text: EN['price.travelChanged'], bad: true });
+    site.answer = { ok: true, data: { success: true } };
+    await panel.travel();
+    assert.deepEqual([site.sent, panel.item().whisper], [['fresh', 'a', 'q1', { amount: 600, currency: 'exalted' }], 'new']);
+    changed.listing.price = { amount: 3, currency: 'chaos' };
+    site.answer = { ok: true, data: { success: false, changed } };
+    await panel.travel();
+    assert.deepEqual(tab.items().map((x) => [x.id, x.price_amount, x.price_div]), [['b', 200, 2], ['a', 3, null]]);
   });
 
   await test('casinha da lista: escolhe o anúncio, pede a viagem dele e a resposta aparece no cartão', async () => {

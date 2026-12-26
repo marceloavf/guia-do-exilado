@@ -776,8 +776,9 @@ export interface ExiladoPriceApi {
   // One message per click; busy: clicked again within 3 s; failed: the game lost focus before typing; invalid: text not allowed.
   whisper(text: string): Promise<'sent' | 'busy' | 'failed' | 'invalid'>;
   // The site's "Travel to Hideout" for instant buyout listings; needs the trade login. A used or expired token is
-  // replaced by reading that listing again; code 'sold': it is no longer there.
-  travel(token: string, id: string, queryId: string): Promise<PriceReply<{ success: boolean }>>;
+  // replaced by reading that listing again; code 'sold': it is no longer there. `price` is the one on screen: when the listing
+  // has another one now, nothing is sent and it comes in `changed`, as in `fetch`.
+  travel(token: string, id: string, queryId: string, price: { amount: number | null; currency: string | null }): Promise<PriceReply<{ success: boolean; changed?: unknown }>>;
   logUnmatched(list: { id: string; text: string }[]): void;
   // Memory only; `force` downloads now; `at` = download time.
   ninja(

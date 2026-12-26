@@ -50,6 +50,12 @@ const lastDays = (data) => {
 
 const { tr } = require('../app/lang.cjs');
 
+// A price missing on either side says nothing.
+const priceChanged = (seen, now) => {
+  const known = (p) => !!p?.currency && Number(p.amount) > 0;
+  return known(seen) && known(now) && (seen.currency !== now.currency || Number(seen.amount) !== Number(now.amount));
+};
+
 class TradeError extends Error {
   constructor(message, extra = {}) {
     super(message);
@@ -509,9 +515,9 @@ class TradeClient {
   }
 
   // A token works once and lasts a few minutes: a click on a used or expired one reads that listing again.
-  async freshHideoutToken(token, { id, queryId }) {
+  async freshHideoutToken(token, { id, queryId, price }) {
     const exp = tokenExp(token);
-    if (!this.spentTokens.has(token) && !(exp && exp <= Date.now())) return token;
+    if (!this.spentTokens.has(token) && !(exp && exp <= Date.now())) return { token };
     // Checked first, so a click too soon does not spend a listing request.
     const wait = this.gates.travel.peekMs();
     if (wait > 0) {
@@ -523,16 +529,24 @@ class TradeClient {
     if (!row?.listing || row.gone) throw new TradeError(tr('Este item já foi vendido ou saiu da venda.', 'This item was already sold or is no longer for sale.'), { code: 'sold' });
     const fresh = row.listing.hideout_token;
     if (!fresh) throw new TradeError(tr('Anúncio sem viagem ao esconderijo.', 'This listing has no hideout travel.'));
-    return fresh;
+    return { token: fresh, changed: priceChanged(price, row.listing.price) ? row : null };
   }
 
   // Same request as the site's "Travel to Hideout" button: one per player click, signed in only, no retry.
+  // `listing.price` is the one on screen: with another one now, nothing is sent and the listing comes back in `changed`.
   async travelToHideout(asked, listing = null) {
     let token = asked;
     if (typeof token !== 'string' || !/^[A-Za-z0-9._~+/=-]{16,4096}$/.test(token)) throw new TradeError(tr('Anúncio sem viagem ao esconderijo.', 'This listing has no hideout travel.'));
     // Checked before the rate gate, so a click while signed out does not use up the next slot.
     if (!(await this.hasLogin())) throw new TradeError(tr('Entre na sua conta do trade em Configurações → Preço.', 'Sign in to the trade site in Settings → Price.'), { code: 'login' });
-    if (listing?.id && listing.queryId) token = await this.freshHideoutToken(token, listing);
+    if (listing?.id && listing.queryId) {
+      const read = await this.freshHideoutToken(token, listing);
+      if (read.changed) {
+        this.forgetListing(asked);
+        return { success: false, changed: read.changed };
+      }
+      token = read.token;
+    }
     const j = await this.http(`${API}/whisper`, {
       method: 'POST',
       body: { token },

@@ -1699,6 +1699,7 @@ export const PT_BR: Record<string, string> = {
   'price.travel': 'Ir até o hideout',
   'price.travelOk': 'Pronto: o jogo vai levar você ao hideout do vendedor.',
   'price.travelFail': 'Não deu para ir ao hideout. {why}',
+  'price.travelChanged': 'O vendedor mudou o preço. Confira o valor novo e clique de novo para ir.',
   'price.travelNext': 'Esse já foi vendido. Clique de novo para ir ao próximo do mesmo vendedor.',
   'price.cat': 'Catalisador',
   'price.extract.runes': 'Runas',

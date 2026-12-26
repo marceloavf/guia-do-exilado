@@ -1,4 +1,5 @@
 import type { PobTraderResultItem } from '../background/bridge';
+import type { FetchedItem } from '../price-check/trade/price.models';
 import type { SortMode } from './pob-upgrade.store';
 
 export const SORT_MODES: readonly SortMode[] = ['statValue', 'statValuePrice', 'price', 'dps', 'ehp', 'weight'];
@@ -23,4 +24,12 @@ export const cannotWear = (x: PobTraderResultItem): boolean => !!x.wear_warnings
 export function sortListings(items: readonly PobTraderResultItem[], mode: SortMode): PobTraderResultItem[] {
   if (mode === 'weight') return [...items];
   return [...items].sort((a, b) => Number(cannotWear(a)) - Number(cannotWear(b)) || ORDER[mode](a, b));
+}
+
+// The site has another price for this listing now; its value in Divine comes from the others in the same currency.
+export function repriced(items: readonly PobTraderResultItem[], id: string, { listing }: FetchedItem): PobTraderResultItem[] {
+  const { amount, currency } = listing.price!;
+  const like = items.find((x) => x.price_currency === currency && x.price_div && x.price_amount);
+  const price_div = currency === 'divine' ? amount : like ? (like.price_div! / like.price_amount!) * amount : null;
+  return items.map((x) => (x.id === id ? { ...x, price_amount: amount, price_currency: currency, price_div, whisper: listing.whisper ?? '', hideout_token: listing.hideout_token } : x));
 }
