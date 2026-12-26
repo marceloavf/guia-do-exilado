@@ -29,6 +29,9 @@ const liveWindow = require('./live-window.cjs');
 // --- slot: castles ---
 const castlesWindow = require('./castles-window.cjs');
 
+// --- slot: treq ---
+const requestsWindow = require('./requests-window.cjs');
+
 // Closed after 3 min without the game (frees ~320 MB for people not playing).
 let overlayCoolTimer = null;
 
@@ -74,6 +77,9 @@ function trackGameForOverlays(inGame) {
 
       // --- slot: castles ---
       if (shared.castlesWin && !castlesWindow.isCastlesOpen()) shared.castlesWin.destroy();
+
+      // --- slot: treq ---
+      if (shared.treqWin && !requestsWindow.isRequestsOpen()) shared.treqWin.destroy();
 
       if (shared.itemWin && !itemWindow.isItemVisible()) shared.itemWin.destroy();
       if (shared.compareWin && !compareWindow.isCompareVisible() && !compareWindow.hasPendingCompare()) shared.compareWin.destroy();
