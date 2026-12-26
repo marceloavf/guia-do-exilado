@@ -237,6 +237,76 @@ function notifyGameFocused() {
   }
 }
 
+// Overlays close, hide or come back as the game loses and gains the focus.
+function overlaysFollowGame(fg) {
+  if (macroMenu.isMacroOpen() && (!fg.poeFocused || macroMenu.macroOpenMs() > 15000)) {
+    dlog('macros: menu fechou sozinho', { motivo: fg.poeFocused ? 'tempo' : 'jogo sem foco' });
+    macroMenu.closeMacroMenu();
+  }
+  if (regexMenu.isRegexOpen() && (!fg.poeFocused || regexMenu.regexOpenMs() > 30000)) {
+    dlog('regex rapida: menu fechou sozinho', { motivo: fg.poeFocused ? 'tempo' : 'jogo sem foco' });
+    regexMenu.closeRegexMenu();
+  }
+  awayHide('layouts', shared.layoutWin, layoutWindow.isLayoutsOpen() && layoutWindow.isLayoutsPinned(), !!fg.poeFocused);
+  awayHide('gems', shared.gemsWin, gemsWindow.isGemsShown() && gemsWindow.isGemsPinned(), !!fg.poeFocused);
+  // The runes panel has the keyboard while the player types in its search: that is not "away".
+  const runesHere = !!fg.poeFocused || runesWindow.isRunesFocused() || runesWindow.isRunesFocusMoving();
+  awayHide('runes', shared.runesWin, runesWindow.isRunesOpen() && runesWindow.isRunesPinned(), runesHere);
+  // --- slot: follow ---
+  awayHide('follow', shared.followWin, followWindow.isFollowOpen() && followWindow.isFollowPinned(), !!fg.poeFocused);
+  // Pinned layouts stay.
+  if (layoutWindow.isLayoutsOpen() && !layoutWindow.isLayoutsPinned() && !fg.poeFocused) {
+    dlog('layouts: fechou sozinho', { motivo: 'jogo sem foco' });
+    layoutWindow.closeLayouts();
+  }
+  // --- slot: gems ---
+  if (gemsWindow.isGemsOpen() && !gemsWindow.isGemsPinned() && !fg.poeFocused) {
+    dlog('gemas: fechou sozinho', { motivo: 'jogo sem foco' });
+    gemsWindow.closeGems();
+  }
+
+  // --- slot: tree ---
+  if (treeWindow.isTreeOpen()) {
+    if (!fg.poeFocused && !overlayExclusive.isPinned('tree')) dlog('árvore: fechou sozinha', { motivo: 'jogo sem foco' });
+    treeWindow.setTreeGameFocus(!!fg.poeFocused);
+  }
+
+  // --- slot: stash ---
+  if (stashWindow.isStashOpen() && !fg.poeFocused) {
+    dlog('baú: preços escondidos', { motivo: 'jogo sem foco' });
+    stashWindow.hideStash();
+  }
+
+  // --- slot: runes ---
+  // Typing in its search box gives it focus; right after the keyboard moves, Windows is still settling, so wait.
+  if (runesWindow.isRunesOpen() && !runesWindow.isRunesPinned() && !fg.poeFocused && !runesWindow.isRunesFocused() && !runesWindow.isRunesFocusMoving()) {
+    dlog('runas: fechou sozinho', { motivo: 'jogo sem foco' });
+    runesWindow.closeRunes();
+  }
+
+  // --- slot: follow ---
+  if (followWindow.isFollowOpen() && !followWindow.isFollowPinned() && !fg.poeFocused) {
+    dlog('build seguida: fechou sozinho', { motivo: 'jogo sem foco' });
+    followWindow.closeFollow();
+  }
+  if (noticeWindow.isNoticeShown() && !fg.poeFocused) noticeWindow.hideNotice();
+
+  // --- slot: live ---
+  liveWindow.setLiveGameFocus(!!fg.poeFocused);
+
+  // --- slot: castles ---
+  castlesWindow.setCastlesGameFocus(!!fg.poeFocused);
+
+  // --- slot: treq ---
+  requestsWindow.setRequestsGameFocus(!!fg.poeFocused);
+
+  // --- slot: whiteboard ---
+  whiteboardWindow.setWhiteboardGameFocus(!!fg.poeFocused && !shared.overGame);
+
+  // --- slot: rewards ---
+  if (rewardsWindow.isRewardsOpen() && !fg.poeFocused) rewardsWindow.hideRewards();
+}
+
 function pollEnv() {
   if (shared.quitting) return;
   setExtraTitle(shared.config?.window?.gameTitle);
@@ -251,75 +321,7 @@ function pollEnv() {
   }
   // Another program came to the front: hiding the Guide later must not pull the game over it.
   else if (fg.available && !BrowserWindow.getFocusedWindow()) returnHwnd = null;
-  if (macroMenu.isMacroOpen() && !process.env.GDE_SNAPSHOT_DIR && (!fg.poeFocused || macroMenu.macroOpenMs() > 15000)) {
-    dlog('macros: menu fechou sozinho', { motivo: fg.poeFocused ? 'tempo' : 'jogo sem foco' });
-    macroMenu.closeMacroMenu();
-  }
-  if (regexMenu.isRegexOpen() && !process.env.GDE_SNAPSHOT_DIR && (!fg.poeFocused || regexMenu.regexOpenMs() > 30000)) {
-    dlog('regex rapida: menu fechou sozinho', { motivo: fg.poeFocused ? 'tempo' : 'jogo sem foco' });
-    regexMenu.closeRegexMenu();
-  }
-  if (!process.env.GDE_SNAPSHOT_DIR) {
-    awayHide('layouts', shared.layoutWin, layoutWindow.isLayoutsOpen() && layoutWindow.isLayoutsPinned(), !!fg.poeFocused);
-    awayHide('gems', shared.gemsWin, gemsWindow.isGemsShown() && gemsWindow.isGemsPinned(), !!fg.poeFocused);
-    // The runes panel has the keyboard while the player types in its search: that is not "away".
-    const runesHere = !!fg.poeFocused || runesWindow.isRunesFocused() || runesWindow.isRunesFocusMoving();
-    awayHide('runes', shared.runesWin, runesWindow.isRunesOpen() && runesWindow.isRunesPinned(), runesHere);
-    // --- slot: follow ---
-    awayHide('follow', shared.followWin, followWindow.isFollowOpen() && followWindow.isFollowPinned(), !!fg.poeFocused);
-  }
-  // Pinned layouts stay.
-  if (layoutWindow.isLayoutsOpen() && !layoutWindow.isLayoutsPinned() && !fg.poeFocused && !process.env.GDE_SNAPSHOT_DIR) {
-    dlog('layouts: fechou sozinho', { motivo: 'jogo sem foco' });
-    layoutWindow.closeLayouts();
-  }
-  // --- slot: gems ---
-  if (gemsWindow.isGemsOpen() && !gemsWindow.isGemsPinned() && !fg.poeFocused && !process.env.GDE_SNAPSHOT_DIR) {
-    dlog('gemas: fechou sozinho', { motivo: 'jogo sem foco' });
-    gemsWindow.closeGems();
-  }
-
-  // --- slot: tree ---
-  if (treeWindow.isTreeOpen() && !process.env.GDE_SNAPSHOT_DIR) {
-    if (!fg.poeFocused && !overlayExclusive.isPinned('tree')) dlog('árvore: fechou sozinha', { motivo: 'jogo sem foco' });
-    treeWindow.setTreeGameFocus(!!fg.poeFocused);
-  }
-
-  // --- slot: stash ---
-  if (stashWindow.isStashOpen() && !fg.poeFocused && !process.env.GDE_SNAPSHOT_DIR) {
-    dlog('baú: preços escondidos', { motivo: 'jogo sem foco' });
-    stashWindow.hideStash();
-  }
-
-  // --- slot: runes ---
-  // Typing in its search box gives it focus; right after the keyboard moves, Windows is still settling, so wait.
-  if (runesWindow.isRunesOpen() && !runesWindow.isRunesPinned() && !fg.poeFocused && !runesWindow.isRunesFocused() && !runesWindow.isRunesFocusMoving() && !process.env.GDE_SNAPSHOT_DIR) {
-    dlog('runas: fechou sozinho', { motivo: 'jogo sem foco' });
-    runesWindow.closeRunes();
-  }
-
-  // --- slot: follow ---
-  if (followWindow.isFollowOpen() && !followWindow.isFollowPinned() && !fg.poeFocused && !process.env.GDE_SNAPSHOT_DIR) {
-    dlog('build seguida: fechou sozinho', { motivo: 'jogo sem foco' });
-    followWindow.closeFollow();
-  }
-  if (noticeWindow.isNoticeShown() && !fg.poeFocused && !process.env.GDE_SNAPSHOT_DIR) noticeWindow.hideNotice();
-
-  // --- slot: live ---
-  if (!process.env.GDE_SNAPSHOT_DIR) liveWindow.setLiveGameFocus(!!fg.poeFocused);
-
-  // --- slot: castles ---
-  if (!process.env.GDE_SNAPSHOT_DIR) castlesWindow.setCastlesGameFocus(!!fg.poeFocused);
-
-  // --- slot: treq ---
-  if (!process.env.GDE_SNAPSHOT_DIR) requestsWindow.setRequestsGameFocus(!!fg.poeFocused);
-
-  // --- slot: whiteboard ---
-  if (!process.env.GDE_SNAPSHOT_DIR) whiteboardWindow.setWhiteboardGameFocus(!!fg.poeFocused && !shared.overGame);
-
-  // --- slot: rewards ---
-  if (rewardsWindow.isRewardsOpen() && !fg.poeFocused && !process.env.GDE_SNAPSHOT_DIR) rewardsWindow.hideRewards();
-
+  if (!process.env.GDE_SNAPSHOT_DIR) overlaysFollowGame(fg);
   updateGameElevated(fg);
   updateGameMissing(fg);
   syncHotkeys(fg);
