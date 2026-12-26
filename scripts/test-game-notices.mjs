@@ -52,9 +52,11 @@ async function clickLater(n) {
   await settle();
 }
 const page = { hash: '#/campanha' };
+// What the app's pages received.
+const screens = [];
 shared.mainWin = {
   isDestroyed: () => false,
-  webContents: { send() {}, isLoading: () => false, executeJavaScript: async (code) => new Function('location', code)(page) },
+  webContents: { send: (...sent) => screens.push(sent), isLoading: () => false, executeJavaScript: async (code) => new Function('location', code)(page) },
 };
 const opens = async (n) => {
   desk.front = 'browser';
@@ -133,7 +135,8 @@ let castles = [];
   };
   const card = { rows: 0, warnings: 0, shown: 0 };
   const hex = (n) => String(n).padStart(32, '0');
-  const listing = { item: { name: 'Grim Reach', typeLine: 'Warmonger Bow' }, listing: { price: { amount: 5, currency: 'divine' } } };
+  const INVITE = 'convite-do-vendedor';
+  const listing = { item: { name: 'Grim Reach', typeLine: 'Warmonger Bow' }, listing: { price: { amount: 5, currency: 'divine' }, hideout_token: INVITE } };
   const reserves = [];
   const fetchListings = async (ids, _query, limits) => (reserves.push(limits?.reserve), ids.map((id) => ({ id, ...listing })));
   shared.trade = { liveBlockedUntil: () => 0, data: async () => ({ static: [] }), fetchListings };
@@ -142,7 +145,7 @@ let castles = [];
   const live = load('trade/trade-live-ipc.cjs', ['trade/trade.cjs', 'trade/trade-live.cjs', 'trade/trade-site.cjs', 'trade/request-item.cjs', 'app/security.cjs'], {
     'trade/trade-auth.cjs': { canSign: async () => true, authSession: () => ({ cookies: { get: async () => [] }, getUserAgent: () => 'x' }) },
     'windowing/live-window.cjs': {
-      updateLive: ({ rows, warnings }, opts) => Object.assign(card, { rows: rows.length, warnings: warnings.length, shown: card.shown + (opts?.show ? 1 : 0) }),
+      updateLive: ({ rows, warnings }, opts) => (screens.push(['card', { rows }]), Object.assign(card, { rows: rows.length, warnings: warnings.length, shown: card.shown + (opts?.show ? 1 : 0) })),
     },
   });
   live.registerTradeLiveIpc();
@@ -161,6 +164,11 @@ let castles = [];
   ok(reserves.length > 0 && reserves.every((r) => r >= 2), `busca ao vivo: deixa vagas do site para o Ctrl+D (${reserves})`);
   desk.front = 'game';
   same([texts(await push(4)), card.rows, card.shown], [[], 4, 1], 'busca ao vivo: dentro do jogo aparece o card, sem aviso do Windows');
+
+  screens.push(['reply', (await ask('live:state')).data]);
+  const lists = screens.splice(0).map(([channel, { found, rows }]) => [channel, found ?? rows]).filter(([, list]) => list.length);
+  same([[...new Set(lists.map(([channel]) => channel))].sort(), lists.every(([, list]) => list.every((r) => r.canTravel))], [['card', 'live:state', 'reply'], true], 'busca ao vivo: a aba e o card recebem o anúncio com o botão do hideout');
+  ok(!JSON.stringify(lists).includes(INVITE), 'busca ao vivo: o convite do vendedor nunca sai do processo principal');
 
   desk.front = 'browser';
   await pass(RUN_MS - WARN_MS);
