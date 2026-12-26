@@ -2185,7 +2185,7 @@ export const PT_BR: Record<string, string> = {
   'craft.desc.mark': 'Troca o modificador que você escolher por uma marca. Na {g:craft.bench} ela vira outro, já {g:fractured:l}.',
   'craft.desc.vial': 'Troca o sufixo que você escolher por uma marca. Na {g:craft.bench} ela vira um modificador especial, já {g:fractured:l}. Só uma por item, nível 65 ou mais.',
   'craft.desc.upgrade': 'Marca o modificador que você escolher. Na {g:craft.bench} ele sobe um tier e fica {g:fractured:l}.',
-  'craft.desc.liquid': 'Remove um modificador aleatório de uma joia {g:rarity.rare:l} e garante este:',
+  'craft.desc.liquid': 'Remove um modificador aleatório de uma joia {g:rarity.rare:f:l} e garante este:',
   'craft.desc.liquidOr': 'ou',
   'craft.desc.vaal': 'Corrompe o item: pode não mudar nada, trocar modificadores, dar um encantamento ou um bônus. Depois, as moedas comuns não funcionam mais, mas um {g:socket:l} vazio ainda aceita {g:rune:um:l}.',
   'craft.desc.architect': 'Num item {g:corrupted:l}: dá mais um encantamento ou destrói o item.',
