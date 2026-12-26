@@ -20,7 +20,7 @@ const userData = fs.mkdtempSync(path.join(os.tmpdir(), 'gde-inicio-'));
 process.on('exit', () => fs.rmSync(userData, { recursive: true, force: true, maxRetries: 5 }));
 const desk = fakeDesktop({ monitors: [BIG], userData });
 const windowing = (name) => `windowing/${name}.cjs`;
-const app = ['shared', 'constants', 'ipc', 'security', 'permissions', 'debug-log'].map((name) => `app/${name}.cjs`);
+const app = ['shared', 'constants', 'ipc', 'security', 'permissions', 'debug-log', 'update-mode'].map((name) => `app/${name}.cjs`);
 const windows = ['main-window', 'hud-window', 'widgets', 'tree-window', 'macro-menu', 'regex-menu', 'requests-window', 'castles-window'].map(windowing);
 const helpers = ['refit', 'crash-reload', 'overlays', 'overlay-show', 'zoom', 'widget-place', 'game-place', 'ultrawide', 'overlay-resize', 'overlay-drag'].map(windowing);
 // The HUD was left on a second monitor that is no longer there.
@@ -34,6 +34,7 @@ const defaultSession = { flushStorageData: () => void pageSaves++, setPermission
 const logged = () => fs.readFileSync(path.join(userData, 'debug.log'), 'utf8').trimEnd().split('\n').map((line) => line.replace(/^\S+ /, ''));
 let sitePage = null;
 let cleanings = 0;
+let updaterMode = null;
 const calls = [];
 requireMain('main.cjs', {
   electron: { ...desk.electron, globalShortcut, session: { defaultSession } },
@@ -41,7 +42,7 @@ requireMain('main.cjs', {
   stubs: {
     'app/win32.cjs': desk.win32,
     'host-files/config-items.cjs': { openConfig: () => config },
-    'app/updater.cjs': { Updater: class { installOnStart() {} tick() {} installOnQuit() {} cleanTemp() { cleanings++; } } },
+    'app/updater.cjs': { Updater: class { constructor(_emit, _log, opts) { updaterMode = opts.mode; } installOnStart() {} tick() {} installOnQuit() {} cleanTemp() { cleanings++; } } },
     'trade/trade-check-window.cjs': { isCheckContents: (wc) => wc === sitePage },
   },
   calls,
@@ -59,6 +60,29 @@ ok(page(shared.hudWin)?.state === 'ready' && isInside(shared.hudWin.getBounds(),
   const early = cleanings;
   await desk.wait(20_000);
   same([early, cleanings], [0, 1], 'início: a limpeza dos instaladores antigos só começa bem depois, e uma vez');
+}
+
+// ---------- Choices about the start ----------
+{
+  const { createMainWindow } = require('../main/src/windowing/main-window.cjs');
+  const first = shared.mainWin;
+  const opened = async (window) => {
+    shared.config.window = window;
+    createMainWindow();
+    const win = shared.mainWin;
+    await desk.wait(1000);
+    const got = [page(win).state, win.isVisible()];
+    // Closing the main window ends the app.
+    win.removeAllListeners('closed');
+    win.destroy();
+    return got;
+  };
+  same([await opened({ startMinimized: true }), await opened({ startMinimized: false })], [['ready', false], ['ready', true]], 'iniciar minimizado: a tela carrega sem aparecer por cima do jogo');
+  shared.mainWin = first;
+  delete shared.config.window;
+  const mode = (updates) => ((shared.config.updates = updates), updaterMode());
+  same([mode({ autoCheck: false }), mode({ mode: 'off', autoCheck: true }), mode({ mode: 'check' }), mode(undefined)], ['off', 'off', 'check', 'auto'], 'atualização: o app segue a escolha das configurações, também a de uma versão antiga');
+  delete shared.config.updates;
 }
 
 // ---------- The opening screen covers the middle of the app: a click ends it, and without one it plays to the end ----------

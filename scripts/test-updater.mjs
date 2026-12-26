@@ -128,6 +128,16 @@ for (const tag of ['', null, undefined, 'latest', 'nightly', 'abc.def.ghi', 'v',
 }
 {
   process.env.GDE_FAKE_VERSION = '0.8.3';
+  reply = { body: { tag_name: 'v0.8.3', html_url: 'x', assets: [] } };
+  const byItself = async (mode) => {
+    fetched = [];
+    await new Updater(() => undefined, undefined, { mode: () => mode }).tick();
+    return fetched.length;
+  };
+  same([await byItself('off'), await byItself('check'), await byItself('auto')], [0, 1, 1], 'não procurar atualização: o app não vai ao GitHub sozinho');
+}
+{
+  process.env.GDE_FAKE_VERSION = '0.8.3';
   const up = new Updater(() => undefined);
   up.busy = true;
   fetched = [];
