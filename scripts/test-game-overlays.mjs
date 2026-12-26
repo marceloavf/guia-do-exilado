@@ -115,6 +115,13 @@ const copyGem = async (name = 'Ice Shot') => {
   await desk.wait(200, 5);
   same(typed.splice(0), [['Ctrl+F', 'game']], 'gemas: outro programa veio para a frente no meio da busca, nada é digitado nele');
   desk.front = 'game';
+  await desk.wait(800);
+  pick('Spark');
+  await desk.wait(5, 5);
+  desk.front = 'navegador';
+  await desk.wait(200, 5);
+  same([typed.splice(0), copied.splice(0)], [[], ['Arc', 'Spark']], 'gemas: outro programa veio para a frente logo depois do clique, nem a busca do jogo é aberta');
+  desk.front = 'game';
   await desk.wait(300);
 
   const heardKeys = () => page(shared.gemsWin).heardOn('gems:key');
