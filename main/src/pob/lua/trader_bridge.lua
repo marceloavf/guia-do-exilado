@@ -500,8 +500,12 @@ local function strip_pob_colors(line)
 	return tostring(line or ""):gsub("%^x%x%x%x%x%x%x", ""):gsub("%^%d", "")
 end
 
--- What decides if the character can wear an item; "current" and "candidate" of the comparison's own checks.
-local WEAR_FIELDS = { "Str", "Dex", "Int", "ReqStr", "ReqDex", "ReqInt", "SpiritUnreserved" }
+-- What decides if the character can wear an item and keep its resistances; "current" and "candidate" of the comparison's own checks.
+local WEAR_FIELDS = {
+	"Str", "Dex", "Int", "ReqStr", "ReqDex", "ReqInt", "SpiritUnreserved",
+	"FireResist", "ColdResist", "LightningResist", "ChaosResist",
+	"MissingFireResist", "MissingColdResist", "MissingLightningResist", "MissingChaosResist",
+}
 
 local function wear_metrics(output)
 	local out = { CharacterLevel = build.characterLevel, QuestSpiritMissing = gde_quest_spirit_missing() }
@@ -1692,6 +1696,14 @@ local function build_item_card(parsed_item, api_item)
 	end
 
 	local sockets_count = type(parsed_item.sockets) == "table" and #parsed_item.sockets or 0
+	-- As sold: the site lists the sockets and what is in them.
+	local empty_sockets = 0
+	if type(api_item.sockets) == "table" then
+		for _, s in ipairs(api_item.sockets) do
+			if type(s) == "table" and s.type == "rune" then empty_sockets = empty_sockets + 1 end
+		end
+		empty_sockets = math.max(0, empty_sockets - (type(api_item.socketedItems) == "table" and #api_item.socketedItems or 0))
+	end
 
 	return {
 		name = parsed_item.title or parsed_item.name or "",
@@ -1702,6 +1714,7 @@ local function build_item_card(parsed_item, api_item)
 		ilvl = api_item.ilvl or parsed_item.itemLevel or nil,
 		req_level = requirement_level(api_item),
 		sockets = sockets_count,
+		empty_sockets = empty_sockets,
 		properties = props,
 		requirements = table.concat(reqs, ", "),
 		enchant_mods = mod_lines_text(parsed_item.enchantModLines),

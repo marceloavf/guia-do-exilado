@@ -148,6 +148,21 @@ try {
   assert.equal(heavy.wear_warnings[0]?.metric, 'strength');
   assert.deepEqual(heavy.wear_warnings, worn(heavyCopied), 'o anúncio avisa o mesmo que a comparação');
   assert.deepEqual(sold.wear_warnings, worn(copied));
+  // The same with a character at the resistance cap.
+  const cappedPath = path.join(dir, 'capped.xml');
+  fs.writeFileSync(cappedPath, xml.replace(/(<Config[^>]*>\s*(?:<ConfigSet[^>]*>)?)/, '$1<Input name="customMods" string="+70% to all Elemental Resistances"/>'));
+  const capped = { ...build, buildPath: cappedPath };
+  const loose = must(await worker.traderEvaluateResults({ ...capped, slotName: 'Body Armour', listings: [plate], league: 'Standard' })).items[0];
+  const [looseCopied] = must(await worker.evaluateItem({ ...capped, itemRaw: loose.item_raw })).slots;
+  assert.ok(loose.cap_warnings.length > 0, 'a couraça sem resistência tira o personagem do limite');
+  assert.deepEqual(loose.cap_warnings, looseCopied.presentation.warnings.filter((w) => w.code === 'RES_CAP_LOST'), 'o anúncio avisa a resistência que sai do limite, como a comparação');
+  assert.deepEqual(heavy.cap_warnings, [], 'quem não está no limite não o perde');
+  must(await worker.loadBuild(build));
+
+  // Rune sockets the seller left empty; a jewel socket is not one of them.
+  const socketed = { ...listing, item: { ...listing.item, sockets: [{ group: 0, type: 'rune' }, { group: 1, type: 'rune' }, { group: 2, type: 'rune' }, { group: 3, type: 'jewel' }], socketedItems: [{ typeLine: 'Iron Rune' }] } };
+  const cards = must(await worker.traderEvaluateResults({ ...build, slotName: 'Weapon 2', listings: [listing, { ...socketed, id: 'y' }], league: 'Standard' })).items.map((i) => [i.id, i.card.empty_sockets]);
+  assert.deepEqual(cards.sort(), [['x', 0], ['y', 2]], 'soquetes de runa vazios do anúncio');
 
   // With quest rewards on the tree the number is certain, and the item is at most a sidegrade.
   const oneQuest = onNewTree('quests-one', '7753,');

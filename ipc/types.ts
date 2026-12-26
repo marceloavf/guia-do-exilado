@@ -177,6 +177,8 @@ export interface ComparePresentation {
   rows: CompareMetricRow[];
   // 0-100 score: 50 = same as the equipped item.
   score?: number;
+  // 50 because a real gain and a real loss cancel out.
+  trade_off?: boolean;
   resists?: { key: string; cur: number; cand: number; cap: number | null }[];
   pob_lines?: { text: string; tone: 'positive' | 'negative' | 'neutral' }[];
   warnings?: CompareWarning[];
@@ -441,6 +443,8 @@ export interface PobTraderItemCard {
   // Level the character needs to equip it; this is what the "max level" option filters, not the item level.
   req_level?: number | null;
   sockets: number;
+  // Rune sockets the seller left empty.
+  empty_sockets?: number;
   properties: { label: string; value: string; highlight?: boolean }[];
   requirements: string;
   enchant_mods: PobTraderCardMod[];
@@ -480,6 +484,8 @@ export interface PobTraderResultItem {
   spirit_short?: { missing: number; unverified: boolean } | null;
   // Level or attributes the character lacks for it; the same warnings as the comparison.
   wear_warnings?: CompareWarning[];
+  // Resistances it takes below the cap.
+  cap_warnings?: CompareWarning[];
   stat_details: { label: string; stat: string; percent_change: number; weight_mult: number }[];
   compare_lines: PobTraderCompareLine[];
   card: PobTraderItemCard;
