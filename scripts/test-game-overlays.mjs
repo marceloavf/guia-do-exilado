@@ -41,13 +41,13 @@ lazy('follow/follow-ipc.cjs', { activeBuild: () => build });
 lazy('windowing/price-tip.cjs', { hideLiveTip: () => undefined });
 
 const windowing = (name) => `windowing/${name}.cjs`;
-const panels = ['gems-window', 'runes-window', 'live-window', 'follow-window', 'notice-window', 'stash-window'].map(windowing);
+const panels = ['gems-window', 'runes-window', 'live-window', 'follow-window', 'notice-window', 'stash-window', 'whiteboard-window'].map(windowing);
 const helpers = ['refit', 'crash-reload', 'click-outside', 'overlay-drag', 'overlay-exclusive', 'overlay-lifecycle', 'overlay-resize', 'overlay-show', 'overlays', 'zoom', 'game-place', 'ultrawide'].map(windowing);
 const app = { electron, real: ['app/shared.cjs', 'app/constants.cjs', 'follow/follow-payloads.cjs', 'shortcuts/controller-play.cjs', ...panels, ...helpers], stubs: { 'app/win32.cjs': win32 } };
 const { pollEnv, syncHotkeys } = requireMain('shortcuts/game-focus.cjs', app);
 const { watchScreens } = requireMain(windowing('refit'), app);
 const { dropCrashedWindows } = requireMain(windowing('crash-reload'), app);
-const [gems, runes, live, follow, notice, stash] = panels.map((file) => require(`../main/src/${file}`));
+const [gems, runes, live, follow, notice, stash, whiteboard] = panels.map((file) => require(`../main/src/${file}`));
 const shared = require('../main/src/app/shared.cjs');
 shared.config = { follow: { activeId: 'a' }, window: { escMenu: false } };
 let saved = null;
@@ -55,7 +55,7 @@ shared.configStore = { write: (config) => (saved = structuredClone(config)) };
 shared.mainWin = new electron.BrowserWindow({ show: false });
 await shared.mainWin.loadURL('main');
 let listings = null;
-for (const mod of [gems, runes, follow, notice, stash]) for (const [name, register] of Object.entries(mod)) if (/^register/.test(name)) register();
+for (const mod of [gems, runes, follow, notice, stash, whiteboard]) for (const [name, register] of Object.entries(mod)) if (/^register/.test(name)) register();
 live.registerLiveWindowIpc({ onClose: () => undefined, payload: () => listings });
 watchScreens();
 dropCrashedWindows(electron.app);
@@ -297,6 +297,29 @@ const copyGem = async (name = 'Ice Shot') => {
   same([await passes(1200, 900), await passes(200, 130), await passes(1200, 900)], [true, false, true], 'baú: o clique passa para o jogo, menos em cima das abas do Guia');
   await altTab('navegador');
   ok(!shared.stashWin.isVisible(), 'baú: saiu do jogo com a tecla apertada, os preços somem');
+}
+
+// ---------- Drawing board: outside the drawing mode every click goes to the game ----------
+{
+  await altTab('game');
+  whiteboard.toggleWhiteboard();
+  await desk.wait(500);
+  const board = shared.whiteboardWin;
+  const passes = () => [seen(board), board.clickThrough];
+  const draw = async (on) => (desk.say(board, 'whiteboard:set-mode', !on), desk.wait(100));
+  same(passes(), [true, false], 'lousa: abre desenhando');
+  await draw(false);
+  same(passes(), [true, true], 'lousa: no modo de jogo o clique passa por ela');
+  await draw(true);
+  await altTab('navegador');
+  const away = board.isVisible();
+  await altTab('game');
+  same([away, passes()], [false, [true, true]], 'lousa: saiu do jogo desenhando, na volta o clique já é do jogo');
+  await draw(true);
+  await copyGem();
+  same([seen(shared.gemsWin), passes()], [true, [true, true]], 'lousa: outro painel abriu enquanto desenhava, o desenho fica e o clique é do jogo');
+  whiteboard.toggleWhiteboard();
+  gems.closeGems();
 }
 
 // ---------- Only a controller: the main window is told the player is there ----------
