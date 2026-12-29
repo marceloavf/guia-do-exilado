@@ -57,6 +57,11 @@
   margin-top: 2px;
 }
 
+// Magic with no modifiers: the name is the base; the line keeps its place, so the card does not jump.
+.chead .cbase.same {
+  visibility: hidden;
+}
+
 .chead .cmeta {
   margin-top: 3px;
   color: var(--muted);
@@ -92,7 +97,7 @@
 }
 
 .slim .cbody {
-  justify-content: center;
+  justify-content: safe center;
 }
 
 .pic {

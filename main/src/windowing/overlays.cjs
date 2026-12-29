@@ -67,6 +67,8 @@ function namedWindows() {
   all.push(['castles', shared.castlesWin]);
   // --- slot: treq ---
   all.push(['treq', shared.treqWin]);
+  // --- slot: patrimony ---
+  all.push(['setup', shared.setupWin]);
   // --- slot: whiteboard ---
   all.push(['whiteboard', shared.whiteboardWin]);
   for (const [kind, w] of Object.entries(shared.widgetWins)) all.push(['widget-' + kind, w]);

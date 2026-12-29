@@ -3,7 +3,7 @@ import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { DataService } from '../background/data.service';
 import { I18n, TPipe } from '../i18n/i18n';
 import { CraftDataService } from './craft-data.service';
-import { apply, essenceType, firstUnrevealed, isBound, markTargets, revealOptions } from './craft-engine';
+import { apply, essenceType, firstUnrevealed, isBound, markTargets, revealOptions, waitsReveal } from './craft-engine';
 import type { CraftSocket, Rarity } from './craft-types';
 import { CraftSlotsComponent } from './craft-slots.component';
 import { CraftState, MAX_HISTORY } from './craft.state';
@@ -70,7 +70,7 @@ export class CraftCardComponent {
       cur = res.item;
       last = res;
       if (done >= n) break;
-      if (!keep) live = [];
+      if (!keep) live = os.filter(waitsReveal);
       res = apply(cur, d, m, live, Math.random);
       if (!res.ok) err = res;
     }

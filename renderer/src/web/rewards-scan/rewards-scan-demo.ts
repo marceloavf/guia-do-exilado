@@ -18,6 +18,11 @@ export const DEMO_PRICES: PriceLine[] = [
   { name: "Obern's Bastion", div: 0.003, image: '' },
   { name: 'The Blood Thorn', div: 0.0009, image: '' },
 ];
+// gemKey → Divine.
+export const DEMO_GEMS: [string, number][] = [
+  ['conductive runes|20', 0.006],
+  ['scouring flame|', 0.2],
+];
 
 const W = 1920;
 const H = 1080;
@@ -28,7 +33,7 @@ export function demoRewardsPayload(demo: string): RewardsScanPayload {
   if (demo === 'progress' || demo === 'items') return { ...EMPTY, at: Date.now(), kind: 'progress', step: demo === 'items' ? 'items' : 'read' };
   if (demo === 'fail') return { ...EMPTY, at: Date.now(), kind: 'none' };
   if (demo === 'remnant') {
-    const texts = ["6x Arcanist's Etcher", 'Ix Divine Orb', '3x Exalted Orb', '2x Chaos Orb', 'Skill Level 20: Conductive Runes'];
+    const texts = ["6x Arcanist's Etcher", 'Ix Divine Orb', '3x Exalted Orb', '2x Chaos Orb', 'Skill Level 20: Conductive Runes', 'Support: Scouring Flame'];
     return { ...EMPTY, at: Date.now(), kind: 'remnant', lines: texts.map((t, i) => ({ t, x: 330, y: 160 + i * 48, w: 190, h: 20 })) };
   }
   if (demo === 'ritual') {

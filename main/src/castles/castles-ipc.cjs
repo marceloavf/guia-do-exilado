@@ -13,12 +13,15 @@ const overlays = require('../windowing/overlays.cjs');
 const castlesWindow = require('../windowing/castles-window.cjs');
 const { CastlesWatcher, NotifyOnce, countFactions, pickNotifications, pickAlerts, isMine, cleanAccount, cleanLeague, LEAGUE_RE } = require('./castles.cjs');
 const { CastlesHistory } = require('./castles-history.cjs');
+const { castleName } = require('./castle-names.cjs');
+const { WarReports } = require('./castles-report.cjs');
 
 // The league the API answered for on 17/12/2026; used while the price check follows the suggested league.
 const DEFAULT_LEAGUE = 'Conquerors of Wraeclast';
 
 let watcher = null;
 let history = null;
+let reports = null;
 let watching = false;
 const notified = new NotifyOnce();
 
@@ -57,17 +60,19 @@ function errorText(code) {
   }
 }
 
+const named = (league, list) => list.map((c) => ({ ...c, name: castleName(league, c.index) }));
+
 function state() {
   const v = watcher.view();
   const h = history.view(v.league);
-  const s = { status: v.status, league: v.league, leagues: v.leagues, updatedAt: v.updatedAt, fetchedAt: v.fetchedAt, nextAt: v.nextAt, readyAt: v.readyAt, castles: v.castles, events: h.events, dayStart: h.dayStart, account: account(), known: history.has(v.league || cleanLeague(currentLeague())) };
+  const s = { status: v.status, league: v.league, leagues: v.leagues, updatedAt: v.updatedAt, fetchedAt: v.fetchedAt, nextAt: v.nextAt, readyAt: v.readyAt, castles: named(v.league, v.castles), destroyed: named(v.league, v.destroyed), events: h.events, dayStart: h.dayStart, account: account(), known: history.has(v.league || cleanLeague(currentLeague())) };
   return v.status === 'error' ? { ...s, error: errorText(v.error) } : s;
 }
 
 function cardState() {
   const v = watcher.view();
   const me = account();
-  const mine = me ? v.castles.filter((c) => isMine(c.account, me)).map((c) => ({ index: c.index, faction: c.faction, underAttack: c.underAttack, safe: !c.flags.length })) : [];
+  const mine = me ? v.castles.filter((c) => isMine(c.account, me)).map((c) => ({ index: c.index, name: castleName(v.league, c.index), faction: c.faction, underAttack: c.underAttack, safe: !c.flags.length })) : [];
   return { status: v.status, counts: countFactions(v.castles), account: me, mine };
 }
 
@@ -81,25 +86,30 @@ function onUpdate({ league, castles, events, near = [], friends = [] }) {
   history.record(league, events, castles);
   if (league !== watcher.league) return;
   const list = pickNotifications(events, castles, cfg(), notified);
-  if (events.some((e) => e.mine && (e.kind === 'lost' || e.kind === 'attacked'))) castlesWindow.resetCastlesDismissed();
+  if (events.some((e) => e.mine && e.kind !== 'captured')) castlesWindow.resetCastlesDismissed();
   for (const ev of list) notifyEvent(ev);
   for (const a of pickAlerts(near, 'near', cfg(), notified)) notifyNear(a);
   for (const a of pickAlerts(friends, 'friend', cfg(), notified)) notifyFriend(a);
 }
 
+const label = (index) => castleName(watcher.league, index) || tr(`Castelo ${index}`, `Castle ${index}`);
+// Opens a sentence: only the generic name takes an article in Portuguese.
+const theCastle = (index) => castleName(watcher.league, index) || tr(`O Castelo ${index}`, `Castle ${index}`);
 const show = (title, body) => notify({ title, body }, openTab);
 
 function notifyNear(a) {
-  show(tr('A guerra chegou perto', 'The war is getting close'), tr(`O Castelo ${a.index}, vizinho do seu, agora é dos ${a.faction}.`, `Castle ${a.index}, next to yours, now belongs to the ${a.faction}.`));
+  show(tr('A guerra chegou perto', 'The war is getting close'), tr(`${theCastle(a.index)}, vizinho do seu, agora é dos ${a.faction}.`, `${theCastle(a.index)}, next to yours, now belongs to the ${a.faction}.`));
 }
 
 function notifyFriend(a) {
-  show(tr(`${a.account} perdeu um castelo`, `${a.account} lost a castle`), tr(`O Castelo ${a.index} agora é dos ${a.faction}.`, `Castle ${a.index} now belongs to the ${a.faction}.`));
+  if (!a.faction) return show(tr(`${a.account} perdeu um castelo`, `${a.account} lost a castle`), tr(`${theCastle(a.index)} foi destruído.`, `${theCastle(a.index)} was destroyed.`));
+  show(tr(`${a.account} perdeu um castelo`, `${a.account} lost a castle`), tr(`${theCastle(a.index)} agora é dos ${a.faction}.`, `${theCastle(a.index)} now belongs to the ${a.faction}.`));
 }
 
 function notifyEvent(ev) {
-  if (ev.kind === 'lost') show(tr('Você perdeu um castelo', 'You lost a castle'), tr(`O Castelo ${ev.index} agora é dos ${ev.faction}.`, `Castle ${ev.index} now belongs to the ${ev.faction}.`));
-  else show(tr('Seu castelo está sob ataque', 'Your castle is under attack'), tr(`Castelo ${ev.index} (${ev.faction}).`, `Castle ${ev.index} (${ev.faction}).`));
+  if (ev.kind === 'lost') show(tr('Você perdeu um castelo', 'You lost a castle'), tr(`${theCastle(ev.index)} agora é dos ${ev.faction}.`, `${theCastle(ev.index)} now belongs to the ${ev.faction}.`));
+  else if (ev.kind === 'destroyed') show(tr('Seu castelo foi destruído', 'Your castle was destroyed'), tr(`${theCastle(ev.index)} saiu da guerra.`, `${theCastle(ev.index)} is out of the war.`));
+  else show(tr('Seu castelo está sob ataque', 'Your castle is under attack'), `${label(ev.index)} (${ev.faction}).`);
 }
 
 function openTab() {
@@ -162,7 +172,9 @@ function registerCastlesIpc() {
     onUpdate,
     onChange: push,
   });
+  reports = new WarReports({ fetch: (url, opts) => net.fetch(url, opts), log: dlog });
   ipcMain.handle('castles:state', () => state());
+  ipcMain.handle('castles:war', (_e, league, force) => reports.get(league, force === true));
   ipcMain.handle('castles:refresh', async () => {
     await watcher.refresh();
     return state();

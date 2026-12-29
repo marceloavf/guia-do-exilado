@@ -4,7 +4,7 @@ const { screen } = require('electron');
 const { modifiersOf, foregroundInfo, gameClientRect, copyItemForPrice, copyItemAfterRelease, cancelCopyAfterRelease, copyDeadline, COPY_WAIT_MS } = require('../app/win32.cjs');
 const shared = require('../app/shared.cjs');
 const { dlog } = require('../app/debug-log.cjs');
-const { sideBand, ultrawideMode } = require('../windowing/ultrawide.cjs');
+const { middleShift } = require('../windowing/ultrawide.cjs');
 const clipboardWatch = require('../shortcuts/clipboard-watch.cjs');
 const clipRestore = require('../shortcuts/clip-restore.cjs');
 const { overWellSlot } = require('./scan-parse.cjs');
@@ -21,7 +21,7 @@ function mouseOnItem() {
   const px = gameClientRect();
   if (!px) return false;
   const p = screen.dipToScreenPoint(screen.getCursorScreenPoint());
-  return overWellSlot({ x: p.x - px.x, y: p.y - px.y }, px.width, px.height, sideBand(px.width, px.height, ultrawideMode(shared.config)));
+  return overWellSlot({ x: p.x - px.x, y: p.y - px.y }, px.width, px.height, middleShift(px.width, px.height));
 }
 
 function sendCopy(accel, mine) {

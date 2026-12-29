@@ -2,7 +2,8 @@ import { ChangeDetectionStrategy, Component, Input, inject } from '@angular/core
 import { I18n, TPipe } from '../i18n/i18n';
 import { modText, reveal, revealOptions } from './craft-engine';
 import type { CraftRow } from './craft-types';
-import { CraftState, MAX_HISTORY, type Reveal } from './craft.state';
+import type { Reveal } from './craft-data.service';
+import { CraftState, MAX_HISTORY } from './craft.state';
 
 @Component({
   selector: 'app-craft-reveal',

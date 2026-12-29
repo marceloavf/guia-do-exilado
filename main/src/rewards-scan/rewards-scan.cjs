@@ -13,7 +13,7 @@ const { recognize, startOcr, stopOcr } = require('./ocr.cjs');
 const { findIconsOffThread, stopIconWorker } = require('./icon-search.cjs');
 const { panelRegion, namesRegion, classifyScreen, ritualGrid, wellSlot, isUnrevealed, rewardsPayload } = require('./scan-parse.cjs');
 const { copyWellItem } = require('./well-copy.cjs');
-const { sideBand, ultrawideMode } = require('../windowing/ultrawide.cjs');
+const { sideBand, middleShift, ultrawideMode } = require('../windowing/ultrawide.cjs');
 const rewardsWindow = require('./rewards-window.cjs');
 
 const KEEP_CAPTURES = 10;
@@ -113,17 +113,17 @@ async function readText(img, region, bitmap = img.crop(region).toBitmap()) {
 }
 
 // Fire and other effects behind the Remnant's book make the reader tilt or lose its lines: the same picture is read again, names only.
-async function remnantAgain(img, imgW, imgH, left, first) {
-  const names = await readText(img, namesRegion(imgW, imgH, left));
-  const again = names.ok ? classifyScreen(names.lines, imgH, left) : first;
+async function remnantAgain(img, imgW, imgH, place, first) {
+  const names = await readText(img, namesRegion(imgW, imgH, place.left));
+  const again = names.ok ? classifyScreen(names.lines, imgH, place) : first;
   return again.kind === 'remnant' && again.lines.length >= first.lines.length ? again : first;
 }
 
 // One picture → what the page shows. copy = the item under the mouse (copyWellItem); mark(name) times each part for the log.
 async function readPanel(img, copy, mark) {
   const { width: imgW, height: imgH } = img.getSize();
-  const left = sideBand(imgW, imgH, ultrawideMode(shared.config));
-  const region = panelRegion(imgW, imgH, left);
+  const place = { left: sideBand(imgW, imgH, ultrawideMode(shared.config)), mid: middleShift(imgW, imgH) };
+  const region = panelRegion(imgW, imgH, place);
   const panel = img.crop(region).toBitmap();
   mark('recorte');
   const ocr = await readText(img, region, panel);
@@ -131,14 +131,15 @@ async function readPanel(img, copy, mark) {
   if (!ocr.ok) return rewardsPayload({ error: ocr.error, imgW, imgH });
   const item = await copy;
   mark('item');
-  const read = classifyScreen(ocr.lines, imgH, left, isUnrevealed(item));
-  const found = read.kind === 'ritual' || read.kind === 'well' ? read : await remnantAgain(img, imgW, imgH, left, read);
-  const base = { kind: found.kind, imgW, imgH, left, lines: found.lines };
+  const read = classifyScreen(ocr.lines, imgH, place, isUnrevealed(item));
+  const centred = read.kind === 'ritual' || read.kind === 'well';
+  const found = centred ? read : await remnantAgain(img, imgW, imgH, place, read);
+  const base = { kind: found.kind, imgW, imgH, left: found.kind === 'remnant' ? place.left : place.mid, lines: found.lines };
   if (found.kind === 'well') return rewardsPayload({ ...base, header: found.header, item: item === null ? undefined : isUnrevealed(item) ? item : '', slot: slotPicture(img, found.header) });
   if (found.kind !== 'ritual') return rewardsPayload(base);
   await showStep('items');
   if (closed()) return rewardsPayload(base);
-  const grid = ritualGrid(found.header, imgW, imgH, experimental().ritualGrid, left);
+  const grid = ritualGrid(found.header, imgW, imgH, experimental().ritualGrid, place.mid);
   const items = await ritualItems(panel, region, grid);
   mark('itens');
   return rewardsPayload({ ...base, items, grid, picture: gridPicture(img, grid) });

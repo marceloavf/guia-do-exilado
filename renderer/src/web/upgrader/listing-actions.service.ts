@@ -1,7 +1,6 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { bridge, type PobTraderResultItem } from '../background/bridge';
-import { DataService } from '../background/data.service';
-import { tradeSiteUrl } from '../background/trade-site';
+import { TradeSiteService } from '../background/trade-site.service';
 import { I18n } from '../i18n/i18n';
 import { PobUpgradeStore } from './pob-upgrade.store';
 import { UpgradeSearchService } from './upgrade-search.service';
@@ -18,7 +17,7 @@ export interface ListingNotice {
 @Injectable({ providedIn: 'root' })
 export class ListingActionsService {
   private readonly search = inject(UpgradeSearchService);
-  private readonly data = inject(DataService);
+  private readonly site = inject(TradeSiteService);
   private readonly i18n = inject(I18n);
   private readonly sold = inject(PobUpgradeStore).sold;
 
@@ -42,9 +41,9 @@ export class ListingActionsService {
     return it.exact_search_url || this.search.result()?.fullTradeUrl || '';
   }
 
-  open(it: PobTraderResultItem): void {
+  async open(it: PobTraderResultItem): Promise<void> {
     const url = this.tradeUrl(it);
-    if (url) void bridge.files.openExternal(tradeSiteUrl(url, this.data.namesMode()));
+    if (url) await this.site.open(url);
   }
 
   // Same as the trade site's "Travel to Hideout": one request per click; the button stays for another try.

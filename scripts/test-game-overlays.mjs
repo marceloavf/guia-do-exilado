@@ -272,15 +272,16 @@ const copyGem = async (name = 'Ice Shot') => {
   await altTab('game');
 }
 
-// ---------- Stash prices: on screen only while the key is held ----------
+// ---------- Stash prices: one press opens, the next one closes ----------
 {
-  void stash.showStash();
+  void stash.toggleStash();
   await desk.wait(40);
-  stash.hideStash();
+  void stash.toggleStash();
   await desk.wait(1000);
-  ok(!shared.stashWin.isVisible(), 'baú: tecla solta antes de a janela carregar, os preços não ficam na tela');
-  void stash.showStash();
-  same([seen(shared.stashWin), shared.stashWin.getBounds()], [true, MONITOR], 'baú: segurar a tecla mostra os preços sobre a janela do jogo');
+  ok(!shared.stashWin.isVisible(), 'baú: segundo toque antes de a janela carregar, os preços não aparecem');
+  void stash.toggleStash();
+  await desk.wait(1000);
+  same([seen(shared.stashWin), shared.stashWin.getBounds()], [true, MONITOR], 'baú: um toque mostra os preços sobre a janela do jogo, e eles ficam');
   desk.say(shared.stashWin, 'stash:rects', { strip: [{ x: 100, y: 100, w: 300, h: 40 }] });
   const passes = async (x, y) => {
     desk.cursor = { x, y };
@@ -288,8 +289,21 @@ const copyGem = async (name = 'Ice Shot') => {
     return shared.stashWin.clickThrough;
   };
   same([await passes(1200, 900), await passes(200, 130), await passes(1200, 900)], [true, false, true], 'baú: o clique passa para o jogo, menos em cima das abas do Guia');
+  void stash.toggleStash();
+  same([shared.stashWin.isVisible(), stash.isStashOpen()], [false, false], 'baú: outro toque fecha os preços');
+  void stash.toggleStash();
+  same([require('../main/src/windowing/overlay-exclusive.cjs').closeUnpinned(), shared.stashWin.isVisible()], [['stash'], false], 'baú: o Esc fecha os preços antes de ir para o jogo');
+  void stash.toggleStash();
   await altTab('navegador');
-  ok(!shared.stashWin.isVisible(), 'baú: saiu do jogo com a tecla apertada, os preços somem');
+  ok(!shared.stashWin.isVisible(), 'baú: saiu do jogo com os preços abertos, eles somem');
+  void stash.toggleStash();
+  await desk.wait(40);
+  ok(!shared.stashWin.isVisible(), 'baú: fora do jogo a tecla não abre');
+  await altTab('game');
+  void stash.toggleStash();
+  ok(shared.stashWin.isVisible(), 'baú: de volta ao jogo, o primeiro toque já abre');
+  stash.hideStash();
+  await altTab('navegador');
 }
 
 // ---------- Only a controller: the main window is told the player is there ----------

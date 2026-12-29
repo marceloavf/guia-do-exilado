@@ -53,7 +53,7 @@ function openConfig(store) {
     // Something only filled in is not worth a warning.
     if (!kept) store.onProblem({ kind: 'write', file: store.file });
     else if (countItems(clean) < countItems(raw)) store.onProblem({ kind: 'items', file: store.file });
-  } else if (store.isMissing()) store.write(raw); // recovered from the copy
+  }
   return clean;
 }
 

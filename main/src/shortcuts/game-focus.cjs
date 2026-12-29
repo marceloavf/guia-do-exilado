@@ -52,6 +52,9 @@ const castlesWindow = require('../windowing/castles-window.cjs');
 // --- slot: treq ---
 const requestsWindow = require('../windowing/requests-window.cjs');
 
+// --- slot: patrimony ---
+const setupWindow = require('../windowing/stash-setup-window.cjs');
+
 // --- slot: whiteboard ---
 const whiteboardWindow = require('../windowing/whiteboard-window.cjs');
 
@@ -299,6 +302,9 @@ function overlaysFollowGame(fg) {
 
   // --- slot: treq ---
   requestsWindow.setRequestsGameFocus(!!fg.poeFocused);
+
+  // --- slot: patrimony ---
+  setupWindow.setSetupGameFocus(!!fg.poeFocused);
 
   // --- slot: whiteboard ---
   whiteboardWindow.setWhiteboardGameFocus(!!fg.poeFocused && !shared.overGame);

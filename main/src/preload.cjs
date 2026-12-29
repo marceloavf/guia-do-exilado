@@ -29,6 +29,21 @@ contextBridge.exposeInMainWorld('exilado', {
   },
   env: { onUpdate: on('env:update'), keyCapture: (on) => ipcRenderer.send('env:key-capture', !!on) },
   sessions: { reveal: () => ipcRenderer.send('sessions:reveal') },
+  sessionStash: {
+    state: () => ipcRenderer.invoke('session-stash:state'),
+    refresh: () => ipcRenderer.invoke('session-stash:refresh'),
+    onUpdate: on('session-stash:update'),
+  },
+  stashSetup: {
+    open: () => ipcRenderer.invoke('stash-setup:open'),
+    state: () => ipcRenderer.invoke('stash-setup:state'),
+    onState: on('stash-setup:state'),
+    act: (action) => ipcRenderer.send('stash-setup:act', String(action ?? '')),
+    onCard: on('stash-setup:card'),
+    size: (w, h) => ipcRenderer.send('stash-setup:size', w, h),
+    dragStart: () => ipcRenderer.send('stash-setup:drag-start'),
+    dragEnd: () => ipcRenderer.send('stash-setup:drag-end'),
+  },
   clipboard: { write: (text) => ipcRenderer.invoke('clipboard:write', text) },
   files: {
     saveExport: (fileName, content) => ipcRenderer.invoke('export:save', { fileName, content }),
@@ -189,6 +204,7 @@ contextBridge.exposeInMainWorld('exilado', {
   // --- slot: rewards ---
   rewardsScan: {
     onShow: on('rscan:show'),
+    onClosed: on('rscan:closed'),
     painted: () => ipcRenderer.send('rscan:painted'),
     close: () => ipcRenderer.send('rscan:close'),
   },
@@ -254,6 +270,7 @@ contextBridge.exposeInMainWorld('exilado', {
     state: () => ipcRenderer.invoke('castles:state'),
     refresh: () => ipcRenderer.invoke('castles:refresh'),
     setLeague: (league) => ipcRenderer.invoke('castles:set-league', String(league ?? '')),
+    war: (league, force) => ipcRenderer.invoke('castles:war', String(league ?? ''), force === true),
     watch: (on) => ipcRenderer.send('castles:watch', !!on),
     onState: on('castles:state'),
     onCard: on('castles:card'),
@@ -276,6 +293,23 @@ contextBridge.exposeInMainWorld('exilado', {
     pin: (pinned) => ipcRenderer.send('treq:card-pin', !!pinned),
     item: (id) => ipcRenderer.invoke('treq:item', String(id ?? '')),
     tip: (item, rowTop) => ipcRenderer.send('treq:tip', item ?? null, Number(rowTop) || 0),
+  },
+
+  // --- slot: content ---
+  content: {
+    list: (force) => ipcRenderer.invoke('content:list', force === true),
+    guide: (hash) => ipcRenderer.invoke('content:guide', String(hash ?? '')),
+    image: (hash) => ipcRenderer.invoke('content:image', String(hash ?? '')),
+    home: () => ipcRenderer.invoke('content:home'),
+    queue: () => ipcRenderer.invoke('content:queue'),
+    open: (id) => ipcRenderer.invoke('content:open', Number(id)),
+    check: (body) => ipcRenderer.invoke('content:check', body),
+    send: (draft) => ipcRenderer.invoke('content:send', draft),
+    readLink: (url) => ipcRenderer.invoke('content:read-link', String(url ?? '')),
+    withdraw: (id) => ipcRenderer.invoke('content:withdraw', Number(id)),
+    takeDown: (id) => ipcRenderer.invoke('content:take-down', Number(id)),
+    giveBack: (id, hash, note) => ipcRenderer.invoke('content:return', Number(id), String(hash ?? ''), String(note ?? '')),
+    approve: (id, hash) => ipcRenderer.invoke('content:approve', Number(id), String(hash ?? '')),
   },
 
   // --- slot: services ---
@@ -354,8 +388,8 @@ contextBridge.exposeInMainWorld('exilado', {
     statsPt: () => ipcRenderer.invoke('price:stats-pt'),
     openCheck: () => ipcRenderer.send('price:open-check'),
     forgetFailures: () => ipcRenderer.send('price:forget-failures'),
-    search: (league, query) => ipcRenderer.invoke('price:search', league, query),
-    fetch: (ids, queryId) => ipcRenderer.invoke('price:fetch', ids, queryId),
+    search: (league, query, opts) => ipcRenderer.invoke('price:search', league, query, opts),
+    fetch: (ids, queryId, opts) => ipcRenderer.invoke('price:fetch', ids, queryId, opts),
     exchange: (league, query) => ipcRenderer.invoke('price:exchange', league, query),
     ninja: (league, type, force) => ipcRenderer.invoke('price:ninja', league, type, force),
     history: (league, force) => ipcRenderer.invoke('price:history', league, force),

@@ -1,4 +1,4 @@
-// Map history and Sessions (map-check/) use this sheet too.
+// Maps and sessions (map-check/) use this sheet too.
 @use '../ui/spark' as spark;
 
 :host {
@@ -284,6 +284,9 @@ input[type='text'] {
   }
   .note {
     text-align: center;
+  }
+  .warn {
+    color: var(--warn);
   }
 }
 

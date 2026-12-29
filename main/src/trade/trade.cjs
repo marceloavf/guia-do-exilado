@@ -572,14 +572,22 @@ class TradeClient {
     for (const key of [...this.cache.keys()]) if (/^(search|fetch|exchange):/.test(key)) this.cache.delete(key);
   }
 
-  async exchange(league, query) {
+  async exchange(league, query, opts = {}) {
     const key = 'exchange:' + league + JSON.stringify(query);
-    const hit = this.cached(key, CACHE_TTL_MS);
+    const hit = !opts.noCache && this.cached(key, CACHE_TTL_MS);
     if (hit) return hit;
-    this.precheck(['exchange']);
-    const j = await this.httpOrAnonymous(`${API}/exchange/poe2/${encodeURIComponent(league)}`, { method: 'POST', body: query, gate: 'exchange' });
+    if (opts.maxWaitMs == null) this.precheck(['exchange']);
+    const j = await this.httpOrAnonymous(`${API}/exchange/poe2/${encodeURIComponent(league)}`, {
+      method: 'POST',
+      body: query,
+      gate: 'exchange',
+      maxWaitMs: opts.maxWaitMs ?? MAX_WAIT_MS,
+      reserve: opts.reserve || 0,
+      signal: opts.signal,
+    }, opts.anonRetry !== false);
     const result = Array.isArray(j.result) ? j.result : Object.values(j.result || {});
-    return this.remember(key, { id: j.id, total: j.total || 0, result });
+    const out = { id: j.id, total: j.total || 0, result };
+    return opts.noCache ? out : this.remember(key, out);
   }
 
   // Prices in Divine; a failed download keeps the old prices, but with `force` the failure is reported.

@@ -33,6 +33,21 @@ function check(it, d, where) {
   assert.ok(it.socketed.length <= it.sockets && it.sockets <= E.maxSockets(d), `${ctx}: soquetes`);
 }
 
+// Runes and idols named by the kind of shield or sword: each class gets its own.
+{
+  const effect = (slug, name) => load(slug).sockets.find((s) => s.name.en === name)?.en ?? '';
+  for (const slug of ['Bucklers', 'Targes']) {
+    assert.match(effect(slug, 'Idol of Greust'), /Deflection/, `${slug}: Idol of Greust`);
+    assert.ok(effect(slug, 'Ancient Rune of Dueling'), `${slug}: Ancient Rune of Dueling`);
+  }
+  for (const slug of ['Tower_Shields', 'Crest_Shields']) {
+    assert.match(effect(slug, 'Idol of Greust'), /Armour/, `${slug}: Idol of Greust`);
+    assert.equal(effect(slug, 'Ancient Rune of Dueling'), '', `${slug}: não apara`);
+  }
+  assert.ok(effect('Bucklers', 'Rune of Vitality') && effect('Bucklers', 'Ox Idol'), 'Bucklers também são escudos');
+  for (const slug of ['One_Hand_Swords', 'Two_Hand_Swords']) assert.ok(effect(slug, 'Ancient Rune of Blades'), `${slug}: Ancient Rune of Blades`);
+}
+
 const stats = {};
 const count = (k) => (stats[k] = (stats[k] ?? 0) + 1);
 

@@ -10,6 +10,7 @@ import { IconComponent } from '../ui/icon.component';
 import { numberText } from '../ui/number-text';
 import { ACCOUNT_RE, CHART_H, type TabRow, UNPRICED, activeKind, chartNote, chips, sparkPoints, tabRows, valueDelta, valueHistory, visibleItems } from './patrimony-view';
 import { PatrimonyService } from './patrimony.service';
+import { StashSetupListComponent } from './stash-setup-list.component';
 
 const MAX_ROWS = 400;
 const MINUTE_MS = 60_000;
@@ -17,7 +18,7 @@ const MINUTE_MS = 60_000;
 // Net worth tab: reads the public stash tabs only when the player clicks Update. Browser test: #/patrimonio?demo=1.
 @Component({
   selector: 'app-patrimony',
-  imports: [TPipe, IconComponent, FormsModule],
+  imports: [TPipe, IconComponent, FormsModule, StashSetupListComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './patrimony.component.html',
   styleUrl: './patrimony.component.scss',
@@ -35,6 +36,8 @@ export class PatrimonyComponent {
   protected readonly progress = this.svc.progress;
   protected readonly reading = this.svc.reading;
   protected readonly error = this.svc.error;
+  protected readonly setup = this.svc.setup;
+  protected readonly setupProblem = this.svc.setupProblem;
   protected readonly query = this.svc.query;
   protected readonly showUnpriced = this.svc.showUnpriced;
   protected readonly kind = this.svc.kind;
@@ -117,6 +120,10 @@ export class PatrimonyComponent {
       if (!this.reading()) this.svc.clearError();
     });
     void this.svc.load();
+  }
+
+  protected setUp(): void {
+    void this.svc.setUp();
   }
 
   // Wakes exactly when the 'in N min' label changes and when the lock ends, so Update unlocks on time.

@@ -4,7 +4,7 @@ import { plainText } from '../background/plain-text';
 import { I18n, TPipe } from '../i18n/i18n';
 import { IconComponent } from '../ui/icon.component';
 import { numberText } from '../ui/number-text';
-import { addManual, chaosPoolItem, desecratedGroups, essenceType, genericText, modText, poolGroups, sideMax, sideOf, tierOf, variantOf } from './craft-engine';
+import { addManual, chaosPoolItem, desecratedGroups, essenceType, genericText, modText, poolGroups, sideMax, sideOf, tierOf, variantOf, waitsReveal } from './craft-engine';
 import type { PoolGroup } from './craft-engine';
 import { held } from './craft-core';
 import { catalysedWeight } from './craft-quality';
@@ -77,7 +77,7 @@ export class CraftPoolComponent {
     const d = this.state.data();
     if (!it || !d) return { groups: [], totalWeight: 0 };
     const m = this.state.sel();
-    const os = this.state.omens();
+    const os = this.state.omens().filter((o) => !waitsReveal(o));
     const adds = !m || ['transmute', 'augment', 'regal', 'alchemy', 'chaos', 'exalt'].includes(m.action);
     let rarity: Rarity = it.rarity;
     if (rarity === 'normal') rarity = m?.action === 'alchemy' ? 'rare' : 'magic';

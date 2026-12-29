@@ -80,6 +80,7 @@ const shared = {
 installTsHarness({
   virtual: {
     './config.service': { ConfigService },
+    './bridge': { bridge },
     ...Object.fromEntries(
       Object.entries(shared).flatMap(([file, m]) => [
         ['../' + file, m],
@@ -98,6 +99,7 @@ Object.assign(globalThis.__harnessModules['@angular/core'], { Pipe: null });
 const { inject } = await import('@angular/core');
 const web = '../renderer/src/web/';
 const { DataService } = await import(web + 'background/data.service.ts');
+const { TradeSiteService } = await import(web + 'background/trade-site.service.ts');
 const { ItemLangService } = await import(web + 'item-check/item-lang.service.ts');
 const { GameTextService } = await import(web + 'price-check/game-text.service.ts');
 const { PriceDataService } = await import(web + 'price-check/trade/price-data.service.ts');
@@ -113,7 +115,7 @@ const config = {
 provide(ConfigService, { config: () => config, patch: () => undefined });
 provide(I18n, { t: (k) => k, lang: () => 'pt-BR' });
 for (const token of [IconsService, FollowArtService, FollowGemData]) provide(token, { load: async () => undefined });
-for (const Service of [DataService, ItemLangService, GameTextService, PriceDataService, PriceService, PriceCheckState]) provide(Service, new Service());
+for (const Service of [DataService, TradeSiteService, ItemLangService, GameTextService, PriceDataService, PriceService, PriceCheckState]) provide(Service, new Service());
 
 const item = (cls, name, base, ...sections) => [`Item Class: ${cls}\nRarity: Rare\n${name}\n${base}`, ...sections].join('\n--------\n');
 const state = inject(PriceCheckState);

@@ -1718,7 +1718,8 @@ local function build_exact_search_url(entry, parsed_item, last_query, league)
 	-- Built as the whole search body ({ query = ..., sort = ... }); encode_trade_url packs the query into the link path.
 	local body = nil
 	if type(last_query) == "table" then
-		body = copyTable(last_query, true)
+		-- Deep copy: what one listing writes (the name of a unique) must not reach the next.
+		body = copyTable(last_query)
 		if type(body.query) ~= "table" then
 			body = { query = body }
 		end

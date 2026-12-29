@@ -19,7 +19,7 @@ const BLANK_HALF = 0.013;
 // Half of a two-line option sits 0.009 from the option's place.
 const OFF_PLACE = 0.005;
 
-// left = where the game's 16:9 area starts in the picture.
+// left = how far a wide screen moves the Well's window to the right.
 export interface WellPlace {
   imgH: number;
   left: number;

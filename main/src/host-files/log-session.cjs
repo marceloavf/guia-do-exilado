@@ -55,6 +55,7 @@ function createWatcher() {
       shared.game.campaign = isCampaignArea(ev.areaId);
       shared.game.area = { areaId: ev.areaId, seed: ev.seed || '' };
       layoutWindow.onAreaChanged();
+      if (!ev.initial) require('../patrimony/stash-setup-ipc.cjs').onAreaEntered();
     } else if (ev.type === 'login') {
       shared.game.atLogin = true;
     } else if (ev.type === 'status') {

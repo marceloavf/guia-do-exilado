@@ -315,6 +315,21 @@
   }
 }
 
+.ptag {
+  flex: none;
+  padding: 1px 8px;
+  border: 1px solid rgba(201, 138, 82, 0.55);
+  border-radius: 999px;
+  color: var(--copper-2);
+  font-size: var(--fs-xs);
+  font-style: normal;
+  white-space: nowrap;
+  &.other {
+    border-color: var(--line-2);
+    color: var(--muted);
+  }
+}
+
 .empty {
   margin: 24px 0;
   text-align: center;

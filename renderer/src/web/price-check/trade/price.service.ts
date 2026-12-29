@@ -1,5 +1,7 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
+import type { TradeQuery } from '../../background/trade-link';
 import { TRADE_HOME, tradeSiteUrl } from '../../background/trade-site';
+import { TradeSiteService } from '../../background/trade-site.service';
 import { bridge } from '../../background/bridge';
 import { ConfigService } from '../../background/config.service';
 import { I18n } from '../../i18n/i18n';
@@ -39,6 +41,7 @@ export class PriceService {
   private cfg = inject(ConfigService);
   private data = inject(PriceDataService);
   private i18n = inject(I18n);
+  private site = inject(TradeSiteService);
 
   readonly league = signal('');
   readonly leagues = signal<{ id: string; text: string }[]>([]);
@@ -72,6 +75,7 @@ export class PriceService {
     const [err, lerr] = await Promise.all([this.data.load(), this.resolveLeague()]);
     if (err || lerr) return err || lerr;
     void this.loadCurrency();
+    void this.site.prepare();
     return null;
   }
 
@@ -333,14 +337,10 @@ export class PriceService {
   readonly tradeUrl = computed(() => {
     const req = this.lastRequest();
     if (!req) return '';
-    let url: string;
-    if (req.mode === 'search') url = searchSiteUrl(this.league(), this.queryId(), req.body);
-    else {
-      // No offers to pick from: pays with the low-price currency (or divine).
-      const have = this.bulkHave() || [this.core(), 'divine', 'exalted'].find((h) => h !== req.want)!;
-      url = exchangeSiteUrl(this.league(), req.want, have, req.listing, req.minimum);
-    }
-    return tradeSiteUrl(url, this.siteLang());
+    if (req.mode === 'search') return this.site.localize(searchSiteUrl(this.league(), this.queryId(), req.body), (req.body as { query: TradeQuery }).query);
+    // No offers to pick from: pays with the low-price currency (or divine).
+    const have = this.bulkHave() || [this.core(), 'divine', 'exalted'].find((h) => h !== req.want)!;
+    return tradeSiteUrl(exchangeSiteUrl(this.league(), req.want, have, req.listing, req.minimum), this.siteLang());
   });
 
   async run(plan: PricePlan, listing: Listing): Promise<void> {

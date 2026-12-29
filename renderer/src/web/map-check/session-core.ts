@@ -1,3 +1,5 @@
+import { type SessionGain, cleanGain } from './session-gain';
+
 type AreaKind = 'map' | 'hideout' | 'town' | 'other';
 export type TimeKind = AreaKind | 'loading';
 type SessionEnd = 'closed' | 'idle' | 'app';
@@ -22,6 +24,7 @@ export interface MapSession {
   time: Record<TimeKind, number>;
   maps: SessionMap[];
   endedBy?: SessionEnd;
+  gain?: SessionGain;
 }
 
 export interface TrackerState {
@@ -186,44 +189,19 @@ interface SessionSummary {
   perHour: number;
   avgSecs: number;
   mapShare: number;
-  fastest: SessionMap | null;
-  slowest: SessionMap | null;
 }
 
 export function summarize(s: Pick<MapSession, 'time' | 'maps'>): SessionSummary {
   const played = playedSecs(s);
   const maps = s.maps.length;
   const total = s.maps.reduce((a, m) => a + m.secs, 0);
-  let fastest: SessionMap | null = null;
-  let slowest: SessionMap | null = null;
-  for (const m of s.maps) {
-    if (!fastest || m.secs < fastest.secs) fastest = m;
-    if (!slowest || m.secs > slowest.secs) slowest = m;
-  }
   return {
     played,
     maps,
     perHour: played > 0 ? Math.round((maps / (played / 3600)) * 10) / 10 : 0,
     avgSecs: maps ? Math.round(total / maps) : 0,
     mapShare: played > 0 ? Math.round((s.time.map / played) * 100) : 0,
-    fastest: maps > 1 ? fastest : null,
-    slowest: maps > 1 ? slowest : null,
   };
-}
-
-// Whole percentages that always add up to 100 (largest remainder), in TIME_KINDS order.
-export function timeShares(time: Record<TimeKind, number>): Record<TimeKind, number> {
-  const total = TIME_KINDS.reduce((a, k) => a + (time[k] || 0), 0);
-  const out = emptyTime();
-  if (total <= 0) return out;
-  const raw = TIME_KINDS.map((k) => ({ k, v: ((time[k] || 0) / total) * 100 }));
-  let left = 100;
-  for (const r of raw) {
-    out[r.k] = Math.floor(r.v);
-    left -= out[r.k];
-  }
-  for (const r of [...raw].sort((a, b) => (b.v % 1) - (a.v % 1)).slice(0, left)) out[r.k]++;
-  return out;
 }
 
 export function isSession(v: unknown): v is MapSession {
@@ -236,8 +214,12 @@ export function isSession(v: unknown): v is MapSession {
 export function normalizeSession(s: MapSession): MapSession {
   const time = emptyTime();
   for (const k of TIME_KINDS) time[k] = Number(s.time[k]) || 0;
+  // `sales`: only in sessions saved by test versions.
+  const { gain: savedGain, sales: _sales, ...rest } = s as MapSession & { sales?: unknown };
+  const gain = cleanGain(savedGain);
   return {
-    ...s,
+    ...rest,
+    ...(gain ? { gain } : {}),
     character: typeof s.character === 'string' ? s.character : '',
     level: typeof s.level === 'number' ? s.level : null,
     levels: Number(s.levels) || 0,

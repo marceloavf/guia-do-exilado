@@ -1,5 +1,5 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
-import type { PatrimonyProgress, PatrimonyResult, PatrimonyState } from '../../../../ipc/types';
+import type { PatrimonyProgress, PatrimonyResult, PatrimonyState, StashSetupAction, StashSetupCard } from '../../../../ipc/types';
 import { bridge } from '../background/bridge';
 import { I18n } from '../i18n/i18n';
 
@@ -15,6 +15,11 @@ export class PatrimonyService {
   // Built when shown, so it follows the interface language.
   readonly error = computed(() => this.errorText(this.failure()));
 
+  // The setup under way, the same one as the card over the game; null = none.
+  readonly setup = signal<StashSetupCard | null>(null);
+  // Why the setup card did not open over the game.
+  readonly setupProblem = signal('');
+
   readonly query = signal('');
   readonly showUnpriced = signal(false);
   readonly kind = signal('');
@@ -26,12 +31,27 @@ export class PatrimonyService {
       if (p.stage === 'done') {
         this.reading.set(false);
         this.progress.set(null);
+        this.failure.set(p.failure ?? null);
         void this.load();
         return;
       }
+      this.failure.set(null);
       this.progress.set(p);
       this.reading.set(true);
     });
+    void this.followSetup();
+  }
+
+  private async followSetup(): Promise<void> {
+    let heard = false;
+    bridge.stashSetup.onState((card) => {
+      heard = true;
+      this.setup.set(card);
+      if (!card) this.setupProblem.set('');
+    });
+    const card = await bridge.stashSetup.state().catch(() => null);
+    // A step that came meanwhile is newer than this answer.
+    if (!heard) this.setup.set(card);
   }
 
   async load(): Promise<void> {
@@ -83,11 +103,27 @@ export class PatrimonyService {
     }
   }
 
+  async setUp(): Promise<void> {
+    this.setupProblem.set('');
+    try {
+      const r = await bridge.stashSetup.open();
+      if (!r.ok) this.setupProblem.set(r.error === 'account' ? 'pat.err.account' : 'pat.setup.noGame');
+    } catch {
+      this.setupProblem.set('pat.err.failed');
+    }
+  }
+
+  actSetup(action: StashSetupAction): void {
+    this.setupProblem.set('');
+    bridge.stashSetup.act(action);
+  }
+
   fail(): void {
     this.failure.set('failed');
   }
 
   clearError(): void {
+    this.setupProblem.set('');
     this.failure.set(null);
   }
 

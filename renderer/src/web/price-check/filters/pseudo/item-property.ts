@@ -1,14 +1,17 @@
 import type { PricePlan, StatFilter } from '../interfaces';
 import { PDPS_CLASSES } from '../item-classes';
-import { avgRange, lineRoll, lineText, num, propRange, spreadRange, withRange } from '../util';
+import { avgRange, lineRoll, lineText, num, propRange, rolledRange, spreadRange, withRange } from '../util';
 import type { ParsedItem } from '../../../../parser/item-parser';
 
 export function propertyFilters(item: ParsedItem, range: number): StatFilter[] {
   const out: StatFilter[] = [];
   const prop = (re: RegExp) => item.properties.find((p) => re.test(p.label))?.value;
+  // Only a copy with the roll ranges tells the worst value the item could have (the author keeps unrevealed mods at the plain percentage).
+  const rolls = item.advanced && !item.unidentified && !item.veiled && /^(Magic|Rare)$/.test(item.rarity);
   const mk = (propKey: string, text: string, v: number, enabled: boolean): StatFilter => {
-    const r = withRange(v, range);
-    return { key: 'prop:' + propKey, kind: 'prop', tradeId: '', propKey, tag: 'property', text, value: v, orig: v, enabled, min: r.min, max: r.max };
+    const b = rolls ? propSpread(item, propKey, item.quality ?? 0) : null;
+    const r = b ? rolledRange(v, range, b, false) : withRange(v, range);
+    return { key: 'prop:' + propKey, kind: 'prop', tradeId: '', propKey, tag: 'property', text, value: v, orig: v, enabled, min: r.min, max: r.max, ...(b ? { lo: b.lo, hi: b.hi } : {}) };
   };
   const ar = num(prop(/^Armour$/));
   const ev = num(prop(/^Evasion( Rating)?$/));
@@ -154,7 +157,7 @@ export function applyQuality(plan: PricePlan, item: ParsedItem, quality: number 
     if (s.kind !== 'prop' || !s.propKey || s.orig === undefined || !['ar', 'ev', 'es', 'pdps'].includes(s.propKey)) return s;
     const v = (s.orig * (100 + newQ)) / (100 + oldQ);
     const b = s.lo !== undefined ? propSpread(item, s.propKey, newQ) : null;
-    const r = b ? spreadRange(v, range, b) : withRange(v, range);
+    const r = b ? rolledRange(v, range, b, !!s.ranged) : withRange(v, range);
     const label = s.text.split(':')[0];
     const shown = s.propKey === 'pdps' ? v.toFixed(1) : String(Math.round(v));
     return { ...s, value: v, text: `${label}: ${shown}`, min: r.min, max: r.max, ...(b ? { lo: b.lo, hi: b.hi } : {}) };
@@ -164,7 +167,7 @@ export function applyQuality(plan: PricePlan, item: ParsedItem, quality: number 
     const spread = propSpread(item, 'dps', newQ);
     const v = spread?.v ?? s.orig;
     const b = s.lo !== undefined ? spread : null;
-    const r = b ? spreadRange(v, range, b) : withRange(v, range);
+    const r = b ? rolledRange(v, range, b, !!s.ranged) : withRange(v, range);
     return { ...s, value: v, text: `Total DPS: ${v.toFixed(1)}`, min: r.min, max: r.max, ...(b ? { lo: b.lo, hi: b.hi } : {}) };
   });
   return { ...plan, stats: out, simQuality: quality === null || newQ === oldQ ? null : newQ };

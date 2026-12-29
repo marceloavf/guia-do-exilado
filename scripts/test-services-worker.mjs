@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
+import { fakeD1 } from './fixtures/fake-d1.mjs';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
 const DIR = path.join(ROOT, 'cloudflare', 'servicos');
@@ -27,58 +28,6 @@ async function test(name, fn) {
 let clock = Date.UTC(2026, 11, 17, 12, 0, 0);
 Date.now = () => clock;
 const advance = (ms) => (clock += ms);
-
-// ---------- fake D1 on node:sqlite ----------
-function fakeD1(schema) {
-  const db = new DatabaseSync(':memory:');
-  db.exec('PRAGMA foreign_keys = ON');
-  db.exec(schema);
-  const stats = { queries: 0 };
-  const exec = (sql, args) => {
-    stats.queries++;
-    const st = db.prepare(sql);
-    if (/^\s*(SELECT|WITH)\b/i.test(sql) || /\bRETURNING\b/i.test(sql)) {
-      const results = st.all(...args).map((r) => ({ ...r }));
-      return { results, success: true, meta: { changes: /^\s*SELECT/i.test(sql) ? 0 : results.length } };
-    }
-    const r = st.run(...args);
-    return { results: [], success: true, meta: { changes: Number(r.changes), last_row_id: Number(r.lastInsertRowid) } };
-  };
-  const stmt = (sql, args = []) => ({
-    bind(...a) {
-      for (const v of a) if (v === undefined) throw new Error("D1_TYPE_ERROR: Type 'undefined' not supported");
-      return stmt(sql, a.map((v) => (typeof v === 'boolean' ? Number(v) : v)));
-    },
-    async first(col) {
-      const row = exec(sql, args).results[0] ?? null;
-      return col ? (row ? row[col] : null) : row;
-    },
-    async all() {
-      return exec(sql, args);
-    },
-    async run() {
-      return exec(sql, args);
-    },
-    sql,
-    _exec: () => exec(sql, args),
-  });
-  return {
-    raw: db,
-    stats,
-    prepare: (sql) => stmt(sql),
-    async batch(list) {
-      db.exec('BEGIN');
-      try {
-        const out = list.map((s) => s._exec());
-        db.exec('COMMIT');
-        return out;
-      } catch (err) {
-        db.exec('ROLLBACK');
-        throw err;
-      }
-    },
-  };
-}
 
 // ---------- fake caches.default ----------
 const edge = new Map();
@@ -1223,7 +1172,7 @@ await test('cron: limpa vencidos e registra os comandos do servidor', async () =
   const body = JSON.parse(reg[0].body);
   assert.deepEqual(body, JSON.parse(JSON.stringify(mod.COMMANDS)));
   const names = body.map((c) => c.name).sort();
-  assert.deepEqual(names, ['apagar', 'banir', 'conferir', 'desbanir', 'desligar', 'liberar', 'ligar', 'pedir', 'personagem', 'remover-avaliacao', 'rep', 'servico', 'vouch']);
+  assert.deepEqual(names, ['apagar', 'banir', 'conferir', 'desbanir', 'desligar', 'liberar', 'ligar', 'parceiro', 'pedir', 'personagem', 'remover-avaliacao', 'rep', 'servico', 'vouch']);
   const walk = (list) => list.every((c) => c.description.length <= 100 && c.description_localizations['en-US'] && /^[a-z_-]{1,32}$/.test(c.name) && walk(c.options || []));
   for (const c of body) {
     const req = (c.options || []).map((x) => x.required !== false);

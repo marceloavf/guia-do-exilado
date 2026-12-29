@@ -1,7 +1,7 @@
 // Usage: npm run test:regex-create
 // Regex, the Create screens (Vendor and Modifiers): the text that goes to the clipboard, what "Save" keeps, a list that does
 // not load, picks that no longer make sense and the game's limit.
-import { clipboard, config, net, saved, setRegex, state, turn } from './fixtures/regex-screens.mjs';
+import { clipboard, config, net, price, saved, setRegex, state, turn } from './fixtures/regex-screens.mjs';
 import { collector } from './fixtures/test-harness.mjs';
 
 const { ok, same, done } = collector('regex: criar e salvar');
@@ -120,6 +120,29 @@ for (const [label, { c, done, name, pick, clear }] of Object.entries(builders)) 
   c.save(false);
   await turn();
   same([saved().map((s) => s.name), saved()[2].variants[0]], [[suggested, other, 'Minha busca'], kept], `${label}: depois de "Limpar", salvar cria outra e não passa por cima da que estava aberta`);
+}
+
+// ---------- Price ----------
+{
+  setRegex({ saved: [] });
+  mods.reset();
+  mods.cycle(line(6, 1).key);
+  await turn();
+  const plain = mods.result().text;
+  price.set({ max: 8, currency: 'chaos' });
+  ok(mods.result().text !== plain && mods.result().text.includes('"(/o|ice) [1-8] chao"'), 'preço: entra na busca da tela');
+  mods.save(false);
+  await turn();
+  same([saved()[0].sel.price, saved()[0].variants[0]], [{ max: 8, currency: 'chaos' }, mods.result().text], 'preço: vai com a busca salva');
+  mods.reset();
+  same([price(), mods.canClear()], [null, false], 'preço: Limpar tira ele também');
+  state.customizeSaved(saved()[0]);
+  await turn();
+  same(mods.result().text, plain, 'preço: não fica escondido nas escolhas');
+  mods.save(false);
+  await turn();
+  ok(!('price' in saved()[0].sel), 'preço: salvar de novo sem ele tira da busca');
+  mods.reset();
 }
 
 // ---------- Too long for the game's search box ----------

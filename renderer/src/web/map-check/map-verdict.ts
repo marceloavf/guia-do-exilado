@@ -1,6 +1,7 @@
 // Profile × waystone, without Angular: the stash search and the Ctrl+Alt+C card share these rules (tests: npm run test:map-regex).
 import type { ParsedItem } from '../../parser/item-parser';
 import { type MapInfo, type MapModDef, type MapModHit, parseMap } from '../../parser/map-parser';
+import type { RegexPrice } from '../stash-search/price-note';
 import { MAP_PROP_MODS } from './map-mods-pt';
 import { MAP_PROPS, type MapLang, type MapSearch, atLeastNum, buildMapSearch, effectiveMin } from './map-regex';
 
@@ -81,7 +82,7 @@ export function inSearch(m: MapModDef): boolean {
   return m.id !== UNKNOWN_ID && !m.legacy;
 }
 
-export function searchFor(defs: MapModDef[], p: MapProfile, o: MapSearchPrefs, tokens: Map<string, string>, lang: MapLang): MapSearch {
+export function searchFor(defs: MapModDef[], p: MapProfile, o: MapSearchPrefs, tokens: Map<string, string>, lang: MapLang, price: RegexPrice | null = null): MapSearch {
   const mods = defs.filter(inSearch);
   const avoid = mods
     .filter((m) => markOf(p, m.id) === 'avoid')
@@ -97,7 +98,7 @@ export function searchFor(defs: MapModDef[], p: MapProfile, o: MapSearchPrefs, t
     const prop = MAP_PROPS.find((x) => x.key === pm.key);
     if (prop) withProps.set(pm.id, (lang === 'pt' ? prop.ptPrefix : prop.prefix) + atLeastNum(Math.max(1, p.mins[pm.key] ?? 0), !!o.round) + '%');
   }
-  return buildMapSearch({ avoid, want, findMode: o.all ? 'all' : 'any', mins: {}, useAvoid: true, useFind: true }, withProps);
+  return buildMapSearch({ avoid, want, findMode: o.all ? 'all' : 'any', mins: {}, useAvoid: true, useFind: true, price }, withProps);
 }
 
 export function rateMap(item: ParsedItem, defs: MapModDef[], p: MapProfile, round: boolean): MapInfo {

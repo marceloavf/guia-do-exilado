@@ -94,7 +94,7 @@ function registerHotkeys() {
   if (!overlayExclusive.isPinned('tree') || shared.config?.tree?.enabled === false) treeWindow.closeTree();
 
   // --- slot: stash ---
-  stashWindow.hideStash();
+  if (shared.config?.stash?.enabled === false) stashWindow.hideStash();
 
   // --- slot: runes ---
   // Not on every registration: the keys go off while the player types in the panel's search.
@@ -115,7 +115,6 @@ function registerHotkeys() {
   shared.hotkeyConflicts = new Set(); // only rebuilt on a real registration: the warning stays visible when the player opens the Guide
   const hk = shared.config?.hotkeys || {};
   const bindFn = (accel, fn, opts) => (accel ? tryRegister(accel, pressGuard.oncePerPress(accel, fn, opts)) : false);
-  const bindHeld = (accel, onDown, onUp) => (accel ? tryRegister(accel, pressGuard.whileHeld(accel, onDown, onUp)) : false);
   bindFn(hk.hideout, () => chat.sendChatCommand('/hideout', hk.hideout).catch((err) => dlog('hideout: erro', { msg: err.message })));
   if (shared.config?.window?.escMenu !== false) {
     // The hold key tells a tap from a hold by itself, so it skips the press guard.
@@ -146,7 +145,7 @@ function registerHotkeys() {
   if (shared.config?.tree?.enabled !== false) bindFn(hk.passiveTree, () => treeWindow.toggleTree());
 
   // --- slot: stash ---
-  if (shared.config?.stash?.enabled !== false) bindHeld(hk.stashPrices, () => stashWindow.showStash().catch((err) => dlog('baú: erro', { msg: err.message })), () => stashWindow.hideStash());
+  if (shared.config?.stash?.enabled !== false) bindFn(hk.stashPrices, () => stashWindow.toggleStash().catch((err) => dlog('baú: erro', { msg: err.message })));
 
   // --- slot: runes ---
   if (shared.config?.runes?.enabled !== false) bindFn(hk.runeshape, () => runesWindow.toggleRunes());

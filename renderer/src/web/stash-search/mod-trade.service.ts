@@ -13,12 +13,14 @@ import { selectionSearch } from './mod-search';
 import { type ModStatMatch, TRADE_STAT_GROUP, buildModTradeQuery, matchModStats, modDefs } from './mod-trade';
 import { NO_TRADE, tradeOverrides } from './mod-trade-overrides';
 import { BASE_CLASS_IDS } from './base-classes';
+import { type RegexPrice, validPrice } from './price-note';
 
 export interface ModTradePrice {
   currency: PriceCurrency;
   // 0 = no limit.
   min: number;
   max: number;
+  inRegex: boolean;
 }
 
 export interface ModTradeOpenResult {
@@ -35,7 +37,7 @@ export interface ModTradeOpenResult {
 
 const STATE_KEY = 'gde.regextrade.v1';
 const OLD_KEY = 'gde.tablettrade.v1';
-const DEFAULT_PRICE: ModTradePrice = { currency: DEFAULT_PRICE_CURRENCY, min: 0, max: 0 };
+const DEFAULT_PRICE: ModTradePrice = { currency: DEFAULT_PRICE_CURRENCY, min: 0, max: 0, inRegex: true };
 
 // League and currencies are shared with the Maps trade search and the price check.
 @Injectable({ providedIn: 'root' })
@@ -50,6 +52,7 @@ export class ModTradeService {
   readonly currencies = this.site.currencies;
   readonly league = computed(() => this.site.league());
   readonly price = signal<ModTradePrice>(this.loadPrice());
+  readonly regexPrice = computed(() => (this.price().inRegex ? validPrice(this.price()) : null));
 
   private readonly stats = signal<TradeStatGroup[] | null>(null);
   private loading: Promise<string | null> | null = null;
@@ -60,17 +63,29 @@ export class ModTradeService {
     return !err || err === 'data' || err === 'stats' ? this.i18n.t('rxl.trade.fail') : this.i18n.t('mp.t.error', { msg: err });
   }
 
+  currencyName(id: string): string {
+    const c = this.currencies().find((x) => x.id === id);
+    return c ? this.names.gameName(c.text) : id;
+  }
+
   setLeague(id: string): void {
     this.site.setLeague(id);
   }
 
   setPrice(p: Partial<ModTradePrice>): void {
-    this.price.update((cur) => ({ ...cur, ...p }));
+    // A new price always starts in the regex.
+    this.price.update((cur) => ({ ...cur, ...p, ...(p.max !== undefined && p.max !== cur.max && p.inRegex === undefined ? { inRegex: true } : {}) }));
     try {
       localStorage.setItem(STATE_KEY, JSON.stringify({ price: this.price() }));
     } catch {
       /* just not remembered */
     }
+  }
+
+  // Opened to edit: its own price, or none in the regex if it was saved without one.
+  openPrice(saved: RegexPrice | undefined): void {
+    if (saved) this.setPrice({ ...saved, inRegex: true });
+    else if (this.regexPrice()) this.setPrice({ inRegex: false });
   }
 
   load(): Promise<string | null> {
@@ -107,7 +122,8 @@ export class ModTradeService {
   private cacheFor: TradeStatGroup[] | null = null;
 
   // Copies the stash regex first (the player pastes it at the seller), then opens the trade site with the same choices.
-  async open(kind: ModKind, sel: ModSelection): Promise<ModTradeOpenResult> {
+  // `saved` is the price of a saved search (null = saved without one); without it, the price on screen.
+  async open(kind: ModKind, sel: ModSelection, saved?: RegexPrice | null): Promise<ModTradeOpenResult> {
     const fileId = kind === 'base' ? sel.cls : kind;
     // The app repeats a failed answer for 3 minutes; a click asks the site again.
     if (!this.stats() || !this.site.leagueKnown()) bridge.price.forgetFailures();
@@ -116,13 +132,13 @@ export class ModTradeService {
     if (!data) return { ok: false, skipped: [], cut: [], copy: null, error: 'data' };
     const lang = this.names.namesMode();
     const all = kind === 'base' && sel.allMods;
-    const regex = selectionSearch({ kind, sel, data, tokens: modTokens(data, lang), lang, all });
+    const regex = selectionSearch({ kind, sel, data, tokens: modTokens(data, lang), lang, all, price: saved === undefined ? this.regexPrice() : saved });
     const copy = await copyTradeRegex(regex);
     const match = this.match(kind, data, sel.cls);
     // With no league known, "Standard" would open the wrong market with no warning.
     if (!match || (err && !this.site.leagueKnown())) return { ok: false, skipped: [], cut: regex.cut, copy, error: err ?? 'stats' };
     this.logMissing(kind, fileId, match);
-    const p = this.price();
+    const p = saved ? { ...saved, min: 0 } : this.price();
     const league = this.site.league();
     const search = buildModTradeQuery(kind, sel, {
       data,
@@ -173,6 +189,8 @@ export class ModTradeService {
         currency: typeof o['currency'] === 'string' && o['currency'] ? o['currency'].slice(0, 40) : DEFAULT_PRICE.currency,
         min: num(o['min']),
         max: num(o['max']),
+        // A price kept from before this option was only for the trade site.
+        inRegex: typeof o['inRegex'] === 'boolean' ? o['inRegex'] : !num(o['max']),
       };
     } catch {
       return DEFAULT_PRICE;

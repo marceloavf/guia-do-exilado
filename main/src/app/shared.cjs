@@ -35,6 +35,9 @@ module.exports = {
   // --- slot: treq ---
   treqWin: null,
 
+  // --- slot: patrimony ---
+  setupWin: null,
+
   // --- slot: whiteboard ---
   whiteboardWin: null,
 

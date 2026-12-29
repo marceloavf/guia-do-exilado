@@ -1,7 +1,8 @@
 'use strict';
 // Which game panel the capture shows and where its parts are. Pure (no Electron). Sizes are fractions of the game height:
-// the game scales its panels with the height and keeps them on the left side of its 16:9 area. Measured on 3840x2160 captures.
-// left = where that area starts in the picture (0, or the empty band of an ultrawide screen).
+// the game scales its panels with the height. Measured on 3840x2160 captures.
+// left = where the Remnant's list starts from (the edge, or the end of the black bar). mid = how far a wide screen pushes the
+// Ritual and Well windows to the right (middleShift).
 
 // The only part of the picture that is read: from below the app's own pill to the bottom of the panels.
 const PANEL = { top: 0.1, bottom: 0.76, right: 1.2 };
@@ -26,15 +27,18 @@ const LIST = { left: 0.02, right: 0.52, top: 0.12, bottom: 0.66 };
 // The names of that list alone, without the rune drawings and the scene around the book.
 const NAMES = { left: 0.13, right: 0.51, top: 0.13, bottom: 0.68 };
 const REWARD = /^\W{0,3}(\d{1,2}|[il|t!])\s?[x×]\s+\S{3}/i;
+// Gems have no amount: "Support: Scouring Flame", "Skill Level 20: Grim Pillars" (the colon is often read as another sign).
+// The Portuguese order is a guess until checked with a Portuguese client.
+const GEM_REWARD = /^(?:.{0,6}\s|\W{0,3})(skill|support|habilidade|refor[cç]o)(\s+(de\s+)?(level|n[ií]vel)\s+\d{1,2})?\s*[^\p{L}\p{N}\s]\s*\p{L}{3}/iu;
 const MIN_REWARDS = 2;
 
 const compact = (t) => String(t).toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
 const midX = (l) => l.x + l.w / 2;
 const midY = (l) => l.y + l.h / 2;
 
-function panelRegion(imgW, imgH, left = 0) {
+function panelRegion(imgW, imgH, { left = 0, mid = 0 } = {}) {
   const y = Math.round(PANEL.top * imgH);
-  return { x: left, y, width: Math.min(imgW - left, Math.round(PANEL.right * imgH)), height: Math.min(imgH - y, Math.round((PANEL.bottom - PANEL.top) * imgH)) };
+  return { x: left, y, width: Math.min(imgW - left, Math.max(left, mid) - left + Math.round(PANEL.right * imgH)), height: Math.min(imgH - y, Math.round((PANEL.bottom - PANEL.top) * imgH)) };
 }
 
 function namesRegion(imgW, imgH, left = 0) {
@@ -43,29 +47,29 @@ function namesRegion(imgW, imgH, left = 0) {
   return { x, y, width: Math.min(imgW - x, Math.round((NAMES.right - NAMES.left) * imgH)), height: Math.round((NAMES.bottom - NAMES.top) * imgH) };
 }
 
-const wellHome = (imgH, left) => ({ t: '', x: left + WELL_HOME.x * imgH, y: WELL_HOME.y * imgH, w: 0, h: 0 });
+const wellHome = (imgH, mid) => ({ t: '', x: mid + WELL_HOME.x * imgH, y: WELL_HOME.y * imgH, w: 0, h: 0 });
 
 // Is the mouse on the item's slot? p = pixels of the game's inside.
-function overWellSlot(p, imgW, imgH, left = 0) {
-  const s = wellSlot(wellHome(imgH, left), imgW, imgH);
+function overWellSlot(p, imgW, imgH, mid = 0) {
+  const s = wellSlot(wellHome(imgH, mid), imgW, imgH);
   return !!s && p.x >= s.x && p.x < s.x + s.width && p.y >= s.y && p.y < s.y + s.height;
 }
 
 // lines in pixels of the whole game picture. onItem = the item was just copied: its tooltip is open, so only the options' box counts.
-function classifyScreen(lines, imgH, left = 0, onItem = false) {
+function classifyScreen(lines, imgH, { left = 0, mid = 0 } = {}, onItem = false) {
   const list = Array.isArray(lines) ? lines : [];
-  const title = (re) => list.find((l) => re.test(compact(l.t)) && Math.abs((midX(l) - left) / imgH - TITLE_X) < TITLE_SPREAD) || null;
+  const title = (re) => list.find((l) => re.test(compact(l.t)) && Math.abs((midX(l) - mid) / imgH - TITLE_X) < TITLE_SPREAD) || null;
   const ritual = title(RITUAL_TITLE);
   if (ritual || title(TRIBUTE)) return { kind: 'ritual', header: ritual, lines: [] };
   const well = title(WELL_TITLE);
   if (onItem) {
-    const header = well || wellHome(imgH, left);
+    const header = well || wellHome(imgH, mid);
     return { kind: 'well', header, lines: wellLines(list, header, imgH).filter((l) => midY(l) > OPTIONS.top * imgH && midY(l) < OPTIONS.bottom * imgH) };
   }
   if (well) return { kind: 'well', header: well, lines: wellLines(list, well, imgH) };
   const inList = list.filter((l) => l.x - left >= LIST.left * imgH && l.x + l.w - left <= LIST.right * imgH && midY(l) >= LIST.top * imgH && midY(l) <= LIST.bottom * imgH);
   const named = list.some((l) => REMNANT_TITLE.test(compact(l.t)) && midX(l) - left < LIST.right * imgH);
-  const rewards = inList.filter((l) => REWARD.test(l.t)).length;
+  const rewards = inList.filter((l) => REWARD.test(l.t) || GEM_REWARD.test(l.t)).length;
   if (rewards >= (named ? 1 : MIN_REWARDS)) return { kind: 'remnant', header: null, lines: inList };
   return { kind: 'none', header: null, lines: [] };
 }
@@ -80,9 +84,9 @@ function wellLines(list, title, imgH) {
 const TITLE_SLACK = 0.1;
 
 // Reward grid of the Ritual window: its usual place, tuned by the title only when both agree. The config can move it (experimental.json "ritualGrid").
-function ritualGrid(header, imgW, imgH, custom, left = 0) {
+function ritualGrid(header, imgW, imgH, custom, mid = 0) {
   const cell = (custom?.cellFrac || GRID.cell) * imgH;
-  const home = { x: left + GRID.x * imgH, y: GRID.y * imgH };
+  const home = { x: mid + GRID.x * imgH, y: GRID.y * imgH };
   const read = header ? { x: midX(header) + GRID.dx * imgH, y: midY(header) + GRID.dy * imgH } : home;
   const slack = TITLE_SLACK * GRID.cell * imgH;
   const at = Math.abs(read.x - home.x) < slack && Math.abs(read.y - home.y) < slack ? read : home;

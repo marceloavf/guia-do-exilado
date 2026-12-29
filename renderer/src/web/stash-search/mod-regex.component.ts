@@ -85,7 +85,8 @@ export class ModRegexComponent {
   protected readonly baseIcon = computed(() => (this.kind() === 'base' ? CLASS_ICON[this.sel().cls] || 'bag' : this.kind() === 'tablet' ? 'layers' : 'gem'));
 
   protected name(o: { en: string; pt: string }): string {
-    return this.lang() === 'pt' ? o.pt : o.en;
+    // Some Portuguese game texts start with an invisible wide character.
+    return this.lang() === 'pt' ? o.pt.replace(/\u3164/g, '') : o.en;
   }
 
   protected typeName(b: RegexBase): string {
@@ -274,7 +275,7 @@ export class ModRegexComponent {
     const data = this.modData();
     const tokens = this.tokens();
     if (!data || !tokens) return { text: '', over: false, cut: [] as string[] };
-    return selectionSearch({ kind: this.kind(), sel: this.sel(), data, tokens, lang: this.lang(), all: this.allMods() });
+    return selectionSearch({ kind: this.kind(), sel: this.sel(), data, tokens, lang: this.lang(), all: this.allMods(), price: this.trade.regexPrice() });
   });
 
   private keyName(key: string): string {
@@ -299,6 +300,8 @@ export class ModRegexComponent {
     const s = this.sel();
     return !!(s.bases.length || s.rarity.length || Object.keys(s.mods).length || s.avoid.length || s.minUses || s.minItemLevel || s.attr);
   });
+
+  protected readonly canClear = computed(() => this.hasSelection() || !!this.trade.regexPrice());
 
   protected readonly chips = computed<PanelChip[]>(() => {
     const s = this.sel();
@@ -346,6 +349,7 @@ export class ModRegexComponent {
 
   protected reset(): void {
     this.state.patch(this.kind(), emptySelection(this.sel().cls, this.sel().allMods));
+    if (this.trade.regexPrice()) this.trade.setPrice({ max: 0 });
     if (this.state.fromSaved()?.kind === this.kind()) this.state.fromSaved.set(null);
     this.saveName.set('');
     this.lastSkipped.set([]);
@@ -382,7 +386,8 @@ export class ModRegexComponent {
   protected save(fav: boolean): void {
     const text = this.result().text;
     if (!text || this.result().over) return;
-    const sel = { ...this.sel() };
+    const price = this.trade.regexPrice();
+    const sel = { ...this.sel(), ...(price ? { price } : {}) };
     // Opened to edit: update that search (keeping its star unless saved as favorite).
     const from = this.state.fromSaved();
     const prev = from?.kind === this.kind() ? this.cfg.config().regex.saved.find((s) => s.id === from.id) : undefined;

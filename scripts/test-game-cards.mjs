@@ -38,6 +38,8 @@ const page = (league, cat) => {
   return { ok: true, data: { rates: { exalted }, lines: Object.fromEntries(list) } };
 };
 const calls = [];
+// Trade site listings of a gem, in Divine.
+const gems = { asked: [], opts: [], price: {}, hold: false, waiting: [], refuse: null, noNames: false };
 const on = {};
 const listen = (name) => (fn) => ((on[name] = fn), () => delete on[name]);
 const tell = (name, value) => (...args) => (calls.push([name, ...args]), value);
@@ -48,9 +50,18 @@ const bridge = {
       if (net.hold) await new Promise((r) => net.waiting.push(r));
       return page(league, cat);
     },
+    data: async () => ({ ok: !gems.noNames, data: { static: [{ entries: [{ id: 'vaal', text: 'Vaal' }] }] } }),
+    search: async (league, { query }, opts) => {
+      gems.asked.push(query.type);
+      gems.opts.push(opts?.background);
+      if (gems.refuse) return { ok: false, error: 'x', ...gems.refuse };
+      if (gems.hold) await new Promise((r) => gems.waiting.push(r));
+      return { ok: true, data: { id: 'q', result: query.type in gems.price ? [query.type] : [] } };
+    },
+    fetch: async ([type], _id, opts) => (gems.opts.push(opts?.background), { ok: true, data: [{ listing: { price: gems.price[type] } }] }),
   },
   runes: { onShow: listen('runes'), focus: async () => bridge.keyboard, blur: tell('blur'), close: tell('close'), pin: tell('pin'), size() {} },
-  rewardsScan: { onShow: listen('scan'), painted() {}, close: tell('close') },
+  rewardsScan: { onShow: listen('scan'), onClosed: listen('scanClosed'), painted() {}, close: tell('close') },
   stash: { onShow: listen('stash') },
   live: { onCard: listen('live') },
   treq: { onCard: listen('card'), act: (id, action) => (calls.push(['act', id, action]), bridge.answer()), item: (id) => (calls.push(['item', id]), bridge.item()), tip: tell('tip'), pin: tell('pin'), close: tell('close') },
@@ -214,6 +225,73 @@ const release = async (list) => {
   await wait(50);
   same([shown().length, c.loading()], [2, false], 'ritual: sem internet mostra os itens lidos e para de carregar');
   net.online = true;
+
+  // Gems have no poe.ninja page: the trade site prices them, one at a time.
+  setLeague('Aldur');
+  const gemList = () => scan('remnant', { lines: [line('6x Adaptive Alloy', 100), line('Skill Level 20: Grim Pillars', 200), line('Support: Scouring Flame', 300)] });
+  const divs = () => c.remnant().map((r) => [r.name, r.div]);
+  gems.price = { 'Grim Pillars': { amount: 4, currency: 'vaal' }, 'Scouring Flame': { amount: 15, currency: 'divine' } };
+  gems.hold = true;
+  gemList();
+  await wait(50);
+  same([c.bestRemnant(), gems.asked], [null, ['Grim Pillars']], 'gemas: nenhuma é a melhor enquanto falta preço, e só uma busca por vez');
+  on.scanClosed();
+  await release(gems.waiting);
+  await wait(50);
+  same(gems.asked, ['Grim Pillars'], 'gemas: fechar o card para as buscas');
+  gems.hold = false;
+  gems.asked = [];
+  gemList();
+  await wait(50);
+  same([divs(), c.bestRemnant()?.name], [[['Adaptive Alloy', 12], ['Grim Pillars', 2], ['Scouring Flame', 15]], 'Scouring Flame'], 'gemas: preço do trade em Divine e a melhor da lista');
+  gems.asked = [];
+  gemList();
+  await wait(50);
+  same([gems.asked, c.bestRemnant()?.name], [[], 'Scouring Flame'], 'gemas: ler a mesma lista de novo não pergunta ao trade');
+
+  same([gems.opts.length > 0, gems.opts.every((b) => b === true)], [true, true], 'gemas: buscam deixando vagas para o price check');
+  setLeague('Standard');
+  for (const [refuse, asked, msg] of [
+    [{ status: 429, retry: 60 }, 1, 'o site pediu para esperar: para todas'],
+    [{ status: 403, retry: 0 }, 1, 'o site recusou: para todas'],
+    [{ status: 0, retry: 0 }, 1, 'sem internet: para todas'],
+    [{ status: 400, retry: 0 }, 2, 'uma gema que o site não conhece não segura a outra'],
+  ]) {
+    gems.refuse = refuse;
+    gems.asked = [];
+    gemList();
+    await wait(50);
+    same([gems.asked.length, c.remnant().map((r) => r.div)], [asked, [0.006, null, null]], `gemas: ${msg}`);
+  }
+  gems.refuse = null;
+  for (const missing of ['nomes das moedas', 'cotação']) {
+    gems.noNames = missing === 'nomes das moedas';
+    net.broken = gems.noNames ? [] : ['Currency'];
+    gems.asked = [];
+    gemList();
+    await wait(50);
+    same([gems.asked, c.gemsLoading()], [[], false], `gemas: sem ${missing} não pergunta nem inventa preço`);
+  }
+  gems.noNames = false;
+  net.broken = [];
+  gems.hold = true;
+  gemList();
+  await wait(50);
+  gemList();
+  await wait(50);
+  same(gems.asked, ['Grim Pillars'], 'gemas: ler de novo no meio não repete a busca');
+  gems.hold = false;
+  await release(gems.waiting);
+  await wait(50);
+  same([gems.asked, c.gemsLoading()], [['Grim Pillars', 'Scouring Flame'], false], 'gemas: e a segunda leitura termina a lista');
+  setLeague('Aldur');
+  net.hold = true;
+  gemList();
+  await wait(50);
+  same(c.remnant().map((r) => r.div), [null, null, null], 'gemas: outra liga não mostra o preço da antiga');
+  net.hold = false;
+  await release(net.waiting);
+  await wait(50);
 
   // Centred, at the places of the first two options.
   const option = (t, y) => ({ ...line(t, y), x: 478 });

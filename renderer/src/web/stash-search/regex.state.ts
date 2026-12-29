@@ -10,7 +10,7 @@ import { ModRegexStore } from './mod-regex.store';
 import { cleanSel, isModSel } from './saved-sel';
 import { VendorChoicesStore } from './vendor-choices.store';
 import { recoverVendorSel } from './vendor-regex-recover';
-import type { VendorGroup } from './vendor-regex';
+import { type VendorGroup, optionAllowed } from './vendor-regex';
 
 export type RegexView = 'create' | 'lib';
 
@@ -89,10 +89,16 @@ export class RegexState {
     this.vendor.justSavedId = id;
   }
 
+  // Without what the chosen classes do not have: it is not in the search either.
   vendorSel(): SavedVendorSel {
+    const classes = this.classes();
+    const allowed = (key: string): boolean => {
+      const [group, ...id] = key.split(':');
+      return optionAllowed(classes, group, id.join(':'));
+    };
     return {
-      classes: [...this.classes()],
-      options: [...this.options()],
+      classes: [...classes],
+      options: [...this.options()].filter(allowed),
       modMode: this.modMode(),
       moveSpeed: this.moveSpeed(),
       minItemLevel: this.minItemLevel(),

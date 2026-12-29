@@ -162,6 +162,7 @@ for (const [name, opts, state, downloads] of [
   await up.tick();
   up.installOnQuit();
   same([up.status.state, asked.filter((u) => u.endsWith('.exe')).length, spawned.length], [state, downloads, 0], `${name}: nada é baixado nem instalado sozinho`);
+  same(!!up.status.byHand, opts.perUser === false || opts.key === '', `${name}: a tela sabe se é preciso clicar`);
 }
 for (const [name, sig] of [
   ['de outra chave', sign('0.15.0', thief)],
@@ -243,12 +244,22 @@ for (const [name, sig] of [
   const { up } = start();
   await up.tick();
   await up.install();
-  same([spawned, up.status.state, asked.filter((u) => u.endsWith('.exe')).length], [[['Guia-do-Exilado-0.15.0-instalador.exe', '/S', '--force-run']], 'installing', 1], 'instalar agora: usa o que já baixou e reabre');
+  same([spawned, up.status.state, asked.filter((u) => u.endsWith('.exe')).length], [[['Guia-do-Exilado-0.15.0-instalador.exe', '/S', '--updated', '--force-run']], 'installing', 1], 'instalar agora: usa o que já baixou e reabre');
   up.installOnQuit();
   same(spawned.length, 1, 'instalar agora: não abre o instalador duas vezes ao fechar');
 }
 
 cp.spawn = realSpawn;
+
+// Without this the installer deletes and recreates the desktop shortcut, and Windows puts it somewhere else.
+{
+  const own = path.join(ROOT, 'build/installer.nsh');
+  const nsis = path.join(ROOT, 'node_modules/app-builder-lib/templates/nsis');
+  const at = (text) => fs.readFileSync(path.join(nsis, 'installer.nsi'), 'utf8').indexOf(text);
+  ok(fs.existsSync(own) && /!macro customHeader[\s\S]*!undef allowToChangeInstallationDirectory/.test(fs.readFileSync(own, 'utf8')), 'instalador: o atalho fica no lugar em qualquer atualização');
+  ok(at('assistedInstaller.nsh') < at('!insertmacro customHeader') && at('!insertmacro customHeader') < at('installUtil.nsh'), 'instalador: a ordem do electron-builder em que isso funciona não mudou');
+  ok(/!ifdef allowToChangeInstallationDirectory/.test(fs.readFileSync(path.join(nsis, 'include/installUtil.nsh'), 'utf8')), 'instalador: a condição do electron-builder ainda existe');
+}
 
 // The signing script, in a copy of the project with its own key.
 {

@@ -271,6 +271,10 @@ function makeComponents(saved) {
   same(back.vendorSel(), { ...state.vendorSel(), classes: ['boots'], options: ['defmods:life'], moveSpeed: 20 }, 'as escolhas do Vendedor continuam ao voltar para a tela');
   back.resetVendor();
   ok(!state.hasSelection(), 'limpar vale para as duas');
+  state.toggleOption('defmods', 'spirit');
+  state.toggleOption('defmods', 'life');
+  state.toggleClass('boots');
+  same(state.vendorSel().options, ['defmods:life'], 'a busca salva não guarda o que a classe escolhida não tem');
 }
 const importText = async (c, text) => {
   await throwsNot(() => {

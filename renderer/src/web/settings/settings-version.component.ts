@@ -29,7 +29,9 @@ export class SettingsVersionComponent {
   // The portable EXE cannot replace itself: there "by itself" only warns.
   protected readonly modeText = computed(() => {
     const mode = this.cfg.config().updates.mode;
-    return mode === 'auto' && this.updates.status()?.kind === 'portable' ? 'set.upd.mode.portable.d' : `set.upd.mode.${mode}.d`;
+    const status = this.updates.status();
+    if (mode === 'auto' && status?.kind === 'portable') return 'set.upd.mode.portable.d';
+    return mode === 'auto' && status?.byHand ? 'set.upd.mode.byHand.d' : `set.upd.mode.${mode}.d`;
   });
 
   // An install that fails every time can still be downloaded by hand.

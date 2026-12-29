@@ -2,6 +2,8 @@
 const shared = require('../app/shared.cjs');
 const compareWindow = require('./compare-window.cjs');
 const itemWindow = require('./item-window.cjs');
+const requestsWindow = require('./requests-window.cjs');
+const setupWindow = require('./stash-setup-window.cjs');
 const macroMenu = require('./macro-menu.cjs');
 const priceWindow = require('./price-window.cjs');
 const { destroyBackdrop } = require('./price-backdrop.cjs');
@@ -61,6 +63,8 @@ function trackGameForOverlays(inGame) {
 
       // --- slot: stash ---
       if (shared.stashWin && !stashWindow.isStashOpen()) shared.stashWin.destroy();
+      if (shared.setupWin && !setupWindow.isSetupVisible()) shared.setupWin.destroy();
+      if (shared.treqWin && !requestsWindow.isRequestsVisible()) shared.treqWin.destroy();
 
       // --- slot: runes ---
       if (shared.runesWin && !runesWindow.isRunesOpen()) shared.runesWin.destroy();

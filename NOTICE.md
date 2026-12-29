@@ -11,9 +11,7 @@ Bibliotecas e fontes que vão dentro do app (textos completos em `3rdpartylicens
 - [Angular](https://github.com/angular/angular) (MIT), [RxJS](https://github.com/ReactiveX/rxjs) (Apache-2.0), [tslib](https://github.com/microsoft/tslib) (0BSD), [rrweb](https://github.com/rrweb-io/rrweb) (MIT) e [koffi](https://github.com/Koromix/koffi) (MIT)
 - [Cinzel](https://github.com/NDISCOVER/Cinzel), [EB Garamond](https://github.com/octaviopardo/EBGaramond12) e [Source Sans 3](https://github.com/adobe-fonts/source-sans) (OFL-1.1)
 
-## Guia do Exilado, código publicado antes da licença atual (MIT)
-
-O que foi publicado neste repositório sob a licença MIT continua sob ela, inclusive as contribuições da comunidade daquele período.
+## Contribuições da comunidade (MIT)
 
 ```
 MIT License

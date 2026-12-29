@@ -280,7 +280,7 @@ function registerHudIpc() {
     shared.dragTimer = setInterval(() => {
       if (!shared.hudWin) return endHudDrag();
       // The pointerup event may get lost.
-      if (Date.now() - t0 > 250 && !isKeyDown(0x01)) return endHudDrag();
+      if (Date.now() - t0 > 250 && !isKeyDown(0x01) && !isKeyDown(0x02)) return endHudDrag();
       const p = screen.getCursorScreenPoint();
       if (!dragMoved && Math.hypot(p.x - cur.x, p.y - cur.y) < MOVE_THRESHOLD) return;
       dragMoved = true;

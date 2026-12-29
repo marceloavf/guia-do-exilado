@@ -145,7 +145,8 @@ export function createStatFilters(item: ParsedItem, data: PriceDataService, rang
       roll: mod.roll,
       score: scoreOf(mod, key),
       modsAt: weights ? [item.mods.indexOf(mod)] : undefined,
-      enabled: false,
+      // Like EE2: an anoint counts, unless applyAnointRules turns a cheap one off.
+      enabled: hit.type === 'enchant' && /^Allocates /.test(text),
       min: r.min,
       max: r.max,
       hidden: (isWaystone && mod.origin !== 'desecrated' && mod.kind !== 'desecrated') || undefined,

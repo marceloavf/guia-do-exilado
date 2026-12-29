@@ -1,43 +1,25 @@
-// Pure helpers of the Map history and Sessions screens.
+// Pure helpers of the Maps and sessions screen.
 import type { I18n } from '../i18n/i18n';
-import { CHART_H, sparkPoints } from '../patrimony/patrimony-view';
 import type { AtlasMap, MapRun } from './map-tracker.service';
+import { type GainItem, type SessionGain, itemValue } from './session-gain';
 
-export type RunLike = Pick<MapRun, 'level' | 'at' | 'secs' | 'deaths'>;
+type MapVisit = Pick<MapRun, 'mapId' | 'level' | 'at' | 'secs'>;
 
-export interface RunStats {
+export interface MapRow {
+  map: AtlasMap;
   count: number;
   avg: number;
-  best: number;
-  deathRuns: number;
   topLevel: number;
-}
-
-export interface MapRow extends RunStats {
-  map: AtlasMap;
   last: number;
 }
 
-export interface LevelChip {
-  id: string;
-  min: number;
-  max: number;
-  count: number;
+export interface GainRow {
+  name: string;
+  icon: string;
+  qty: number;
+  div: number;
 }
 
-export interface RunChart {
-  points: string;
-  // Percent of the chart box.
-  deaths: { x: number; y: number }[];
-  from: number;
-  to: number;
-}
-
-export const DEAD = 'dead';
-const MAX_LEVEL_CHIPS = 5;
-const LEVEL_GROUP = 5;
-const CHART_RUNS = 30;
-const CHART_W = 400;
 // Tier 1 waystones open level 65 areas.
 const TIER_BASE = 64;
 const MAX_TIER = 16;
@@ -56,19 +38,8 @@ export function finishedRuns(maps: readonly AtlasMap[], runs: readonly MapRun[])
   return runs.filter((r) => r.secs > 0 && known.has(r.mapId));
 }
 
-export function runStats(runs: readonly RunLike[]): RunStats | null {
-  if (!runs.length) return null;
-  return {
-    count: runs.length,
-    avg: Math.round(runs.reduce((a, r) => a + r.secs, 0) / runs.length),
-    best: Math.min(...runs.map((r) => r.secs)),
-    deathRuns: runs.filter((r) => r.deaths > 0).length,
-    topLevel: Math.max(...runs.map((r) => r.level)),
-  };
-}
-
-export function mapRows(maps: readonly AtlasMap[], runs: readonly MapRun[]): MapRow[] {
-  const byMap = new Map<string, MapRun[]>();
+export function mapRows(maps: readonly AtlasMap[], runs: readonly MapVisit[]): MapRow[] {
+  const byMap = new Map<string, MapVisit[]>();
   for (const r of runs) {
     const own = byMap.get(r.mapId);
     if (own) own.push(r);
@@ -77,60 +48,33 @@ export function mapRows(maps: readonly AtlasMap[], runs: readonly MapRun[]): Map
   return maps
     .flatMap((map) => {
       const own = byMap.get(map.id) ?? [];
-      const stats = runStats(own);
-      return stats ? [{ ...stats, map, last: Math.max(...own.map((r) => r.at)) }] : [];
+      if (!own.length) return [];
+      return [{ map, count: own.length, avg: Math.round(own.reduce((sum, r) => sum + r.secs, 0) / own.length), topLevel: Math.max(...own.map((r) => r.level)), last: Math.max(...own.map((r) => r.at)) }];
     })
     .sort((a, b) => b.count - a.count || b.last - a.last);
 }
 
-// One chip per level while they fit in a line, else groups of five levels.
-export function levelChips(runs: readonly RunLike[]): LevelChip[] {
-  const size = new Set(runs.map((r) => r.level)).size > MAX_LEVEL_CHIPS ? LEVEL_GROUP : 1;
-  const counts = new Map<number, number>();
-  for (const r of runs) {
-    const min = Math.floor(r.level / size) * size;
-    counts.set(min, (counts.get(min) ?? 0) + 1);
+// The same currency of several sessions in one row, the most valuable first. What came in and went out at another price still counts in the total.
+export function gainRows(items: readonly GainItem[]): GainRow[] {
+  const rows = new Map<string, GainRow>();
+  for (const it of items) {
+    const old = rows.get(it.name);
+    rows.set(it.name, { name: it.name, icon: old?.icon || it.icon, qty: (old?.qty ?? 0) + it.qty, div: (old?.div ?? 0) + itemValue(it) });
   }
-  return [...counts].map(([min, count]) => ({ id: `${min}-${min + size - 1}`, min, max: min + size - 1, count })).sort((a, b) => b.min - a.min);
+  return [...rows.values()].filter((r) => r.qty || Math.abs(r.div) >= 0.1).sort((a, b) => Math.abs(b.div) - Math.abs(a.div) || a.name.localeCompare(b.name));
 }
 
-export function filterRuns<T extends RunLike>(runs: readonly T[], filter: string): T[] {
-  if (!filter) return [...runs];
-  if (filter === DEAD) return runs.filter((r) => r.deaths > 0);
-  const [min, max] = filter.split('-').map(Number);
-  return runs.filter((r) => r.level >= min && r.level <= max);
+// Every session together. Null = none of them has a gain.
+export function sumGains(gains: readonly SessionGain[]): Pick<SessionGain, 'total' | 'secs' | 'maps' | 'items'> | null {
+  if (!gains.length) return null;
+  const sum = (of: (g: SessionGain) => number): number => gains.reduce((n, g) => n + of(g), 0);
+  return { total: sum((g) => g.total), secs: sum((g) => g.secs), maps: sum((g) => g.maps), items: gains.flatMap((g) => g.items) };
 }
 
-// A filter that another map does not have falls back to all.
-export function activeFilter(filter: string, runs: readonly RunLike[]): string {
-  if (filter === DEAD) return runs.some((r) => r.deaths > 0) ? filter : '';
-  return levelChips(runs).some((c) => c.id === filter) ? filter : '';
-}
-
-export function lastVsAvg(runs: readonly RunLike[]): number | null {
-  const stats = runStats(runs);
-  return stats && stats.count > 1 ? runs[runs.length - 1].secs - stats.avg : null;
-}
-
-export function runChart(runs: readonly RunLike[]): RunChart | null {
-  const shown = runs.slice(-CHART_RUNS);
-  const points = sparkPoints(shown.map((r) => r.secs));
-  if (!points) return null;
-  const at = points.split(' ').map((p) => p.split(',').map(Number));
-  return {
-    points,
-    deaths: at.filter((_, i) => shown[i].deaths > 0).map(([x, y]) => ({ x: (x / CHART_W) * 100, y: (y / CHART_H) * 100 })),
-    from: shown[0].at,
-    to: shown[shown.length - 1].at,
-  };
-}
-
-// Against the last older session that had maps (the list is newest first).
-export function perHourDelta(list: readonly { perHour: number; maps: number }[], index: number): number | null {
-  const cur = list[index];
-  const prev = list.slice(index + 1).find((s) => s.maps > 0);
-  if (!cur?.maps || !prev) return null;
-  return Math.round((cur.perHour - prev.perHour) * 10) / 10;
+// Small values keep two decimals, so a gain does not show as zero.
+export function signedNum(i18n: I18n, n: number): string {
+  const text = Math.abs(n).toLocaleString(i18n.locale(), { maximumFractionDigits: Math.abs(n) < 1 ? 2 : 1 });
+  return /[1-9]/.test(text) ? `${n > 0 ? '+' : '−'}${text}` : text;
 }
 
 export function dayOf(ms: number, now: number): 'today' | 'yesterday' | null {

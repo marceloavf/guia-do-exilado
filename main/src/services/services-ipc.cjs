@@ -118,7 +118,7 @@ async function request(serviceId, mode, qty) {
   const whisper = m.whisperFor(service, getLang(), dealQty);
   if (!whisper) throw new m.ServiceError('bad_input');
   if (mode === 'copy') {
-    clipboard.writeText(whisper);
+    await clipboard.writeText(whisper);
     return { sent: false, copied: true, recorded: await recordRequest(service, dealQty) };
   }
   if (gameWindowExists() === false) throw new m.ServiceError('focus');
@@ -147,7 +147,11 @@ async function vouch(requestId, stars, text) {
   updateReminders((s, now) => reminders.finish(s, body.requestId, '', now));
   // Rated, a request is closed: buying again from the same ad is another one.
   recorded.clear();
-  // Out of date, not gone: the screen still shows these ads and asks for them by id.
+  expireLists();
+}
+
+// Out of date, not gone: the screen still shows these ads and asks for them by id.
+function expireLists() {
   for (const list of listCache.values()) list.at = 0;
 }
 
@@ -190,7 +194,7 @@ function registerServicesIpc() {
   }));
   ipcMain.handle('services:create', call(async (input) => {
     // Also when the answer got lost: the ad may be on the air.
-    await client.call('POST', '/v1/services', { body: m.validateService(input), auth: true }).finally(() => listCache.clear());
+    await client.call('POST', '/v1/services', { body: m.validateService(input), auth: true }).finally(expireLists);
     return meAfter();
   }));
   ipcMain.handle('services:remove', call(async (id) => {

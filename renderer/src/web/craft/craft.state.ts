@@ -2,10 +2,10 @@ import { Injectable, computed, inject, signal } from '@angular/core';
 import { DataService } from '../background/data.service';
 import { I18n } from '../i18n/i18n';
 import { parseItem } from '../../parser/item-parser';
-import { CraftDataService } from './craft-data.service';
+import { CraftDataService, type Reveal } from './craft-data.service';
 import { canImport, importCandidates, importItem } from './craft-import';
 import { CURRENCIES, FLUXES, alloyMaterials, apply, boneMaterials, catalystMaterials, dataFor, defaultSockets, essenceMaterials, essenceType, isNarrow, isSmall, liquidMaterials, markMaterials, modText, rareCap, reforge, rollsRing, sacrificeMaterial, sideMax, socketMaterials, tierMap, tierOf, whyNot, withRingMods } from './craft-engine';
-import type { ApplyResult, CraftClassData, CraftItem, CraftMod, CraftRow, Material, Omen } from './craft-types';
+import type { ApplyResult, CraftClassData, CraftItem, CraftMod, Material, Omen } from './craft-types';
 
 export interface Step {
   item: CraftItem;
@@ -37,13 +37,6 @@ export const MAX_HISTORY = 200;
 const TIER_ORDER: Record<Material['tier'], number> = { lesser: 0, normal: 1, greater: 2, perfect: 3, corrupted: 4, alloy: 5, liquid: 6 };
 
 export const shownRange = (t: string): string => t.replace(/\(([^)—]*)—([^)]*)\)/g, '$1–$2');
-
-// Options rolled for one item (`for`), rerolled at most once by Abyssal Echoes.
-export interface Reveal {
-  opts: CraftRow[];
-  rerolled: boolean;
-  for: CraftItem;
-}
 
 // What the options depend on.
 const rollKey = (it: CraftItem): string => [it.ilvl, ...it.mods.map((m) => m.uid)].join('|');
@@ -110,8 +103,6 @@ export class CraftState {
   readonly open = signal<Set<string>>(new Set());
 
   readonly revealing = signal<Reveal | null>(null);
-  // Rolled once per hidden modifier, as in the game: closing, clicking again, undoing or changing the sockets shows the same options.
-  private readonly rolled = new Map<string, Reveal>();
   // Only open while the item is the one it was rolled for.
   readonly openReveal = computed(() => {
     const r = this.revealing();
@@ -340,7 +331,7 @@ export class CraftState {
     this.toast.set(null);
     this.open.set(new Set());
     this.revealing.set(null);
-    this.rolled.clear();
+    this.cd.reveals.clear();
   }
 
   icon(name: string): string {
@@ -376,12 +367,12 @@ export class CraftState {
 
   showReveal(it: CraftItem, options: () => Reveal['opts']): void {
     this.sel.set(null);
-    const held = this.rolled.get(rollKey(it));
+    const held = this.cd.reveals.get(rollKey(it));
     this.keepReveal(held ? { ...held, for: it } : { opts: options(), rerolled: false, for: it });
   }
 
   keepReveal(r: Reveal): void {
-    this.rolled.set(rollKey(r.for), r);
+    this.cd.reveals.set(rollKey(r.for), r);
     this.revealing.set(r);
   }
 

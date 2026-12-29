@@ -34,7 +34,7 @@ const MAX_SERVICES = 100;
 const MAX_LINKS = 10;
 const MAX_REQUESTS = 200;
 
-const ERROR_CODES = ['bad_input', 'login', 'banned', 'not_found', 'taken', 'limit', 'full_service', 'full_sell', 'too_soon', 'young', 'not_verified', 'self', 'already', 'server', 'offline', 'logout', 'focus', 'busy', 'failed', 'cancelled'];
+const ERROR_CODES = ['bad_input', 'login', 'banned', 'not_found', 'taken', 'limit', 'full_service', 'full_sell', 'too_soon', 'young', 'not_verified', 'self', 'already', 'server', 'offline', 'logout', 'focus', 'busy', 'failed', 'cancelled', 'closed', 'owner', 'changed', 'full_content', 'discord', 'link'];
 
 class ServiceError extends Error {
   constructor(code) {
@@ -147,9 +147,9 @@ function validateVouch(requestId, stars, text) {
   return { requestId: needId(requestId), stars: s, text: checkText(text, LIMITS.vouchText) };
 }
 
-function bodyOf(obj) {
+function bodyOf(obj, max = MAX_BODY) {
   const json = JSON.stringify(obj);
-  if (Buffer.byteLength(json, 'utf8') > MAX_BODY) throw new ServiceError('bad_input');
+  if (Buffer.byteLength(json, 'utf8') > max) throw new ServiceError('bad_input');
   return json;
 }
 
@@ -415,6 +415,18 @@ function errorText(code) {
       return tr('O jogo saiu da frente antes do sussurro. Clique de novo.', 'The game lost focus before the whisper. Click again.');
     case 'cancelled':
       return tr('O login foi cancelado.', 'Sign-in was cancelled.');
+    case 'closed':
+      return tr('Por enquanto só parceiros enviam guias e builds.', 'For now only partners can send guides and builds.');
+    case 'owner':
+      return tr('Só o autor do app pode fazer isso.', 'Only the author of the app can do this.');
+    case 'changed':
+      return tr('O envio mudou depois que você abriu. Atualize e leia de novo.', 'It changed after you opened it. Refresh and read it again.');
+    case 'full_content':
+      return tr('Você já tem o máximo de envios esperando. Aguarde a resposta de um deles.', 'You already have the most submissions waiting. Wait for an answer on one of them.');
+    case 'discord':
+      return tr('A mensagem não chegou ao Discord. Tente de novo.', 'The message did not reach Discord. Try again.');
+    case 'link':
+      return tr('Não deu para ler essa página. Preencha os campos à mão.', 'That page could not be read. Fill in the fields by hand.');
     default:
       return tr('Os serviços tiveram um problema. Tente de novo daqui a pouco.', 'Services had a problem. Try again soon.');
   }

@@ -28,16 +28,6 @@ const MAX_RUNS = 2000;
 /** A longer stay is not play time: closing the game inside a map logs nothing until it is opened again. */
 const MAX_TRIP_SECS = 60 * 60;
 
-export function bossLabel(b: string | null): string {
-  if (!b) return '';
-  return b
-    .replace(/\d+$/, '')
-    .split(' ')
-    // Small words stay lowercase, except at the start of the name.
-    .map((w, i) => (i > 0 && ['+', 'of', 'the', 'in'].includes(w) ? w : w.replace(/(^|-)./g, (c) => c.toUpperCase())))
-    .join(' ');
-}
-
 // Only from Client.txt ("Generating level ...", "has been slain"); reads neither the screen nor the game.
 @Injectable({ providedIn: 'root' })
 export class MapTrackerService {
@@ -83,11 +73,15 @@ export class MapTrackerService {
     });
   }
 
+  find(mapId: string): AtlasMap | undefined {
+    return this.byId().get(mapId);
+  }
+
   private load(): MapRun[] {
     try {
       const raw = localStorage.getItem(KEY);
       const list: unknown = raw ? JSON.parse(raw) : [];
-      // A damaged value must not stop the Map history screen from opening.
+      // A damaged value must not stop the Maps and sessions screen from opening.
       if (!Array.isArray(list)) return [];
       return list
         .filter((r): r is MapRun => !!r && typeof r === 'object' && typeof r.mapId === 'string' && typeof r.secs === 'number')

@@ -83,7 +83,7 @@ const web = '../renderer/src/web/';
 
 // ---------- Craft simulator: the item card ----------
 {
-  provide(CraftDataService, {});
+  provide(CraftDataService, { reveals: new Map() });
   const { CraftState } = await import(web + 'craft/craft.state.ts');
   const { CraftCardComponent } = await import(web + 'craft/craft-card.component.ts');
   const state = new CraftState();
@@ -140,6 +140,25 @@ const web = '../renderer/src/web/';
   t.same([item(), state.used().regal, state.item().socketed.length], [['rare', 2], 1, 1], 'com moeda na mão, a tecla num encaixe usa a moeda e a runa fica');
   press('socket');
   t.same([item(), state.item().socketed.length], [['rare', 2], 0], 'sem moeda, a tecla no encaixe só tira a runa');
+
+  // Abyssal Echoes waits for the reveal, however many currencies go first.
+  const { OMENS } = await import(web + 'craft/craft-engine.ts');
+  const { CraftPoolComponent } = await import(web + 'craft/craft-pool.component.ts');
+  const omen = (id) => OMENS.find((o) => o.id === id);
+  state.omens.set([omen('om-echoes')]);
+  state.repeat.set(2);
+  take('exalt');
+  press('card');
+  t.same([state.used().exalt, state.used()['om-echoes'], state.omens().map((o) => o.id)], [2, undefined, ['om-echoes']], 'Repetir não gasta o Abyssal Echoes');
+  const pool = new CraftPoolComponent();
+  state.item.update((it) => ({ ...it, mods: it.mods.slice(0, 1) }));
+  const exaltSide = OMENS.find((o) => o.actions.includes('exalt') && o.effect === 'sinistral');
+  const sides = () => [...new Set(pool.pool().groups.filter((g) => g.chance > 0).map((g) => g.gen))];
+  take('exalt');
+  state.omens.set([exaltSide]);
+  const alone = sides();
+  state.omens.set([omen('om-echoes'), exaltSide]);
+  t.same([alone.length, sides()], [1, alone], 'com o Echoes ligado, a lista ainda segue o presságio de lado');
 }
 
 // ---------- "New listing" window ----------

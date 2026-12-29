@@ -1,3 +1,9 @@
+@if (trade.filters().priceMax >= 1) {
+  <label class="in-rx" [title]="'rxb.priceInRegex.d' | t">
+    <span>{{ 'rxb.priceInRegex' | t }}</span>
+    <input type="checkbox" class="toggle" [checked]="trade.filters().priceInRegex" (change)="trade.patchFilters({ priceInRegex: $any($event.target).checked })" />
+  </label>
+}
 @if (code()) {
   <div class="rx">
     <div class="lab">

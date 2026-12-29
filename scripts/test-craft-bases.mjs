@@ -142,4 +142,15 @@ for (const [slug, d] of classes) {
   same(isNarrow(d), slim, `${slug}: sockets ${slim ? 'um em cima do outro' : 'lado a lado'}`);
 }
 
+// Leaving the tab makes a new CraftState: the options of a hidden modifier stay the ones already rolled, and so does the used Abyssal Echoes.
+const hidden = state.item();
+state.showReveal(hidden, () => ['a']);
+state.keepReveal({ ...state.openReveal(), opts: ['b'], rerolled: true });
+const back = new CraftState();
+back.item.set(hidden);
+back.showReveal(hidden, () => ['c']);
+same([back.openReveal().opts, back.openReveal().rerolled], [['b'], true], 'trocar de aba não sorteia outras opções');
+await back.pickClass('Rings');
+same(cd.reveals.size, 0, 'item novo começa sem opções guardadas');
+
 done();

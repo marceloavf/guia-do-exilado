@@ -48,7 +48,7 @@ export const HELP_PT: HelpSection[] = [
         items: [
           'O **X** da janela só esconde o app. Para fechar de vez, use **Sair** no ícone da bandeja, ao lado do relógio do Windows.',
           'Quando sai uma versão nova, o app baixa e instala quando você usa **Sair**. Se você só desligar o PC, ele instala na próxima vez que abrir.',
-          'Para escolher quando atualizar, vá em **Configurações → Versão** e marque **Só procurar atualizações**. Na versão portátil é sempre assim: o rodapé avisa e você clica em **Atualizar agora**.',
+          'Para escolher quando atualizar, vá em **Configurações → Versão** e marque **Só procurar atualizações**. Na versão portátil, e na instalada para todos os usuários do PC, é sempre assim: o rodapé avisa e você clica em **Atualizar agora**.',
           'Configurações, buscas salvas, builds e notas continuam depois de atualizar.',
         ],
       },
@@ -182,11 +182,22 @@ export const HELP_PT: HelpSection[] = [
         ],
       },
       { t: 'p', text: 'O que você marca fica guardado em perfis. Nos três pontinhos dá para criar outros, por exemplo um para cada build ou para cada estratégia de farm.' },
-      { t: 'h', text: 'Histórico de mapas e Sessões' },
+      { t: 'h', text: 'Mapas e sessões' },
       {
         t: 'p',
-        text: 'As duas telas ficam no menu ao lado, em **Geral**. O Guia do Exilado anota cada mapa que você faz. Em **Histórico de mapas**, você vê o tempo médio, o melhor tempo e em quantos mapas morreu. Clique em um mapa para ver só ele, com o chefe e cada vez que você fez. Em **Sessões**, você vê como foi cada vez que jogou: quantos mapas fez, quantos por hora e onde o tempo foi.',
+        text: 'Fica no menu ao lado, em **Geral**. O Guia do Exilado anota cada mapa que você faz e cada vez que você joga. Escolha uma sessão na lista para ver quanto ganhou, quantos mapas fez e quanto tempo jogou. **O que entrou** mostra as moedas da sessão e **Mapas** mostra os mapas dela. Em **Tudo**, você vê as sessões juntas e o tempo médio de cada mapa.',
       },
+      {
+        t: 'p',
+        text: 'O ganho vem das suas abas públicas. Escreva o nome da sua conta e o baú é lido no site do trade ao abrir o jogo, a cada 30 minutos e ao fechar. Para ler só quando quiser, abra os três pontinhos, desligue **Ler o baú sozinho** e use **Ler o baú agora**.',
+      },
+      { t: 'h', text: 'Configurar baús' },
+      {
+        t: 'p',
+        text: 'No **Stash Tracker**, clique em **Configurar baús**. Um cartão abre por cima do jogo e mostra um baú de cada vez. Copie o nome, cole no nome da aba, marque **Pública** e passe para o próximo. No fim, troque de área e o app confere os baús. Assim o baú inteiro é contado e você não precisa pôr preço em cada item.',
+      },
+      { t: 'p', text: 'O **Stash Tracker** mostra em qual baú você está. Suas outras abas públicas continuam contando.' },
+      { t: 'p', text: 'O nome põe um preço de mentira nos itens, só para o app achar a aba. Se alguém pedir para comprar, é só ignorar. Para vender, use outra aba.' },
       { t: 'h', text: 'Painel do Waystone' },
       {
         t: 'p',
@@ -356,7 +367,7 @@ export const HELP_PT: HelpSection[] = [
         rows: [
           { hk: 'zoneLayouts', text: 'Mostra os layouts da área atual. Escolha o desenho igual ao seu minimapa.' },
           { hk: 'passiveTree', text: 'Mostra a árvore da sua build por cima da árvore do jogo. Verde é ponto novo, branco continua e vermelho sai.' },
-          { hk: 'stashPrices', text: 'Segure com uma aba especial do baú aberta, como Moedas ou Essências, para ver o preço de cada item.' },
+          { hk: 'stashPrices', text: 'Aperte com uma aba especial do baú aberta, como Moedas ou Essências, para ver o preço de cada item. Aperte de novo para fechar.' },
           { hk: 'runeshape', text: 'Mostra as recompensas possíveis das runas, com o preço de cada uma.' },
         ],
       },
@@ -371,7 +382,7 @@ export const HELP_PT: HelpSection[] = [
       },
       {
         t: 'tip',
-        text: '**Dica:** em **Configurações → Geral e interface** você pode ligar ou desligar cada painel e mudar o tamanho, a posição e o visual.',
+        text: '**Dica:** em **Configurações → Geral e interface** você pode ligar ou desligar os painéis e, na maioria deles, mudar o tamanho, a posição e o visual.',
       },
     ],
   },
@@ -440,14 +451,16 @@ export const HELP_PT: HelpSection[] = [
       {
         t: 'list',
         items: [
-          '**Placar**: quantos castelos cada facção tem, a parte do atlas e quanto mudou hoje.',
-          '**Ranking e conquistas**: os jogadores com mais castelos e os castelos que trocaram de dono desde que você abriu o app.',
-          '**Mapa da guerra**: cada castelo com o emblema da facção. O tracejado dourado marca a fronteira entre facções.',
+          '**Placar**: quantos castelos cada facção tem, quantos tomou hoje e o poder médio deles.',
+          '**Mapa**: as terras de cada facção e os castelos. O anel em volta do castelo é o poder que ele ainda tem, e o tracejado laranja liga castelos inimigos. Clique num castelo para ver o dono, o poder e quanto ele ganha ou perde por hora.',
+          '**Melhor alvo**: o castelo inimigo mais fácil de tomar perto da facção que você escolher.',
+          '**Diário, ranking e listas**: o que mudou nas últimas 24 h, quem tem mais castelos, os mais antigos, os mais protegidos e os mais fracos.',
+          '**Relatório da guerra**: como a guerra andou em 24 horas, 7 dias ou na liga toda. Aperte **Rever a guerra** para ver o mapa mudando.',
         ],
       },
       {
         t: 'p',
-        text: 'Digite a sua conta (**Nome#1234**) para ver os seus castelos em destaque: brilho dourado e coroa nos seus, brilho vermelho e um triângulo de perigo nos que estão sob ataque.',
+        text: 'Digite a sua conta (**Nome#1234**) para ver os seus castelos no mapa: anel dourado nos seus e anel vermelho nos que estão sob ataque.',
       },
       {
         t: 'tip',
@@ -538,7 +551,7 @@ export const HELP_PT: HelpSection[] = [
       },
       {
         t: 'tip',
-        text: '**Dica:** a **Escala da interface** muda o tamanho da janela principal, e o **Tamanho geral dos overlays** muda todos os painéis do jogo de uma vez. Para mudar só um painel, arraste o cantinho de baixo dele; dois cliques voltam para 100%.',
+        text: '**Dica:** a **Escala da interface** muda o tamanho da janela principal, e o **Tamanho geral dos overlays** muda todos os painéis do jogo de uma vez. Quase todos os painéis também mudam sozinhos: arraste o cantinho de baixo; dois cliques voltam para 100%.',
       },
       { t: 'goto', label: 'Abrir Configurações', route: '/configuracoes' },
     ],

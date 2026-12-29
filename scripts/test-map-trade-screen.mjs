@@ -242,8 +242,44 @@ const relic = { ...emptySelection(), mods: { '#% increased maximum Honour': 20 }
 }
 {
   const { mods } = open({ league: 'Dawn of War', leagues: OFFLINE });
-  same([mods.price(), (await mods.open('relic', relic)).league], [{ currency: 'mirror', min: 0, max: 2 }, 'Dawn of War'], 'o preço fica guardado, e a liga das Configurações vale mesmo sem a lista');
+  same([mods.price(), (await mods.open('relic', relic)).league], [{ currency: 'mirror', min: 0, max: 2, inRegex: true }, 'Dawn of War'], 'o preço fica guardado, e a liga das Configurações vale mesmo sem a lista');
   store.set('gde.regextrade.v1', '{"price":{"currency":5,"min":"x","max":-1}}');
-  same(open().mods.price(), { currency: 'chaos', min: 0, max: 0 }, 'preço salvo estragado volta ao padrão');
+  same(open().mods.price(), { currency: 'chaos', min: 0, max: 0, inRegex: true }, 'preço salvo estragado volta ao padrão');
+}
+{
+  const { mods } = open({ league: 'Dawn of War' });
+  mods.setPrice({ currency: 'divine', max: 3 });
+  await mods.open('relic', relic);
+  ok(copied.at(-1).includes('"(/o|ice) [1-3] d"'), `regex copiada com o preço da tela (${copied.at(-1)})`);
+  mods.setPrice({ inRegex: false });
+  await mods.open('relic', relic);
+  ok(!copied.at(-1).includes('/o|ice'), 'chave desligada: o preço fica só no Trade');
+  same(searched(opened.at(-1)).filters.trade_filters.filters.price, { option: 'divine', max: 3 }, 'e o Trade continua com ele');
+  await mods.open('relic', relic, { max: 7, currency: 'mirror' });
+  ok(copied.at(-1).includes('"(/o|ice) [1-7] mi"'), 'busca salva usa o preço dela na regex');
+  same(searched(opened.at(-1)).filters.trade_filters.filters.price, { option: 'mirror', max: 7 }, 'e no Trade');
+  mods.openPrice({ max: 7, currency: 'mirror' });
+  same(mods.regexPrice(), { max: 7, currency: 'mirror' }, 'abrir para editar traz o preço salvo');
+  mods.openPrice(undefined);
+  same([mods.regexPrice(), mods.price().max], [null, 7], 'salva sem preço: ele sai da regex e continua no Trade');
+  mods.setPrice({ max: 0 });
+  mods.setPrice({ max: 5 });
+  same(mods.regexPrice(), { max: 5, currency: 'mirror' }, 'preço novo começa ligado');
+  store.set('gde.regextrade.v1', '{"price":{"currency":"chaos","min":0,"max":4}}');
+  const old = open().mods;
+  same(old.regexPrice(), null, 'preço de antes desta opção não entra na regex sozinho');
+  old.setPrice({ currency: 'divine' });
+  same(old.regexPrice(), null, 'trocar só a moeda não liga');
+  old.setPrice({ max: 8 });
+  same(old.regexPrice(), { max: 8, currency: 'divine' }, 'digitar outro valor por cima já entra na regex');
+}
+{
+  store.set('gde.waystonetrade.v2', '{"priceMax":5,"priceCurrency":"chaos"}');
+  const { trade } = open();
+  same(trade.regexPrice(), null, 'Mapas: preço de antes desta opção também não');
+  trade.patchFilters({ priceMax: 8 });
+  same(trade.regexPrice(), { max: 8, currency: 'chaos' }, 'Mapas: outro valor já entra na regex');
+  trade.patchFilters({ priceInRegex: false });
+  same([trade.regexPrice(), open().trade.regexPrice(), trade.filters().priceMax], [null, null, 8], 'Mapas: a chave desligada fica guardada');
 }
 done();

@@ -374,6 +374,30 @@ test('Omen of Corruption: sempre muda, mesmo sem modificador no item', () => {
   }
 });
 
+test('joia Perdida no Tempo: o osso mostra modificador do Abismo', () => {
+  for (const S of ['Time-Lost_Ruby', 'Time-Lost_Emerald', 'Time-Lost_Sapphire', 'Time-Lost_Diamond']) {
+    const d = load(S);
+    const it = ok(use(rare(S), E.boneMaterials(d)[0]));
+    const sideHasAbyss = d.desecrated.some((r) => r.gen === E.firstUnrevealed(it).row.gen);
+    for (let i = 0; i < 20; i++) assert.equal(E.revealOptions(it, d, rnd).some((r) => d.desecrated.includes(r)), sideHasAbyss, S);
+  }
+});
+
+test('Vaal: valor decimal não vira zero', () => {
+  const S = 'Time-Lost_Ruby';
+  const row = [...load(S).desecrated, ...load(S).mods].find((r) => r.en.includes('(0.1—0.15)')) ?? assert.fail('sem linha decimal');
+  const it = ok(E.addManual(fresh(S), row, rnd));
+  let seen = 0;
+  for (let i = 0; i < RUNS; i++) {
+    const r = use(it, cur('vaal'));
+    if (r.outcome !== 'values') continue;
+    seen++;
+    const v = ok(r).mods[0].vals[0];
+    assert.ok(v >= 0.07 && v <= 0.19 && v === Number(v.toFixed(2)), String(v));
+  }
+  assert.ok(seen > 0);
+});
+
 if (failed.length) {
   console.log(failed.join('\n'));
   console.log(`craft da liga: ${failed.length} de ${passed + failed.length} falharam`);

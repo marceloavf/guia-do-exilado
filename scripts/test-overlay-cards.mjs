@@ -70,6 +70,18 @@ shared.config = {};
   ok(isInside(await priceAt({ x: 300, y: 400 }, 300), MONITOR), 'preço com a janela do jogo passando da tela à esquerda: o cartão não sai da tela');
 }
 
+// ---------- Wide screens: the panels stay at the edges up to 21:9, and after the black bars beyond that ----------
+for (const [width, bar] of [[3440, 0], [5120, 832]]) {
+  const wide = rect(0, 0, width, 1440);
+  desk.plugMonitor([wide]);
+  desk.gameWindow = wide;
+  const bag = await priceAt({ x: width - bar - 160, y: 700 }, 300);
+  const stash = await priceAt({ x: bar + 200, y: 700 }, 300);
+  ok(near(bag.x + bag.width, width - bar - 887), `preço em ${width}x1440: encostado no inventário`);
+  ok(near(stash.x, bar + 887), `preço em ${width}x1440: encostado no baú`);
+}
+desk.plugMonitor([MONITOR]);
+
 // ---------- Tooltip of a listing: the first hover creates its window ----------
 {
   const live = new BrowserWindow({ x: 1000, y: 100, width: 400, height: 500 });

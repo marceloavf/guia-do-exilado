@@ -212,7 +212,7 @@ function registerWidgetIpc() {
     };
     widgetDrag[kind] = setInterval(() => {
       if (win.isDestroyed()) return stop();
-      if (Date.now() - t0 > 250 && !isKeyDown(0x01)) return stop();
+      if (Date.now() - t0 > 250 && !isKeyDown(0x01) && !isKeyDown(0x02)) return stop();
       const p = screen.getCursorScreenPoint();
       const size = screenSize(kind);
       if (last && p.x === last.x && p.y === last.y && size.width === last.width && size.height === last.height) return;

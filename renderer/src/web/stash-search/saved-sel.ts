@@ -1,5 +1,6 @@
 // Checks choices from an import (or an old config) before using them.
 import type { SavedModSel, SavedVendorSel } from '../background/models';
+import { validPrice } from './price-note';
 
 const MAX_ITEMS = 200;
 // The longest jewel modifier has 133 letters.
@@ -35,6 +36,7 @@ function cleanModSel(v: unknown): SavedModSel | undefined {
   const mods: Record<string, number> = {};
   for (const [k, n] of Object.entries(rawMods).slice(0, MAX_ITEMS)) mods[k.slice(0, MAX_TEXT)] = num(n, 9999);
   const mode = o['mode'];
+  const price = validPrice(o['price']);
   return {
     cls: str(o['cls']) || 'rings',
     bases: strList(o['bases']),
@@ -48,6 +50,7 @@ function cleanModSel(v: unknown): SavedModSel | undefined {
     // A key cannot be wanted and avoided at once.
     avoid: [...new Set(strList(o['avoid']))].filter((k) => !Object.hasOwn(mods, k)),
     needN: typeof o['needN'] === 'number' && o['needN'] >= 1 ? num(o['needN'], MAX_NEED) : 2,
+    ...(price ? { price } : {}),
   };
 }
 

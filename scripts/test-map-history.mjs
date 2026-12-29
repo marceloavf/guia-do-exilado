@@ -49,12 +49,6 @@ test('só contam mapas terminados e conhecidos', () => {
   assert.deepEqual(h.finishedRuns(MAPS, RUNS).map((r) => r.at), [1, 2, 3]);
 });
 
-test('números de um conjunto de vezes', () => {
-  assert.deepEqual(h.runStats(RUNS.slice(0, 3)), { count: 3, avg: 200, best: 100, deathRuns: 2, topLevel: 80 });
-  assert.equal(h.runStats([]), null);
-  assert.equal(h.runStats([run('a', 79, 1, 100), run('a', 79, 2, 101), run('a', 79, 3, 101)]).avg, 101, 'média arredondada');
-});
-
 test('mapas do mais feito para o menos feito; empate: o mais recente antes', () => {
   const rows = h.mapRows(MAPS, h.finishedRuns(MAPS, RUNS));
   assert.deepEqual(rows.map((r) => [r.map.id, r.count, r.avg, r.last]), [
@@ -65,44 +59,14 @@ test('mapas do mais feito para o menos feito; empate: o mais recente antes', () 
   assert.deepEqual(tie.map((r) => r.map.id), ['bazaar', 'abyss']);
 });
 
-test('até cinco níveis: um quadrinho por nível, do maior para o menor', () => {
-  assert.deepEqual(h.levelChips([run('a', 78, 1, 1), run('a', 80, 2, 1), run('a', 80, 3, 1)]), [
-    { id: '80-80', min: 80, max: 80, count: 2 },
-    { id: '78-78', min: 78, max: 78, count: 1 },
-  ]);
-});
-
-test('mais de cinco níveis: agrupa de cinco em cinco, sem perder nenhum', () => {
-  const runs = [65, 66, 71, 75, 79, 80, 82].map((lv, i) => run('a', lv, i, 1));
-  const chips = h.levelChips(runs);
-  assert.deepEqual(chips.map((c) => c.id), ['80-84', '75-79', '70-74', '65-69']);
-  assert.equal(chips.reduce((n, c) => n + c.count, 0), runs.length);
-});
-
-test('filtro por nível, por morte e filtro que não existe mais', () => {
-  assert.deepEqual(h.filterRuns(RUNS, '80-80').map((r) => r.at), [2, 3]);
-  assert.deepEqual(h.filterRuns(RUNS, h.DEAD).map((r) => r.at), [2, 3]);
-  assert.equal(h.filterRuns(RUNS, '').length, RUNS.length);
-  assert.equal(h.activeFilter('80-80', RUNS), '80-80');
-  assert.equal(h.activeFilter('70-70', RUNS), '');
-  assert.equal(h.activeFilter(h.DEAD, [RUNS[0]]), '');
-});
-
-test('última vez contra a média', () => {
-  assert.equal(h.lastVsAvg([run('a', 79, 1, 100), run('a', 79, 2, 200)]), 50);
-  assert.equal(h.lastVsAvg([run('a', 79, 1, 100)]), null, 'uma vez só não tem com o que comparar');
-});
-
-test('gráfico: só as últimas vezes, com as mortes no ponto certo', () => {
-  const c = h.runChart([run('a', 79, 1, 100), run('a', 79, 2, 300, 1), run('a', 79, 3, 200)]);
-  assert.equal(c.points.split(' ').length, 3);
-  assert.deepEqual([c.from, c.to], [1, 3]);
-  assert.equal(c.deaths.length, 1);
-  assert.equal(c.deaths[0].x, 50);
-  assert.ok(c.deaths[0].y < 10, 'o mais demorado fica em cima');
-  assert.equal(h.runChart([run('a', 79, 1, 100)]), null);
-  const many = Array.from({ length: 50 }, (_, i) => run('a', 79, i, 100 + i));
-  assert.deepEqual([h.runChart(many).points.split(' ').length, h.runChart(many).from], [30, 20]);
+test('a mesma moeda de várias sessões vira uma linha só, da que vale mais para a que vale menos', () => {
+  const it = (name, qty, price, icon = '') => ({ name, icon, qty, price });
+  const g = (total, secs, items) => ({ total, secs, maps: 1, items });
+  const all = h.sumGains([g(5, 3600, [it('Divine Orb', 5, 1), it('Vaal Orb', 4, 0.01)]), g(-1, 1800, [it('Divine Orb', -2, 1, 'x.png'), it('Vaal Orb', -4, 0.02), it('Omen', 1, 9)])]);
+  assert.deepEqual([all.total, all.secs, all.maps], [4, 5400, 2]);
+  assert.deepEqual(h.gainRows(all.items), [{ name: 'Omen', icon: '', qty: 1, div: 9 }, { name: 'Divine Orb', icon: 'x.png', qty: 3, div: 3 }], 'o que entrou e saiu igual não aparece');
+  assert.deepEqual(h.gainRows([it('Omen', 2, 9), it('Omen', -2, 8)]), [{ name: 'Omen', icon: '', qty: 0, div: 2 }], 'mas aparece se o preço mudou o total');
+  assert.equal(h.sumGains([]), null, 'nenhuma sessão lida não é ganho zero');
 });
 
 test('hoje, ontem e outros dias, também na virada do mês', () => {
@@ -112,13 +76,13 @@ test('hoje, ontem e outros dias, também na virada do mês', () => {
   assert.equal(h.dayOf(new Date(2026, 11, 30, 23, 59).getTime(), now), null);
 });
 
-test('mapas por hora contra a sessão anterior que teve mapas', () => {
-  const s = (perHour, maps) => ({ perHour, maps });
-  assert.equal(h.perHourDelta([s(9.1, 14), s(8.2, 9)], 0), 0.9);
-  assert.equal(h.perHourDelta([s(9, 14), s(0, 0), s(10, 3)], 0), -1, 'pula a sessão sem mapas');
-  assert.equal(h.perHourDelta([s(9, 14)], 0), null);
-  assert.equal(h.perHourDelta([s(9, 14), s(9, 3)], 0), 0, 'mesmo ritmo não é "sem comparação"');
-  assert.equal(h.perHourDelta([s(0, 0), s(8, 9)], 0), null, 'sessão que ainda não tem mapa');
+test('número com sinal: valor pequeno não vira zero', () => {
+  const pt = { locale: () => 'pt-BR' };
+  assert.equal(h.signedNum(pt, 12.34), '+12,3');
+  assert.equal(h.signedNum(pt, -0.05), '−0,05');
+  assert.equal(h.signedNum(pt, 0.001), '0');
+  assert.equal(h.signedNum(pt, 0), '0');
+  assert.equal(h.signedNum(pt, 842), '+842');
 });
 
 test('dia e hora no idioma do app', () => {
@@ -204,5 +168,5 @@ if (fs.existsSync(areasFile)) {
   });
 }
 
-console.log(errors ? `${errors} erro(s) em ${checked} verificações` : `OK: ${checked} verificações do Histórico de mapas e das Sessões`);
+console.log(errors ? `${errors} erro(s) em ${checked} verificações` : `OK: ${checked} verificações de Mapas e sessões`);
 process.exit(errors ? 1 : 0);

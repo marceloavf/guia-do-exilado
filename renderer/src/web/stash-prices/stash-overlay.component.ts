@@ -66,7 +66,7 @@ export class StashOverlayComponent implements OnDestroy {
   protected readonly tabs = computed(() => tabIds(this.data()).map((id) => ({ id, label: 'stashov.tab.' + id, icon: TAB_ICON[id] ?? '' })));
   private readonly core = computed<CoreCurrency>(() => (this.cfg.config().price.coreCurrency === 'chaos' ? 'chaos' : 'exalted'));
 
-  // On an ultrawide screen the stash window starts after the empty side band.
+  // On a screen wider than 21:9 the stash starts after the game's black bar.
   private readonly band = computed(() => Number(this.frame()?.bandX) || 0);
 
   private readonly placed = computed(() => {

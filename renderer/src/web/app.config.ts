@@ -15,7 +15,7 @@ import { sameScreen } from './shell/nav-groups';
 import { MotionService } from './ui/motion.service';
 
 // Overlay windows only display data and must skip the full start: it would run twice, and in OBS it breaks the page.
-const isHudWindow = () => /^#\/(hud|item|compare|macros|price|widget|regex-quick|layouts|gems|tree|whiteboard|stash-prices|runes|follow|notice|live-card|castles-card|trade-requests-card|rewards)\b/.test(location.hash);
+const isHudWindow = () => /^#\/(hud|item|compare|macros|price|widget|regex-quick|layouts|gems|tree|whiteboard|stash-prices|runes|follow|notice|live-card|castles-card|trade-requests-card|stash-setup-card|rewards)\b/.test(location.hash);
 
 function screenOf(root: ActivatedRouteSnapshot) {
   let leaf = root;

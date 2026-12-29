@@ -1,12 +1,12 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import type { CastleEventKind, CastleFaction } from '../../../../ipc/types';
 import { I18n, TPipe } from '../i18n/i18n';
-import { DAY_MS, castleTier, factionInfo, takenWithin } from './castles-data';
-import { CastlesShieldComponent } from './castles-shield';
+import { DAY_MS, takenWithin } from './castles-data';
+import { CastlesMedalComponent } from './castles-medal.component';
 import { CastlesService } from './castles.service';
 import { parseTime, span } from './castles-time';
 
-const SHOWN = 8;
+const SHOWN = 7;
 
 interface JournalItem {
   key: string;
@@ -21,71 +21,28 @@ interface JournalItem {
 // "War journal": what the app saw change, plus captures of the last 24 h read from each castle.
 @Component({
   selector: 'app-castles-conquests',
-  imports: [TPipe, CastlesShieldComponent],
+  imports: [TPipe, CastlesMedalComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <section class="card">
-      <h3 class="ct">{{ 'castles.feed' | t }} <small>{{ 'castles.feed.d' | t }}</small></h3>
+    <section class="pn bx">
+      <h3 class="h">{{ 'castles.feed' | t }} <small>{{ 'castles.feed.d' | t }}</small></h3>
       @for (e of items(); track e.key) {
-        <button type="button" class="ev" [class.alarm]="e.mine && e.kind !== 'captured'" (click)="svc.show(e.index)">
-          <svg class="ico" [cwShield]="e.faction" [tier]="tier(e.index)"></svg>
-          <span class="what">
-            <b [style.color]="light(e.faction)">{{ text(e) }}</b>
+        <button type="button" class="li" [class]="e.faction" (click)="svc.show(e.index)">
+          <svg class="md" [cwMedal]="e.kind === 'destroyed' ? null : e.faction" [strength]="strength(e.index)"></svg>
+          <span>
+            <b [class.fc]="tone(e) === 'fc'" [class.bad]="tone(e) === 'bad'" [title]="text(e)">{{ text(e) }}</b>
             @if (e.from && e.kind === 'captured') {
-              <span> {{ 'castles.ev.from' | t: { f: e.from } }}</span>
+              <small>{{ 'castles.ev.from' | t: { f: e.from } }}</small>
             }
           </span>
-          <span class="when">{{ ago(e.at) }}</span>
+          <span class="r"><small>{{ ago(e.at) }}</small></span>
         </button>
       } @empty {
         <p class="empty">{{ 'castles.feed.empty' | t }}</p>
       }
     </section>
   `,
-  styleUrl: './castles-side.scss',
-  styles: `
-    .ev {
-      display: grid;
-      grid-template-columns: auto 1fr auto;
-      gap: 10px;
-      align-items: center;
-      width: 100%;
-      padding: 5px 2px;
-      border: 0;
-      border-bottom: 1px dashed #2f2924;
-      background: none;
-      color: var(--text);
-      font-family: var(--font-body);
-      font-size: var(--fs-sm);
-      text-align: left;
-      cursor: pointer;
-      &:last-of-type {
-        border-bottom: 0;
-      }
-      &:hover,
-      &:focus-visible {
-        background: rgba(255, 255, 255, 0.045);
-        outline: none;
-      }
-      &.alarm b {
-        color: #ff8a7a !important;
-      }
-    }
-    .what {
-      min-width: 0;
-      b {
-        font-weight: 600;
-      }
-      span {
-        color: var(--muted);
-      }
-    }
-    .when {
-      color: var(--muted);
-      font-size: var(--fs-xs);
-      white-space: nowrap;
-    }
-  `,
+  styleUrl: './castles-ui.scss',
 })
 export class CastlesConquestsComponent {
   protected readonly svc = inject(CastlesService);
@@ -103,18 +60,22 @@ export class CastlesConquestsComponent {
     return out.sort((a, b) => b.at - a.at).slice(0, SHOWN);
   });
 
-  protected tier(index: number) {
-    return castleTier(this.svc.byIndex().get(index)?.commanders ?? 0);
+  protected strength(index: number): number {
+    return this.svc.byIndex().get(index)?.strength ?? 0;
   }
 
-  protected light(f: CastleFaction): string {
-    return factionInfo(f).light;
+  protected tone(e: JournalItem): '' | 'fc' | 'bad' {
+    if (e.kind === 'captured') return 'fc';
+    return e.mine ? 'bad' : '';
   }
 
   protected text(e: JournalItem): string {
-    if (e.kind === 'lost') return this.i18n.t('castles.ev.lost', { n: e.index, f: e.faction });
-    if (e.kind === 'attacked') return this.i18n.t(e.mine ? 'castles.ev.attackedMine' : 'castles.ev.attacked', { n: e.index });
-    return this.i18n.t('castles.ev.took.' + this.tier(e.index), { f: e.faction, n: e.index });
+    const c = this.svc.nameIn(e.index);
+    if (e.kind === 'captured') return this.i18n.t('castles.ev.took', { f: e.faction, c });
+    if (e.kind === 'lost') return this.i18n.t('castles.ev.lost', { c, f: e.faction });
+    const name = this.svc.name(e.index);
+    if (e.kind === 'destroyed') return this.i18n.t(e.mine ? 'castles.ev.destroyedMine' : 'castles.ev.destroyed', { c: name });
+    return this.i18n.t(e.mine ? 'castles.ev.attackedMine' : 'castles.ev.attacked', { c: name });
   }
 
   protected ago(at: number): string {

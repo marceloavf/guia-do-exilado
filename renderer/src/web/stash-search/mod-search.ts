@@ -2,6 +2,7 @@
 import { BASE_CLASSES } from './base-classes';
 import { type ModLang, type ModSearch, type ModTokens, type RegexBase, type RegexModData, type StatLine, buildModSearch, hasMin, numberAtLeast, statLines } from './mod-regex';
 import type { ModKind, ModSelection } from './mod-selection';
+import { type RegexPrice, priceTerm } from './price-note';
 import { VENDOR_GROUPS, type VendorOption, optPattern } from './vendor-regex';
 
 // "Item Class: Tablet" / "Classe do Item: Tábua": with no type chosen, mods alone also hit other items.
@@ -52,6 +53,7 @@ export interface SelectionSearchInput {
   tokens: ModTokens;
   lang: ModLang;
   all?: boolean;
+  price?: RegexPrice | null;
 }
 
 export function selectionSearch(i: SelectionSearchInput): ModSearch {
@@ -69,6 +71,9 @@ export function selectionSearch(i: SelectionSearchInput): ModSearch {
   // Every tablet has at least 1 use, and 1 is singular in the game ("1 use remaining", "Resta 1 utilização").
   if (kind === 'tablet' && sel.minUses > 1) required.push(lang === 'pt' ? `restam ${numberAtLeast(sel.minUses)} util` : `${numberAtLeast(sel.minUses)} uses rem`);
   if (kind === 'base' && sel.minItemLevel > 0) required.push(`${lang === 'pt' ? 'do item: ' : 'm level: '}${numberAtLeast(sel.minItemLevel)}`);
+  // Relics have no class term: the price alone would light up everything for sale.
+  const price = required.some(Boolean) || Object.keys(sel.mods).length || sel.avoid?.length ? priceTerm(i.price) : '';
+  required.push(price);
   const possible = possibleLines(data, sel, i.all);
   const byKey = new Map(possible.map((l) => [l.key, l]));
   // Pick order (insertion order of `mods`) decides what is cut first past the limit.
@@ -77,6 +82,6 @@ export function selectionSearch(i: SelectionSearchInput): ModSearch {
   const avoid = (sel.avoid ?? []).filter((k) => byKey.has(k) && !Object.hasOwn(sel.mods, k));
   const picked = pickedLines.map((l) => ({ key: l.key, gen: l.gen, min: minOf(sel, l) }));
   // A class alone (nothing chosen) is not worth a search.
-  const something = picked.length || avoid.length || bases.length || sel.rarity.length || sel.minUses || sel.minItemLevel;
+  const something = picked.length || avoid.length || bases.length || sel.rarity.length || sel.minUses || sel.minItemLevel || price;
   return something ? buildModSearch({ required, picked, mode: sel.mode, avoid }, tokens) : EMPTY;
 }

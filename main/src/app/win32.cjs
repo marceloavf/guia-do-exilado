@@ -22,6 +22,7 @@ function load() {
       GetClipboardSequenceNumber: user32.func('uint32_t __stdcall GetClipboardSequenceNumber()'),
       IsClipboardFormatAvailable: user32.func('bool __stdcall IsClipboardFormatAvailable(uint32_t format)'),
       GetAsyncKeyState: user32.func('int16_t __stdcall GetAsyncKeyState(int vKey)'),
+      GetSystemMetrics: user32.func('int __stdcall GetSystemMetrics(int index)'),
       keybd_event: user32.func('void __stdcall keybd_event(uint8_t vk, uint8_t scan, uint32_t flags, uintptr_t extra)'),
       MapVirtualKeyW: user32.func('uint32_t __stdcall MapVirtualKeyW(uint32_t code, uint32_t mapType)'),
       GetWindowThreadProcessId: user32.func('uint32_t __stdcall GetWindowThreadProcessId(void* hWnd, _Out_ uint32_t* pid)'),
@@ -598,12 +599,21 @@ function keyRepeatDelayMs() {
   return 4 * REPEAT_DELAY_STEP_MS;
 }
 
+const SM_SWAPBUTTON = 23;
+const VK_LBUTTON = 0x01;
+const VK_RBUTTON = 0x02;
+// Windows reads the physical buttons here: with a left-handed mouse the main one is the right.
+function mouseKey(a, vk) {
+  if ((vk !== VK_LBUTTON && vk !== VK_RBUTTON) || !a.GetSystemMetrics(SM_SWAPBUTTON)) return vk;
+  return vk === VK_LBUTTON ? VK_RBUTTON : VK_LBUTTON;
+}
+
 // Only reads the key state; the game still receives the key.
 function isKeyDown(vk) {
   const a = load();
   if (!a) return false;
   try {
-    return (a.GetAsyncKeyState(vk) & 0x8000) !== 0;
+    return (a.GetAsyncKeyState(mouseKey(a, vk)) & 0x8000) !== 0;
   } catch {
     return false;
   }

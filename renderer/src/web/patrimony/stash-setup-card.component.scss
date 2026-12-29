@@ -1,0 +1,156 @@
+@use '../ui/overlay-panel' as panel;
+
+:host {
+  display: inline-block;
+}
+
+.setup-card {
+  @include panel.panel;
+  width: 404px;
+  padding: 11px 14px 12px;
+  background:
+    radial-gradient(260px 120px at 40px 0, rgba(201, 120, 55, 0.2), transparent),
+    #1a1613;
+}
+.kicker {
+  @include panel.kicker;
+  display: block;
+}
+
+small {
+  display: block;
+  color: #a3937f;
+  font-size: 14px;
+}
+.miss {
+  color: #eaa94f;
+}
+
+.what {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  margin: 10px 0 11px;
+  b {
+    display: block;
+    color: #f3dcc0;
+    font: 600 18px/21px var(--font-body);
+  }
+}
+.pic {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 8px;
+  background: #120e0b;
+  box-shadow:
+    0 0 0 1px #5e432c,
+    0 0 0 2px #000;
+  img {
+    max-width: 34px;
+    max-height: 34px;
+  }
+}
+
+.code {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 4px 4px 12px;
+  border: 1px solid #50392a;
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.32);
+  color: #fff1de;
+  font-weight: 600;
+}
+
+.b {
+  @include panel.button;
+  height: 31px;
+  padding: 0 12px;
+  border-radius: 7px;
+  font-size: 15px;
+  &.pri {
+    border-color: #a06a3c;
+    background: #5a3318;
+    color: #ffe9cf;
+  }
+  &.ok {
+    border-color: #3f6b48;
+    color: #8fd19a;
+  }
+}
+
+p {
+  margin: 11px 0 12px;
+  b {
+    color: #fff1de;
+  }
+}
+
+.foot {
+  display: flex;
+  gap: 7px;
+  .pri,
+  .end {
+    margin-left: auto;
+  }
+}
+
+.wait {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  margin: 14px 0;
+  b {
+    color: #fff1de;
+  }
+  i {
+    flex: none;
+    width: 28px;
+    height: 28px;
+    border: 3px solid #4a3320;
+    border-top-color: #d99a5c;
+    border-radius: 50%;
+    animation: turn 1s linear infinite;
+  }
+}
+@keyframes turn {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+.list {
+  margin: 8px -6px 10px;
+  div {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    height: 32px;
+    padding: 0 6px;
+    border-radius: 6px;
+    &:nth-child(odd) {
+      background: rgba(255, 235, 210, 0.045);
+    }
+  }
+  img {
+    width: 23px;
+    height: 23px;
+    object-fit: contain;
+  }
+  span {
+    margin-left: auto;
+    color: #8fd19a;
+    font-size: 14.5px;
+    font-weight: 600;
+    &.miss {
+      color: #eaa94f;
+    }
+    &.skip {
+      color: #8b7f70;
+    }
+  }
+}

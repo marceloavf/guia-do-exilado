@@ -81,6 +81,28 @@
       </div>
     }
 
+    @if (trade()) {
+      <div class="trade-row">
+        <label class="f lg">
+          <span>{{ 'mp.t.league' | t }}</span>
+          <app-select [options]="leagueOptions()" [value]="tradeSvc.league()" [sort]="false" [compact]="true" (valueChange)="tradeSvc.setLeague($any($event))" />
+        </label>
+        <label class="f">
+          <span>{{ 'rxb.priceMax' | t }}</span>
+          <span class="price">
+            <input type="number" min="0" [value]="tradeSvc.price().max || ''" placeholder="—" (change)="setMax($event)" [attr.aria-label]="'rxb.priceMax' | t" />
+            <app-select [options]="currencyOptions()" [value]="tradeSvc.price().currency" [compact]="true" (valueChange)="tradeSvc.setPrice({ currency: $any($event) })" />
+          </span>
+        </label>
+      </div>
+      @if (tradeSvc.price().max >= 1) {
+        <label class="in-rx" [title]="'rxb.priceInRegex.d' | t">
+          <span>{{ 'rxb.priceInRegex' | t }}</span>
+          <input type="checkbox" class="toggle" [checked]="tradeSvc.price().inRegex" (change)="tradeSvc.setPrice({ inRegex: $any($event.target).checked })" />
+        </label>
+      }
+    }
+
     <div class="rx" [class.over]="over()">
       <div class="lab">
         <span>{{ 'rxb.rx' | t }}</span>
@@ -110,19 +132,6 @@
     }
 
     @if (trade()) {
-      <div class="trade-row">
-        <label class="f lg">
-          <span>{{ 'mp.t.league' | t }}</span>
-          <app-select [options]="leagueOptions()" [value]="tradeSvc.league()" [sort]="false" [compact]="true" (valueChange)="tradeSvc.setLeague($any($event))" />
-        </label>
-        <label class="f">
-          <span>{{ 'rxb.priceMax' | t }}</span>
-          <span class="price">
-            <input type="number" min="0" [value]="tradeSvc.price().max || ''" placeholder="—" (change)="setMax($event)" [attr.aria-label]="'rxb.priceMax' | t" />
-            <app-select [options]="currencyOptions()" [value]="tradeSvc.price().currency" [compact]="true" (valueChange)="tradeSvc.setPrice({ currency: $any($event) })" />
-          </span>
-        </label>
-      </div>
       @if (tradeNote()) {
         <p class="note">{{ tradeNote() }}</p>
       }

@@ -35,6 +35,12 @@ export interface LeagueReward {
   art?: string;
 }
 
+interface HeroClass {
+  en: string;
+  pt: string;
+  ascendancies: { en: string; pt: string }[];
+}
+
 @Injectable({ providedIn: 'root' })
 export class DataService {
   readonly leagueRewards = signal<LeagueReward[]>([]);
@@ -68,6 +74,7 @@ export class DataService {
   readonly namesPt = signal<{ classes: Record<string, string>; bases: Record<string, string>; uniques: Record<string, string>; areas: Record<string, string>; items: Record<string, string>; monsters: Record<string, string> }>({ classes: {}, bases: {}, uniques: {}, areas: {}, items: {}, monsters: {} });
   // Character classes and ascendancies; names-pt.json only has the item classes.
   private readonly heroesPt = signal<ReadonlyMap<string, string>>(new Map());
+  readonly heroes = signal<HeroClass[]>([]);
   private cfg = inject(ConfigService);
   readonly loaded = signal(false);
   private readonly itemArt = signal<ReadonlySet<string>>(new Set());
@@ -123,7 +130,9 @@ export class DataService {
     ]);
     use(names, (n) => this.namesPt.set({ classes: n.classes ?? {}, bases: n.bases ?? {}, uniques: n.uniques ?? {}, areas: n.areas ?? {}, items: n.items ?? {}, monsters: n.monsters ?? {} }));
     use(classes, (c) => {
-      const all = (c.classes as { en: string; pt: string; ascendancies: { en: string; pt: string }[] }[]).flatMap((x) => [x, ...x.ascendancies]);
+      const list = c.classes as HeroClass[];
+      const all = list.flatMap((x) => [x, ...x.ascendancies]);
+      this.heroes.set(list);
       this.heroesPt.set(new Map(all.map((x) => [x.en, x.pt])));
     });
     this.mapMods.set([

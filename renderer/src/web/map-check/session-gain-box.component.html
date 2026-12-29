@@ -1,0 +1,25 @@
+@if (askAccount()) {
+  <app-session-account />
+} @else if (gain(); as g) {
+  <div>
+    <h3>{{ 'sess.gain' | t }}</h3>
+    <div class="num" [class]="tone(g.total)">{{ signed(g.total) }}<img src="icons/ninja/currency-divine.png" alt="div" /></div>
+  </div>
+  @if (perHour() !== null) {
+    <span class="rate"><b [class]="tone(perHour()!)">{{ signed(perHour()!) }}</b><img src="icons/ninja/currency-divine.png" alt="div" /> {{ 'sess.gain.perHour' | t }}</span>
+  }
+  <div class="items">
+    @for (it of chips(); track it.name) {
+      <span class="git" [title]="label(it)">
+        @if (svc.iconOf(it); as src) {
+          <img [src]="src" [alt]="label(it)" />
+        }
+        <span [class]="tone(it.qty)">{{ signed(it.qty) }}</span>
+      </span>
+    }
+  </div>
+  <p class="msg">{{ note() }}</p>
+} @else {
+  <h3>{{ 'sess.gain' | t }}</h3>
+  <p class="msg">{{ note() }}</p>
+}

@@ -3,6 +3,7 @@
 // the league, and the whisper and hideout buttons. Real services, with the site and poe.ninja answered here.
 import fs from 'node:fs';
 import path from 'node:path';
+import zlib from 'node:zlib';
 import { ROOT, collector, installTsHarness, provide, signal } from './fixtures/test-harness.mjs';
 
 const { ok, same, throwsNot, done } = collector('resultado da checagem de preço');
@@ -39,6 +40,8 @@ installTsHarness({
     '../../background/config.service': { ConfigService },
     '../background/config.service': { ConfigService },
     '../background/data.service': { DataService },
+    './bridge': { bridge },
+    './data.service': { DataService },
   },
 });
 Object.assign(globalThis.__harnessModules['@angular/core'], { Pipe: null, PipeTransform: null });
@@ -52,7 +55,10 @@ const { parseItem } = await import('../renderer/src/parser/item-parser.ts');
 const config = signal(null);
 const patch = (k, v) => config.update((c) => ({ ...c, [k]: { ...c[k], ...v } }));
 provide(ConfigService, { config, patch });
-provide(DataService, { namesMode: () => config().ui.gameNames, gameName: (en) => en });
+const PT_NAMES = { 'Ruby Ring': 'Anel de Rubi' };
+provide(DataService, { namesMode: () => config().ui.gameNames, gameName: (en) => en, ptName: (en, kind) => (kind === 'bases' ? PT_NAMES[en] : undefined) });
+const { TradeSiteService } = await import(web + 'background/trade-site.service.ts');
+provide(TradeSiteService, new TradeSiteService());
 const lists = new PriceDataService();
 provide(PriceDataService, lists);
 await lists.load();
@@ -155,6 +161,28 @@ for (const [lang, refused] of [['pt-BR', /não conhece este item/], ['en', /does
   const svc = await open({ ui: { lang }, answers: { search: () => ({ ok: false, status: 400, error: 'Unknown item base type' }) } });
   await check(svc);
   ok(refused.test(svc.error()) && svc.searched() && /^https:\/\/pathofexile2\.com\/trade\/search\/poe2\/Dawn/.test(svc.tradeUrl()), `busca recusada (${lang}): mensagem no idioma, e o botão do site abre a mesma busca: ${svc.error()}`);
+}
+
+// Regression: with the Portuguese names the site got the base in English and answered "Failed to load search state".
+{
+  const queryOf = (url) => JSON.parse(zlib.gunzipSync(Buffer.from(url.split('/').pop(), 'base64url')).toString('utf8'));
+  const byBase = (base) => {
+    const plan = planOf(RING.replace('Ruby Ring', base));
+    plan.filters.byBase = true;
+    return Object.assign(plan, { baseType: base });
+  };
+  const PT_SITE = 'https://pathofexile2.com/br/trade/search/poe2/Dawn/';
+  const svc = await open({ ui: { gameNames: 'pt' } });
+  await svc.run(byBase('Ruby Ring'), 'securable');
+  ok(svc.tradeUrl().startsWith(PT_SITE), 'nomes em português: abre o site em português: ' + svc.tradeUrl());
+  same([queryOf(svc.tradeUrl()).type, svc.lastRequest().body.query.type], ['Anel de Rubi', 'Ruby Ring'], 'com a base em português no link; a busca do app continua em inglês');
+  await svc.run(byBase('Brand New Ring'), 'securable');
+  same(svc.tradeUrl(), 'https://pathofexile2.com/trade/search/poe2/Dawn/q1', 'base sem tradução: site em inglês, que aceita o nome');
+  await check(svc);
+  same(svc.tradeUrl(), PT_SITE + 'q1', 'busca sem nome de item: a mesma busca no site em português');
+  const en = await open();
+  await en.run(byBase('Ruby Ring'), 'securable');
+  same(en.tradeUrl(), 'https://pathofexile2.com/trade/search/poe2/Dawn/q1', 'nomes em inglês: nada muda');
 }
 
 // ---------- Exchange of a currency ----------

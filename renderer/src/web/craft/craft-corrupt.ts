@@ -1,5 +1,5 @@
 import type { ApplyResult, CraftClassData, CraftItem, CraftMod, CraftRow, Material } from './craft-types';
-import { addRandom, clone, fail, makeMod, removeOne, sourceRows, variantOf } from './craft-core';
+import { addRandom, clone, decimalsOf, fail, makeMod, rangesOf, removeOne, roundTo, sourceRows, variantOf } from './craft-core';
 
 // Vaal Orb, Architect's Orb and the Orbs of Sacrifice. The odds are not published: every outcome counts the same.
 
@@ -56,7 +56,11 @@ export function vaal(src: CraftItem, data: CraftClassData, rnd: () => number, al
     const m = addEnchant(item, data, rnd);
     if (m) added.push(m);
   } else if (outcome === 'values') {
-    for (const m of item.mods) if (!m.fractured) m.vals = m.vals.map((v) => Math.round((v * (78 + int(45, rnd))) / 100));
+    for (const m of item.mods) {
+      if (m.fractured) continue;
+      const ranges = rangesOf(m.row.en);
+      m.vals = m.vals.map((v, i) => roundTo((v * (78 + int(45, rnd))) / 100, decimalsOf(v, ...(ranges[i] ?? []))));
+    }
   } else if (outcome === 'special') {
     if (caster) item.quality = { value: Math.min(MAX_CORRUPTED_QUALITY, Math.max(0, (src.quality?.value ?? MAX_QUALITY) + int(21, rnd) - 10)) };
     else item.sockets++;

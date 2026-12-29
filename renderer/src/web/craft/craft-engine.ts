@@ -240,6 +240,7 @@ const ABYSS_MARK_LEVEL = 0.4;
 // How often 1, 2 or 3 of the revealed options are Abyss-only: one for sure on a side that has them, 8% for each of the others.
 export const ABYSS_SHARE = [0.8464, 0.1472, 0.0064];
 const REVEAL_OPTIONS = 3;
+export const waitsReveal = (o: Omen): boolean => o.actions.includes('reveal');
 export const isLord = (o: Omen): boolean => ['kurgal', 'amanamu', 'ulaman'].includes(o.effect);
 
 export function whyNot(item: CraftItem, data: CraftClassData, mat: Material, omen: Omen[]): { key: string; params?: Record<string, string | number> } | null {
@@ -250,10 +251,13 @@ export function whyNot(item: CraftItem, data: CraftClassData, mat: Material, ome
 
 export function apply(src: CraftItem, data: CraftClassData, mat: Material, omens: Omen[], rnd: () => number = Math.random, target?: number): ApplyResult {
   if (src.destroyed) return fail('craft.err.destroyed');
-  if (src.lock === undefined || mat.action === 'lock') return use(src, data, mat, omens, rnd, target);
+  // Abyssal Echoes only acts on the reveal: until then it waits, spent by no currency.
+  const waiting = omens.filter(waitsReveal).map((o) => o.id);
+  const now = omens.filter((o) => !waitsReveal(o));
   // Hinekora's Lock: whatever comes next was decided when it was used, and it is gone after that.
   const { lock, ...free } = src;
-  return use(free, data, mat, omens, seeded(lock!), target);
+  const r = lock === undefined || mat.action === 'lock' ? use(src, data, mat, now, rnd, target) : use(free, data, mat, now, seeded(lock), target);
+  return r.ok && waiting.length ? { ...r, unspent: [...(r.unspent ?? []), ...waiting] } : r;
 }
 
 // Why a lord omen cannot work on these sides.
@@ -369,11 +373,10 @@ function use(src: CraftItem, data: CraftClassData, mat: Material, omens: Omen[],
       if (src.rarity === 'normal') return fail('craft.err.needMagicOrRare');
       const n = has('greater') ? 2 : 1;
       for (let i = 0; i < n; i++) {
-        const out = removeOne(item, rnd, side, false, has('light'));
+        const out = removeOne(item, rnd, side, false, has('light') ? 'desecrated' : undefined);
         if (!out) return fail(has('light') ? 'craft.err.noDesecrated' : side ? 'craft.err.noSideMods' : 'craft.err.noRemovable');
         removed.push(out);
       }
-      if (item.rarity === 'magic' && !item.mods.length) item.rarity = 'normal';
       break;
     }
     case 'divine': {
@@ -514,7 +517,9 @@ function use(src: CraftItem, data: CraftClassData, mat: Material, omens: Omen[],
       if (perfect) {
         // If the side of the guaranteed modifier is full, the removal comes from that side (otherwise it would not fit).
         const from = side ?? (slotOpen(item, row.gen) ? undefined : row.gen);
-        const out = removeOne(item, rnd, from);
+        const full = hasSrc(item, 'essence') >= essenceMax(item);
+        const out = removeOne(item, rnd, from, false, full ? 'essence' : undefined);
+        if (!out && full) return fail(essenceMax(item) > 1 ? 'craft.err.essenceLimitMax' : 'craft.err.essenceLimit');
         if (!out) return fail(side ? 'craft.err.noSideMods' : 'craft.err.noRemovable');
         removed.push(out);
       } else item.rarity = 'rare';

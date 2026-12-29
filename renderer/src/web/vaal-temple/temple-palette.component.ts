@@ -43,7 +43,7 @@ import { BUILD_ROOMS, EVOLVED_ROOMS, SPECIAL_ROOMS, type RoomId } from './temple
     }
     .grid {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(4.2rem, 1fr));
+      grid-template-columns: repeat(auto-fill, minmax(var(--room, 4.9rem), 1fr));
       gap: 5px;
     }
     .room {
@@ -67,7 +67,7 @@ import { BUILD_ROOMS, EVOLVED_ROOMS, SPECIAL_ROOMS, type RoomId } from './temple
         overflow: hidden;
         overflow-wrap: anywhere;
         text-align: center;
-        -webkit-line-clamp: 2;
+        -webkit-line-clamp: 4;
         -webkit-box-orient: vertical;
       }
       // Thaumaturge, Transcendent: the whole word on one line.

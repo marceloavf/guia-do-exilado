@@ -1,6 +1,8 @@
 'use strict';
-// Net worth of the player's PUBLIC stash tabs: a few trade searches filtered by the account, then the listings in pages of 10.
+// Net worth of the player's PUBLIC stash tabs: first the ones set up for the app (tracked-stash.cjs), then a few trade searches
+// filtered by the account and the listings in pages of 10 for the other tabs.
 // Pure: the trade client, the clock and the cancel signal come in, so scripts/test-patrimony.mjs runs it in plain Node.
+const tracked = require('./tracked-stash.cjs');
 
 // Hard cap per click, searches and listing pages together (GGG counts every request).
 const MAX_REQUESTS = 70;
@@ -14,7 +16,7 @@ const SEARCH_IDS = 100;
 const MAX_TEXT = 80;
 const MAX_TAB = 40;
 const MAX_QTY = 1_000_000;
-const ICON_HOST = 'https://web.poecdn.com/';
+const ICON_HOSTS = ['https://web.poecdn.com/', 'https://assets.poe.ninja/'];
 const ACCOUNT_RE = /^[^#\s][^#]{1,40}#\d{4}$/;
 const CONTROL = /[\u0000-\u001f\u007f]/;
 
@@ -25,6 +27,22 @@ const SEARCHES = [
   { id: 'unique', filters: { type_filters: { filters: { rarity: { option: 'unique' } } } }, split: true },
   // Everything else; its total is the count of all listed items.
   { id: 'all', filters: {}, split: true },
+];
+const category = (option) => ({ type_filters: { filters: { category: { option } } } });
+// With tabs set up for the app, the searches skip what is in them: those items have a price in Waystones.
+const OTHER_TABS = [
+  { id: 'currency', filters: category('currency'), split: true, sale: 'unpriced' },
+  { id: 'fragment', filters: category('map.fragment'), split: true, sale: 'unpriced' },
+  { id: 'unique', filters: { type_filters: { filters: { rarity: { option: 'unique' } } } }, split: true, extra: true },
+  { id: 'priced', filters: {}, split: true, priced: true },
+  // The exchange has no support gems, so the ones in the Gems tab come from here.
+  { id: 'gem', filters: category('gem.supportgem'), split: true, extra: true },
+  { id: 'all', filters: {}, split: true, sale: 'unpriced' },
+];
+// For readings that only want these two kinds.
+const PRICED = [
+  { id: 'currency-priced', filters: category('currency'), split: true, priced: true },
+  { id: 'fragment-priced', filters: category('map.fragment'), split: true, priced: true },
 ];
 
 class PatrimonyError extends Error {
@@ -49,13 +67,13 @@ function cleanAccount(v) {
 
 function cleanIcon(v) {
   const s = typeof v === 'string' ? v.trim() : '';
-  return s.startsWith(ICON_HOST) && s.length <= 600 && !/[\s"'<>\\]/.test(s) ? s : '';
+  return ICON_HOSTS.some((h) => s.startsWith(h)) && s.length <= 600 && !/[\s"'<>\\]/.test(s) ? s : '';
 }
 
-// Without sale_type the site only returns items with a price: a public tab with none would vanish.
+// A minimum price leaves out prices in Waystones: the site cannot convert them. Without sale_type the site only returns items with a price: a public tab with none would vanish.
 function buildQuery(search, account, order) {
   return {
-    query: { status: { option: 'any' }, filters: { ...structuredClone(search.filters), trade_filters: { filters: { account: { input: account }, sale_type: { option: 'any' } } } } },
+    query: { status: { option: 'any' }, filters: { ...structuredClone(search.filters), trade_filters: { filters: { account: { input: account }, sale_type: { option: search.sale ?? 'any' }, ...(search.priced ? { price: { min: 0 } } : {}) } } } },
     sort: { price: order },
   };
 }
@@ -64,6 +82,8 @@ function buildQuery(search, account, order) {
 function tabName(stash) {
   if (typeof stash?.name !== 'string') return '';
   const s = [...stash.name].filter((c) => !CONTROL.test(c)).join('').trim();
+  const label = tracked.tabLabel(s);
+  if (label !== s) return label;
   return cleanText(s.length > MAX_TAB ? `${s.slice(0, MAX_TAB - 1).trimEnd()}…` : s, MAX_TAB) || '—';
 }
 
@@ -90,7 +110,8 @@ function readListing(r) {
   const stack = Number(it.stackSize);
   const qty = Number.isInteger(stack) && stack > 0 ? Math.min(stack, MAX_QTY) : 1;
   const rarity = cleanText(it.rarity, 16);
-  return { name, base, unique, rarity, qty, icon: cleanIcon(it.icon), tab };
+  const own = tracked.isTracked(r.listing.stash.name);
+  return { name, base, unique, rarity, qty, icon: cleanIcon(it.icon), tab, ...(own ? { own } : {}) };
 }
 
 // poe.ninja pages ({ [type]: { lines, rates } }) -> name lookups in Divine.
@@ -190,9 +211,18 @@ function pricesUsable(pages, asked) {
   return isObj(pages?.Currency) && got * 2 >= asked;
 }
 
+// A tab set up for the app may also show up in a search: what the exchange already read is not counted twice.
+function withoutTracked(listings, rows) {
+  const known = new Set(rows.map((r) => `${r.tab}|${r.name.toLowerCase()}`));
+  return listings.filter((l) => !l.own || (!known.has(`${l.tab}|${l.name.toLowerCase()}`) && !known.has(`${l.tab}|${l.base.toLowerCase()}`)));
+}
+
+// `pages` = poe.ninja pages, for the names and prices of the tabs set up for the app; `hasTracked` = the last reading had some.
+// `names` = the site's own item list.
+// `others` = the searches when there are any.
 // Never repeats a request. Cancel throws; any other error (429 included) ends the reading and returns what was read,
 // marked `partial`; an error before any item was read still throws, so an empty reading never replaces a good one.
-async function readStash({ trade, league, account, signal, onProgress = () => {}, now = () => Date.now(), budget = MAX_REQUESTS, reserve = RESERVE, waitMs = WAIT_MS }) {
+async function readStash({ trade, league, account, signal, onProgress = () => {}, now = () => Date.now(), budget = MAX_REQUESTS, reserve = RESERVE, waitMs = WAIT_MS, trackedWaitMs = tracked.WAIT_MS, pages: prices = {}, names = [], hasTracked = false, searches = SEARCHES, others = OTHER_TABS }) {
   const acc = cleanAccount(account);
   if (!acc) throw new PatrimonyError('account');
   let used = 0;
@@ -212,24 +242,58 @@ async function readStash({ trade, league, account, signal, onProgress = () => {}
   const opts = { maxWaitMs: waitMs, reserve, signal, noCache: true, anonRetry: false };
   const ids = new Map();
   const totals = {};
+  // Everything but what only the `extra` searches found.
+  const counted = new Set();
+  const add = (s, r) => {
+    addIds(ids, r?.result, r?.id);
+    if (!s.extra) for (const id of Array.isArray(r?.result) ? r.result : []) counted.add(id);
+  };
   const listings = [];
+  let rows = [];
+  let list = searches;
+  let missing = [];
+  // Why the exchange was left out: there may be tabs set up that this reading does not know about.
+  let skipped = null;
   let error = null;
 
   try {
-    for (let i = 0; i < SEARCHES.length; i++) {
-      const s = SEARCHES[i];
+    check();
+    onProgress({ stage: 'search', cat: 'tracked', step: 1, steps: searches.length + 1, items: 0, itemsTotal: 0, etaS: 0 });
+    const items = tracked.itemsById(prices, names);
+    let asked = 0;
+    try {
+      const own = await tracked.readOffers({
+        account: acc,
+        idsFor: (stash) => tracked.idsFor(items, stash),
+        take: () => {
+          check();
+          return asked++ < tracked.MAX_REQUESTS && take();
+        },
+        ask: (query) => trade.exchange(league, query, { ...opts, maxWaitMs: trackedWaitMs }),
+      });
+      missing = own.missing;
+      rows = tracked.rowsOf(own.offers, items, { text: cleanText, icon: cleanIcon });
+      error = own.error;
+    } catch (err) {
+      // Whoever never set a tab up still gets the usual reading.
+      if (error || hasTracked || err?.authExpired || err?.code === 'cancelled' || signal?.aborted) throw err;
+      skipped = err;
+    }
+    if (error) throw error;
+    if (rows.length) list = others;
+    for (let i = 0; i < list.length; i++) {
+      const s = list[i];
       check();
       if (!take()) break;
-      onProgress({ stage: 'search', cat: s.id, step: i + 1, steps: SEARCHES.length, items: 0, itemsTotal: 0, etaS: 0 });
+      onProgress({ stage: 'search', cat: s.id, step: i + 2, steps: list.length + 1, items: 0, itemsTotal: 0, etaS: 0 });
       const first = await trade.search(league, buildQuery(s, acc, 'desc'), opts);
       totals[s.id] = Number(first?.total) || 0;
-      addIds(ids, first?.result, first?.id);
+      add(s, first);
       const got = Array.isArray(first?.result) ? first.result.length : 0;
       if (!s.split || totals[s.id] <= got || got < SEARCH_IDS) continue;
       check();
       if (!take()) break;
-      const second = await trade.search(league, buildQuery(s, acc, 'asc'), opts);
-      addIds(ids, second?.result, second?.id);
+      add(s, await trade.search(league, buildQuery(s, acc, 'asc'), opts));
     }
 
     const pages = batches(ids);
@@ -250,18 +314,52 @@ async function readStash({ trade, league, account, signal, onProgress = () => {}
     }
     check();
   } catch (err) {
-    if (err?.code === 'cancelled' || signal?.aborted || !listings.length) throw err;
+    if (err?.code === 'cancelled' || signal?.aborted || (!listings.length && !rows.length)) throw err;
     error = err;
   }
-  const found = totals.all != null ? Math.max(totals.all, ids.size) : Math.max(ids.size, Object.values(totals).reduce((a, b) => a + b, 0));
-  return { listings, unread: Math.max(0, found - listings.length), requests: used, capped, partial: !!error, error };
+  const everything = totals.all == null ? Object.values(totals).reduce((a, b) => a + b, 0) : totals.all + (totals.priced ?? 0);
+  // What only the extra searches found is not in those totals.
+  const found = Math.max(everything, counted.size) + (ids.size - counted.size);
+  return { listings: withoutTracked(listings, rows), rows, unread: Math.max(0, found - listings.length), requests: used, skipped, capped: capped || !!skipped || missing.length > 0, missing: missing.map((n) => tracked.STASHES[n - 1]), partial: !!error, error };
+}
+
+const GEMS = tracked.STASHES.indexOf('Gems') + 1;
+const GEM_SEARCH = OTHER_TABS.find((s) => s.id === 'gem');
+
+// Support gems are not on the exchange: a tab with only those shows up in the item search.
+// The site cannot compare a price in Waystones, so those are at one end of the list.
+async function gemsListed(trade, league, account, opts) {
+  const found = await trade.search(league, buildQuery(GEM_SEARCH, account, 'asc'), opts);
+  const ids = Array.isArray(found?.result) ? found.result : [];
+  const ends = [...new Set([...ids.slice(-PAGE * 2), ...ids.slice(0, PAGE)])];
+  for (let i = 0; i < ends.length; i += PAGE) {
+    const rows = await trade.fetchListings(ends.slice(i, i + PAGE), found.id, opts);
+    if (rows.some((r) => tracked.trackedNumber(r?.listing?.stash?.name) === GEMS)) return true;
+  }
+  return false;
+}
+
+// Which tabs set up for the app the site lists: { listed, error }.
+async function listStashes({ trade, league, account, stashes, signal }) {
+  const opts = { noCache: true, reserve: RESERVE, maxWaitMs: tracked.WAIT_MS, anonRetry: false, signal };
+  const { listed, error } = await tracked.listedStashes({ account, stashes, ask: (query) => trade.exchange(league, query, opts) });
+  if (error || !stashes.includes(GEMS) || listed.includes(GEMS)) return { listed, error };
+  try {
+    return { listed: (await gemsListed(trade, league, account, opts)) ? [...listed, GEMS] : listed, error: null };
+  } catch (err) {
+    if (err?.code === 'cancelled' || !listed.length) throw err;
+    return { listed, error: err };
+  }
 }
 
 module.exports = {
+  listStashes,
   MAX_REQUESTS,
   RESERVE,
   WAIT_MS,
   SEARCHES,
+  OTHER_TABS,
+  PRICED,
   PatrimonyError,
   cleanText,
   cleanAccount,

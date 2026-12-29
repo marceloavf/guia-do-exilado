@@ -43,12 +43,16 @@ export function rangesOf(text: string): [number, number][] {
   return [...text.matchAll(RANGE)].map((m) => [Number(m[1]), Number(m[2])]);
 }
 
+export const decimalsOf = (...values: number[]): number => Math.max(...values.map((v) => String(v).split('.')[1]?.length ?? 0));
+
+export const roundTo = (value: number, decimals: number): number => Math.round(value * 10 ** decimals) / 10 ** decimals;
+
 // Some texts write the range from high to low ("(5—3)% less").
 export const roll = (a: number, b: number, rnd: () => number): number => {
   const min = Math.min(a, b);
   const max = Math.max(a, b);
-  const dec = Math.max(String(min).split('.')[1]?.length ?? 0, String(max).split('.')[1]?.length ?? 0);
-  if (dec) return Math.round((min + rnd() * (max - min)) * 10 ** dec) / 10 ** dec;
+  const dec = decimalsOf(min, max);
+  if (dec) return roundTo(min + rnd() * (max - min), dec);
   return Math.floor(min + rnd() * (max - min + 1));
 };
 
@@ -144,8 +148,8 @@ export function addRandom(item: CraftItem, data: CraftClassData, rnd: () => numb
   return m;
 }
 
-export function removeOne(item: CraftItem, rnd: () => number, side?: 1 | 2, lowest = false, onlyDesecrated = false): CraftMod | null {
-  const cand = item.mods.filter((m) => !m.fractured && (!side || m.row.gen === side) && (!onlyDesecrated || held(m).src === 'desecrated'));
+export function removeOne(item: CraftItem, rnd: () => number, side?: 1 | 2, lowest = false, onlySrc?: CraftMod['src']): CraftMod | null {
+  const cand = item.mods.filter((m) => !m.fractured && (!side || m.row.gen === side) && (!onlySrc || held(m).src === onlySrc));
   if (!cand.length) return null;
   const m = lowest ? cand.reduce((a, b) => (b.row.lvl < a.row.lvl ? b : a)) : cand[Math.floor(rnd() * cand.length)];
   item.mods.splice(item.mods.indexOf(m), 1);

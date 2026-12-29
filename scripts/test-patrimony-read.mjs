@@ -46,6 +46,11 @@ const trade = {
     if (type !== 'Currency') return { lines: {}, rates: {}, at: Date.now() };
     return { lines: { a: { name: 'Divine Orb', value: 1 }, b: { name: 'Exalted Orb', value: 0.01 } }, rates: { exalted: 100 }, at: Date.now() };
   },
+  exchange: async (_league, { query }) => {
+    await request('troca');
+    const own = site.tracked?.[query.account] ?? [];
+    return { total: own.length, result: own.map(([currency, stock, n], i) => ({ id: `t${i}`, listing: { account: { name: query.account }, offers: [{ exchange: { currency: `waystone-${n}`, amount: 99 }, item: { currency, amount: 1, stock } }] } })) };
+  },
   search: async (league, { query }) => {
     await request('busca');
     site.league = league;
@@ -69,7 +74,7 @@ function openApp(lang = 'pt-BR') {
   told = [];
   page = Object.assign(new EventEmitter(), { heard: [] });
   const electron = { app: { getPath: () => userData }, ipcMain: { handle: (c, fn) => (handlers[c] = fn), on: (c, fn) => (handlers[c] = fn) } };
-  const real = ['app/shared.cjs', 'app/lang.cjs', 'host-files/store.cjs', 'patrimony/patrimony.cjs', 'patrimony/patrimony-store.cjs', 'trade/league.cjs'];
+  const real = ['app/shared.cjs', 'app/lang.cjs', 'host-files/store.cjs', 'patrimony/patrimony.cjs', 'patrimony/tracked-stash.cjs', 'patrimony/patrimony-store.cjs', 'patrimony/stash-source.cjs', 'trade/league.cjs'];
   const stubs = {
     'windowing/overlays.cjs': { send: (_win, _channel, progress) => page.heard.push(progress.stage) },
     'host-files/store-problem.cjs': { report: (p) => told.push(p.kind) },
@@ -104,7 +109,7 @@ same(first.ok, true, 'app aberto sem internet: com a conexão de volta, Atualiza
 same([first.ok, total(first.data), points(first.data), site.league], [true, 6, [6], 'Standard'], 'Atualizar: soma o que está à venda nas abas, na liga atual');
 same([page.heard.at(0), page.heard.at(-1), (await ask('state')).reading], ['prices', 'done', false], 'Atualizar: a tela acompanha a leitura até o fim');
 openApp();
-same([total(await ask('state')), site.asked.length], [6, 5], 'abrir o app de novo: a última leitura aparece sem pedir nada ao site');
+same([total(await ask('state')), site.asked.length], [6, 6], 'abrir o app de novo: a última leitura aparece sem pedir nada ao site');
 {
   const early = await update(10);
   same([early.error, early.retry, site.asked], ['Dá para atualizar de novo em 20 min.', 20 * 60, []], 'antes de 30 min: diz quanto falta e não pede nada ao site, nem depois de reabrir o app');
@@ -132,17 +137,17 @@ site.stash[ME].push(...Array.from({ length: 27 }, (_, i) => ['Divine Orb', 1, `A
   same((await stoppedBy(() => page.emit('did-start-navigation', { isMainFrame: true, isSameDocument: true })))[0], undefined, 'trocar de aba no app: a leitura continua');
 
   site.before = (kind) => {
-    if (kind === 'busca') throw fail({ status: 429, retry: 45 });
+    if (kind !== 'anúncios') throw fail({ status: 429, retry: 45 });
   };
   const busy = await update(31);
-  same([busy.error, busy.retry, total(busy.data), site.asked.length], ['O site pediu para esperar 45 s.', 45, 33, 1], 'site pediu para esperar: para no primeiro pedido e a leitura anterior fica');
+  same([busy.error, busy.retry, total(busy.data), site.asked.length], ['O site pediu para esperar 45 s.', 45, 33, 2], 'site pediu para esperar: para na primeira busca e a leitura anterior fica');
   site.before = () => {
     throw fail({ status: 401, authExpired: true });
   };
   same((await update()).error, 'Seu login do trade venceu. Entre de novo em Configurações → Preço.', 'login vencido: diz onde entrar de novo');
   // The site stops answering on the second page of listings.
   site.before = (kind, n) => {
-    if (n === 6) throw fail({ status: 429, retry: 45 });
+    if (n === 7) throw fail({ status: 429, retry: 45 });
   };
   const half = await update();
   same([half.ok, half.data.saved.partial, half.data.saved.items.length, points(half.data)], [true, { code: 'wait', retry: 45 }, 10, [6, 33]], 'parou no meio: mostra o que leu, avisa que é parcial e não põe um valor menor no gráfico');
@@ -223,5 +228,16 @@ site.stash[ME].push(...Array.from({ length: 27 }, (_, i) => ['Divine Orb', 1, `A
   site.leagues = { suggested: 'Standard', list: [{ id: 'Standard' }] };
   const r = await update(31);
   same([r.ok, r.data.saved?.items.map((i) => [i.name, i.kind, i.price, i.qty])], [true, [['Sovereign Iron', 'Forgemarks', 4.5, 2]]], 'Marca da Forja no baú: vem com preço e com o tipo dela');
+}
+
+// ---------- Tabs set up for the app ----------
+{
+  shared.config.price = { accountName: 'Baús#3333', league: 'Standard' };
+  site.tracked = { 'Baús#3333': [['a', 7, 3], ['b', 200, 3]] };
+  const r = await update(31);
+  same([r.ok, r.data.noTabs, r.data.saved?.items.map((i) => [i.tab, i.name, i.qty])], [true, false, [['Currency', 'Divine Orb', 7], ['Currency', 'Exalted Orb', 200]]], 'só com baú configurado: aparece com o nome do baú');
+  openApp();
+  shared.config.price = { accountName: 'Baús#3333', league: 'Standard' };
+  same(total(await ask('state')), 9, 'e continua lá depois de reabrir o app');
 }
 done();

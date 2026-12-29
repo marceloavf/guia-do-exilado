@@ -3,7 +3,13 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { ROOT, installTsHarness, provide } from './fixtures/test-harness.mjs';
-import * as sc from '../renderer/src/web/map-check/session-core.ts';
+import { registerHooks } from 'node:module';
+
+// The app imports TypeScript files without extension.
+registerHooks({
+  resolve: (spec, ctx, next) => (spec.startsWith('.') && !path.extname(spec) && ctx.parentURL?.endsWith('.ts') ? next(spec + '.ts', ctx) : next(spec, ctx)),
+});
+const sc = await import('../renderer/src/web/map-check/session-core.ts');
 
 const T0 = 1_800_000_000_000;
 const SEC = 1000;
@@ -193,11 +199,7 @@ const start = () => ({ open: sc.newSession(T0, 'Kaelith', 90), lastTick: T0, loa
   assert.equal(sum.perHour, 1, 'mapas por hora');
   assert.equal(sum.avgSecs, 253, 'tempo médio');
   assert.equal(sum.mapShare, 67, '% em mapas');
-  assert.equal(sum.fastest.mapId, 'sandspit', 'mais rápido');
-  assert.equal(sum.slowest.mapId, 'grotto', 'mais lento');
   assert.equal(sc.summarize({ ...s, maps: [] }).avgSecs, 0, 'sem mapas');
-  const sh = sc.timeShares({ map: 1, hideout: 1, town: 1, loading: 0, other: 0 });
-  assert.equal(Object.values(sh).reduce((a, b) => a + b, 0), 100, 'porcentagens somam 100');
   assert.deepEqual(sc.mapsBetween(maps, T0 + 2, T0 + 3).map((m) => m.mapId), ['sandspit', 'grotto'], 'mapas dentro da sessão');
   assert.deepEqual(sc.mapsBetween([{ ...maps[0], secs: 0 }], T0, T0 + 9), [], 'passada sem tempo fica fora');
 
@@ -259,11 +261,9 @@ assert.deepEqual(sc.normalizeSession({ id: '1', start: 1, end: 2, time: {}, maps
   provide(I18n, {});
   const web = '../renderer/src/web/';
   const { LogWatcherService } = await import(web + 'background/log-watcher.service.ts');
-  const { MapTrackerService, bossLabel } = await import(web + 'map-check/map-tracker.service.ts');
+  const { MapTrackerService } = await import(web + 'map-check/map-tracker.service.ts');
   const { SessionTrackerService } = await import(web + 'map-check/session-tracker.service.ts');
 
-  assert.equal(bossLabel('gressor-kul'), 'Gressor-Kul', 'nome do chefe com hífen');
-  assert.equal(bossLabel('torrek of the drowned fleet + colm'), 'Torrek of the Drowned Fleet + Colm');
 
   let app;
   const env = (over = {}) => onEnv({ focusDetection: true, poeFocused: true, appFocused: false, idleSec: 0, gameMissing: false, ...over });

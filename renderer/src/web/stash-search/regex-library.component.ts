@@ -98,7 +98,7 @@ export class RegexLibraryComponent {
 
   private readonly rows = computed<LibRow[]>(() => {
     const q = this.q();
-    const deps = { lang: this.lang(), t: (k: string, p?: Record<string, string | number>) => this.i18n.t(k, p), data: (id: string) => this.store.data(id), selOf: (s: SavedString) => this.state.selOf(s) };
+    const deps = { lang: this.lang(), t: (k: string, p?: Record<string, string | number>) => this.i18n.t(k, p), data: (id: string) => this.store.data(id), selOf: (s: SavedString) => this.state.selOf(s), currency: (id: string) => this.tradeSvc.currencyName(id) };
     return this.cfg
       .config()
       .regex.saved.filter((s) => !q || plainText(s.name).includes(q) || plainText(s.category).includes(q) || s.variants.some((v) => plainText(v).includes(q)))
@@ -148,7 +148,10 @@ export class RegexLibraryComponent {
 
   protected edit(r: LibRow): void {
     if (r.ready) this.state.customize(r.ready.sel);
-    else if (r.card?.editable) this.state.customizeSaved(r.card.s);
+    else if (r.card?.editable) {
+      if (r.card.trade) this.tradeSvc.openPrice(r.card.trade.sel.price);
+      this.state.customizeSaved(r.card.s);
+    }
     else if (r.card) this.openDialog({ mode: 'text', item: r.card.s });
   }
 
@@ -162,7 +165,7 @@ export class RegexLibraryComponent {
     this.tradeBusy.set(c.s.id);
     let note: TradeNote;
     try {
-      const r = await this.tradeSvc.open(c.trade.kind, selectionFromSaved(c.trade.sel));
+      const r = await this.tradeSvc.open(c.trade.kind, selectionFromSaved(c.trade.sel), c.trade.sel.price ?? null);
       const lines = [r.ok ? this.i18n.t('mp.t.opened', { league: r.league ?? '' }) : this.tradeSvc.errorText(r.error)];
       if (r.copy) lines.push(this.i18n.t(r.copy.key));
       if (r.skipped.length) lines.push(this.i18n.t('tt.skipped', { names: r.skipped.map(shortLine).join(', ') }));

@@ -181,7 +181,7 @@ export const VENDOR_GROUPS: VendorGroup[] = [
   {
     id: 'defmods',
     en: 'Life, Mana & Spirit',
-    pt: 'Vida, Mana e Spirit',
+    pt: 'Vida, Mana e Espírito',
     options: [
       o('life', 'Maximum Life', 'Vida máxima', 'm life', 'vida m.xima'),
       o('mana', 'Maximum Mana', 'Mana máxima', 'm mana$', 'mana m.xim'),

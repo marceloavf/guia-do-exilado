@@ -41,6 +41,9 @@ export const routes: Routes = [
   // --- slot: castles ---
   { path: 'castles-card', loadComponent: () => import('./castles/castles-card.component').then((m) => m.CastlesCardComponent) },
 
+  // --- slot: patrimony ---
+  { path: 'stash-setup-card', loadComponent: () => import('./patrimony/stash-setup-card.component').then((m) => m.StashSetupCardComponent) },
+
   // --- slot: treq ---
   { path: 'trade-requests-card', loadComponent: () => import('./trade-requests/requests-card.component').then((m) => m.RequestsCardComponent) },
 
@@ -52,8 +55,9 @@ export const routes: Routes = [
       { path: 'campanha', loadComponent: () => import('./leveling/campaign.component').then((m) => m.CampaignComponent) },
       { path: 'atos', redirectTo: 'campanha' },
       { path: 'mapas', redirectTo: () => inject(Router).parseUrl('/regex?type=maps') },
-      { path: 'historico-mapas', loadComponent: () => import('./map-check/atlas.component').then((m) => m.AtlasComponent) },
-      { path: 'sessoes', loadComponent: () => import('./map-check/sessions.component').then((m) => m.SessionsComponent) },
+      { path: 'mapas-e-sessoes', loadComponent: () => import('./map-check/maps-sessions.component').then((m) => m.MapsSessionsComponent) },
+      { path: 'historico-mapas', redirectTo: 'mapas-e-sessoes' },
+      { path: 'sessoes', redirectTo: 'mapas-e-sessoes' },
       { path: 'guias', loadComponent: () => import('./guides/guides.component').then((m) => m.GuidesComponent) },
       {
         path: 'builds',

@@ -67,6 +67,9 @@ export function statKey(text: string): string {
     .toLowerCase();
 }
 
+// The site leaves pieces of the game's markup in some Portuguese texts ("até 75]%", "Shapeshift|transformar]").
+const LEFTOVER_MARKUP = /[A-Za-z]+\||[[\]|]/g;
+
 export function buildStatMap(
   ptStats: { entries: { id: string; text: string }[] }[],
   enStats: { entries: { id: string; text: string }[] }[],
@@ -89,12 +92,13 @@ export function buildStatMap(
     for (const e of g.entries) {
       const en = enById.get(e.id);
       if (!en) continue;
-      add(e.text, en);
-      if (!e.id.startsWith('pseudo.') && note.test(e.text) && note.test(en)) {
-        const pt = e.text.replace(note, '');
+      const text = e.text.replace(LEFTOVER_MARKUP, '');
+      add(text, en);
+      if (!e.id.startsWith('pseudo.') && note.test(text) && note.test(en)) {
+        const pt = text.replace(note, '');
         noted.set(statKey(pt), [...(noted.get(statKey(pt)) ?? []), { pt, en }]);
       }
-      const pl = e.text.split('\n');
+      const pl = text.split('\n');
       const el = en.split('\n');
       if (pl.length > 1 && pl.length === el.length) pl.forEach((l, i) => add(l, el[i].trim()));
     }
@@ -133,6 +137,20 @@ export function templateRegex(template: string): RegExp {
 }
 
 type Entries = { id?: string; entries?: { id?: string; name?: string; type?: string; text?: string }[] }[];
+
+// The Portuguese list has a name shared by two gems only once, so the pairs around it slip (Rime came out as Rip).
+// `gemsPt` = the game's own names (English to Portuguese): they win over a pair made by position.
+export function withGemNames(names: ReadonlyMap<string, string>, enItems: Entries, gemsPt: Readonly<Record<string, string>>): Map<string, string> {
+  const sold = new Set(enItems.find((g) => g.id === 'gem')?.entries?.map((e) => e.type) ?? []);
+  const byPt = new Map<string, string[]>();
+  for (const [en, pt] of Object.entries(gemsPt)) if (sold.has(en)) byPt.set(pt, [...(byPt.get(pt) ?? []), en]);
+  const out = new Map(names);
+  for (const [pt, gems] of byPt) {
+    const now = out.get(pt);
+    if (now === undefined || (sold.has(now) && !gems.includes(now))) out.set(pt, gems[0]);
+  }
+  return out;
+}
 
 // The site returns both languages in the same order, so the position links each name.
 export function buildNameMap(enItems: Entries, ptItems: Entries, enStatic: Entries, ptStatic: Entries): Map<string, string> {

@@ -39,8 +39,10 @@ export class GuideFiltersComponent {
   ]);
   protected readonly views = computed<SelectOption[]>(() => {
     const s = this.state.saved();
-    const view = (id: View, n: number) => ({ value: id, label: `${this.i18n.t('guides.view.' + id)} (${n})` });
-    return [{ value: 'all', label: this.i18n.t('guides.cat.all') }, view('fav', s.fav.length), view('later', s.later.length), view('recent', s.recent.length)];
+    // What was taken off the air stays saved, for when it comes back, but is not counted.
+    const here = new Set(this.state.all().map((g) => g.id));
+    const view = (id: View, ids: string[]) => ({ value: id, label: `${this.i18n.t('guides.view.' + id)} (${ids.filter((x) => here.has(x)).length})` });
+    return [{ value: 'all', label: this.i18n.t('guides.cat.all') }, view('fav', s.fav), view('later', s.later), view('recent', s.recent)];
   });
 
   protected setCat(c: string | number): void {

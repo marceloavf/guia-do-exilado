@@ -1,5 +1,5 @@
 'use strict';
-// Net worth tab (/patrimonio): reads the player's public stash tabs ONLY on the Update click; nothing runs on its own.
+// Net worth tab (/patrimonio): reads the player's public stash tabs ONLY on the Update click (session-stash-ipc.cjs has its own, automatic readings).
 // Only the account name goes to the trade site; prices come from poe.ninja and are saved with the items.
 const fs = require('node:fs');
 const { app, ipcMain } = require('electron');
@@ -8,23 +8,17 @@ const { dlog } = require('../app/debug-log.cjs');
 const { tr } = require('../app/lang.cjs');
 const { JsonStore } = require('../host-files/store.cjs');
 const storeProblem = require('../host-files/store-problem.cjs');
-const { leagueEnded } = require('../trade/league.cjs');
 const overlays = require('../windowing/overlays.cjs');
-const { readStash, buildPriceIndex, aggregate, cleanAccount, pricesUsable, PatrimonyError } = require('./patrimony.cjs');
+const { readStash, buildPriceIndex, aggregate, PatrimonyError } = require('./patrimony.cjs');
 const { cleanSaved, nextSaved, withTabs, readyAt, MAX_FILE_BYTES, MAX_TABS } = require('./patrimony-store.cjs');
+const { CURRENCY_PAGES, UNIQUE_PAGES, account, chosenLeague, currentLeague, loadPrices, siteItems, stopReason, takeTurn, endTurn } = require('./stash-source.cjs');
 
-const PRICE_PAGES = ['Currency', 'Fragments', 'Abyss', 'UncutGems', 'LineageSupportGems', 'Essences', 'SoulCores', 'Idols', 'Runes', 'Ritual', 'Expedition', 'Delirium', 'Breach', 'Verisium', 'Forgemarks', 'UniqueWeapons', 'UniqueArmours', 'UniqueAccessories', 'UniqueFlasks', 'UniqueCharms', 'UniqueJewels', 'UniqueRelics', 'UniqueTablets'];
-// poe.ninja pages asked at the same time.
-const PRICE_PARALLEL = 4;
+const PRICE_PAGES = [...CURRENCY_PAGES, ...UNIQUE_PAGES];
 
 let store = null;
 let saved = null;
 let reading = null;
 let progress = null;
-
-function account() {
-  return cleanAccount(shared.config?.price?.accountName);
-}
 
 function loadSaved() {
   try {
@@ -43,12 +37,6 @@ function current() {
   return saved?.account && saved.account === account() ? saved : null;
 }
 
-// The league chosen in Settings; one that ended gives way to the current one.
-function chosenLeague(leagues) {
-  const chosen = String(shared.config?.price?.league || '').trim();
-  return leagueEnded(chosen, leagues) ? leagues.suggested : chosen;
-}
-
 function state() {
   const mine = current();
   return { account: account(), league: chosenLeague(shared.trade?.leagueList?.value) || mine?.league || '', reading: !!reading, progress, saved: mine, noTabs: !!saved?.noTabs && saved.noTabs === account(), readyAt: readyAt(saved?.lockAt || 0) };
@@ -57,44 +45,6 @@ function state() {
 function sendProgress(p) {
   progress = p;
   overlays.send(shared.mainWin, 'patrimony:progress', p);
-}
-
-async function currentLeague() {
-  const leagues = await shared.trade.leagues().catch((err) => {
-    if (chosenLeague()) return null;
-    throw err;
-  });
-  return chosenLeague(leagues) || leagues.suggested;
-}
-
-async function loadPrices(league, signal) {
-  const pages = {};
-  let oldest = 0;
-  const queue = [...PRICE_PAGES];
-  const worker = async () => {
-    while (queue.length && !signal.aborted) {
-      const type = queue.shift();
-      try {
-        // watch: false = no background refresh of these pages after the click.
-        const page = await shared.trade.ninja(league, type, false, { watch: false });
-        if (!page) continue;
-        pages[type] = page;
-        if (page.at && (!oldest || page.at < oldest)) oldest = page.at;
-      } catch (err) {
-        dlog('patrimônio: preços não vieram', { type, msg: String(err?.message || err).slice(0, 120) });
-      }
-    }
-  };
-  await Promise.all(Array.from({ length: PRICE_PARALLEL }, worker));
-  return { pages, at: oldest || Date.now(), ok: pricesUsable(pages, PRICE_PAGES.length) };
-}
-
-// Why a reading stopped early, kept with the partial reading.
-function stopReason(err) {
-  if (Number(err?.retry) > 0) return { code: 'wait', retry: Math.ceil(Number(err.retry)) };
-  if (err?.code === 'login' || err?.authExpired) return { code: 'login', retry: 0 };
-  if (err?.code === 'blocked') return { code: 'blocked', retry: 0 };
-  return { code: 'error', retry: 0 };
 }
 
 function errorResult(err) {
@@ -116,39 +66,59 @@ function errorResult(err) {
   return { ok: false, code, error, ...(code === 'wait' || code === 'cooldown' ? { retry: Number(err.retry) || 0 } : {}), data: state() };
 }
 
-async function refresh(sender) {
+// The site's exchange allows 10 requests in 90 s.
+const EXCHANGE_WINDOW_MS = 95_000;
+
+// `now`: the setup card just ended: no 30 min lock, and the reading waits for the requests its check used up.
+async function refresh(sender, { now = false } = {}) {
   if (reading) return { ok: false, code: 'busy', error: tr('Já está lendo suas abas.', 'Already reading your tabs.'), data: state() };
   const wait = readyAt(saved?.lockAt || 0) - Date.now();
-  if (wait > 0) return errorResult(new PatrimonyError('cooldown', '', { retry: Math.ceil(wait / 1000) }));
+  if (wait > 0 && !now) return errorResult(new PatrimonyError('cooldown', '', { retry: Math.ceil(wait / 1000) }));
   const acc = account();
   if (!acc) return errorResult(new PatrimonyError('account'));
   const controller = new AbortController();
   reading = controller;
+  takeTurn(controller, { first: true });
   shared.trade.forgetFailures(); // the app repeats a failed answer for 3 minutes; a click asks the site again
   cancelOnReload(sender);
+  let failure = null;
   try {
     sendProgress({ stage: 'prices', cat: '', step: 0, steps: 0, items: 0, itemsTotal: 0, etaS: 0 });
     const league = await currentLeague();
-    const prices = await loadPrices(league, controller.signal);
+    const prices = await loadPrices(league, controller.signal, PRICE_PAGES);
     if (controller.signal.aborted) throw new PatrimonyError('cancelled');
     // Without prices the reading would be worth nothing: stop before any trade request.
     if (!prices.ok) throw new PatrimonyError('prices');
-    const r = await readStash({ trade: shared.trade, league, account: acc, signal: controller.signal, onProgress: sendProgress });
+    const r = await readStash({ trade: shared.trade, league, account: acc, signal: controller.signal, onProgress: sendProgress, pages: prices.pages, names: await siteItems(), hasTracked: current()?.tracked === true, ...(now ? { trackedWaitMs: EXCHANGE_WINDOW_MS } : {}) });
     const index = buildPriceIndex(prices.pages);
-    const items = aggregate(r.listings, index);
+    const items = [...r.rows, ...aggregate(r.listings, index)];
     const partial = r.partial ? stopReason(r.error) : null;
-    saved = nextSaved(saved, { league, account: acc, at: Date.now(), pricesAt: prices.at, exPerDiv: index.exPerDiv, unread: r.unread, capped: r.capped, partial, items });
+    saved = nextSaved(saved, { league, account: acc, at: Date.now(), pricesAt: prices.at, exPerDiv: index.exPerDiv, unread: r.unread, capped: r.capped, tracked: r.rows.length > 0, partial, items });
     store.write(saved);
-    dlog('patrimônio: leitura', { itens: items.length, pedidos: r.requests, naoLidos: r.unread, teto: r.capped, parcial: partial?.code, status: r.error?.status });
+    dlog('patrimônio: leitura', { itens: items.length, configurados: r.rows.length, trocaErro: r.skipped?.status ?? r.skipped?.code ?? r.skipped?.message, pedidos: r.requests, naoLidos: r.unread, teto: r.capped, parcial: partial?.code, status: r.error?.status });
     return { ok: true, data: state() };
   } catch (err) {
     dlog('patrimônio: leitura parou', { code: err?.code, status: err?.status, retry: err?.retry, msg: String(err?.message || err).slice(0, 120) });
-    return errorResult(err);
+    failure = errorResult(err);
+    return failure;
   } finally {
     reading = null;
+    endTurn(controller);
     progress = null;
-    overlays.send(shared.mainWin, 'patrimony:progress', { stage: 'done', cat: '', step: 0, steps: 0, items: 0, itemsTotal: 0, etaS: 0 });
+    overlays.send(shared.mainWin, 'patrimony:progress', { stage: 'done', cat: '', step: 0, steps: 0, items: 0, itemsTotal: 0, etaS: 0, failure });
   }
+}
+
+const RETRY_MS = 1000;
+async function whenIdle(signal) {
+  while (reading && !signal?.aborted) await new Promise((r) => setTimeout(r, RETRY_MS));
+}
+
+// After the setup card. A reading already under way began before the tabs existed.
+async function refreshNow() {
+  reading?.abort();
+  await whenIdle();
+  return refresh(null, { now: true });
 }
 
 // A reload or a closed window never sends cancel: the reading stops with the page.
@@ -180,4 +150,4 @@ function registerPatrimonyIpc() {
   });
 }
 
-Object.assign(exports, { registerPatrimonyIpc });
+Object.assign(exports, { registerPatrimonyIpc, refreshNow, whenIdle });

@@ -1,0 +1,162 @@
+@if (guide(); as g) {
+  <div class="two">
+    <div class="col">
+      <nav class="steps">
+        @for (n of steps; track n) {
+          <button type="button" [class.on]="store.step() === n" [attr.aria-current]="store.step() === n ? 'step' : null" (click)="store.step.set(n)"><b>{{ n }}</b> {{ 'content.step.' + n | t }}</button>
+        }
+      </nav>
+      @if (store.step() < 3) {
+        <app-lang-bar [langs]="written()" [fixed]="!!g.own" [asks]="asks()" (add)="addLang()" (drop)="dropLang($event)" />
+      }
+
+      @switch (store.step()) {
+        @case (1) {
+          <div class="box">
+            <div class="intro">
+              <div class="f">
+                <span>{{ 'content.f.cover' | t }}</span>
+                <div class="cover" (dragover)="$event.preventDefault()" (drop)="onCoverDrop($event)">
+                  @if (store.draftImages()[g.cover]; as src) {
+                    <img [src]="src" alt="" />
+                  } @else {
+                    <span class="empty-pic"><app-icon name="image" [size]="26" [stroke]="1.4" /> {{ 'content.cover.drop' | t }}</span>
+                  }
+                  <button type="button" class="btn sm" [disabled]="coverBusy()" [attr.aria-busy]="coverBusy() || null" (click)="cover.click()">{{ (coverBusy() ? 'content.image.busy' : g.cover ? 'content.cover.swap' : 'content.cover.pick') | t }}</button>
+                  <input #cover type="file" [accept]="imageTypes" (change)="pickCover(cover.files?.[0]); cover.value = ''" />
+                </div>
+                @if (coverFailed(); as why) {
+                  <p class="chk no" role="alert">{{ 'content.image.' + why | t }}</p>
+                } @else {
+                  <p class="hint">{{ 'content.image.rules' | t }}</p>
+                }
+              </div>
+              <div class="texts">
+                @if (g.other) {
+                  <nav class="tabs-line langs" role="tablist">
+                    @for (l of written(); track l) {
+                      <button type="button" role="tab" [class.on]="g.lang === l" [attr.aria-selected]="g.lang === l" (click)="pickLang(l)">{{ 'content.lang.text.' + l | t }}</button>
+                    }
+                  </nav>
+                }
+                <label class="f"><span>{{ 'content.f.title' | t }}</span><input class="big" maxlength="80" [value]="g.title" (input)="set({ title: $any($event.target).value })" /></label>
+                <label class="f"><span>{{ 'content.f.desc' | t }}</span><textarea rows="3" maxlength="180" [value]="g.desc" (input)="set({ desc: $any($event.target).value })"></textarea></label>
+              </div>
+            </div>
+            <div class="f">
+              <span>{{ 'guides.pick.cat' | t }}</span>
+              <div class="chips">
+                @for (c of categories; track c) {
+                  <button type="button" class="chip" [class.on]="g.category === c" [attr.aria-pressed]="g.category === c" (click)="set({ category: c })">{{ 'guides.cat.' + c | t }}</button>
+                }
+              </div>
+            </div>
+            <div class="f">
+              <span>{{ 'guides.pick.level' | t }}</span>
+              <div class="chips">
+                @for (l of levels; track l) {
+                  <button type="button" class="chip" [class.on]="g.level === l" [attr.aria-pressed]="g.level === l" (click)="set({ level: l })">{{ 'guides.lvl.' + l | t }}</button>
+                }
+              </div>
+            </div>
+          </div>
+        }
+        @case (2) {
+          @if (chapter(); as c) {
+            <div class="box">
+              @if (g.other) {
+                <nav class="tabs-line langs" role="tablist">
+                  @for (l of written(); track l) {
+                    <button type="button" role="tab" [class.on]="g.lang === l" [attr.aria-selected]="g.lang === l" (click)="pickLang(l)">{{ 'content.lang.text.' + l | t }}</button>
+                  }
+                </nav>
+              }
+              <div class="chap-row">
+                <div class="chaps">
+                  @for (x of g.chapters; track $index; let i = $index) {
+                    <button type="button" [class.on]="i === at()" [attr.aria-current]="i === at() ? 'true' : null" [title]="x.title" (click)="goChapter(i)"><i>{{ i + 1 }}</i> <span>{{ x.title || ('content.untitled' | t) }}</span></button>
+                  }
+                  @if (g.chapters.length < maxChapters) {
+                    <button type="button" class="new" (click)="addChapter()"><app-icon name="plus" [size]="14" /> {{ 'content.chapter' | t }}</button>
+                  }
+                </div>
+                <button type="button" class="btn sm" (click)="pasting.set(true)"><app-icon name="paste" [size]="15" /> {{ 'content.paste' | t }}</button>
+              </div>
+              <div class="row name">
+                <label class="f" style="flex: 1 1 14rem"><span>{{ 'content.f.chapter' | t }}</span><input class="big" maxlength="80" [value]="c.title" (input)="setChapter({ title: $any($event.target).value })" /></label>
+                @if (g.chapters.length > 1) {
+                  <div class="tools">
+                    <button type="button" class="ib" [disabled]="at() === 0" [title]="'content.chapter.before' | t" [attr.aria-label]="'content.chapter.before' | t" (click)="moveChapter(-1)"><app-icon name="chevronLeft" [size]="16" /></button>
+                    <button type="button" class="ib" [disabled]="at() === g.chapters.length - 1" [title]="'content.chapter.after' | t" [attr.aria-label]="'content.chapter.after' | t" (click)="moveChapter(1)"><app-icon name="chevronRight" [size]="16" /></button>
+                    <button type="button" class="chip" (click)="dropChapter()"><app-icon name="trash" [size]="14" /> {{ (dropArmed() === c ? 'content.sure' : 'content.chapter.del') | t }}</button>
+                  </div>
+                }
+              </div>
+              @for (b of c.blocks; track keyOf(b); let i = $index) {
+                <app-block-editor
+                  [block]="b"
+                  [images]="store.draftImages()"
+                  [first]="i === 0"
+                  [bad]="badBlock() === at() + 1 + ':' + (i + 1)"
+                  (edited)="setBlock(i, $event)"
+                  [late]="placeImage"
+                  (image)="store.addImage($event)"
+                  (up)="upBlock(i)"
+                  (remove)="dropBlock(i)"
+                />
+              }
+              <div class="chips adders">
+                <span>{{ 'content.add' | t }}</span>
+                @for (t of blockTypes; track t) {
+                  <button type="button" class="chip" (click)="addBlock(t)"><app-icon [name]="icons[t]" [size]="15" /> {{ 'content.b.' + t | t }}</button>
+                }
+              </div>
+            </div>
+          }
+        }
+        @default {
+          <app-send-box [steps]="true" (fix)="goFix($event)" />
+        }
+      }
+
+      <div class="row">
+        @if (store.step() > 1) {
+          <button type="button" class="btn" (click)="store.step.set(store.step() - 1)">{{ 'content.back' | t }}</button>
+        }
+        @if (store.draft()?.savedAt) {
+          <span class="hint" role="status">{{ 'content.save.' + store.draftSaved() | t }}</span>
+        }
+        <span class="sp"></span>
+        @if (store.step() < 3) {
+          <button type="button" class="btn primary" (click)="store.step.set(store.step() + 1)">{{ 'content.next' | t }}</button>
+        }
+      </div>
+    </div>
+
+    <aside class="col">
+      <span class="hint">{{ 'content.card' | t }}</span>
+      <app-content-card [body]="g" [images]="store.draftImages()" [by]="store.home()?.name ?? ''" [partner]="store.home()?.role === 'partner'" />
+      <button type="button" class="btn" (click)="seeing.set(true)"><app-icon name="book" [size]="16" /> {{ 'content.see' | t }}</button>
+    </aside>
+  </div>
+
+  @if (seeing()) {
+    <app-modal [heading]="'content.see' | t" (closed)="seeing.set(false)">
+      <app-guide-view [body]="g" [images]="store.draftImages()" />
+    </app-modal>
+  }
+  @if (pasting()) {
+    <app-modal [heading]="'content.paste' | t" initialFocus="textarea" (closed)="pasting.set(false)">
+      <div class="f">
+        <p class="hint">{{ 'content.paste.how' | t }}</p>
+        <textarea class="paste" [value]="pasted()" [attr.aria-label]="'content.paste' | t" (input)="pasted.set($any($event.target).value)" (paste)="onPasteText($event)"></textarea>
+      </div>
+      <div modal-foot>
+        @if (preview(); as p) {
+          <span class="hint">{{ 'content.paste.found' | t: { n: p.chapters.length } }}</span>
+        }
+        <button type="button" class="btn primary" [disabled]="!preview()?.chapters?.length" (click)="usePasted()">{{ 'content.paste.use' | t }}</button>
+      </div>
+    </app-modal>
+  }
+}

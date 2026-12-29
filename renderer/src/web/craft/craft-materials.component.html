@@ -3,9 +3,9 @@
   <input class="search" type="text" [placeholder]="'craft.searchMat' | t" [value]="state.matQuery()" (input)="state.matQuery.set($any($event.target).value)" />
 
   <div class="tabs" role="tablist">
-    <button role="tab" [class.on]="state.matTab() === 'all'" [attr.aria-selected]="state.matTab() === 'all'" (click)="pickTab('all')">{{ 'craft.all' | t }}</button>
+    <button role="tab" [class.on]="tab() === 'all'" [attr.aria-selected]="tab() === 'all'" (click)="pickTab('all')">{{ 'craft.all' | t }}</button>
     @for (t of tabs(); track t.id) {
-      <button role="tab" [class.on]="state.matTab() === t.id" [attr.aria-selected]="state.matTab() === t.id" (click)="pickTab(t.id)">
+      <button role="tab" [class.on]="tab() === t.id" [attr.aria-selected]="tab() === t.id" (click)="pickTab(t.id)">
         @if (state.iconAny(t.icon)) {
           <img [src]="state.iconAny(t.icon)" alt="" draggable="false" />
         }
@@ -61,26 +61,6 @@
       <p class="muted">{{ 'craft.noMat' | t }}</p>
     }
   </div>
-
-  @if (focus(); as m) {
-    <div class="mcard">
-      <div class="mt">
-        @if (state.matIcon(m)) {
-          <img [src]="state.matIcon(m)" alt="" draggable="false" />
-        }
-        <b>{{ state.shown(m.name) }}</b>
-      </div>
-      <p>{{ state.matDesc(m) }}</p>
-      <div class="ms">
-        @if (state.blocked().get(m.id); as why) {
-          <span class="bad"><app-icon name="minus" [size]="14" /> {{ why }}</span>
-        } @else {
-          <span class="ok"><app-icon name="check" [size]="14" /> {{ 'craft.canApply' | t }}</span>
-        }
-        <span class="price"><app-craft-price [name]="m.name" /></span>
-      </div>
-    </div>
-  }
 
   <div class="omh">
     <span>{{ 'craft.omensActive' | t }}</span>

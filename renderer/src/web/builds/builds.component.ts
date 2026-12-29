@@ -11,9 +11,10 @@ import { classArt } from '../ui/class-art';
 import { plainText } from '../background/plain-text';
 import { FollowImportStore } from './follow/follow-import.store';
 import { FollowService } from './follow/follow.service';
+import { ContentShellComponent } from '../submissions/content-shell.component';
 
 // Links the app can read into stages (videos cannot).
-const FOLLOWABLE = new Set(['mobalytics', 'maxroll', 'pob']);
+const FOLLOWABLE = new Set(['mobalytics', 'maxroll', 'vault', 'pob']);
 
 const PURPOSES: readonly BuildPurpose[] = ['league-start', 'endgame'];
 const LANGS: readonly ContentLang[] = ['pt-BR', 'en'];
@@ -33,7 +34,7 @@ const CLASS_ICON: Record<string, string> = {
 
 @Component({
   selector: 'app-builds',
-  imports: [TPipe, IconComponent, SelectComponent],
+  imports: [TPipe, IconComponent, SelectComponent, ContentShellComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './builds.component.html',
   styleUrls: ['../ui/library.scss', './builds.component.scss'],
@@ -62,6 +63,7 @@ export class BuildsComponent {
   protected readonly purpose = signal<BuildPurpose | ''>('');
   protected readonly lang = signal<ContentLang | ''>('');
   protected readonly onlyFavs = signal(false);
+  protected readonly favCount = computed(() => this.svc.builds().filter((b) => this.svc.isFav(b.id)).length);
   protected readonly openId = signal<string | null>(null);
 
   protected readonly classOptions = computed<SelectOption[]>(() => [
