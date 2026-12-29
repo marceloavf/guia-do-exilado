@@ -1367,6 +1367,7 @@ export const PT_BR: Record<string, string> = {
   'macros.nobody': 'ninguém ainda',
   'settings.hk.hint': 'Clique e aperte a tecla (Esc limpa)',
   'settings.hk.overlay': 'Essa tecla pode abrir o overlay da placa de vídeo.',
+  'settings.hk.game': 'O jogo usa essa tecla por padrão.',
   'settings.hk.symbol': 'use letra ou número',
   'settings.hk.numpad': 'numpad não serve',
   'settings.hk.needMod': 'junte Ctrl ou Alt',

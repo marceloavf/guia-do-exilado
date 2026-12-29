@@ -1372,6 +1372,7 @@ export const EN: Record<string, string> = {
   'macros.nobody': 'nobody yet',
   'settings.hk.hint': 'Click and press the key (Esc clears)',
   'settings.hk.overlay': 'This key may open your graphics card overlay.',
+  'settings.hk.game': 'The game uses this key by default.',
   'settings.hk.symbol': 'use a letter or number',
   'settings.hk.numpad': 'no numpad keys',
   'settings.hk.needMod': 'add Ctrl or Alt',
