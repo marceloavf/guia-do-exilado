@@ -447,11 +447,15 @@ for (const sent of ['Ctrl+Alt+C', 'ctrl + c', 'CTRL+V', 'Ctrl+A']) {
 
 // Keys taken by graphics card overlays: the field warns, the defaults never use one.
 {
-  const { isOverlayKey } = await import(web + 'ui/overlay-keys.ts');
+  const { isGameKey, isOverlayKey } = await import(web + 'ui/overlay-keys.ts');
   same(Object.entries(DEFAULT_HOTKEYS).filter(([, k]) => isOverlayKey(k)), [], 'padrão sem tecla de overlay da placa de vídeo');
   same(['Alt+R', 'Alt+Z', 'Alt+F9', 'Ctrl+Shift+S', 'F12', 'alt+r', 'F9', 'Alt+T', ''].map(isOverlayKey), [true, true, true, true, true, true, false, false, false], 'lista de teclas de overlay (maiúsculas não importam)');
   const warn = (hotkeys, single = false) => field('runeshape', hotkeys, single).c.overlayClash();
   same([warn({ runeshape: 'Alt+R' }), warn({ runeshape: 'F9' }), warn({ runeshape: 'F12' }, true)], [true, false, false], 'campo avisa com tecla de overlay');
+  // The game's own keys: only F8 (its screenshot) is also a default of ours.
+  same(Object.entries(DEFAULT_HOTKEYS).filter(([, k]) => isGameKey(k)), [['liveSearch', 'F8']], 'teclas padrão que o jogo também usa');
+  const game = (hotkeys, single = false) => field('runeshape', hotkeys, single).c.gameClash();
+  same([game({ runeshape: 'Ctrl+E' }), game({ runeshape: 'Ctrl+D' }), game({ runeshape: 'F9' }), game({ runeshape: 'F1' }, true)], [true, false, false, false], 'campo avisa com tecla padrão do jogo');
   const keys = Object.values(DEFAULT_HOTKEYS).filter((k) => k && !['Q', 'E', '=', '-', 'Up', 'Down', 'Left', 'Right'].includes(k));
   same(keys.length, new Set(keys).size, 'padrão sem tecla repetida');
 }

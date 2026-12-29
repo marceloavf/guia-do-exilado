@@ -1,4 +1,4 @@
-// green = new in this tree, white = kept, red = only in the tree before; the first tree is all new.
+// added = new in this tree, removed = only in the tree before; the first tree is all new. Colors in tree-paint.ts.
 
 export type NodeState = 'added' | 'kept' | 'removed';
 

@@ -18,7 +18,7 @@ export const HELP_EN: HelpSection[] = [
         items: [
           'Open Guia do Exilado, then the game.',
           'Log in with a character. The app footer shows **Following your game**, with the character name, class and level.',
-          'If the footer says the log was not found, pick the Client.txt file in **Settings → Integrations**.',
+          'If the footer says the record was not found even with the game open, pick the Client.txt file in **Settings → Integrations**.',
         ],
       },
       { t: 'demo', demo: 'status', caption: 'Footer with the game connected: character, level and campaign timer.' },
@@ -366,7 +366,7 @@ export const HELP_EN: HelpSection[] = [
         t: 'keys',
         rows: [
           { hk: 'zoneLayouts', text: 'Shows the layouts of the current area. Pick the one that matches your minimap.' },
-          { hk: 'passiveTree', text: 'Shows your build tree on top of the game tree. Green is a new point, white stays and red goes away.' },
+          { hk: 'passiveTree', text: 'Shows your build tree on top of the game tree. The legend on the panel gives the color of the new points, the ones you already have, the ones to remove and the ones of each weapon set.' },
           { hk: 'stashPrices', text: 'Press it with a special stash tab open, such as Currency or Essences, to see the price of each item. Press again to close.' },
           { hk: 'runeshape', text: 'Shows the possible rune rewards, with the price of each one.' },
         ],
@@ -517,6 +517,32 @@ export const HELP_EN: HelpSection[] = [
     ],
   },
   {
+    id: 'servicos',
+    icon: 'users',
+    title: 'Services',
+    short: 'Hire other players, or buy and sell in bulk.',
+    intro: 'In Services players offer help, such as killing a boss, getting through the campaign or making a craft. In the **Market** they sell items in bulk. Payment is always in game currency, agreed between you: the app holds and delivers nothing.',
+    blocks: [
+      {
+        t: 'steps',
+        items: [
+          'Find an ad and check the hours and the ratings of the player.',
+          'With the game open, click **Request** or **Whisper**. The app sends a whisper in the game, and the rest is agreed there.',
+          'Afterwards, leave a rating in **History**. For that, log in with Discord before you ask.',
+        ],
+      },
+      {
+        t: 'list',
+        items: [
+          '**Post an ad**: log in with Discord in **My listings**. An ad stays up for 7 days and renews with one click.',
+          '**Get requests**: the whisper of someone who wants to hire you opens the requests card on top of the game, with buttons to invite and answer.',
+          '**Public**: ads, ratings and comments also show on our Discord.',
+        ],
+      },
+      { t: 'goto', label: 'Open Services', route: '/servicos' },
+    ],
+  },
+  {
     id: 'ferramentas',
     icon: 'sliders',
     title: 'Tools',
@@ -529,6 +555,11 @@ export const HELP_EN: HelpSection[] = [
         text: 'Macros send chat commands without you having to type. Press [[hk:hideout]] to go straight to your hideout or [[hk:macroMenu]] to open a menu with your commands, such as /exit, /dnd and /played. Pick one with the mouse or with the numbers 1 to 9. The Guide opens the chat with [[k:Enter]]: if you changed that key in the game, the commands are not sent.',
       },
       { t: 'demo', demo: 'macros', caption: 'Macro menu with the saved chat commands.' },
+      { t: 'h', text: 'Live search' },
+      {
+        t: 'p',
+        text: 'Paste the link of a search from the trade site and the app lets you know when a new listing shows up. Each search lasts 1 hour. In the game, [[hk:liveSearch]] opens the list. The app only alerts, it never buys anything.',
+      },
       { t: 'h', text: 'Craft simulator' },
       {
         t: 'p',

@@ -483,7 +483,7 @@ const fakeBridge = {
 };
 installTsHarness({ virtual: { './bridge': { bridge: fakeBridge } }, only: { './bridge': ['background/config.service.ts'] } });
 const { ConfigService } = await import('../renderer/src/web/background/config.service.ts');
-const { osLang } = await import('../renderer/src/web/background/default-names.ts');
+const { osLang, seedTexts } = await import('../renderer/src/web/background/default-names.ts');
 
 const DEFAULTS = new ConfigService().config();
 const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
@@ -829,6 +829,20 @@ for (const port of [70000, -5, 0, 80, 3.5]) {
   ok(isObj(svc.config().hud), 'onChanged: config vazia não quebra');
 }
 
+// Regression: the names went to Portuguese by themselves (main saw the game in Portuguese) and the ready-made searches stayed in English.
+{
+  const { svc } = await load({ version: 18, ui: { lang: 'pt-BR', gameNames: 'en' }, regex: { seeded: false, saved: [] } });
+  const life = () => svc.config().regex.saved.find((s) => s.id === 'seed-life')?.variants;
+  const english = life();
+  bridgeState.sets.length = 0;
+  bridgeState.listeners[0]({ ...structuredClone(svc.config()), price: { league: 'X' } });
+  same(bridgeState.sets.length, 0, 'config de outra janela: nada a gravar');
+  bridgeState.listeners[0]({ ...structuredClone(svc.config()), ui: { lang: 'pt-BR', gameNames: 'pt' } });
+  same(life(), seedTexts('seed-life', 'pt'), 'jogo visto em português: buscas prontas em português');
+  ok(JSON.stringify(life()) !== JSON.stringify(english), 'jogo visto em português: a busca mudou');
+  same(bridgeState.sets.at(-1)?.regex.saved, svc.config().regex.saved, 'jogo visto em português: as buscas novas são gravadas');
+}
+
 // update()/patch(): a language change translates only the original names.
 {
   const { svc } = await load({ version: 18, ui: { lang: 'pt-BR' }, regex: { seeded: false, saved: [] } });
@@ -956,12 +970,34 @@ for (const [label, next] of [
   await set({ sender: {} }, { ...base, guide: { autoAdvance: false } }, base);
   same([shared.config.price.showSeller, shared.config.guide.autoAdvance], [true, false], 'duas janelas ao mesmo tempo: ficam as duas mudanças');
   same(told[1], 'todas', 'duas janelas ao mesmo tempo: quem gravou por último também recebe a config');
+  // Regression: a refused log file stayed on the page that asked for it.
+  await set({ sender }, { ...shared.config, log: { file: 'D:\\logs\\Client - Copia.txt', character: '' } });
+  same([shared.config.log.file, told[2]], [null, 'todas'], 'arquivo de registro recusado: a janela que pediu recebe a config de volta');
   await set({ sender }, { ...base, price: { showSeller: false, league: 'B' } });
   same(shared.config.price, { showSeller: false, league: 'B' }, 'sem a config de partida: grava o que veio');
   const { svc } = await load({ ...DEFAULTS, regex: { ...DEFAULTS.regex, seeded: true } });
   const before = svc.config();
   svc.patch('price', { showSeller: true });
   same(bridgeState.base, before, 'patch manda a config de partida');
+}
+
+// The game was seen in Portuguese (copied item or log): the names change once, never against the player's choice.
+{
+  const said = [];
+  const write = [];
+  const { gameIsPortuguese } = requireMain('app/game-lang.cjs', { electron, real: ['app/shared.cjs'], stubs: { 'windowing/overlays.cjs': { broadcastConfig: () => said.push(1) } }, calls: [] });
+  shared.configStore = { write: (c) => write.push(structuredClone(c)) };
+  const after = (ui) => {
+    shared.config = { ui };
+    gameIsPortuguese();
+    return shared.config.ui.gameNames;
+  };
+  same(after({ lang: 'pt-BR', gameNames: 'en' }), 'pt', 'jogo em português: nomes em português');
+  same([said.length, write.length], [1, 1], 'jogo em português: grava e avisa as janelas');
+  same(after({ lang: 'pt-BR', gameNames: 'pt' }), 'pt', 'já em português');
+  same(after({ lang: 'en', gameNames: 'en', gameNamesManual: true }), 'en', 'escolhido à mão: não muda');
+  same(after({ gameNames: 'en' }), 'en', 'antes da primeira tela: não muda');
+  same([said.length, write.length], [1, 1], 'sem mudança: nada gravado');
 }
 
 fs.rmSync(tmpRoot, { recursive: true, force: true });
