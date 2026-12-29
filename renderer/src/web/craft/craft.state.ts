@@ -240,7 +240,7 @@ export class CraftState {
     const parts: string[] = [];
     for (const x of r.removed) parts.push(this.i18n.t('craft.removed', { mod: x.mark ? this.shown(x.mark.name) : modText(x, lang) }));
     for (const x of r.added) parts.push(x.unrevealed ? this.i18n.t('craft.addedUnrevealed') : this.i18n.t(r.item.enchants?.includes(x) ? 'craft.enchant' : 'craft.added', { mod: modText(x, lang) }));
-    if (r.outcome === 'special') parts.push(this.i18n.t('craft.vaal.special', { what: r.item.quality && !r.item.quality.kind ? this.i18n.t('craft.quality', { n: r.item.quality.value }) : this.i18n.t('craft.vaal.socket') }));
+    if (r.outcome === 'special') parts.push(this.i18n.t('craft.vaal.special', { what: r.newSocket ? this.i18n.t('craft.vaal.socket') : this.i18n.t('craft.quality', { n: r.item.quality?.value ?? 0 }) }));
     else if (r.outcome === 'nothing' || r.outcome === 'destroyed') parts.push(this.i18n.t('craft.vaal.' + r.outcome));
     else if (r.rerolled) parts.push(this.i18n.t('craft.rerolled'));
     if (m.action === 'catalyst' && r.item.quality) parts.push(this.i18n.t('craft.quality.of', { kind: this.i18n.t('craft.kind.' + r.item.quality.kind), n: r.item.quality.value }));

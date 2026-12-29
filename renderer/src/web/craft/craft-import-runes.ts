@@ -11,13 +11,21 @@ const NUMBER = /\d+(?:\.\d+)?/g;
 const keyOf = (t: string): string => t.replace(NUMBER, '#').replace(/\s+/g, ' ').trim();
 const numsOf = (t: string): number[] => (t.match(NUMBER) ?? []).map(Number);
 const lineText = (m: ItemMod): string[] => m.lines.map((l) => l.map((p) => p.text ?? p.shown ?? String(p.value ?? '')).join(''));
-// Internal stat names the data still carries: "local maximum mods allowed + [1]".
-const RAW_STAT = /^[a-z][a-z +%]*\[[-\d,]+\]$/;
+// PoE2DB ends some augments with the name of a hidden stat: "+1 Suffix Modifier allowed, local maximum mods allowed + [1]".
+const HIDDEN_STAT = /, (?:local|display) [^,]*\[\d+\]$/;
+
+export function withoutHiddenStats(data: CraftClassData): CraftClassData {
+  for (const s of data.sockets ?? []) {
+    s.en = s.en.replace(HIDDEN_STAT, '');
+    s.pt = s.pt.replace(HIDDEN_STAT, '');
+  }
+  return data;
+}
 
 // The data joins the effects of a rune with ", ", which is also inside some lines ("increased Armour, Evasion and Energy Shield"):
 // only a split where every part is a line of this item counts.
 function effectsOf(text: string, lines: Set<string>): Effect[] | null {
-  const parts = text.split(/\n|, /).filter((t) => !RAW_STAT.test(t));
+  const parts = text.split(/\n|, /);
   const from = (i: number): Effect[] | null => {
     if (i === parts.length) return [];
     for (let j = parts.length; j > i; j--) {
@@ -28,45 +36,57 @@ function effectsOf(text: string, lines: Set<string>): Effect[] | null {
     }
     return null;
   };
-  return parts.length ? from(0) : null;
+  return from(0);
 }
 
 const near = (n: number): boolean => Math.abs(n) < 1e-6;
 
-// The fewest runes whose lines add up to these ones, or null. Equal runes come first: that is how most items are socketed.
+type Lines = Map<string, number[]>;
+
+// What is left of the lines without n of this rune; null when it gives something they don't have.
+function without(left: Lines, rune: Rune, n: number): Lines | null {
+  const rest = new Map(left);
+  for (const e of rune.effects) {
+    const after = rest.get(e.key)?.map((v, k) => v - n * e.nums[k]);
+    if (!after ? e.nums.length : after.some((v) => v < -1e-6)) return null;
+    if (after?.every(near)) rest.delete(e.key);
+    else if (after) rest.set(e.key, after);
+  }
+  return rest;
+}
+
+// How many of a rune with these numbers make up the whole line; 0 when no number of them does.
+function copies(line: number[], nums: number[]): number {
+  if (!nums.length) return 1;
+  const n = Math.round(line[0] / nums[0]);
+  return nums.every((v, k) => near(line[k] - n * v)) ? n : 0;
+}
+
+// The fewest runes whose lines add up to these ones, or null. Equal runes in a line come first, even when two others give
+// the same in fewer sockets: that is how most items are socketed.
 function solve(goal: Effect[], runes: Rune[], max: number): CraftSocket[] | null {
-  const pick = (left: Map<string, number[]>, slots: number, used: CraftSocket[], last: number): CraftSocket[] | null => {
+  const pick = (left: Lines, slots: number, used: CraftSocket[], from: number, equal: boolean): CraftSocket[] | null => {
     const [next] = left;
     if (!next) return used;
-    if (!slots) return null;
-    const [key, want] = next;
-    const own = runes
-      .map((r, i) => ({ r, i, e: r.effects.find((x) => x.key === key) }))
-      .filter(({ r, i, e }) => e && i >= last && !(r.socket.limit && used.some((s) => s.limit === r.socket.limit)))
-      .sort((a, b) => Number(!even(want, a.e!.nums)) - Number(!even(want, b.e!.nums)));
-    for (const { r, i } of own) {
-      const rest = new Map(left);
-      const fits = r.effects.every((e) => {
-        const now = rest.get(e.key);
-        if (!now) return !e.nums.length;
-        const after = now.map((n, k) => n - e.nums[k]);
-        if (after.some((n) => n < -1e-6)) return false;
-        if (after.every(near)) rest.delete(e.key);
-        else rest.set(e.key, after);
-        return true;
-      });
+    const [key, line] = next;
+    for (let i = from; i < runes.length; i++) {
+      const { socket, effects } = runes[i];
+      const own = effects.find((e) => e.key === key);
+      const n = !own ? 0 : equal ? copies(line, own.nums) : 1;
+      if (!n || n > slots || (socket.limit && (n > 1 || used.some((s) => s.limit === socket.limit)))) continue;
+      const rest = without(left, runes[i], n);
       // Several runes of the same line only in one order; another line starts over.
-      const got = fits && pick(rest, slots - 1, [...used, r.socket], rest.has(key) ? i : 0);
+      const got = rest && pick(rest, slots - n, [...used, ...Array<CraftSocket>(n).fill(socket)], rest.has(key) ? i : 0, equal);
       if (got) return got;
     }
     return null;
   };
-  const even = (want: number[], nums: number[]): boolean => nums.length > 0 && Number.isInteger(want[0] / nums[0]) && nums.every((n, k) => near(want[k] / n - want[0] / nums[0]));
-  const left = new Map(goal.map((g) => [g.key, g.nums]));
-  for (let n = 1; n <= max; n++) {
-    const got = pick(left, n, [], 0);
-    if (got) return got;
-  }
+  const left: Lines = new Map(goal.map((g) => [g.key, g.nums]));
+  for (const equal of [true, false])
+    for (let n = 1; n <= max; n++) {
+      const got = pick(left, n, [], 0, equal);
+      if (got) return got;
+    }
   return null;
 }
 

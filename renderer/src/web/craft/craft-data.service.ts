@@ -3,13 +3,12 @@ import { bridge } from '../background/bridge';
 import { IconsService } from '../background/icons.service';
 import { ConfigService } from '../background/config.service';
 import type { CraftClassData, CraftIndex, CraftItem, CraftRow, Omen } from './craft-types';
+import { withoutHiddenStats } from './craft-import-runes';
 import { MaterialInfo, readPrices, withoutPrices } from './craft-prices';
 import { ninjaImage } from '../ui/ninja-image';
 
 const CACHE_KEY = 'gde.craft.prices.v1';
 const MAX_RETRY_S = 15;
-// PoE2DB ends some augments with the name of a hidden stat: "+1 Suffix Modifier allowed, local maximum mods allowed + [1]".
-const HIDDEN_STAT = /, (?:local|display) [^,]*\[\d+\]$/;
 
 // Options rolled for one item (`for`), rerolled at most once by Abyssal Echoes.
 export interface Reveal {
@@ -84,12 +83,7 @@ export class CraftDataService {
     if (!p) {
       p = fetch(`data/craft/${slug}.json`).then(async (r) => {
         if (!r.ok) throw new Error(slug);
-        const data = (await r.json()) as CraftClassData;
-        for (const s of data.sockets ?? []) {
-          s.en = s.en.replace(HIDDEN_STAT, '');
-          s.pt = s.pt.replace(HIDDEN_STAT, '');
-        }
-        return data;
+        return withoutHiddenStats((await r.json()) as CraftClassData);
       });
       this.classes.set(slug, p);
       p.catch(() => this.classes.delete(slug));

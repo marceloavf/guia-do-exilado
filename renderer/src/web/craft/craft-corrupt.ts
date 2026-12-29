@@ -66,7 +66,7 @@ export function vaal(src: CraftItem, data: CraftClassData, rnd: () => number, al
     else item.sockets++;
   }
   const idle = (outcome === 'reroll' || outcome === 'addOrRemove') && !added.length && !removed.length;
-  return { ok: true, item, added, removed, rerolled: false, outcome: idle ? 'nothing' : outcome };
+  return { ok: true, item, added, removed, rerolled: false, outcome: idle ? 'nothing' : outcome, newSocket: item.sockets > src.sockets };
 }
 
 export function architect(src: CraftItem, data: CraftClassData, rnd: () => number): ApplyResult {

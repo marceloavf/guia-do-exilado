@@ -10,17 +10,22 @@ registerHooks({
 });
 const { parseItem } = await import('../renderer/src/parser/item-parser.ts');
 const { canSimulate, importCandidates, importItem } = await import('../renderer/src/web/craft/craft-import.ts');
+const { withoutHiddenStats } = await import('../renderer/src/web/craft/craft-import-runes.ts');
 const { essenceMaterials, modText, tierMap, tierOf } = await import('../renderer/src/web/craft/craft-engine.ts');
 
 const root = path.resolve(import.meta.dirname, '..');
 const dataDir = path.join(root, 'renderer/public/data/craft');
 const index = JSON.parse(fs.readFileSync(path.join(dataDir, 'index.json'), 'utf8'));
 
+// As the app loads it.
+function read(slug) {
+  return withoutHiddenStats(JSON.parse(fs.readFileSync(path.join(dataDir, slug + '.json'), 'utf8')));
+}
+
 function load(file) {
   const p = parseItem(fs.readFileSync(path.join(root, 'scripts/fixtures/items', file), 'utf8'));
   for (const slug of importCandidates(p, index.classes)) {
-    const data = JSON.parse(fs.readFileSync(path.join(dataDir, slug + '.json'), 'utf8'));
-    const r = importItem(p, data);
+    const r = importItem(p, read(slug));
     if (r) return { p, r };
   }
   return null;
@@ -45,7 +50,6 @@ console.log('ok (item copiado no simulador)', dagger.r.missed, bow.r.missed);
 // The tier shown is the one the game prints, on a modifier from an essence too.
 {
   const { p, r } = load('behemoth-suit-rune-res.txt');
-  const read = (slug) => JSON.parse(fs.readFileSync(path.join(dataDir, slug + '.json'), 'utf8'));
   const tm = tierMap(read(r.item.slug));
   const crafted = r.item.mods.find((m) => m.src === 'essence');
   assert.equal(modText(crafted, 'en'), '+32% to Lightning Resistance');
@@ -111,7 +115,6 @@ console.log('ok (item copiado no simulador)', dagger.r.missed, bow.r.missed);
   console.log('ok (essência perfeita de infinitude copiada do jogo)');
 }
 
-const read = (slug) => JSON.parse(fs.readFileSync(path.join(dataDir, slug + '.json'), 'utf8'));
 // What a rare item with these lines becomes in the simulator.
 const paste = (slug, lines, { base = read(slug).bases[0].name, extra = '', end = '' } = {}) =>
   importItem(parseItem(`Item Class: ${read(slug).title.en}\nRarity: Rare\nTest Thing\n${base}\n${extra}--------\nItem Level: 82\n--------\n${lines}${end}`), read(slug));
@@ -208,6 +211,10 @@ const paste = (slug, lines, { base = read(slug).bases[0].name, extra = '', end =
   const serle = importItem(copy(boots, boots.bases[0].name, four, { sockets: 'S S', runes: runes("Serle's Triumph", "Uhtred's Sidereus") }), boots);
   assert.deepEqual([serle.missed, serle.item.mods.length, serle.item.socketed.map((s) => s.name.en)], [0, 4, ["Serle's Triumph", "Uhtred's Sidereus"]], 'a runa que dá o quarto sufixo');
   assert.equal(importItem(copy(boots, boots.bases[0].name, four, { sockets: 'S S' }), boots).missed, 1, 'sem a runa o quarto não cabe');
+  const inBoots = (sockets, ...lines) => importItem(copy(boots, boots.bases[0].name, [], { sockets, runes: lines }), boots).item.socketed.map((s) => s.name.en);
+  // Lesser and Greater give the same +18, and Greater and Perfect the same +27 in one socket fewer.
+  assert.deepEqual([inBoots('S S', '+18 to Strength'), inBoots('S S S', '+27 to Strength')], [Array(2).fill('Robust Rune'), Array(3).fill('Robust Rune')], 'runas iguais primeiro');
+  assert.equal(inBoots('S S', '+27 to Strength').length, 2, 'e duas diferentes quando só elas cabem');
   const odd = importItem(copy(boots, boots.bases[0].name, [], { sockets: 'S S', runes: ['+7% to Cold Resistance', 'Linha que nenhuma runa tem'] }), boots);
   assert.deepEqual([odd.item.socketed, odd.item.sockets], [[], 2], 'linha sem runa conhecida deixa o soquete vazio');
 

@@ -312,6 +312,17 @@ const make = (slug) => {
   t.ok(state.item() === before, 'bancada: desfazer devolve o item com as marcas');
 }
 
+// ---------- Vaal Orb: the special result ----------
+for (const [slug, quality, what] of [['Body_Armours_str', { value: 20 }, 'craft.vaal.socket'], ['Body_Armours_str', undefined, 'craft.vaal.socket'], ['Wands', undefined, 'craft.quality']]) {
+  const state = make(slug);
+  const orb = CURRENCIES.find((m) => m.id === 'vaal');
+  const from = { ...state.item(), sockets: 2, quality };
+  let r;
+  do r = apply(from, cls(slug), orb, []);
+  while (r.outcome !== 'special');
+  t.ok(state.resultText(orb, r).includes(what), `Vaal Orb: o resultado especial diz o que o item ganhou (${slug}${quality ? ' com qualidade' : ''}): ${state.resultText(orb, r)}`);
+}
+
 // ---------- Hinekora's Lock ----------
 {
   const state = make('Bows');
