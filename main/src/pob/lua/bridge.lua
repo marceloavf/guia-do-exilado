@@ -2025,11 +2025,44 @@ end
 gde_snapshot_charm_state = snapshot_charm_state
 gde_restore_charm_state = restore_charm_state
 
--- Unlike skill_key, it has to survive a pasted character and a PoB update: no list position, level or stat set.
-local function choice_id(identity)
+-- Unlike skill_key, it has to survive a pasted character and a PoB update: no list position or level.
+-- A part of the skill goes along only when it is the choice (skill_parts).
+local function choice_id(identity, part)
 	return table.concat({
 		identity.skill_id or "", identity.source ~= "" and "item" or "gem", identity.slot or "", table.concat(identity.gems or {}, ","),
-	}, "|")
+	}, "|") .. (part and "#" .. part or "")
+end
+
+-- Names of the parts that deal damage when the one in use deals none: PoB2 starts Rolling Slam at the roll, not at its slams.
+local function skill_parts(group, selector)
+	local skill = group.displaySkillList and group.displaySkillList[selector]
+	local effect = skill and skill.activeEffect
+	local granted, src = effect and effect.grantedEffect, effect and effect.srcInstance
+	local parts = {}
+	if not src or not granted then return parts end
+	local _, current = selected_stat_set(granted, src)
+	if not stat_set_has_stat(current, "base_deal_no_damage") or is_ammo_load_effect(granted, current) then return parts end
+	for _, set in ipairs(granted.statSets) do
+		if (set.label or "") ~= "" and not stat_set_has_stat(set, "base_deal_no_damage") then parts[#parts + 1] = set.label end
+	end
+	return parts
+end
+
+-- Changes the part of a skill, as PoB2's own list of parts does, and returns what puts the old one back (false) or this one again (true).
+local function use_part(group, selector, label)
+	local effect = group.displaySkillList[selector].activeEffect
+	local granted, src = effect.grantedEffect, effect.srcInstance
+	for index, set in ipairs(granted.statSets) do
+		if set.label == label then
+			src.statSet, src.statSetCalcs = src.statSet or {}, src.statSetCalcs or {}
+			local main, calcs = src.statSet[granted.id], src.statSetCalcs[granted.id]
+			local function switch(on)
+				src.statSet[granted.id], src.statSetCalcs[granted.id] = on and index or main, on and index or calcs
+			end
+			switch(true)
+			return switch
+		end
+	end
 end
 
 -- Every skill of the enabled groups. PoB2 0.27 leaves the list of a group empty until its weapon set is the one in use.
@@ -2079,6 +2112,8 @@ end
 
 -- The skill with this id or, when its gems changed, the same skill with the most supports in common.
 function M.find_choice(wanted)
+	local base, part = wanted:match("^(.-)#(.*)$")
+	wanted = base or wanted
 	local wanted_skill, wanted_gems = wanted:match("^([^|]*)|.*|([^|]*)$")
 	local gems = {}
 	for gem in (wanted_gems or ""):gmatch("[^,]+") do gems[gem] = true end
@@ -2090,7 +2125,7 @@ function M.find_choice(wanted)
 			if gems[gem] then score = score + 1 end
 		end
 		if exact or (identity.skill_id == wanted_skill and score > (best_score or -1)) then
-			best, best_score = { group = group, selector = selector }, score
+			best, best_score = { group = group, selector = selector, part = part }, score
 		end
 		return exact
 	end)
@@ -2109,7 +2144,10 @@ end
 function M.set_main_skill(wanted)
 	-- PoB2 can create an item's group again in another position, and the main skill becomes another one.
 	local kept = STATE.choice
-	if kept and kept.wanted == wanted and kept.id == choice_id(main_skill_identity()) then return { id = kept.id } end
+	if kept and kept.wanted == wanted then
+		local main = main_skill_identity()
+		if kept.id == choice_id(main, kept.part) and (not kept.part or main.stat_set == kept.part) then return { id = kept.id } end
+	end
 	STATE.choice = nil
 	local snap = snapshot_skill_state()
 	local found = M.find_choice(wanted)
@@ -2131,8 +2169,12 @@ function M.set_main_skill(wanted)
 		list[at] = group
 	end
 	select_skill(at, found.selector)
+	-- A part that the skill no longer has leaves the skill as the build has it.
+	local switch = found.part and use_part(list[at], found.selector, found.part)
+	local part = switch and found.part
+	if part then recalc() end
 	STATE.weapon_set = nil
-	STATE.choice = { wanted = wanted, id = choice_id(main_skill_identity()) }
+	STATE.choice = { wanted = wanted, part = part, switch_part = switch, id = choice_id(main_skill_identity(), part) }
 	return { id = STATE.choice.id }
 end
 
@@ -2141,18 +2183,30 @@ function M.measure_skills()
 	local snap = snapshot_skill_state()
 	local before = collect_metrics()
 	local rows, seen = {}, {}
-	local ok, err = pcall(M.each_skill, function(index, _, selector, identity)
-		local id = choice_id(identity)
-		if seen[id] or identity.damage_target == false then return end
+	-- The parts are the ones of the build's own skill, also with one of them already chosen.
+	local switch_part = STATE.choice and STATE.choice.switch_part
+	if switch_part then switch_part(false) end
+	local function measure(index, selector, identity, part)
+		local id = choice_id(identity, part)
+		if seen[id] then return end
 		seen[id] = true
 		if pcall(select_skill, index, selector) then
-			rows[#rows + 1] = { id = id, identity = main_skill_identity(), metrics = collect_metrics() }
+			rows[#rows + 1] = { id = id, part = part, identity = main_skill_identity(), metrics = collect_metrics() }
 		else
 			-- One skill PoB cannot calculate does not take the others with it.
 			STATE.healthy = true
 		end
+	end
+	local ok, err = pcall(M.each_skill, function(index, group, selector, identity)
+		if identity.damage_target ~= false then measure(index, selector, identity) end
+		for _, part in ipairs(skill_parts(group, selector)) do
+			local switch = use_part(group, selector, part)
+			measure(index, selector, identity, part)
+			switch(false)
+		end
 	end)
 	restore_skill_state(snap)
+	if switch_part then switch_part(true) end
 	recalc()
 	-- Not exactly as before: the next load reads the file again.
 	if not metrics_equal(collect_metrics(), before, 0.5) then STATE.revision = nil end

@@ -13,7 +13,7 @@ const paths = require('./filter-paths.cjs');
 const lfStore = require('./filter-store.cjs');
 const { parseFilter, serializeFilter, stripOnlineHeader } = require('./filter-parser.cjs');
 const { applyIntents, validateIntent, cleanTarget } = require('./filter-intents.cjs');
-const { mergeIntents, bringIntents, withoutLook } = require('./filter-changes.cjs');
+const { hidesAsOff, mergeIntents, bringIntents, withoutLook } = require('./filter-changes.cjs');
 const { buildView } = require('./filter-view.cjs');
 const { landsOn } = require('./filter-landing.cjs');
 const sounds = require('./alert-sounds.cjs');
@@ -35,6 +35,7 @@ let cache = { key: '', filter: null, text: '' };
 let lastSendAt = 0;
 let lastCheckAt = 0;
 let lastUpdateSent = null;
+let awaitingUpdate = null;
 
 function gameDir() {
   const saved = lfStore.getData().gameDir;
@@ -70,6 +71,22 @@ function loadBase(online) {
   return cache.filter;
 }
 
+function intentsOf(online) {
+  const saved = lfStore.intentsFor(online.name);
+  const list = hidesAsOff(loadBase(online), saved);
+  if (list !== saved) lfStore.setIntents(online.name, list);
+  return list;
+}
+
+// The filter `/itemfilter` last gave the game; null when this one was never applied.
+function inGame(name) {
+  const { applied, fetched } = lfStore.getData();
+  if (!applied[name]) return null;
+  if (!fetched) return lfStore.lastApplied() === name ? 'copy' : 'other';
+  if (fetched !== name) return 'other';
+  return awaitingUpdate ? null : 'original';
+}
+
 function status() {
   const dir = gameDir();
   const online = dir ? paths.listOnlineFilters(dir) : [];
@@ -84,6 +101,7 @@ function status() {
     activeMissing: !!data.active && !current,
     changes: data.active ? lfStore.intentsFor(data.active.name).length : 0,
     appliedAt: applied ? applied.at : null,
+    inGame: current ? inGame(current.name) : null,
     updateAvailable: !!applied && applied.hash !== current.hash,
     pending: !!current && (applied ? applied.changes !== lfStore.changesKey(lfStore.intentsFor(current.name)) : lfStore.intentsFor(current.name).length > 0),
     localName: paths.LOCAL_NAME,
@@ -93,7 +111,7 @@ function status() {
 function view() {
   const ctx = activeOnline();
   if (ctx.error) return { error: ctx.error };
-  const intents = lfStore.intentsFor(ctx.online.name);
+  const intents = intentsOf(ctx.online);
   const base = loadBase(ctx.online);
   const { filter, unresolved } = applyIntents(base, intents);
   return {
@@ -147,7 +165,7 @@ function edit(raw) {
   if (ctx.error) return { error: ctx.error };
   const name = ctx.online.name;
   const base = loadBase(ctx.online);
-  const next = mergeIntents(base, lfStore.intentsFor(name), intents, cache.text);
+  const next = mergeIntents(base, intentsOf(ctx.online), intents, cache.text);
   if (next.length > lfStore.MAX_INTENTS) return { error: 'too-many' };
   lfStore.setIntents(name, next);
   return view();
@@ -217,7 +235,7 @@ async function focusAndSend(command) {
 async function applyToGame() {
   const ctx = activeOnline();
   if (ctx.error) return { error: ctx.error };
-  const intents = lfStore.intentsFor(ctx.online.name);
+  const intents = intentsOf(ctx.online);
   const { filter, unresolved } = applyIntents(loadBase(ctx.online), intents);
   const target = paths.localFilterPath(ctx.dir);
   try {
@@ -244,12 +262,22 @@ async function fetchUpdate() {
   const sent = await sendToGame(command);
   dlog('lootfilter: buscar atualização', { sent });
   // The game downloads the new version in the next seconds; unref so these never keep the app open.
-  if (sent) for (const ms of FETCH_RECHECK_MS) setTimeout(() => checkForUpdate(true), ms).unref();
+  if (sent) {
+    lfStore.markFetched(ctx.online.name);
+    const asked = (awaitingUpdate = {});
+    for (const ms of FETCH_RECHECK_MS) {
+      const last = ms === FETCH_RECHECK_MS.at(-1);
+      setTimeout(() => {
+        if (last && awaitingUpdate === asked) awaitingUpdate = null;
+        checkForUpdate(true, last);
+      }, ms).unref();
+    }
+  }
   return { sent, command };
 }
 
-// Cheap: a file is only read again when its date or size changed.
-function checkForUpdate(force = false) {
+// Cheap: a file is only read again when its date or size changed. `answer`: also tells the screen that nothing new came.
+function checkForUpdate(force = false, answer = false) {
   if (!force && Date.now() - lastCheckAt < CHECK_GAP_MS) return;
   lastCheckAt = Date.now();
   if (!lfStore.getData().active) return;
@@ -260,7 +288,7 @@ function checkForUpdate(force = false) {
     dlog('lootfilter: conferir versão falhou', { code: errorCode(err) });
     return;
   }
-  if (updateAvailable === lastUpdateSent) return;
+  if (updateAvailable === lastUpdateSent && (updateAvailable || !answer)) return;
   // Without the main window the answer is not marked as sent: the next check tells it again.
   if (!shared.mainWin || shared.mainWin.isDestroyed()) return;
   lastUpdateSent = updateAvailable;

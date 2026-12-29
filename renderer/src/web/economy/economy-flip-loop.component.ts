@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { TPipe } from '../i18n/i18n';
 import { EconomyAmountComponent } from './economy-amount.component';
-import { EcoLoop, loopGain, loopSteps } from './economy-history';
+import { DIVINE_ID, EcoLoop, loopGain, loopSteps } from './economy-history';
 import { EconomyHistoryState } from './economy-history.state';
 import { EconomyState } from './economy.state';
 
@@ -21,4 +21,11 @@ export class EconomyFlipLoopComponent {
 
   protected readonly steps = computed(() => loopSteps(this.loop()));
   protected readonly gain = computed(() => loopGain(this.loop()));
+  // What the start is worth in Divine; null when it is already in Divine.
+  protected readonly stakeDiv = computed(() => {
+    const { steps, amounts } = this.loop();
+    const price = this.h.byId().get(steps[0])?.p;
+    const div = this.h.divEx();
+    return steps[0] !== DIVINE_ID && price && div ? (amounts[0] * price) / div : null;
+  });
 }

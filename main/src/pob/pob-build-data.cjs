@@ -120,7 +120,7 @@ const nodeList = (text) =>
 // Points that only count with one weapon set: <WeaponSet1 nodes="..."/> inside the Spec (they are in "nodes" too).
 function weaponSetsOf(body) {
   const out = {};
-  for (const n of [1, 2]) {
+  for (const n of [1, 2, 3]) {
     const ids = nodeList(block(body, `WeaponSet${n}`)?.attrs.nodes);
     if (ids.length) out[`set${n}`] = ids;
   }

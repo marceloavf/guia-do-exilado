@@ -1148,7 +1148,7 @@
           "title": "Atravesse The Hallowed Tombs até Blighted Crypt",
           "target": "g5_8_2",
           "notes": [
-            "Blighted Crypt dá +40 Spirit."
+            "Blighted Crypt dá +40 de espírito."
           ],
           "optionals": [
             {
@@ -1165,7 +1165,7 @@
           "title": "Destrua o Heart of the Blight e siga para Gardens of Cecilia",
           "target": "g5_9",
           "notes": [
-            "Chame Elwynian na Source of the Blight e, depois da luta, fale com Elwynian em The Hideaway para receber a gema.",
+            "Chame Elwynian na Source of the Blight e, depois da luta, fale com Elwynian em The Hideaway para receber a recompensa.",
             "A saída para Gardens of Cecilia fica em The Hallowed Tombs."
           ],
           "rewards": [
@@ -1208,7 +1208,7 @@
           "title": "Derrote Armando, the Showman e siga para Estate of the High Templar",
           "target": "g5_11",
           "notes": [
-            "A entrada do Estate of the High Templar fica em Fallen Estates. Chame Cedrus e Elwynian no portão."
+            "A entrada de Estate of the High Templar fica em Fallen Estates. Chame Cedrus e Elwynian no portão."
           ],
           "rewards": [
             {

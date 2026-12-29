@@ -108,7 +108,11 @@
     @for (w of s.warnings; track w.id) {
       <div class="row warn">
         <app-icon name="hourglass" [size]="15" [stroke]="2" />
-        <span class="grow">{{ 'live.card.warn' | t: { name: w.name, t: clock(left(w.expiresAt)) } }}</span>
+        @if (w.reason) {
+          <span class="grow">{{ w.name }} · {{ 'live.reason.' + w.reason | t }}</span>
+        } @else {
+          <span class="grow">{{ 'live.card.warn' | t: { name: w.name, t: clock(left(w.expiresAt)) } }}</span>
+        }
         <button class="renew" [disabled]="busy() === w.id" [appBusy]="busy() === w.id" (click)="renew(w.id, $event)"><app-icon name="reset" [size]="14" [stroke]="2" />{{ 'live.renew' | t }}</button>
       </div>
       <!-- With the list open the same search is there too, and says it. -->

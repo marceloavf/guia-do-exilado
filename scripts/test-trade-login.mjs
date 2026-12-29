@@ -23,9 +23,12 @@ const pass = async (minutes) => {
 };
 
 // ---------- The site and the browser ----------
+// A hideout invite: it says itself when it ends, 5 minutes after the listing was read.
+const invite = (n) => `convite-do-vendedor-${n}.${Buffer.from(JSON.stringify({ exp: Date.now() / 1000 + 300 })).toString('base64url')}.x`;
 // `session`: the cookie value it accepts. `check`: what the "is this account signed in" page answers instead of the truth.
-const site = { online: true, session: 'S1', check: null, slow: null, checks: 0, searches: 0, refused: 0 };
-async function answer(url, cookie) {
+// `noSearch`: why it refuses every search. `price`: of the only listing, null once it is sold. Each hideout invite works once; `trips`: what the hideout button sent.
+const site = { online: true, session: 'S1', check: null, slow: null, noSearch: '', checks: 0, searches: 0, refused: 0, price: 1, invites: 0, used: new Set(), trips: [] };
+async function answer(url, cookie, body) {
   if (!site.online) throw new Error('net::ERR_INTERNET_DISCONNECTED');
   const signed = !!cookie && cookie === site.session;
   if (url.endsWith('/ignore')) {
@@ -38,11 +41,21 @@ async function answer(url, cookie) {
     site.refused++;
     return new Response('{"error":{"message":"Unauthorized"}}', { status: 401 });
   }
+  if (url.endsWith('/whisper')) {
+    const { token } = JSON.parse(body);
+    site.trips.push(token);
+    if (site.used.has(token)) return new Response('{"error":{"message":"Resource not found"}}', { status: 404 });
+    site.used.add(token);
+    return new Response('{"success":true}');
+  }
   const isSearch = url.includes('/search/');
   if (isSearch) site.searches++;
+  if (isSearch && site.noSearch) return new Response(JSON.stringify({ error: { code: 2, message: site.noSearch } }), { status: 400 });
   // The site only sends the hideout invite to who is signed in.
-  const listing = { price: { amount: 1, currency: 'divine' }, ...(signed ? { hideout_token: 'convite-do-vendedor-1' } : {}) };
-  return new Response(JSON.stringify(isSearch ? { id: 'q1', total: 1, result: ['aa'] } : { result: [{ id: 'aa', item: { name: 'Astramentis' }, listing }] }));
+  const [, id, query] = /\/fetch\/(\w+)\?query=(\w+)/.exec(url) ?? [];
+  if (id) site.trips.push(`leu ${id} de ${query}`);
+  const listing = { price: { amount: site.price, currency: 'divine' }, ...(signed ? { hideout_token: invite(++site.invites) } : {}) };
+  return new Response(JSON.stringify(isSearch ? { id: 'q1', total: 1, result: ['aa'] } : { result: [site.price && { id, item: { name: 'Astramentis' }, listing }] }));
 }
 // The cookies on the disk: they outlive the app, except the ones with no expiry. `sealed`: written with encryption on.
 let disk = [];
@@ -62,7 +75,7 @@ class Session {
   getUserAgent = () => 'x';
   clearCache = async () => {};
   clearStorageData = async () => void (disk = []);
-  fetch = async (url) => answer(url, (await this.cookies.get({ url, name: 'POESESSID' }))[0]?.value);
+  fetch = async (url, init) => answer(url, (await this.cookies.get({ url, name: 'POESESSID' }))[0]?.value, init?.body);
 }
 const pc = { windows: [], browser: [] };
 class BrowserWindow extends EventEmitter {
@@ -116,9 +129,9 @@ function openApp(lang = 'pt-BR') {
     shell: { openExternal: async (url) => void pc.browser.push(url) },
     BrowserWindow,
   };
-  const trade = ['trade-ipc', 'trade', 'trade-auth', 'trade-site', 'trade-live', 'request-item'].map((name) => `trade/${name}.cjs`);
+  const trade = ['trade-ipc', 'trade', 'trade-upgrade', 'trade-auth', 'trade-site', 'trade-live', 'request-item', 'hideout-token'].map((name) => `trade/${name}.cjs`);
   const real = ['app/shared.cjs', 'app/lang.cjs', 'app/security.cjs', ...trade];
-  const stubs = { 'trade/trade-check-window.cjs': { siteSession: () => ({ fetch: (url) => answer(url, '') }), siteUserAgent: () => 'x' } };
+  const stubs = { 'trade/trade-check-window.cjs': { siteSession: () => ({ fetch: (url) => answer(url, '') }), siteUserAgent: () => 'x' }, 'app/win32.cjs': { foregroundInfo: () => ({ poeFocused: true }) } };
   live = requireMain('trade/trade-live-ipc.cjs', { electron, real, stubs });
   require('../main/src/trade/trade-ipc.cjs').registerTradeIpc();
   live.registerTradeLiveIpc();
@@ -232,11 +245,82 @@ same([disk.map((c) => c.sealed), await signedIn()], [[true, true], true], 'sess�
   same([win.gone, win.gone && (await answered).data.loggedIn, await canTravel()], [true, true, true], 'entrar de novo logo depois da recusa: a conta vale na hora');
 }
 
-// ---------- Signing out ----------
+// ---------- Going to the seller's hideout ----------
+// One click on the button, a while after the last: the answer, and what went to the site.
+const clickHideout = async (click) => {
+  await pass(0.2);
+  site.trips.length = 0;
+  const r = await click();
+  return [r.ok ? r.data : r.error, site.trips.map((x) => (x.startsWith(`convite-do-vendedor-${site.invites}.`) ? 'viagem' : x))];
+};
+{
+  // The price window and the Upgrader, through the real preload.
+  let page;
+  const ipcRenderer = { invoke: (channel, ...args) => handlers[channel]({}, ...args), on() {}, send() {} };
+  requireMain('preload.cjs', { electron: { ipcRenderer, contextBridge: { exposeInMainWorld: (_name, api) => (page = api) } } });
+  const [{ listing }] = (await page.price.fetch(['cc'], 'q1')).data;
+  const visit = () => clickHideout(() => page.price.travel(listing.hideout_token, 'cc', 'q1', { amount: 1, currency: 'divine' }));
+  same(await visit(), [{ success: true }, ['viagem']], 'preço: o primeiro clique vai direto ao hideout');
+  same(await visit(), [{ success: true }, ['leu cc de q1', 'viagem']], 'preço: clicar de novo lê só aquele anúncio e vai com um convite novo');
+  site.price = 40;
+  const [answer, sent] = await visit();
+  same([answer.success, answer.changed?.listing.price.amount, sent], [false, 40, ['leu cc de q1']], 'preço: se o vendedor mudou o valor que está na tela, a viagem espera');
+  site.price = 1;
+}
+
+let socket;
 globalThis.WebSocket = class {
+  constructor() {
+    socket = this;
+  }
   close() {}
 };
 await ask('live:add-link', `${SITE}/trade/search/poe2/Standard/abcd1234`, 'Arco');
+{
+  const AD = 'ab'.repeat(8);
+  const read = `leu ${AD} de abcd1234`;
+  const visit = () => clickHideout(() => handlers['live:travel']({}, AD));
+  const found = async () => (await ask('live:state')).found.map((f) => [f.price.amount, f.canTravel]);
+  socket.onopen();
+  socket.onmessage({ data: JSON.stringify({ new: [AD] }) });
+  await settle();
+  same(await visit(), [{ success: true }, ['viagem']], 'busca ao vivo: o primeiro clique vai direto ao hideout');
+  same([await visit(), await visit()], Array(2).fill([{ success: true }, [read, 'viagem']]), 'busca ao vivo: clicar de novo lê só aquele anúncio e vai com um convite novo');
+  await pass(10);
+  same(await visit(), [{ success: true }, [read, 'viagem']], 'busca ao vivo: dez minutos depois o anúncio ainda leva ao hideout, se não foi vendido');
+  site.price = 40;
+  same([await visit(), await found()], [['O vendedor mudou o preço. Confira o valor novo e clique de novo para ir.', [read]], [[40, true]]], 'busca ao vivo: preço que mudou aparece na lista antes da viagem');
+  same(await visit(), [{ success: true }, ['viagem']], 'busca ao vivo: e o clique seguinte vai, sem ler o anúncio outra vez');
+  site.price = null;
+  same([await visit(), await found()], [['Este item já foi vendido ou saiu da venda.', [read]], [[40, false]]], 'busca ao vivo: item vendido avisa e perde o botão');
+  site.price = 1;
+}
+
+// ---------- What the site refuses, in the player's language ----------
+{
+  const query = { query: { type: 'Silk Robe' } };
+  const packed = encodeURIComponent(JSON.stringify(query));
+  const refused = [];
+  for (const [i, why] of ['Query is too complex. Please reduce the number of filters', 'Unknown item name', 'Invalid query'].entries()) {
+    site.noSearch = why;
+    for (const [channel, ...args] of [['live:add-query', 'Standard', { ...query, i }, 'Robe', { amount: 1, currency: 'divine' }], ['live:add-link', `${SITE}/trade/search/poe2/Standard?q=${packed}`, 'Robe']]) {
+      await pass(1);
+      refused.push((await handlers[channel]({}, ...args)).error);
+    }
+  }
+  site.noSearch = '';
+  const big = 'O site achou essa busca grande demais. Confira se está com a conta do trade conectada ou tire alguns filtros da busca.';
+  const unknown = 'O site de trade não conhece este item. Ele pode ter mudado de nome.';
+  const other = 'O site de trade não aceitou esta busca. Mude os filtros e tente de novo.';
+  same(refused, [big, big, unknown, unknown, other, other], 'busca ao vivo: busca que o site recusa diz o motivo em português');
+
+  const [{ listing }] = await ask('price:fetch', ['dd'], 'q1');
+  site.session = 'S3';
+  same(await clickHideout(() => handlers['price:travel']({}, listing.hideout_token, 'dd', 'q1')), ['Entre na sua conta do trade em Configurações → Preço.', []], 'viagem com o login vencido: pede para entrar de novo, em português');
+  site.session = 'S2';
+}
+
+// ---------- Signing out ----------
 {
   // The account is being checked for another screen when the player signs out, right after a price check.
   await pass(6);
@@ -261,6 +345,26 @@ same(await signedIn(), false, 'depois de sair: abrir o app de novo não volta a 
   const { win, answered } = await openLogin();
   win.close();
   same((await answered).data, { loggedIn: false, account: '' }, 'fechar a janela sem entrar: continua sem conta, sem erro');
+
+  // The site gives a session cookie to who only opens the page.
+  const visit = await openLogin();
+  await player.cookies.set({ url: SITE, name: 'POESESSID', domain: '.pathofexile2.com', path: '/', value: 'visitante' });
+  visit.win.close();
+  await visit.answered;
+  socket = null;
+  const link = `${SITE}/trade/search/poe2/Standard/zzzz9999`;
+  same([(await handlers['live:add-link']({}, link, 'Arco')).error, socket], ['Entre na sua conta do trade para usar a busca ao vivo.', null], 'abrir o login e fechar sem entrar: a busca ao vivo pede para entrar, sem tentar conectar');
+  await siteSignsIn();
+  await pass(6);
+  await canTravel();
+  await settle();
+  same([await signedIn(), await canTravel()], [true, true], 'uma conta que o site volta a aceitar é usada de novo sozinha');
+  site.check = 403;
+  await pass(6);
+  same([await signedIn(), await canTravel()], [true, true], 'sem resposta certa do site, a conta segue valendo');
+  site.check = null;
+  await ask('trade:auth-logout');
+
   site.online = false;
   for (const [lang, text] of [
     ['pt-BR', 'A página de login não abriu. Confira a internet e tente de novo.'],

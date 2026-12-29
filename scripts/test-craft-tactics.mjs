@@ -448,7 +448,9 @@ test('Divine + Sanctification: 78% a 122% arredondado para cima, e o item trava'
     s.mods.forEach((m, k) =>
       m.vals.forEach((v, j) => {
         const o = it.mods[k].vals[j];
-        const [a, b] = [Math.ceil(o * 0.78), Math.ceil(o * 1.22)].sort((x, y) => x - y);
+        // Life regeneration has one decimal place.
+        const one = /\d\.\d/.test(m.row.en) ? 10 : 1;
+        const [a, b] = [78, 122].map((p) => Math.ceil((Math.round(o * one) * p) / 100) / one).sort((x, y) => x - y);
         assert.ok(v >= a && v <= b, `${o} → ${v}`);
       }),
     );

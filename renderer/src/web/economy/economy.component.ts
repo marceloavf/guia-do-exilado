@@ -128,6 +128,13 @@ export class EconomyComponent implements OnInit {
   // The hourly history is downloaded only when its tabs are opened (or on Refresh).
   protected readonly usesHistory = computed(() => this.state.mode() === 'rates' || this.state.mode() === 'flip');
 
+  // Said in the place of the hourly numbers. Opened without internet there is no league, so nothing was asked.
+  protected readonly noHistory = computed(() => {
+    const league = this.state.league();
+    if (this.hist.busy() || (!league && this.state.busy())) return 'eco2.loading';
+    return !league || this.hist.failed() ? 'eco2.failed' : 'eco2.noData';
+  });
+
   protected setMode(m: EconomyMode): void {
     this.state.mode.set(m);
     this.state.refreshed.set('');

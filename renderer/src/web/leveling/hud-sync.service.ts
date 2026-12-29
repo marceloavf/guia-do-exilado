@@ -78,7 +78,7 @@ export class HudSyncService {
       destination: !focus && step?.target ? this.data.areaName(step.target) : '',
       optionalFocus: !!focus,
       vendorTip: town && favs ? { count: favs, key: cfg.hotkeys.regexMenu || '' } : undefined,
-      done: this.guide.finished() ? 1 : this.guide.index() / Math.max(1, this.guide.steps().length),
+      done: this.guide.finished() ? 1 : this.guide.doneCount() / Math.max(1, this.guide.steps().length),
       hasPrev: this.guide.hasPrev(),
       // On the last step the arrow finishes the campaign, so it stays on until then.
       hasNext: !!step && (this.guide.hasNext() || !this.guide.finished()),

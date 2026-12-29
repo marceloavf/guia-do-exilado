@@ -36,6 +36,9 @@
         </div>
       }
       <div class="cx-src">
+        @if (fromPublic()) {
+          <span>{{ 'stashov.public' | t }}</span>
+        }
         <button class="lnk" (click)="openNinja(ref.url)" [disabled]="!ref.url" [title]="'price.ninja' | t">{{ 'price.cx.source' | t }}</button>
         @if (spark(ref.spark); as pts) {
           <svg class="spark" viewBox="0 0 60 18" aria-hidden="true"><polyline [attr.points]="pts" /></svg>

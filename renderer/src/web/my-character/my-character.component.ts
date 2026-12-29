@@ -94,7 +94,7 @@ export class MyCharacterComponent {
       if (!res.ok) return null;
       const spec = res.data.treeSpecs.find((s) => s.active) ?? res.data.treeSpecs[0];
       const tree = spec && params.stage?.tree ? await this.pob.pob2Tree(spec.treeVersion || undefined).then((r) => (r.ok ? r.data : null), () => null) : null;
-      return characterDiff(res.data, params.stage, params.kind, (id) => nodeFor(tree, id, spec?.classId, spec?.ascendClassId) ?? null);
+      return characterDiff(res.data, params.stage, params.kind, tree && ((id) => nodeFor(tree, id, spec?.classId, spec?.ascendClassId) ?? null));
     },
   });
   // Items, gems and tree of the pasted character, drawn by the Build do guia panels.

@@ -139,7 +139,7 @@ function check(screen, find, typed, plain, other) {
 
 {
   const augment = (name, text) => ({ name, text, kind: 'rune', icon: '', tier: '', effects: [{ id: name, cats: ['weapon'], text, values: [10] }] });
-  give('../price-check.state', 'PriceCheckState', { plan: signal({ augCategory: 'weapon', stats: [] }), emptySockets: () => 1, augQuery: signal(''), augAll: signal([augment('Runa de Ferro', '#% de Dano Físico aumentado'), augment('Runa da Visão', '+# de Precisão'), augment('Runa do Corpo', '+# de Vida')]), dirty: signal(false) });
+  give('../price-check.state', 'PriceCheckState', { plan: signal({ augCategory: ['weapon'], stats: [] }), emptySockets: () => 1, augQuery: signal(''), augAll: signal([augment('Runa de Ferro', '#% de Dano Físico aumentado'), augment('Runa da Visão', '+# de Precisão'), augment('Runa do Corpo', '+# de Vida')]), dirty: signal(false) });
   give('../trade/price-data.service', 'PriceDataService', {});
   const aug = new (await load('price-check/item-editor/augment-editor.component', 'AugmentEditorComponent'))();
   const find = (q) => (aug.state.augQuery.set(q), aug.augRows().map((r) => r.name));

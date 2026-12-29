@@ -10,6 +10,7 @@ import type { ApplyResult, CraftClassData, CraftItem, CraftMod, CraftRow, Materi
 export interface Step {
   item: CraftItem;
   used: Record<string, number>;
+  omens: Omen[];
   label: string;
 }
 
@@ -240,7 +241,7 @@ export class CraftState {
     for (const x of r.removed) parts.push(this.i18n.t('craft.removed', { mod: x.mark ? this.shown(x.mark.name) : modText(x, lang) }));
     for (const x of r.added) parts.push(x.unrevealed ? this.i18n.t('craft.addedUnrevealed') : this.i18n.t(r.item.enchants?.includes(x) ? 'craft.enchant' : 'craft.added', { mod: modText(x, lang) }));
     if (r.outcome === 'special') parts.push(this.i18n.t('craft.vaal.special', { what: r.item.quality && !r.item.quality.kind ? this.i18n.t('craft.quality', { n: r.item.quality.value }) : this.i18n.t('craft.vaal.socket') }));
-    else if (r.outcome === 'nothing' || r.outcome === 'values' || r.outcome === 'destroyed') parts.push(this.i18n.t('craft.vaal.' + r.outcome));
+    else if (r.outcome === 'nothing' || r.outcome === 'destroyed') parts.push(this.i18n.t('craft.vaal.' + r.outcome));
     else if (r.rerolled) parts.push(this.i18n.t('craft.rerolled'));
     if (m.action === 'catalyst' && r.item.quality) parts.push(this.i18n.t('craft.quality.of', { kind: this.i18n.t('craft.kind.' + r.item.quality.kind), n: r.item.quality.value }));
     if (values && r.item.implicitVals && m.action === 'divine') parts.push(...this.implicitLines(r.item));
@@ -259,7 +260,7 @@ export class CraftState {
       this.say(this.i18n.t('craft.blocked', { why: this.i18n.t(r.key, r.params) }), 'err');
       return;
     }
-    this.history.update((h) => [...h.slice(-(MAX_HISTORY - 1)), { item: it, used: this.used(), label: 'reforge' }]);
+    this.history.update((h) => [...h.slice(-(MAX_HISTORY - 1)), { item: it, used: this.used(), omens: this.omens(), label: 'reforge' }]);
     this.item.set(r.item);
     this.flashUids(new Set(r.added.map((m) => m.uid)));
     this.say([this.i18n.t('craft.reforged'), ...r.added.map((m) => this.i18n.t('craft.added', { mod: modText(m, this.lang()) }))].join(' · '), 'ok');
@@ -388,6 +389,8 @@ export class CraftState {
     this.undoTo(this.history().length - 1);
   }
 
+  private givenBack: Omen[] | null = null;
+
   // Item level field included.
   undoTo(i: number): void {
     const h = this.history();
@@ -397,6 +400,9 @@ export class CraftState {
     this.item.set(st.item);
     this.ilvl.set(st.item.ilvl);
     this.used.set(st.used);
+    // An omen chosen after that step stays.
+    const omens = this.omens();
+    if (omens === this.givenBack || omens.every((o) => st.omens.includes(o))) this.omens.set((this.givenBack = st.omens));
     this.flashUids(new Set());
     this.toast.set(null);
     this.revealing.set(null);
@@ -439,12 +445,19 @@ export class CraftState {
         return this.i18n.t('craft.desc.socket') + ' ' + (lang === 'pt' && s.pt ? s.pt : s.en);
       }
       default:
-        return this.i18n.t('craft.desc.' + m.action);
+        return this.i18n.t('craft.desc.' + m.action + (m.action === 'vaal' && this.data()?.group === 'jewel' ? '.jewel' : ''));
     }
   }
 
   omenDesc(o: Omen): string {
-    return this.i18n.t('craft.desc.omen', { effect: this.i18n.t('craft.omenFx.' + o.effect) });
+    return this.i18n.t('craft.desc.omen', { effect: this.omenFx(o) });
+  }
+
+  // A side omen chooses what comes, or what leaves when the currency removes a modifier.
+  omenFx(o: Omen): string {
+    const on = o.actions[0];
+    const kind = o.effect !== 'sinistral' && o.effect !== 'dextral' ? '' : on === 'alchemy' ? '.most' : on === 'chaos' || on === 'annul' || on === 'essence' ? '.out' : '';
+    return this.i18n.t('craft.omenFx.' + o.effect + kind);
   }
 
   rowText(row: CraftMod['row']): string {

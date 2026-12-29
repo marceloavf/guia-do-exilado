@@ -61,10 +61,10 @@ export class CraftMaterialsComponent {
     return t;
   });
 
-  // The saved tab may be one this class does not have.
+  // The chosen tab waits when the class has no such materials.
   protected readonly tab = computed(() => {
-    const saved = this.state.matTab();
-    return saved === 'all' || this.tabs().some((t) => t.id === saved) ? saved : 'currencies';
+    const id = this.state.matTab();
+    return id === 'all' || this.tabs().some((t) => t.id === id) ? id : 'currencies';
   });
 
   // A search looks in every tab; otherwise only the chosen one ('all' shows them all).

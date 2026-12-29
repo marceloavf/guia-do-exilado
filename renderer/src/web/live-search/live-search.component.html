@@ -20,7 +20,7 @@
 
     <div class="rows z">
       @for (f of shown(); track f.key) {
-        <article class="fr" [class.dead]="expired(f)">
+        <article class="fr">
           <span class="th" [attr.data-rarity]="f.rarity" (mouseenter)="showTip(f, $event)" (mouseleave)="hideTip()">
             @if (f.icon) {
               <img [src]="f.icon" alt="" />
@@ -32,8 +32,8 @@
             <b class="item" [attr.data-rarity]="f.rarity">{{ f.name ? f.name + ' ' + f.typeLine : f.typeLine }}</b>
             <small>{{ f.searchName }} · {{ ago(f.at) }}</small>
           </div>
-          <span class="sl" [class.instant]="f.canTravel && !expired(f)" [class.online]="!f.canTravel && f.online">
-            {{ (expired(f) ? 'live.expiredShort' : f.canTravel ? 'live.instant' : f.online ? 'live.online' : 'live.offline') | t }}
+          <span class="sl" [class.instant]="f.canTravel" [class.online]="!f.canTravel && f.online">
+            {{ (f.canTravel ? 'live.instant' : f.online ? 'live.online' : 'live.offline') | t }}
           </span>
           <span class="pr" [title]="f.price?.text ?? ''">
             @if (f.price) {
@@ -48,18 +48,18 @@
             }
           </span>
           <div class="acts">
-            @if (f.canTravel && !expired(f)) {
+            @if (f.canTravel) {
               <button class="btn small visit" [disabled]="busy() === f.key" [appBusy]="busy() === f.key" (click)="travel(f)" [title]="'live.travelHint' | t">
                 <app-icon name="house" [size]="15" /> {{ 'live.travel' | t }}
-                @if (f.tokenExp) {
+                @if (left(f.tokenExp)) {
                   <span class="tm">{{ clock(left(f.tokenExp)) }}</span>
                 }
               </button>
             }
             @if (f.canWhisper) {
-              <button class="btn small buy" [class.sq]="f.canTravel && !expired(f)" [disabled]="busy() === f.key" [appBusy]="busy() === f.key" (click)="whisper(f)" [title]="'live.whisperHint' | t" [attr.aria-label]="'live.whisper' | t">
+              <button class="btn small buy" [class.sq]="f.canTravel" [disabled]="busy() === f.key" [appBusy]="busy() === f.key" (click)="whisper(f)" [title]="'live.whisperHint' | t" [attr.aria-label]="'live.whisper' | t">
                 <app-icon name="chat" [size]="15" />
-                @if (!f.canTravel || expired(f)) {
+                @if (!f.canTravel) {
                   {{ 'live.whisper' | t }}
                 }
               </button>

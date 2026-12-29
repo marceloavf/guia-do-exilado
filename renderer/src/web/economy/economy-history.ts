@@ -17,6 +17,8 @@ export interface EcoItem {
   img: string;
   // Price in Exalted now, changes as fractions (0.1 = +10%), units traded per hour and their value in Exalted.
   p: number;
+  // Hour of the last trade, only when the item stopped trading: `p` is the price of that hour.
+  at?: number | null;
   c24: number | null;
   c7: number | null;
   c30: number | null;
@@ -155,11 +157,16 @@ export function inShownCurrency(it: EcoItem, divine: EcoItem | undefined): EcoIt
   if (!divine || priceIn(it.p, divine.p, it.id).unit === 'ex') return it;
   const against = (c: number | null, d: number | null): number | null => (c === null || d === null || d <= -1 ? null : (1 + c) / (1 + d) - 1);
   let rate = divine.s.find((v) => !!v) ?? divine.p;
+  let lastRate = rate;
   const s = it.s.map((v, i) => {
     rate = divine.s[i] || rate;
-    return v === null ? null : v / rate;
+    if (v === null) return null;
+    lastRate = rate;
+    return v / rate;
   });
-  return { ...it, s, c24: against(it.c24, divine.c24), c7: against(it.c7, divine.c7), c30: against(it.c30, divine.c30) };
+  // Same for the price of an old trade; never under 1 Divine, which would show it in Exalted.
+  const p = it.at ? Math.max(1, it.p / lastRate) * divine.p : it.p;
+  return { ...it, p, s, c24: against(it.c24, divine.c24), c7: against(it.c7, divine.c7), c30: against(it.c30, divine.c30) };
 }
 
 // Lower case without accents, so "mjolner" finds Mjölner and "essencia" finds Essência.
@@ -239,6 +246,34 @@ export const loopGold = (l: EcoLoop, fee: GoldFee): number | null =>
   );
 
 export const loopGain = (l: EcoLoop): number => l.amounts[l.amounts.length - 1] - l.amounts[0];
+
+const MAX_LOOP_START = 100_000;
+// The file rounds the amounts to 4 digits, so a whole item can come out as 0.9999.
+const ROUND_OFF = 0.0002;
+
+// The file has the loop as proportions (100 Exalted for 0.07 of an item), but the game only trades whole items:
+// this is the smallest start that keeps at least half of the gain. null = no sensible start.
+function wholeLoop(l: EcoLoop): EcoLoop | null {
+  const rates = l.steps.slice(1).map((_, i) => l.amounts[i + 1] / l.amounts[i]);
+  if (!rates.length || !rates.every((r) => r > 0 && Number.isFinite(r))) return null;
+  for (let start = 1; start <= MAX_LOOP_START; start++) {
+    let have = start;
+    for (const r of rates) have = Math.floor(have * r + ROUND_OFF);
+    if (have <= start || have / start - 1 < l.gain / 2) continue;
+    const amounts = [start];
+    for (const r of rates) amounts.push(Math.floor(amounts[amounts.length - 1] * r + ROUND_OFF));
+    return { ...l, amounts, gain: have / start - 1 };
+  }
+  return null;
+}
+
+// Same order as the file: the busiest first, then the best gain.
+export function wholeLoops(loops: readonly EcoLoop[]): EcoLoop[] {
+  return loops
+    .map(wholeLoop)
+    .filter((l): l is EcoLoop => !!l)
+    .sort((a, b) => b.conf - a.conf || b.gain - a.gain);
+}
 
 // Below this price or this many listings, one odd sale moves the change by hundreds of percent.
 const MOVER_MIN_DIV = 0.5;

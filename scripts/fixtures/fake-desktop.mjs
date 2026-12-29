@@ -143,6 +143,11 @@ export function fakeDesktop({ monitors, userData = '' }) {
       if (w.focusable) askFront(w);
     },
     isVisible: (w) => w.shown,
+    isMinimized: () => false,
+    show(w) {
+      w.shown = true;
+      askFront(w);
+    },
     showInactive: (w) => void (w.shown = true),
     hide(w) {
       w.shown = false;

@@ -3,9 +3,11 @@ import { plainText } from '../../background/plain-text';
 import { TPipe } from '../../i18n/i18n';
 import { GamePipe } from '../game-text.service';
 import { ClickOutsideDirective } from '../../ui/click-outside.directive';
+import { value } from '../filters/util';
 import { PriceCheckState } from '../price-check.state';
 import { startTyping, stopTyping } from '../text-focus';
 import { PriceDataService } from '../trade/price-data.service';
+import { lowerIsBetter } from '../trade/stat-extra';
 
 @Component({
   selector: 'app-augment-editor',
@@ -30,12 +32,13 @@ export class AugmentEditorComponent {
     const rows: { name: string; icon: string; tier: string; text: string; id: string; value: number }[] = [];
     for (const a of this.state.augAll()) {
       if (a.kind !== kind) continue;
-      const e = a.effects.find((x) => x.cats.includes(p.augCategory!));
+      const e = a.effects.find((x) => x.cats.some((c) => p.augCategory!.includes(c)));
       if (!e) continue;
+      // One value per "#" of the text; "Adds # to #" is searched by the average.
       let i = 0;
       const text = e.text.replace(/#/g, () => String((e.values[i++] ?? 0) * n));
       if (q && !plainText(a.name).includes(q) && !plainText(text).includes(q)) continue;
-      rows.push({ name: a.name, icon: a.icon, tier: a.tier, text, id: e.id, value: (e.values[0] ?? 0) * n });
+      rows.push({ name: a.name, icon: a.icon, tier: a.tier, text, id: e.id, value: (value(e.values.slice(0, i)) ?? e.values[0] ?? 0) * n });
     }
     return rows.slice(0, 60);
   });
@@ -49,10 +52,11 @@ export class AugmentEditorComponent {
   protected pickAug(r: { name: string; text: string; id: string; value: number }): void {
     const same = this.state.augPicked() === r.name;
     this.state.augPicked.set(same ? '' : r.name);
+    const lowerBetter = lowerIsBetter(r.id) || undefined;
     this.state.plan.update((p) => {
       if (!p) return p;
       const stats = p.stats.filter((s) => s.key !== 'aug');
-      if (!same) stats.unshift({ key: 'aug', kind: 'stat', tradeId: r.id, tag: 'rune', text: `${r.text} (${r.name})`, value: r.value, enabled: true, min: r.value, max: null, editor: r.name });
+      if (!same) stats.unshift({ key: 'aug', kind: 'stat', tradeId: r.id, tag: 'rune', text: `${r.text} (${r.name})`, value: r.value, enabled: true, min: lowerBetter ? null : r.value, max: lowerBetter ? r.value : null, lowerBetter, editor: r.name });
       return { ...p, stats };
     });
     this.state.dirty.set(true);

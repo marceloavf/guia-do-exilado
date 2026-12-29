@@ -4,11 +4,13 @@ import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
 const { TradeClient } = require('../main/src/trade/trade.cjs');
+const { setLang } = require('../main/src/app/lang.cjs');
 
 function fakeClient(loggedIn = true) {
   const c = Object.create(TradeClient.prototype);
   c.log = () => {};
   c.spentTokens = new Set();
+  c.inDemand = new Map();
   c.cache = new Map();
   c.hasLogin = async () => loggedIn;
   c.calls = [];
@@ -33,6 +35,16 @@ const TOKEN = 'eyJhbGciOiJIUzI1NiJ9.abc_DEF-123.sig';
   assert.equal(init.requireLogin, true, 'só com login');
   assert.equal(init.maxWaitMs, 0, 'não espera na fila (o código vence rápido)');
   assert.equal(init.gate, 'travel');
+}
+
+{
+  const c = fakeClient();
+  c.http = async () => ({ success: false });
+  await assert.rejects(() => c.travelToHideout(TOKEN), /clique de novo|click again/, 'o site respondeu sem confirmar: diz o que fazer');
+  c.http = async (url, init) => (c.calls.push(init.body), { success: c.calls.length > 1, continue: 7 });
+  await assert.rejects(() => c.travelToHideout(TOKEN), (err) => err.code === 'demand');
+  await c.travelToHideout(TOKEN);
+  assert.deepEqual(c.calls, [{ token: TOKEN }, { token: TOKEN, continue: 7 }], 'item disputado sem prazo no convite: o segundo clique também confirma');
 }
 
 for (const bad of ['', 'curto', 'tem espaço no meio do token', '<script>alert(1)</script>xxxxxxxx', null, 42]) {
@@ -118,6 +130,19 @@ const listing = (token) => ({ id: REF.id, listing: { hideout_token: token } });
 }
 
 {
+  // In demand: the site travels on the second click, with the same token and the value of its first answer.
+  const [old, fresh, other] = [jwt(1, -5), jwt(2, 300), jwt(3, 300)];
+  const answers = [{ success: false, continue: 'xyz' }, { success: true }, { success: true }];
+  const c = siteClient();
+  const sent = [];
+  c.http = async (url, init) => (init.method === 'POST' ? (sent.push(init.body), answers.shift()) : { result: [listing(sent.length > 1 ? other : fresh)] });
+  await assert.rejects(() => c.travelToHideout(old, REF), (err) => err.code === 'demand' && /mesmo assim|anyway/.test(err.message), 'item disputado: avisa e espera o segundo clique');
+  assert.deepEqual(await c.travelToHideout(old, REF), { success: true });
+  await c.travelToHideout(old, REF);
+  assert.deepEqual(sent, [{ token: fresh }, { token: fresh, continue: 'xyz' }, { token: other }], 'o segundo clique confirma, e a viagem seguinte começa do zero');
+}
+
+{
   const token = jwt(1, 300);
   const fail = { on: true };
   const c = siteClient(() => listing(jwt(2, 300)), () => {
@@ -126,6 +151,12 @@ const listing = (token) => ({ id: REF.id, listing: { hideout_token: token } });
   });
   await assert.rejects(() => c.travelToHideout(token, REF), (err) => err.status === 404);
   assert.equal(c.calls.length, 1, 'recusado: nenhuma nova tentativa sozinha');
+  for (const [lang, text] of [['pt-BR', /pode já ter sido vendido\. Clique de novo/], ['en', /may be sold already\. Click again/]]) {
+    setLang(lang);
+    await assert.rejects(() => c.travelToHideout(jwt(lang, 300), REF), (err) => text.test(err.message) && err.detail === 'Resource not found', `recusado: diz o que houve e o que fazer (${lang})`);
+  }
+  setLang('pt-BR');
+  c.calls.length = 1;
   fail.on = false;
   assert.deepEqual(await c.travelToHideout(token, REF), { success: true }, 'e o próximo clique vai com um convite novo');
   assert.equal(c.calls.length, 3);
@@ -141,6 +172,26 @@ const listing = (token) => ({ id: REF.id, listing: { hideout_token: token } });
   const c = siteClient(() => listing(undefined));
   await assert.rejects(() => c.travelToHideout(token, REF), (err) => !err.code, 'sem compra imediata: avisa, mas não diz que vendeu');
   assert.equal(c.calls.length, 1);
+}
+
+{
+  // The listing read again has another price: the player sees it before going.
+  const [old, fresh] = [jwt(1, -5), jwt(2, 300)];
+  const priced = (price) => ({ id: REF.id, listing: { hideout_token: fresh, price } });
+  const seen = { amount: 1, currency: 'divine' };
+  for (const now of [{ amount: 40, currency: 'divine' }, { amount: 1, currency: 'mirror' }]) {
+    const c = siteClient(() => priced(now));
+    c.cache = new Map([['search:a', { at: Date.now(), value: { result: ['aa11'] } }], ['fetch:aa11', { at: Date.now(), value: [{ listing: { hideout_token: old } }] }]]);
+    assert.deepEqual(await c.travelToHideout(old, { ...REF, price: seen }), { success: false, changed: priced(now) }, `preço novo (${now.amount} ${now.currency}): não viaja e devolve o anúncio lido`);
+    assert.deepEqual([c.calls.length, [...c.cache.keys()]], [1, ['search:a']], 'preço novo: nenhum pedido de viagem, e buscar de novo não repete o preço velho');
+    assert.deepEqual(await c.travelToHideout(fresh, { ...REF, price: now }), { success: true });
+    assert.deepEqual(c.calls.slice(1), [fresh], 'clicar de novo, já com o preço novo na tela: vai sem ler o anúncio outra vez');
+  }
+  for (const [now, on] of [[{ amount: 1, currency: 'divine' }, seen], [{ amount: '1.0', currency: 'divine' }, seen], [undefined, seen], [{ amount: 40, currency: 'divine' }, { amount: null, currency: null }], [{ amount: 40, currency: 'divine' }, undefined]]) {
+    const c = siteClient(() => priced(now));
+    assert.deepEqual(await c.travelToHideout(old, { ...REF, price: on }), { success: true }, 'mesmo preço, ou preço que não dá para comparar: viaja');
+    assert.equal(c.calls.length, 2);
+  }
 }
 
 {

@@ -1,4 +1,4 @@
-import type { BulkCategory, ServiceCategory, ServiceCurrency, ServiceEta, ServiceItem, ServiceKind, ServiceRepTier, ServiceRequest, ServiceSchedule } from '../background/bridge';
+import type { BulkCategory, ServiceCategory, ServiceCurrency, ServiceEta, ServiceItem, ServiceKind, ServiceRep, ServiceRepTier, ServiceRequest, ServiceSchedule } from '../background/bridge';
 import { plainText } from '../background/plain-text';
 import type { I18n } from '../i18n/i18n';
 import { numberText } from '../ui/number-text';
@@ -154,27 +154,37 @@ export function hoursText(i18n: I18n, h: ViewerHours): string {
   return `${daysText(i18n, h.days)} · ${time}`;
 }
 
-// Value of one of each currency in Divine (poe.ninja). Without it: Chaos < Exalted < Divine < Mirror, then the amount.
-export type DivRates = Partial<Record<ServiceCurrency, number>>;
-const CURRENCY_RANK: Record<ServiceCurrency, number> = { chaos: 0, exalted: 1, divine: 2, mirror: 3 };
-
-export function priceCompare(rates: DivRates | null, items: readonly ServiceItem[]): (a: ServiceItem, b: ServiceItem) => number {
-  const r = rates && items.every((s) => (rates[s.currency] ?? 0) > 0) ? rates : null;
-  if (r) return (a, b) => a.amount * r[a.currency]! - b.amount * r[b.currency]!;
-  return (a, b) => CURRENCY_RANK[a.currency] - CURRENCY_RANK[b.currency] || a.amount - b.amount;
+// A few bad ratings have no average yet, and must not look like none.
+export function repText(i18n: Pick<I18n, 't'>, { count, average, total }: ServiceRep): string {
+  if (count || average !== null) return i18n.t(count === 1 ? 'svc.rep.n1' : 'svc.rep.n', { n: count });
+  return total ? i18n.t('svc.rep.few', { n: total }) : i18n.t('svc.rep.none');
 }
 
-// Tier first, then the number of good vouches and the average.
-const TIER_RANK: Record<string, number> = { none: 0, bronze: 1, silver: 2, gold: 3, platinum: 4 };
-export function repCompare(a: ServiceItem, b: ServiceItem): number {
-  return TIER_RANK[b.rep.tier] - TIER_RANK[a.rep.tier] || b.rep.count - a.rep.count || (b.rep.average ?? 0) - (a.rep.average ?? 0);
+// Value of one of each currency in Divine (poe.ninja).
+export type DivRates = Partial<Record<ServiceCurrency, number>>;
+// Place of a currency with no value yet, before (< 0) or after the ones that have it: Exalted < Chaos < Divine < Mirror.
+const UNPRICED_PLACE: Record<ServiceCurrency, number> = { exalted: -2, chaos: -1, divine: 0, mirror: 1 };
+
+export function priceCompare(rates: DivRates | null): (a: ServiceItem, b: ServiceItem) => number {
+  const rate = (s: ServiceItem) => rates?.[s.currency] ?? 0;
+  const place = (s: ServiceItem) => (rate(s) > 0 ? 0 : UNPRICED_PLACE[s.currency]);
+  const value = (s: ServiceItem) => s.amount * (rate(s) || 1);
+  return (a, b) => place(a) - place(b) || value(a) - value(b);
 }
 
 // The tier counts good ratings only, so a low average is what tells many bad ones.
 const LOW_AVERAGE = 4;
+const lowRated = (s: ServiceItem): boolean => s.rep.average !== null && s.rep.average < LOW_AVERAGE;
+
+// Low averages last; then the tier, the number of good vouches and the average.
+const TIER_RANK: Record<string, number> = { none: 0, bronze: 1, silver: 2, gold: 3, platinum: 4 };
+export function repCompare(a: ServiceItem, b: ServiceItem): number {
+  return Number(lowRated(a)) - Number(lowRated(b)) || TIER_RANK[b.rep.tier] - TIER_RANK[a.rep.tier] || b.rep.count - a.rep.count || (b.rep.average ?? 0) - (a.rep.average ?? 0);
+}
+
 // Below Bronze, any good rating beats none.
 function repBand(s: ServiceItem): number {
-  if (s.rep.average !== null && s.rep.average < LOW_AVERAGE) return -1;
+  if (lowRated(s)) return -1;
   return s.rep.tier === 'none' ? Math.min(s.rep.count, 1) : 1 + TIER_RANK[s.rep.tier];
 }
 
@@ -192,7 +202,7 @@ export type SortBy = 'best' | 'rep' | 'price' | 'new' | 'qty';
 
 export function sortItems(items: readonly ServiceItem[], by: SortBy, rates: DivRates | null, now: number): ServiceItem[] {
   if (by === 'best') return recommended(items, now);
-  if (by === 'price') return [...items].sort(priceCompare(rates, items));
+  if (by === 'price') return [...items].sort(priceCompare(rates));
   if (by === 'new') return [...items].sort((a, b) => b.createdAt - a.createdAt);
   if (by === 'qty') return [...items].sort((a, b) => (b.qty ?? 0) - (a.qty ?? 0));
   return [...items].sort(repCompare);

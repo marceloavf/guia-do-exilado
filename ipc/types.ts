@@ -143,6 +143,8 @@ export interface PobDamageSkill {
   id: string;
   // English name.
   name: string;
+  // English name of the part, for a skill whose first part deals no damage.
+  part?: string;
   dps: number;
 }
 
@@ -273,9 +275,10 @@ export interface PobTreeSpec {
   classId: number;
   ascendClassId: number;
   nodes: number[];
-  // Points that only count with weapon set 1 or 2 (also listed in nodes).
+  // Points that only count with weapon set 1, 2 or 3 (also listed in nodes).
   set1?: number[];
   set2?: number[];
+  set3?: number[];
   // Attribute picked on attribute points (Path of Building only).
   str?: number[];
   dex?: number[];
@@ -323,6 +326,8 @@ export interface Pob2Tree {
   classes: { id: number; name: string; startNode: number | null; ascendancies: { id: string; name: string }[] }[];
   groups: Record<string, { x: number; y: number }>;
   nodes: Record<string, Pob2TreeNode>;
+  // Quest rewards that PoB2 lists among the points of a build; not drawn.
+  quest?: number[];
 }
 
 export interface AnointRecipe {
@@ -498,6 +503,8 @@ export interface PobTraderSearchResult {
   queryId: string;
   total: number;
   fetchedCount: number;
+  // Listings left out because the site stopped answering halfway.
+  missedCount?: number;
   league: string;
   fullTradeUrl: string;
   usedAnonymousFallback: boolean;
@@ -617,6 +624,8 @@ export interface LootfilterStatus {
   activeMissing: boolean;
   changes: number;
   appliedAt: number | null;
+  /** What the game uses now: this filter with the changes (copy) or without them (original), or another one. null: never applied, or an update was just asked for. */
+  inGame: 'copy' | 'original' | 'other' | null;
   updateAvailable: boolean;
   pending: boolean;
   localName: string;
@@ -653,6 +662,8 @@ export interface LootfilterTier {
   exactBases: boolean;
   classes: string[];
   thresholds: { key: string; op: string; value: number }[];
+  /** Every condition but the names, only to compare: two tiers with the same rules catch the same items. */
+  rules: string;
   style: LootfilterStyle;
   hasContinue: boolean;
   order: number;
@@ -734,7 +745,7 @@ export interface ExiladoLootfilterApi {
 
 export interface ExiladoPobTraderApi {
   getMeta(opts?: { buildPath?: string; pobPath?: string; context?: PobContext; itemSet?: string; treeSet?: string; loadout?: string; skill?: string }): Promise<PobReply<PobTraderMetaData>>;
-  detectSlot(opts: { buildPath?: string; pobPath?: string; context?: PobContext; itemSet?: string; treeSet?: string; loadout?: string; skill?: string; itemRaw: string }): Promise<PobReply<PobTraderDetectSlotData>>;
+  detectSlot(opts: { buildPath?: string; pobPath?: string; context?: PobContext; itemSet?: string; treeSet?: string; loadout?: string; skill?: string; itemRaw: string; slotName?: string }): Promise<PobReply<PobTraderDetectSlotData>>;
   listSlotMods(opts: { buildPath?: string; pobPath?: string; context?: PobContext; itemSet?: string; treeSet?: string; loadout?: string; skill?: string; slotName: string; nodeId?: number | null; jewelType?: 'Base' | 'Radius'; baselineItemRaw?: string }): Promise<PobReply<{ mods: PobTraderSlotMod[]; item_category?: string }>>;
   searchUpgrades(opts: PobTraderSearchOpts): Promise<PobReply<PobTraderSearchResult> & { retry?: number }>;
   evaluateUrl(opts: { url: string; league?: string; fetchPages?: number; buildPath?: string; pobPath?: string; context?: PobContext; itemSet?: string; treeSet?: string; loadout?: string; skill?: string; slotName: string; nodeId?: number | null; statWeights?: PobTraderStatWeight[]; augmentBehaviour?: 'Copy Current' | 'Keep' | 'Remove'; anointBehaviour?: 'Copy Current' | 'Keep' | 'Remove'; baselineItemRaw?: string }): Promise<PobReply<PobTraderSearchResult> & { retry?: number }>;
@@ -798,8 +809,9 @@ export interface ExiladoPriceApi {
   // One message per click; busy: clicked again within 3 s; failed: the game lost focus before typing; invalid: text not allowed.
   whisper(text: string): Promise<'sent' | 'busy' | 'failed' | 'invalid'>;
   // The site's "Travel to Hideout" for instant buyout listings; needs the trade login. A used or expired token is
-  // replaced by reading that listing again; code 'sold': it is no longer there.
-  travel(token: string, id: string, queryId: string): Promise<PriceReply<{ success: boolean }>>;
+  // replaced by reading that listing again; code 'sold': it is no longer there. `price` is the one on screen: when the listing
+  // has another one now, nothing is sent and it comes in `changed`, as in `fetch`.
+  travel(token: string, id: string, queryId: string, price: { amount: number | null; currency: string | null }): Promise<PriceReply<{ success: boolean; changed?: unknown }>>;
   logUnmatched(list: { id: string; text: string }[]): void;
   // Memory only; `force` downloads now; `at` = download time.
   ninja(
@@ -809,6 +821,8 @@ export interface ExiladoPriceApi {
   ): Promise<
     PriceReply<{
       at: number;
+      // The one the prices are from: the public one, for a private league.
+      league?: string;
       rates: Record<string, number>;
       primary: string;
       lines: Record<
@@ -1151,7 +1165,7 @@ export interface FollowCardState {
   starts: (number | null)[];
   // The stage each one is compared with (-1 = none), same order as build.stages.
   bases: number[];
-  // Stage the character is at (level and act entered); missing in older states: worked out from the levels.
+  // Stage the character is at (level and act entered; -1 = none yet); missing in older states: worked out from the levels.
   here?: number;
 }
 
@@ -1313,8 +1327,9 @@ export interface ExiladoRewardsScanApi {
 // --- slot: live --- (live search: Ferramentas › Busca ao vivo, the price check button and the card #/live-card)
 export type LiveStatus = 'connecting' | 'live' | 'retrying' | 'paused';
 // time = the hour ended, game = the game closed, login = trade login missing or refused, failed = the site kept closing the connection,
+// limit = the site is limiting or refusing requests for a while,
 // saved = read back from disk at start-up (off until the player turns it on).
-export type LivePauseReason = '' | 'time' | 'game' | 'login' | 'failed' | 'saved';
+export type LivePauseReason = '' | 'time' | 'game' | 'login' | 'failed' | 'limit' | 'saved';
 export type LiveCurrency = 'exalted' | 'divine' | 'chaos';
 
 export interface LiveSearchInfo {
@@ -1346,7 +1361,7 @@ export interface LiveListing {
   // text and image: the currency's name and picture (empty when the site data is not loaded).
   price: { amount: number; currency: string; text: string; image: string } | null;
   online: boolean;
-  // When the hideout travel stops working (0 = no travel).
+  // When the hideout invite ends (0 = no travel); a click after that reads the listing again.
   tokenExp: number;
   canTravel: boolean;
   canWhisper: boolean;
@@ -1364,12 +1379,16 @@ export interface LiveState {
   warnMs: number;
   // The saved searches could not be written to disk (they still run this session).
   saveFailed?: boolean;
+  // Answer to addQuery: without the currency rates, only listings in the chosen currency are found.
+  oneCurrency?: boolean;
 }
 
 export interface LiveWarning {
   id: string;
   name: string;
   expiresAt: number;
+  // Why the site stopped it; '' = still on, about to pause.
+  reason: LivePauseReason;
 }
 
 export interface LiveCardState {
@@ -1806,6 +1825,8 @@ export interface ServiceRep {
   // Only with 3 vouches or more.
   average: number | null;
   tier: ServiceRepTier;
+  // Everyone who rated; null when the server does not say.
+  total: number | null;
 }
 
 export interface ServiceUser {
@@ -1880,7 +1901,8 @@ export interface VouchReminder {
   // Category of the listing; '' when it was asked on Discord.
   type: string;
   askedAt: number;
-  // The server refuses a rating after this.
+  // The server refuses a rating before `from` and after `until`.
+  from: number;
   until: number;
 }
 
@@ -2039,6 +2061,8 @@ export interface PatrimonyPoint {
   tabs?: [string, number][];
   // Exalted per Divine at that time; missing in old points.
   ex?: number;
+  // Listings with a price that the reading could not reach; missing = none.
+  missed?: number;
 }
 
 export interface PatrimonySaved {
@@ -2053,8 +2077,8 @@ export interface PatrimonySaved {
   capped: boolean;
   // Had tabs set up for the app.
   tracked?: boolean;
-  // Set when the reading stopped early on a site error; what was read is kept, with no chart point.
-  partial: { code: 'wait' | 'login' | 'blocked' | 'error'; retry: number } | null;
+  // Set when the reading stopped early on a site error, or when prices it needed did not come ('prices'); what was read is kept, with no chart point.
+  partial: { code: 'wait' | 'login' | 'blocked' | 'error' | 'prices'; retry: number } | null;
   items: PatrimonyItem[];
   // Unchecked tabs (left out of the value).
   off: string[];

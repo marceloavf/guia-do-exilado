@@ -128,9 +128,10 @@ export interface FollowTree {
   classId?: number;
   ascendClassId?: number;
   nodes: number[];
-  // Points that only count with weapon set 1 or 2 (also listed in nodes).
+  // Points that only count with weapon set 1, 2 or 3 (also listed in nodes).
   set1?: number[];
   set2?: number[];
+  set3?: number[];
   // Attribute picked on attribute points (Path of Building only).
   str?: number[];
   dex?: number[];
@@ -147,6 +148,8 @@ export interface FollowStage {
   userLevel: number | null;
   // The player skipped it (a branch of the build they do not take): no stage, notice, Caps or Alt+T for it.
   skipped?: boolean;
+  // The set the author left active in PoB2.
+  active?: boolean;
   groups: FollowGroup[];
   tree: FollowTree | null;
   items: FollowItem[];
@@ -519,6 +522,8 @@ export interface TimerRun {
 export interface GuideProgress {
   stepId: string | null;
   finished?: boolean;
+  // Steps done ahead of the current one, or skipped behind it; every other one follows the order of the guide.
+  outOfOrder?: string[];
 }
 
 export interface TimerProgress {

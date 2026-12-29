@@ -30,7 +30,8 @@ const QUOTES_RE = /["'`\u2018\u2019\u201c\u201d\u00ab\u00bb]/g;
 const LIMITS = { title: [3, 60], needs: [0, 80], details: [0, 300], vouchText: [0, 300] };
 const MAX_BODY = 4096;
 const WHISPER_MAX = 256;
-const MAX_SERVICES = 100;
+// The Worker sends the 100 newest and up to 80 of the best rated ones.
+const MAX_SERVICES = 180;
 const MAX_LINKS = 10;
 const MAX_REQUESTS = 200;
 
@@ -45,8 +46,9 @@ class ServiceError extends Error {
 
 const str = (v) => (typeof v === 'string' ? v : typeof v === 'number' && Number.isFinite(v) ? String(v) : '');
 
+// Cut by characters, as in the Worker: in a plain slice an emoji counts as two and can lose its half.
 function cleanText(v, max) {
-  return str(v).replace(CONTROL_RE, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
+  return [...str(v).replace(CONTROL_RE, ' ').replace(/\s+/g, ' ').trim()].slice(0, max).join('');
 }
 
 // Same as in the Worker: what the reader ends up with, without invisible characters and look-alike dots.
@@ -234,7 +236,9 @@ function cleanRep(r) {
   const o = isObj(r) ? r : {};
   const count = Number.isSafeInteger(o.count) && o.count > 0 ? o.count : 0;
   const average = typeof o.average === 'number' && o.average >= 1 && o.average <= 5 ? Math.round(o.average * 10) / 10 : null;
-  return { count, average, tier: TIERS.includes(o.tier) ? o.tier : 'none' };
+  // Missing on an older Worker: null, not zero.
+  const total = Number.isSafeInteger(o.total) && o.total >= 0 ? o.total : null;
+  return { count, average, tier: TIERS.includes(o.tier) ? o.tier : 'none', total };
 }
 
 function cleanUser(u) {

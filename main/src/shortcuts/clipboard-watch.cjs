@@ -4,7 +4,7 @@ const { clipboardSequence, foregroundInfo, isKeyDown, COPY_WAIT_MS } = require('
 const shared = require('../app/shared.cjs');
 const { dlog } = require('../app/debug-log.cjs');
 const { gameIsPortuguese } = require('../app/game-lang.cjs');
-const { looksLikeItem } = require('../app/item-text.cjs');
+const { looksLikeItem, isWaystone } = require('../app/item-text.cjs');
 const { routeItem } = require('../app/item-route.cjs');
 const { logItem } = require('../app/item-log.cjs');
 const compareWindow = require('../windowing/compare-window.cjs');
@@ -199,7 +199,7 @@ async function clipboardTickInner() {
         }
         if (pend || comparePend) await noteOwnWrite(clipRestore.afterNoItem());
         if (routeToFeature(text)) return;
-        if (shared.config?.itemInfo?.enabled !== false) {
+        if (shared.config?.itemInfo?.enabled !== false || (shared.config?.mapInfo?.enabled !== false && isWaystone(text))) {
           itemWindow.showItem(text);
           return;
         }
@@ -249,7 +249,7 @@ function stopClipboardWatch() {
 }
 
 function startClipboardWatch() {
-  const enabled = shared.config?.itemInfo?.enabled !== false || shared.config?.price?.enabled !== false || shared.config?.pob?.enabled === true || shared.config?.rewardsScan?.enabled === true || anyItemRouteOn();
+  const enabled = shared.config?.itemInfo?.enabled !== false || shared.config?.mapInfo?.enabled !== false || shared.config?.price?.enabled !== false || shared.config?.pob?.enabled === true || shared.config?.rewardsScan?.enabled === true || anyItemRouteOn();
   if (enabled && !clipTimer) {
     // Not read at start (GGG policy); the Windows sequence number is enough to ignore older copies.
     lastClip = '';

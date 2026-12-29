@@ -76,7 +76,7 @@ export const HELP_PT: HelpSection[] = [
         t: 'list',
         items: [
           'Ao entrar na área de destino da etapa, o guia passa para a próxima.',
-          'Quem pula etapas não precisa voltar: ao entrar numa área mais à frente, o guia se acerta.',
+          'Quem pula etapas não precisa mexer em nada: o guia acompanha a área em que você entra e volta na etapa pulada quando você for fazer ela.',
           'Morrer ou voltar ao checkpoint não conta como avanço.',
           'Conteúdo opcional (chefes extras, baús) aparece junto da etapa, sem desviar a rota.',
         ],
@@ -84,7 +84,7 @@ export const HELP_PT: HelpSection[] = [
       { t: 'h', text: 'Layouts da área' },
       {
         t: 'p',
-        text: 'No objetivo atual, **Ver layouts da área** mostra os desenhos possíveis do mapa. Clique no desenho igual ao seu minimapa: o Guia lembra a escolha. No jogo, o mesmo painel abre por cima da tela com [[hk:zoneLayouts]].',
+        text: 'No objetivo atual, **Ver layouts da área** mostra os desenhos possíveis do mapa. Clique no desenho igual ao seu minimapa para ver só ele. No jogo, o mesmo painel abre por cima da tela com [[hk:zoneLayouts]] e lembra a escolha naquele mapa.',
       },
       { t: 'h', text: 'Recompensas' },
       {
@@ -94,14 +94,14 @@ export const HELP_PT: HelpSection[] = [
       { t: 'h', text: 'Desempenho e cronômetro' },
       {
         t: 'p',
-        text: 'A visão **Desempenho** mostra o tempo de cada ato, o recorde, a diferença e as mortes da run. Em **Exportar** você salva tudo numa planilha, copia um resumo pronto para colar no Discord ou salva um arquivo de dados. O cronômetro pausa sozinho quando o jogo perde o foco, quando o personagem fica parado e na tela de login. As regras ficam em **Configurações → Campanha**.',
+        text: 'A visão **Desempenho** mostra o tempo de cada ato, o recorde, a diferença e as mortes da run. Em **Exportar** você salva tudo numa planilha, copia um resumo pronto para colar no Discord ou salva um arquivo de dados. O cronômetro pausa sozinho com o jogo fechado e depois de 10 s parado (10 min no controle). As regras ficam em **Configurações → Campanha**.',
       },
       { t: 'h', text: 'HUD' },
       {
         t: 'p',
         text: 'A etapa atual também aparece por cima do jogo, num painel pequeno chamado **HUD**. O clique atravessa o painel: só os botões pegam o mouse. Dá para arrastar pela imagem do ato e fechar no X.',
       },
-      { t: 'demo', demo: 'hud', caption: 'HUD no Ato 2: chefe da área, bônus permanente, próximo destino, tempos e nível (em vermelho quando abaixo do nível da área).' },
+      { t: 'demo', demo: 'hud', caption: 'HUD no Ato 2: chefe da área, bônus permanente, próximo destino, tempos e nível (verde perto do nível da área, vermelho longe demais).' },
       { t: 'goto', label: 'Abrir a Campanha', route: '/campanha' },
     ],
   },

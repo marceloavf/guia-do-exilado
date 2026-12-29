@@ -50,6 +50,30 @@ await test('sem login: usa a busca simples e baixa as páginas pedidas', async (
   assert.equal(r.authenticated, false);
 });
 
+await test('o site cai no meio da busca: fica com os anúncios já lidos e diz quantos faltaram', async () => {
+  const run = async (failAt, err, site = () => ({ id: 'q1', total: 100, result: ids(100) }), body = countBody()) => {
+    const c = fakeClient(site);
+    let page = 0;
+    c.fetchListings = async (batch) => {
+      if (++page === failAt) throw err;
+      return batch.map((id) => listing(id, 50));
+    };
+    const r = await c.searchUpgradesPaginated({ league: 'Standard', anonymousPostBody: body }).catch((e) => e);
+    return r instanceof Error ? r : [r.items.length, r.fetchedCount, r.missedCount, page];
+  };
+  const down = new TradeError('fora do ar', { status: 502 });
+  const check = new TradeError('verificação', { status: 403, blocked: true });
+  const login = new TradeError('entre', { status: 401 });
+  assert.deepEqual(await run(8, down), [70, 70, 30, 8], 'e não insiste com o site fora do ar');
+  assert.deepEqual(await run(0, down), [100, 100, 0, 10]);
+  assert.equal(await run(1, down), down, 'nada lido: o erro aparece');
+  assert.equal(await run(3, check), check, 'a verificação do site é o jogador que passa');
+  assert.equal(await run(3, login), login);
+  // Too many listings: the first page of the broad search completes a narrower one.
+  const narrow = (body) => (body.query.stats[0].value.min > 10 ? { id: 'n', total: 100, result: ids(20, 'n') } : { id: 'w', total: 20000, result: ids(100) });
+  assert.deepEqual(await run(5, down, narrow, weightBody(10)), [40, 40, 60, 5], 'também quando falha ao completar com a busca larga');
+});
+
 await test('poucos anúncios com peso: a nota mínima cai pela metade', async () => {
   const c = fakeClient((body) => {
     const min = body.query.stats[0].value.min;
@@ -77,7 +101,7 @@ await test('busca por contagem: pede um mod a menos quando vem pouca coisa', asy
 
 await test('completa com a busca larga sem repetir anúncios', async () => {
   const c = fakeClient(() => ({}));
-  const out = await c._backfillUpgrades([listing('a'), listing('b')], { id: 'w', ids: ['a', 'c', 'd', 'e'], items: [listing('a'), listing('c')] }, 4, false);
+  const { items: out } = await c._backfillUpgrades([listing('a'), listing('b')], { id: 'w', ids: ['a', 'c', 'd', 'e'], items: [listing('a'), listing('c')] }, 4, false);
   assert.deepEqual(
     out.map((x) => x.id),
     ['a', 'b', 'c', 'd'],

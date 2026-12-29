@@ -78,6 +78,7 @@ const { place: placeFollowWindow, resize, drag, setPageSize } = createOverlayCar
   min: MIN_SIZE,
   max: MAX_SIZE,
   firstPlace: (size) => placeOnGame(shared.followWin, { fx: PLACE_FX, fy: PLACE_FY, anchor: 'top-left', ...size }),
+  scrolls: true,
 });
 
 function isFollowPinned() {

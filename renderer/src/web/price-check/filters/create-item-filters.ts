@@ -43,6 +43,7 @@ export function createBasePlan(item: ParsedItem): PricePlan {
       mirrored: 'any',
       sanctified: 'any',
       foil: 'any',
+      mutated: 'any',
       noFractured: false,
       listed: '',
       currency: '',
@@ -134,6 +135,8 @@ export function createItemPlan(item: ParsedItem, data: PriceDataService, base: P
   }
   if (isUnique) {
     plan.foilItem = item.foil || undefined;
+    plan.mutatedItem = item.mods.some((m) => m.origin === 'mutated') || undefined;
+    if (plan.mutatedItem) plan.filters.mutated = 'yes';
     plan.filters.mirrored = 'any';
     plan.filters.sanctified = 'any';
   }

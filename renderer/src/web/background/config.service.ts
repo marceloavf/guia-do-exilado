@@ -2,7 +2,7 @@ import { Injectable, signal } from '@angular/core';
 import { bridge } from './bridge';
 import type { AppConfig } from './models';
 import { osLang, seedName, seedTexts, seedsInGame, translateDefaults, vendorCategory } from './default-names';
-import { refreshSavedSearches } from '../stash-search/vendor-regex-recover';
+import { refreshSavedSearches, savedInGame } from '../stash-search/vendor-regex-recover';
 
 const SEED_IDS = ['seed-ms', 'seed-res', 'seed-life', 'seed-lvl'];
 
@@ -141,7 +141,12 @@ function withDefaults(stored: unknown): AppConfig {
   return isPlainObject(interest) ? { ...cfg, mapInfo: { ...cfg.mapInfo, interest: { ...(interest as Record<string, number>) } } } : cfg;
 }
 
-const seedsFollowGame = (cfg: AppConfig): AppConfig => ({ ...cfg, regex: { ...cfg.regex, saved: seedsInGame(cfg.regex.saved, cfg.ui.gameNames === 'pt' ? 'pt' : 'en') } });
+// Gives back the same config when there is nothing to swap.
+function seedsFollowGame(cfg: AppConfig): AppConfig {
+  const game = cfg.ui.gameNames === 'pt' ? 'pt' : 'en';
+  const saved = savedInGame(seedsInGame(cfg.regex.saved, game), game);
+  return saved.some((s, i) => s !== cfg.regex.saved[i]) ? { ...cfg, regex: { ...cfg.regex, saved } } : cfg;
+}
 
 // An overlay still opens, with the defaults filled in, if the main window never answers.
 const CONVERT_WAIT_MS = 15_000;
@@ -342,10 +347,10 @@ export class ConfigService {
     this.config.set(cfg);
     this.loaded.set(true);
     bridge.config.onChanged((c) => {
-      const names = this.config().ui.gameNames;
-      this.config.set(withDefaults(c));
-      // The main process saw the game in Portuguese: the ready-made searches follow the names.
-      if (this.config().ui.gameNames !== names) void this.update(seedsFollowGame);
+      const next = withDefaults(c);
+      this.config.set(next);
+      // The main process can find out the game language by itself, and F6 pastes the texts it has saved.
+      if (seedsFollowGame(next) !== next) void this.update(seedsFollowGame);
     });
   }
 

@@ -34,9 +34,11 @@ function loadItemCatalog() {
   return itemCatalog;
 }
 
+// Maxroll ends a few ids with "_" ("FourUniqueOneHandSword6_").
 function uniqueById(id) {
   const u = loadItemCatalog().uniques;
-  return Object.hasOwn(u, String(id || '')) ? u[id] : null;
+  const key = [String(id || ''), String(id || '').replace(/_+$/, '')].find((k) => Object.hasOwn(u, k));
+  return key ? u[key] : null;
 }
 
 // Base name by game id ("Metadata/Items/Rings/FourRing4"), from the same npm run items:catalog.
@@ -116,6 +118,11 @@ function gemById(id) {
   return byId.get(s) || byTail.get(s.split('/').pop()) || null;
 }
 
+// "Spectre: {0}" with the monster the gem is bound to, or only "Spectre" when the source does not say it.
+function gemLabel(gem, minion) {
+  return String(gem?.name || '').replace(/: \{0\}$/, () => (typeof minion === 'string' && minion ? `: ${minion}` : ''));
+}
+
 // "Metadata/Items/Gems/SupportGemMagnifiedEffectTwo" → "Magnified Effect Two" when the catalog does not know the id.
 function humanizeGameId(id) {
   return String(id || '')
@@ -181,6 +188,7 @@ function joinNotes(parts) {
 Object.assign(exports, {
   gemBySlug,
   gemById,
+  gemLabel,
   uniqueById,
   modLinesById,
   baseById,

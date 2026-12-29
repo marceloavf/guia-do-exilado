@@ -10,7 +10,7 @@
       <small>{{ hits(p) }}</small>
     } @else if (it) {
       @let price = h.price(it.p, it.id);
-      <small>{{ 'eco2.now' | t }}: <app-eco-amount [text]="price.text" [src]="price.icon" [name]="price.alt" /></small>
+      <small>{{ h.whenText(it) }}: <app-eco-amount [text]="price.text" [src]="price.icon" [name]="price.alt" /></small>
     }
   </div>
 </header>

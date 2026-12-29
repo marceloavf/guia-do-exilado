@@ -60,6 +60,26 @@ for (const id of tabs) {
     ok(placed.every((s) => s.x >= 0 && s.y >= 0 && s.x + s.size <= Math.floor((h * 37) / 60) + s.size && s.y + s.size <= h), `${id} ${h}p: slot fora do baú`);
   }
 }
+// The poe.ninja pictures are named <page>-<item id>: an item whose page the tab does not ask for shows no price.
+{
+  const pages = new Map();
+  for (const file of fs.readdirSync(path.join(root, 'renderer/public/icons/ninja'))) {
+    const [, page, id] = /^([a-z]+)-(.+)\.png$/.exec(file) ?? [];
+    if (id) pages.set(id, [...(pages.get(id) ?? []), page]);
+  }
+  const { names } = JSON.parse(fs.readFileSync(path.join(root, 'renderer/public/data/icons.json'), 'utf8'));
+  const ownId = (s) => /\/ninja\/[a-z]+-(.+)\.png$/.exec(names[s.name] ?? '')?.[1] ?? s.ninjaId;
+  let known = 0;
+  for (const id of tabs) {
+    const { slots, types } = data.tabs[id];
+    const asked = types.map((t) => t.toLowerCase());
+    const drawn = slots.filter((s) => pages.has(s.ninjaId));
+    known += drawn.length;
+    same(slots.filter((s) => ownId(s) !== s.ninjaId).map((s) => s.name), [], `${id}: itens com o preço de outro`);
+    same(drawn.filter((s) => !pages.get(s.ninjaId).some((p) => asked.includes(p))).map((s) => s.ninjaId), [], `${id}: itens sem preço, a página deles no poe.ninja não é pedida`);
+  }
+  ok(known > 300, `poucos itens com a página conhecida: ${known}`);
+}
 // Centres measured on the 2000x1125 screenshot of the game.
 {
   const at = (name) => sl.layoutTab(data.tabs.augments, 1125).slots.filter((s) => s.name === name).map((s) => [s.x + s.size / 2, s.y + s.size / 2])[0];
@@ -67,6 +87,14 @@ for (const id of tabs) {
     const p = at(name);
     ok(!!p && Math.abs(p[0] - x) <= 1.5 && Math.abs(p[1] - y) <= 1.5, `Ancient Augments, ${name}: ${p} em vez de ${x},${y}`);
   }
+}
+// A new essence in a patch moves its neighbours in the tab, so every one the craft data names must have a slot.
+{
+  const dir = path.join(root, 'renderer/public/data/craft');
+  const named = new Set(fs.readdirSync(dir).flatMap((f) => (JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8')).essences ?? []).map((e) => e.essence.en.toLowerCase())));
+  const placed = new Set(data.tabs.essences.slots.map((s) => s.name));
+  ok(named.size > 80, `essências lidas do craft: ${named.size}`);
+  same([...named].filter((n) => !placed.has(n)), [], 'essências do craft sem lugar na aba de essências');
 }
 same(sl.validTab(data, 'nada'), 'currency1', 'aba que sumiu volta para a primeira');
 same(sl.validTab(data, 'essences'), 'essences', 'aba que existe');

@@ -178,11 +178,10 @@ test('Busca começa em qualquer moeda: a moeda da checagem de preço é só para
 {
   const names = (...list) => Object.fromEntries(list.map((n) => [n, class {}]));
   const clipboard = { works: true, text: '' };
-  const opened = [];
-  const site = { asked: [], answer: { ok: true, data: { success: true } } };
+  const site = { asked: [], opened: [], answer: { ok: true, data: { success: true } } };
   const bridge = {
     clipboard: { write: async (text) => (clipboard.works ? ((clipboard.text = text), true) : Promise.reject(new Error('clipboard busy'))) },
-    files: { openExternal: async (url) => void opened.push(url) },
+    files: { openExternal: async (url) => void site.opened.push(url) },
     price: { travel: (...sent) => (site.asked.push(sent[0]), (site.sent = sent), Promise.resolve(site.answer)) },
   };
   const services = names('DataService', 'I18n', 'TPipe', 'PobUpgradeStore', 'UpgradeSearchService', 'WaystoneTradeService', 'UpgraderGearService');
@@ -207,8 +206,9 @@ test('Busca começa em qualquer moeda: a moeda da checagem de preço é só para
   const PT_NAMES = { bases: { 'Siege Crossbow': 'Besta de Cerco' }, uniques: { Greentusk: 'Presa Verde', 'Palm of the Dreamer': 'Palma do Sonhador' } };
   provide(services.DataService, { namesMode: () => game.lang, ptName: (en, kind) => PT_NAMES[kind]?.[en] });
   provide(services.I18n, { t: (k, p) => (EN[k] ?? k).replace(/\{(\w+)\}/g, (_, name) => p[name]), locale: () => 'en-US' });
-  provide(services.PobUpgradeStore, { sold: signal(new Set()), sortMode: signal('dps'), selectedId: signal('') });
   const result = signal(null);
+  const store = { sold: signal(new Set()), sortMode: signal('dps'), selectedId: signal(''), result };
+  provide(services.PobUpgradeStore, store);
   provide(services.UpgradeSearchService, { result, itemName: (n) => n });
   provide(services.WaystoneTradeService, {});
   provide(services.UpgraderGearService, {});
@@ -268,7 +268,31 @@ test('Busca começa em qualquer moeda: a moeda da checagem de preço é só para
     assert.equal(panel.canTravel(), true);
     result.set({ items: [], queryId: 'q1' });
     await panel.travel();
-    assert.deepEqual(site.sent, ['token-a', 'a', 'q1']);
+    assert.deepEqual(site.sent.slice(0, 3), ['token-a', 'a', 'q1']);
+  });
+
+  await test('viajar ao refúgio: preço que mudou aparece na lista e no botão, e o clique seguinte vai', async () => {
+    const ad = (id, amount, currency, div) => ({ id, name: id, price_amount: amount, price_currency: currency, price_div: div, whisper: 'old', hideout_token: `token-${id}`, card: {}, compare_lines: [] });
+    const tab = new SearchTabComponent();
+    store.sortMode.set('price');
+    store.sold.set(new Set());
+    result.set({ items: [ad('a', 1, 'divine', 1), ad('b', 200, 'exalted', 2)], queryId: 'q1' });
+    panel.item.set(tab.active());
+    const changed = { listing: { price: { amount: 600, currency: 'exalted' }, whisper: 'new', hideout_token: 'fresh' } };
+    site.answer = { ok: true, data: { success: false, changed } };
+    await panel.travel();
+    assert.deepEqual(site.sent[3], { amount: 1, currency: 'divine' });
+    assert.deepEqual(tab.items().map((x) => [x.id, x.price_div]), [['b', 2], ['a', 6]]);
+    assert.equal(tab.active().id, 'a');
+    panel.item.set(tab.active());
+    assert.deepEqual(panel.notice(), { text: EN['price.travelChanged'], bad: true });
+    site.answer = { ok: true, data: { success: true } };
+    await panel.travel();
+    assert.deepEqual([site.sent, panel.item().whisper], [['fresh', 'a', 'q1', { amount: 600, currency: 'exalted' }], 'new']);
+    changed.listing.price = { amount: 3, currency: 'chaos' };
+    site.answer = { ok: true, data: { success: false, changed } };
+    await panel.travel();
+    assert.deepEqual(tab.items().map((x) => [x.id, x.price_amount, x.price_div]), [['b', 200, 2], ['a', 3, null]]);
   });
 
   await test('casinha da lista: escolhe o anúncio, pede a viagem dele e a resposta aparece no cartão', async () => {
@@ -290,15 +314,35 @@ test('Busca começa em qualquer moeda: a moeda da checagem de preço é só para
     assert.equal(tab.actions.tradeUrl(row('r3', { exact_search_url: 'https://one' })), 'https://one');
   });
 
+  await test('carrinho e casinha de cada linha valem para o anúncio dela, e não para o escolhido ou o primeiro', async () => {
+    const tab = new SearchTabComponent();
+    const [open, travel] = ['actions\\.open', 'travel'].map((name) => {
+      const [, expression] = new RegExp(`\\(click\\)="(${name}\\([^"]*)"`).exec(fs.readFileSync(path.join(root, 'renderer/src/web/upgrader/search-tab.component.html'), 'utf8'));
+      // What Angular does with the text of a listener.
+      return new Function('tab', 'it', `with (tab) return ${expression};`);
+    });
+    const ad = (id, exact_search_url) => ({ id, name: id, hideout_token: `token-${id}`, exact_search_url, card: {}, compare_lines: [] });
+    const rows = [ad('r1', 'https://site/r1'), ad('r2', 'https://site/r2'), ad('r3', 'https://site/r3'), ad('r4', '')];
+    result.set({ items: rows, queryId: 'q3', fullTradeUrl: 'https://site/all' });
+    tab.select('r2');
+    Object.assign(site, { asked: [], opened: [] });
+    await open(tab, rows[2]);
+    await open(tab, rows[3]);
+    assert.deepEqual(site.opened, ['https://site/r3', 'https://site/all'], 'abre o próprio anúncio; sem o endereço dele, a busca inteira');
+    travel(tab, rows[2]);
+    await new Promise((r) => setTimeout(r));
+    assert.deepEqual([site.asked, tab.active().id], [['token-r3'], 'r3']);
+  });
+
   // Regression: a weapon, or any search without login, goes with the base in English, which the Portuguese site refuses.
   await test('abrir no trade com os nomes em português: a base vai em português; sem tradução, abre o site em inglês', async () => {
     const { tradeLinkQuery, tradeSearchUrl } = await import('../renderer/src/web/background/trade-link.ts');
     const tab = new SearchTabComponent();
     const open = async (query) => {
       const url = tradeSearchUrl('Dawn', { query });
-      opened.length = 0;
+      site.opened.length = 0;
       await tab.actions.open({ id: 'x', exact_search_url: url });
-      return { url, got: opened[0], query: await tradeLinkQuery(opened[0]) };
+      return { url, got: site.opened[0], query: await tradeLinkQuery(site.opened[0]) };
     };
     const base = { type: 'Siege Crossbow', status: { option: 'securable' } };
     const en = await open(base);
@@ -311,9 +355,9 @@ test('Busca começa em qualquer moeda: a moeda da checagem de preço é só para
     assert.equal(unknown.got, unknown.url);
     const byStats = await open({ stats: [] });
     assert.equal(byStats.got, byStats.url.replace('.com/', '.com/br/'));
-    opened.length = 0;
+    site.opened.length = 0;
     await tab.openSite(tradeSearchUrl('Dawn', { query: { name: 'Greentusk' } }));
-    assert.deepEqual(await tradeLinkQuery(opened[0]), { name: 'Presa Verde' }, 'o link da busca inteira também');
+    assert.deepEqual(await tradeLinkQuery(site.opened[0]), { name: 'Presa Verde' }, 'o link da busca inteira também');
     const realFetch = globalThis.fetch;
     globalThis.fetch = async (url) => ({ json: async () => JSON.parse(fs.readFileSync(path.join(root, 'renderer/public', url), 'utf8')) });
     assert.deepEqual((await open({ type: 'Ancestral Cry' })).query, { type: 'Clamor Ancestral' }, 'gema');
@@ -323,9 +367,9 @@ test('Busca começa em qualquer moeda: a moeda da checagem de preço é só para
     assert.equal(odd.got, odd.url, 'único que o site em português põe em outra base');
     const league = 'https://pathofexile2.com/trade/search/poe2/Dawn';
     for (const [url, want] of [[league + '/AbC123', league + '/AbC123'], [league + '?q=%7B%7D', league + '?q=%7B%7D'], [league, league.replace('.com/', '.com/br/')]]) {
-      opened.length = 0;
+      site.opened.length = 0;
       await tab.openSite(url);
-      assert.equal(opened[0], want, 'busca que não dá para ler fica no site em inglês');
+      assert.equal(site.opened[0], want, 'busca que não dá para ler fica no site em inglês');
     }
     game.lang = 'en';
   });

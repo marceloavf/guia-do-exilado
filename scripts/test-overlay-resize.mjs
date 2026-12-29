@@ -147,6 +147,15 @@ for (const [kind, getWin, open, close, sizeChannel, posKey] of cards) {
   desk.say(win, 'overlay:resize-reset');
   ok(sizeOf(kind) === 1 && near(win.getBounds().width, b0.width, 2) && win.getBounds().x === b0.x, `${kind}: dois cliques voltam para 100% no mesmo lugar`);
   await moveAndMeasure(kind, win, sizeChannel, posKey);
+  // A long list: what does not fit the screen would be cut, the corner included. Only the build card scrolls.
+  desk.say(win, sizeChannel, 400, 900);
+  moveBy(press(win, { left: false }), 9000, 9000);
+  await desk.wait(20, 4);
+  await release();
+  const tall = Math.round(win.webContents.getZoomFactor() * 900);
+  if (kind === 'follow') ok(sizeOf(kind) === 2, 'follow: com rolagem, chega a 200%');
+  else ok(sizeOf(kind) > 1.1 && near(win.getBounds().height, tall, 1) && isInside(win.getBounds(), MONITOR), `${kind}: conteúdo comprido para de crescer quando chega na altura da tela (${tall} de ${win.getBounds().height})`);
+  desk.say(win, 'overlay:resize-reset');
   close();
 }
 // The drag by the title and the size the page tells, which all the cards share (overlay-card.cjs).
@@ -191,6 +200,31 @@ async function moveAndMeasure(kind, win, sizeChannel, posKey) {
   ok(least.width >= 40 && least.height >= 40 && most.width < 3000 && most.height < 3000, `${kind}: a tela não manda a janela sumir nem passar do limite (${least.width}x${least.height} a ${most.width}x${most.height})`);
   desk.say(win, sizeChannel, 400, 300);
   await desk.drag(win, { x: b0.x - win.getBounds().x, y: b0.y - win.getBounds().y }, dragChannels);
+}
+
+// ---------- Castles: the first size is of the capsule still empty ----------
+for (const pos of [null, { x: 2560 - 550, y: 300 }]) {
+  const where = pos ? 'lugar salvo' : 'lugar padrão';
+  shared.config = { ...freshConfig(), castles: { card: true, pos } };
+  desk.say(shared.castlesWin, 'castles:card-size', 46, 58);
+  mods['castles-window'].updateCastlesCard({ status: 'ok' });
+  await desk.wait(200);
+  const win = shared.castlesWin;
+  desk.say(win, 'castles:card-size', 430, 58);
+  ok(win.isVisible() && lastSide(win), `castelos no ${where}: a cápsula cheia encosta na direita e o canto vai para a esquerda`);
+  mods['castles-window'].updateCastlesCard({ status: 'no-war' });
+}
+{
+  shared.config = { ...freshConfig(), castles: { card: true, pos: { x: 2560 - 730, y: 300 } } };
+  mods['castles-window'].updateCastlesCard({ status: 'ok' });
+  await desk.wait(200);
+  const win = shared.castlesWin;
+  moveBy(press(win, { left: lastSide(win) }), 160, 0);
+  await desk.wait(20, 4);
+  await release();
+  desk.say(win, 'castles:card-size', 431, 58);
+  ok(sizeOf('castles') > 1.2 && !lastSide(win), 'castelos: puxado até perto da borda, o canto não troca de lado');
+  mods['castles-window'].updateCastlesCard({ status: 'no-war' });
 }
 
 // ---------- The mouse: nothing may stick ----------
@@ -456,6 +490,26 @@ shared.config = freshConfig();
   desk.cursor = { x: 5, y: 5 };
   await desk.wait(200);
   ok(win.clickThrough === true, 'campanha: longe dos botões o clique volta a ir para o jogo');
+
+  // At the top of the screen a long step only pushes the panel down while it lasts.
+  desk.say(win, 'overlay:resize-reset');
+  const step = (y) => desk.say(win, 'hud:rects', [{ x: 5, y, w: 100, h: 100 }, { x: 410, y: 405, w: 22, h: 22 }]);
+  step(300);
+  const drawnFrom = Math.floor(290 * win.webContents.getZoomFactor());
+  await desk.drag(win, { x: 0, y: -(win.getBounds().y + drawnFrom) }, ['hud:drag-start', 'hud:drag-end']);
+  const top = win.getBounds();
+  step(40);
+  ok(win.getBounds().y > top.y + 100, 'campanha no alto da tela: o passo comprido desce para caber');
+  moveBy(press(win, { left: false }), -120, 0);
+  await desk.wait(20, 4);
+  await release();
+  step(300);
+  ok(win.getBounds().width < top.width && near(bottom(win.getBounds()), bottom(top), 1), `campanha: puxada num passo comprido, volta para o lugar no passo seguinte (${bottom(top)} -> ${bottom(win.getBounds())})`);
+  step(40);
+  desk.say(win, 'overlay:resize-reset');
+  step(300);
+  same(win.getBounds(), top, 'campanha: dois cliques num passo comprido também não mudam o lugar escolhido');
+  same([saved.hud.pos.y, saved.hud.posH], [top.y, top.height], 'campanha: e é esse lugar que fica salvo');
 }
 
 // ---------- Alarms on the right and notes on the left ----------

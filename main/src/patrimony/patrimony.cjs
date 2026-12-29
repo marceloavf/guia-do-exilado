@@ -16,6 +16,8 @@ const SEARCH_IDS = 100;
 const MAX_TEXT = 80;
 const MAX_TAB = 40;
 const MAX_QTY = 1_000_000;
+// A saved price stands in for a page that failed only this long.
+const OLD_PRICE_MS = 7 * 24 * 60 * 60 * 1000;
 const ICON_HOSTS = ['https://web.poecdn.com/', 'https://assets.poe.ninja/'];
 const ACCOUNT_RE = /^[^#\s][^#]{1,40}#\d{4}$/;
 const CONTROL = /[\u0000-\u001f\u007f]/;
@@ -29,6 +31,18 @@ const SEARCHES = [
   { id: 'all', filters: {}, split: true },
 ];
 const category = (option) => ({ type_filters: { filters: { category: { option } } } });
+// Only when the search in `of` left something out: a narrower one shows its own 100 dearest and 100 cheapest.
+// map is the last one: most of it is waystones and tablets, which poe.ninja has no price for.
+const EXTRA = [
+  { of: 'all', filters: category('gem'), split: true },
+  { of: 'currency', filters: category('currency.omen'), split: true },
+  { of: 'currency', filters: category('currency.rune'), split: true },
+  { of: 'currency', filters: category('currency.soulcore'), split: true },
+  { of: 'currency', filters: category('currency.idol'), split: true },
+  { of: 'all', filters: category('map'), split: true },
+];
+// The most an extra search takes: itself, the reversed one and a page.
+const EXTRA_COST = 3;
 // With tabs set up for the app, the searches skip what is in them: those items have a price in Waystones.
 const OTHER_TABS = [
   { id: 'currency', filters: category('currency'), split: true, sale: 'unpriced' },
@@ -44,6 +58,9 @@ const PRICED = [
   { id: 'currency-priced', filters: category('currency'), split: true, priced: true },
   { id: 'fragment-priced', filters: category('map.fragment'), split: true, priced: true },
 ];
+
+// The searches whose items mostly have no price on poe.ninja are read last.
+const isRest = (s) => s.id === 'all' || s.id === 'priced';
 
 class PatrimonyError extends Error {
   constructor(code, message, extra = {}) {
@@ -163,9 +180,36 @@ function aggregate(listings, index) {
       continue;
     }
     const p = priceFor(index, l);
-    rows.set(key, { name: l.name, base: l.base, icon: l.icon, qty: l.qty, price: p ? p.div : null, tab: l.tab, kind: p ? p.kind : l.unique ? 'unique' : '', unique: l.unique });
+    // Equipment that is not unique never has a price on poe.ninja.
+    const gear = !p && !l.unique && /^(normal|magic|rare)$/i.test(l.rarity);
+    rows.set(key, { ...(gear && { gear }), name: l.name, base: l.base, icon: l.icon, qty: l.qty, price: p ? p.div : null, tab: l.tab, kind: p ? p.kind : l.unique ? 'unique' : '', unique: l.unique });
   }
   return [...rows.values()];
+}
+
+// Some price pages did not come (`failed`): their items keep the price of `last`, the previous reading of the same league.
+// lost = an item had a price there, too old to stand in now, or may have one that `last` cannot tell: it is of another league or
+// stopped early itself.
+function fillPrices(items, failed, last, now = Date.now()) {
+  const kinds = new Set(failed.map((type) => (type.startsWith('Unique') ? 'unique' : type)));
+  const key = (it) => `${it.unique ? 'u' : ''}\u0001${it.name}\u0001${it.base}`;
+  const before = new Map((last?.items ?? []).filter((it) => it.price != null && kinds.has(it.kind)).map((it) => [key(it), it]));
+  const recent = now - (last?.pricesAt ?? 0) <= OLD_PRICE_MS;
+  const unsure = failed.length > 0 && (!last || !!last.partial);
+  const mayHavePrice = (it) => (it.unique ? kinds.has('unique') : !it.gear && failed.some((type) => !type.startsWith('Unique')));
+  let used = false;
+  let lost = false;
+  const filled = items.map(({ gear, ...it }) => {
+    const old = it.price == null ? before.get(key(it)) : null;
+    if (!old) {
+      if (unsure && it.price == null && mayHavePrice({ ...it, gear })) lost = true;
+      return it;
+    }
+    if (recent) used = true;
+    else lost = true;
+    return recent ? { ...it, price: old.price, kind: old.kind } : it;
+  });
+  return { items: filled, used, lost };
 }
 
 // Totals in Divine for the tabs that count (off = unchecked tab names).
@@ -192,6 +236,8 @@ function summarize(items, off = []) {
 function addIds(map, ids, queryId) {
   for (const id of Array.isArray(ids) ? ids : []) if (typeof id === 'string' && !map.has(id)) map.set(id, queryId);
 }
+
+const without = (map, ...known) => new Map([...map].filter(([id]) => !known.some((m) => m.has(id))));
 
 // Batches of up to 10 ids that share the query id they came from.
 function batches(idMap) {
@@ -240,14 +286,16 @@ async function readStash({ trade, league, account, signal, onProgress = () => {}
   };
   // anonRetry: false = a dead login stops the reading instead of sending the same request again signed out.
   const opts = { maxWaitMs: waitMs, reserve, signal, noCache: true, anonRetry: false };
+  // Read in this order: what the kinds with a price found, what the extra searches found and the rest.
   const ids = new Map();
+  const extra = new Map();
+  const every = new Map();
+  // Search id -> the ids it found, its extra searches included.
+  const byKind = {};
+  const asked = new Set();
   const totals = {};
   // Everything but what only the `extra` searches found.
   const counted = new Set();
-  const add = (s, r) => {
-    addIds(ids, r?.result, r?.id);
-    if (!s.extra) for (const id of Array.isArray(r?.result) ? r.result : []) counted.add(id);
-  };
   const listings = [];
   let rows = [];
   let list = searches;
@@ -256,18 +304,45 @@ async function readStash({ trade, league, account, signal, onProgress = () => {}
   let skipped = null;
   let error = null;
 
+  const lookUp = async (s, step, steps) => {
+    check();
+    if (!take()) return;
+    const kind = s.of ?? s.id;
+    const mine = (byKind[kind] ??= new Set());
+    const keep = (r) => {
+      if (!isRest(s)) addIds(s.of ? extra : ids, r?.result, r?.id);
+      addIds(every, r?.result, r?.id);
+      for (const id of Array.isArray(r?.result) ? r.result : []) {
+        mine.add(id);
+        if (!s.extra) counted.add(id);
+      }
+    };
+    onProgress({ stage: 'search', cat: kind, step, steps, items: 0, itemsTotal: 0, etaS: 0 });
+    const first = await trade.search(league, buildQuery(s, acc, 'desc'), opts);
+    const total = Number(first?.total) || 0;
+    if (s.id) totals[s.id] = total;
+    keep(first);
+    const got = Array.isArray(first?.result) ? first.result.length : 0;
+    if (!s.split || total <= got || got < SEARCH_IDS) return;
+    check();
+    if (!take()) return;
+    keep(await trade.search(league, buildQuery(s, acc, 'asc'), opts));
+  };
+
+  const leftOut = (kind) => totals[kind] > (kind === 'all' ? every : byKind[kind]).size;
+
   try {
     check();
     onProgress({ stage: 'search', cat: 'tracked', step: 1, steps: searches.length + 1, items: 0, itemsTotal: 0, etaS: 0 });
     const items = tracked.itemsById(prices, names);
-    let asked = 0;
+    let offers = 0;
     try {
       const own = await tracked.readOffers({
         account: acc,
         idsFor: (stash) => tracked.idsFor(items, stash),
         take: () => {
           check();
-          return asked++ < tracked.MAX_REQUESTS && take();
+          return offers++ < tracked.MAX_REQUESTS && take();
         },
         ask: (query) => trade.exchange(league, query, { ...opts, maxWaitMs: trackedWaitMs }),
       });
@@ -281,31 +356,32 @@ async function readStash({ trade, league, account, signal, onProgress = () => {}
     }
     if (error) throw error;
     if (rows.length) list = others;
-    for (let i = 0; i < list.length; i++) {
-      const s = list[i];
-      check();
-      if (!take()) break;
-      onProgress({ stage: 'search', cat: s.id, step: i + 2, steps: list.length + 1, items: 0, itemsTotal: 0, etaS: 0 });
-      const first = await trade.search(league, buildQuery(s, acc, 'desc'), opts);
-      totals[s.id] = Number(first?.total) || 0;
-      add(s, first);
-      const got = Array.isArray(first?.result) ? first.result.length : 0;
-      if (!s.split || totals[s.id] <= got || got < SEARCH_IDS) continue;
-      check();
-      if (!take()) break;
-      add(s, await trade.search(league, buildQuery(s, acc, 'asc'), opts));
+    const steps = list.length + 1;
+    for (let i = 0; i < list.length && !capped; i++) await lookUp(list[i], i + 2, steps);
+    const main = batches(ids);
+    try {
+      for (const s of list === SEARCHES ? EXTRA : []) {
+        if (leftOut(s.of) && budget - used - main.length >= EXTRA_COST) await lookUp(s, steps, steps);
+      }
+    } catch (err) {
+      // They only add to what was found: without them the reading goes on, unless the player has to act.
+      if (signal?.aborted || err?.code === 'cancelled' || err?.code === 'login' || err?.code === 'blocked' || err?.authExpired || err?.blocked) throw err;
     }
 
-    const pages = batches(ids);
+    const pages = [...main, ...batches(without(extra, ids)), ...batches(without(every, ids, extra))];
     const t0 = now();
     let done = 0;
     for (const page of pages) {
       check();
-      if (!take()) break;
+      if (!take()) {
+        capped = done < main.length;
+        break;
+      }
       const left = pages.length - done;
       const etaS = done ? Math.ceil(((now() - t0) / done) * left / 1000) : 0;
-      onProgress({ stage: 'fetch', cat: '', step: done + 1, steps: pages.length, items: listings.length, itemsTotal: ids.size, etaS });
+      onProgress({ stage: 'fetch', cat: '', step: done + 1, steps: pages.length, items: listings.length, itemsTotal: every.size, etaS });
       const results = await trade.fetchListings(page.ids, page.queryId, opts);
+      for (const id of page.ids) asked.add(id);
       for (const r of Array.isArray(results) ? results : []) {
         const l = readListing(r);
         if (l) listings.push(l);
@@ -318,9 +394,12 @@ async function readStash({ trade, league, account, signal, onProgress = () => {}
     error = err;
   }
   const everything = totals.all == null ? Object.values(totals).reduce((a, b) => a + b, 0) : totals.all + (totals.priced ?? 0);
-  // What only the extra searches found is not in those totals.
-  const found = Math.max(everything, counted.size) + (ids.size - counted.size);
-  return { listings: withoutTracked(listings, rows), rows, unread: Math.max(0, found - listings.length), requests: used, skipped, capped: capped || !!skipped || missing.length > 0, missing: missing.map((n) => tracked.STASHES[n - 1]), partial: !!error, error };
+  // What only the `extra` searches found is not in those totals.
+  const found = Math.max(everything, counted.size) + (every.size - counted.size);
+  const unread = Math.max(0, found - listings.length);
+  // The ones that have a price; the rest is mostly rares, which have none.
+  const missed = list.filter((s) => !isRest(s)).reduce((n, { id }) => n + Math.max(0, (totals[id] || 0) - [...(byKind[id] ?? [])].filter((x) => asked.has(x)).length), 0);
+  return { listings: withoutTracked(listings, rows), rows, unread, missed: Math.min(missed, unread), requests: used, skipped, capped: capped || !!skipped || missing.length > 0, missing: missing.map((n) => tracked.STASHES[n - 1]), partial: !!error, error };
 }
 
 const GEMS = tracked.STASHES.indexOf('Gems') + 1;
@@ -369,6 +448,7 @@ module.exports = {
   buildPriceIndex,
   priceFor,
   aggregate,
+  fillPrices,
   summarize,
   readStash,
   pricesUsable,

@@ -32,10 +32,11 @@ const LOOK: Readonly<Record<NodeState, StateLook>> = {
   removed: { line: '#ec6a5a', glow: '', node: ['#1a0d0b', '#1a0d0b', '#1a0d0b'], dash: [6, 5] },
 };
 const START_COLOR = '#e8b04a';
-// Weapon set 1 red and set 2 green, as in the game and in Path of Building (legend in tree-overlay.component.scss).
+// Weapon set 1 red and set 2 green, as in the game and in Path of Building; its blue for set 3 is too close to LOOK.kept (legend in tree-overlay.component.scss).
 const SET_LOOK = {
   1: { line: '#e5484d', node: ['#ffe3e3', '#ef5d5d', '#9a1f24'] },
   2: { line: '#45d483', node: ['#e3ffee', '#55dd8e', '#1d7a44'] },
+  3: { line: '#b388ff', node: ['#f1e8ff', '#b388ff', '#6a3fb5'] },
 } as const;
 const OUTLINE = 'rgba(0, 0, 0, 0.75)';
 const MIN_LINE_PX = 3.2;
@@ -59,7 +60,7 @@ function paintEdges(ctx: CanvasRenderingContext2D, scene: Scene, vp: Viewport): 
   const lineW = Math.max(MIN_LINE_PX / k, LINE_WIDTH);
   const added = addedGradient(ctx, scene, vp);
   for (const state of ['removed', 'kept', 'added'] as const) {
-    for (const set of [0, 1, 2] as const) {
+    for (const set of [0, 1, 2, 3] as const) {
       const edges = scene.edges.filter((e) => e.state === state && e.set === set);
       if (!edges.length) continue;
       const look = LOOK[state];

@@ -314,11 +314,15 @@ function overlaysFollowGame(fg) {
   if (rewardsWindow.isRewardsOpen() && !fg.poeFocused) rewardsWindow.hideRewards();
 }
 
+// Not shared.lastFg: copying an item updates it between two checks, and the return to the game would go unnoticed.
+let gameWasFocused = false;
+
 function pollEnv() {
   if (shared.quitting) return;
   setExtraTitle(shared.config?.window?.gameTitle);
   const fg = stableForeground();
-  const gained = fg.available && fg.poeFocused && !shared.lastFg?.poeFocused;
+  const gained = fg.available && fg.poeFocused && !gameWasFocused;
+  gameWasFocused = !!fg.poeFocused;
   shared.lastFg = fg;
   if (gained) notifyGameFocused();
   // Not during the 700 ms grace: the window in front then is already another one.

@@ -57,7 +57,7 @@ export function areaAct(areaId: string | null | undefined): number | null {
 
 const progressOf = (p: StageProgress | number | null): StageProgress => (p != null && typeof p === 'object' ? p : { level: p, act: null });
 
-const isEndgame = (s: FollowStage): boolean => !s.skipped && s.level == null && s.act == null && RE_ENDGAME_TITLE.test(s.title);
+const isEndgame = (s: FollowStage): boolean => !s.skipped && s.level == null && s.act == null && RE_ENDGAME_TITLE.test(s.title) && !RE_OPTIONAL.test(s.title);
 
 // The first stage named after the endgame ("Early Endgame", "Maps") starts there; some creators list the final ones before the acts.
 function endgameIndex(stages: readonly FollowStage[]): number {
@@ -170,8 +170,17 @@ export function currentStageIndex(
   if (!stages.length) return -1;
   const at = furthestReached(listed, progressOf(progress), acts);
   if (at >= 0) return stages.indexOf(listed[at]);
+  // Variants with no hint of when they start: the one the author left active.
+  const unordered = stages.every((s, i) => s.act == null && stageRank(stages, i, acts) == null && !isLeveling(s));
+  const active = unordered ? stages.findIndex((s) => s.active && !s.skipped) : -1;
+  if (active >= 0) return active;
   const first = stages.findIndex((s) => !s.skipped);
   return first >= 0 ? first : 0;
+}
+
+// False before the first stage: the current one is then only where the screens open.
+export function anyReached(stages: readonly FollowStage[], progress: StageProgress | number | null, acts: ReadonlyMap<number, number>): boolean {
+  return furthestReached(stages, progressOf(progress), acts) >= 0;
 }
 
 function furthestReached(stages: readonly FollowStage[], p: StageProgress, acts: ReadonlyMap<number, number>): number {
@@ -267,19 +276,16 @@ export function noticeGroups(prev: FollowStage | null, cur: FollowStage): Notice
 export interface StageDiff {
   addedGems: string[];
   removedGems: string[];
-  addedNodes: number;
 }
 
-// What changed from the previous stage: gems that appear or leave, and passive points added.
+// What changed from the previous stage: gems that appear or leave.
 export function diffStages(prev: FollowStage | null, cur: FollowStage): StageDiff {
   const names = (s: FollowStage | null) => new Set(usedGroups(s).flatMap((g) => g.gems.map((x) => x.name)));
   const a = names(prev);
   const b = names(cur);
-  const prevNodes = new Set(prev?.tree?.nodes ?? []);
   return {
     addedGems: prev ? [...b].filter((n) => !a.has(n)) : [],
     removedGems: prev ? [...a].filter((n) => !b.has(n)) : [],
-    addedNodes: prev?.tree && cur.tree ? cur.tree.nodes.filter((n) => !prevNodes.has(n)).length : 0,
   };
 }
 

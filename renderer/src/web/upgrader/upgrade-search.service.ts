@@ -227,7 +227,7 @@ export class UpgradeSearchService {
     const pending = this.pob.pendingTradeItem();
     if (!pending) return false;
     this.pob.clearPendingTradeItem();
-    void this.handleIncomingItem(pending.raw);
+    void this.handleIncomingItem(pending.raw, pending.slotName);
     return true;
   }
 
@@ -315,7 +315,7 @@ export class UpgradeSearchService {
     }
   }
 
-  private async handleIncomingItem(copied: string): Promise<void> {
+  private async handleIncomingItem(copied: string, comparedSlot: string): Promise<void> {
     this.error.set('');
     this.itemNotice.set('');
     this.detectedNotice.set('');
@@ -340,7 +340,7 @@ export class UpgradeSearchService {
         this.store.lastMetaKey = this.profileKey();
         await this.loadMeta();
       }
-      const det = await bridge.pobTrader.detectSlot({ ...this.buildOpts(), itemRaw: raw });
+      const det = await bridge.pobTrader.detectSlot({ ...this.buildOpts(), itemRaw: raw, slotName: comparedSlot || undefined });
       // A newer item was sent, or the player clicked a slot meanwhile.
       if (seq !== this.incomingSeq) return;
       if (!det.ok) {

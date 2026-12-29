@@ -57,7 +57,9 @@ async function listServices(league, kind, force) {
   const hit = force ? null : listCache.get(key);
   if (hit && Date.now() - hit.at < LIST_TTL_MS) return hit.data;
   const reply = m.cleanServices(await client.call('GET', `/v1/services?league=${encodeURIComponent(name)}&kind=${k}`));
-  const data = { ...reply, services: reply.services.filter((s) => s.kind === k) };
+  // For this computer's clock, which may be wrong.
+  const skew = client.clockSkew() ?? 0;
+  const data = { ...reply, services: reply.services.filter((s) => s.kind === k).map((s) => ({ ...s, expiresAt: s.expiresAt - skew })) };
   listCache.delete(key);
   listCache.set(key, { at: Date.now(), data });
   while (listCache.size > MAX_CACHED_LISTS) listCache.delete(listCache.keys().next().value);
@@ -85,9 +87,10 @@ async function me() {
 // For what already worked: null when the account cannot be read right after, which must not look like a failure and be done twice.
 const meAfter = () => me().catch(() => null);
 
+// Nobody answers for an ad that expired with the list open.
 function findService(id) {
   for (const { data } of listCache.values()) {
-    const s = data.services.find((x) => x.id === id);
+    const s = data.services.find((x) => x.id === id && x.expiresAt > Date.now());
     if (s) return s;
   }
   return null;
@@ -141,7 +144,9 @@ async function vouch(requestId, stars, text) {
   try {
     await client.call('POST', '/v1/vouches', { body, auth: true });
   } catch (err) {
-    if (reminders.FINAL_CODES.has(err?.code)) updateReminders((s) => reminders.dismiss(s, body.requestId));
+    // Maybe another purchase from the same seller was rated in the last day: then this one can be rated later.
+    const later = err?.code === 'already' && (await myRequests().catch(() => [])).find((r) => r.id === body.requestId)?.ratedSeller;
+    if (!later && reminders.FINAL_CODES.has(err?.code)) updateReminders((s) => reminders.dismiss(s, body.requestId));
     throw err;
   }
   updateReminders((s, now) => reminders.finish(s, body.requestId, '', now));

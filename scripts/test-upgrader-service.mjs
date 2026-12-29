@@ -159,6 +159,22 @@ const onScreen = (s) => s.result()?.items[0].id ?? null;
   s.pickSlot('Weapon 1', null);
   same([calls('searchUpgrades')[2].onlyUnique, s.onlyUnique()], [true, false], '"Buscar só este único" vale para o anel escolhido e desliga em outro espaço');
 }
+{
+  const s = await open();
+  const picked = () => {
+    const o = calls('searchUpgrades').at(-1);
+    return [o.maxPrice, o.maxPriceType, o.tradeType, o.includeCorrupted, o.includeMirrored];
+  };
+  await s.runSearch();
+  same(picked(), [null, null, 'securable', true, false], 'sem mexer nas opções: compra imediata, com corrompidos e sem espelhados');
+  s.maxPrice.set(5);
+  s.maxPriceType.set('divine');
+  s.tradeType.set('online');
+  s.includeCorrupted.set(false);
+  s.includeMirrored.set(true);
+  await s.runSearch();
+  same(picked(), [5, 'divine', 'online', false, true], 'preço máximo, tipo de anúncio e as duas caixas vão na busca como na tela');
+}
 
 // ---------- Options that only one kind of slot has ----------
 {
@@ -281,6 +297,13 @@ for (const [lang, text] of [['pt-BR', 'Não deu para buscar agora. Detalhe: sem 
   same([s.detectedNotice(), s.tempBaselineLabel(), onScreen(s)], ['Espaço encontrado: Elmo.', 'Item Class: Helmets, Iron Hat', 'Helmet'], 'e a tela diz com qual item está comparando');
   s.clearTempBaseline();
   same(onScreen(s), null, 'voltar ao item equipado esconde o resultado que era contra o enviado');
+}
+{
+  const s = await open();
+  site.detectSlot = (o) => good({ matched: true, slot_name: o.slotName ?? 'Helmet', item: { name: 'Anel' }, needs_temp_baseline: true });
+  s.pob.requestTradeUpgradeFromItem('Item Class: Rings', 1, 'Ring 1');
+  await update();
+  same([s.activeSlot().slot_name, calls('searchUpgrades').map((o) => o.slotName)], ['Ring 1', ['Ring 1']], 'item vindo da comparação: busca para o espaço comparado');
 }
 {
   const s = await open();

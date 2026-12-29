@@ -76,7 +76,7 @@ export const HELP_EN: HelpSection[] = [
         t: 'list',
         items: [
           'Entering the step destination moves the guide to the next step.',
-          'Skipping steps is fine: entering an area further ahead catches the guide up.',
+          'Skipping steps is fine: the guide follows the area you enter and goes back to a skipped step when you go do it.',
           'Dying or going back to a checkpoint does not count as progress.',
           'Optional content (extra bosses, chests) shows with the step, without changing the route.',
         ],
@@ -84,7 +84,7 @@ export const HELP_EN: HelpSection[] = [
       { t: 'h', text: 'Area layouts' },
       {
         t: 'p',
-        text: 'In the current objective, **View area layouts** shows the possible maps of the area. Click the one that matches your minimap: the Guide remembers the choice. In the game, the same panel opens on top of the screen with [[hk:zoneLayouts]].',
+        text: 'In the current objective, **View area layouts** shows the possible maps of the area. Click the one that matches your minimap to see only that one. In the game, the same panel opens on top of the screen with [[hk:zoneLayouts]] and remembers the choice for that map.',
       },
       { t: 'h', text: 'Rewards' },
       {
@@ -94,14 +94,14 @@ export const HELP_EN: HelpSection[] = [
       { t: 'h', text: 'Performance and timer' },
       {
         t: 'p',
-        text: 'The **Performance** view shows the time of each act, the record, the difference and the deaths of the run. **Export** saves it all to a spreadsheet, copies a summary ready to paste on Discord or saves a data file. The timer pauses on its own when the game loses focus, when the character stands still and on the login screen. The rules are in **Settings → Campaign**.',
+        text: 'The **Performance** view shows the time of each act, the record, the difference and the deaths of the run. **Export** saves it all to a spreadsheet, copies a summary ready to paste on Discord or saves a data file. The timer pauses on its own when the game is closed and after 10 s idle (10 min on a controller). The rules are in **Settings → Campaign**.',
       },
       { t: 'h', text: 'HUD' },
       {
         t: 'p',
         text: 'The current step also shows on top of the game, in a small panel called the **HUD**. Clicks go through the panel: only the buttons take the mouse. Drag it by the picture of the act and close it with the X.',
       },
-      { t: 'demo', demo: 'hud', caption: 'HUD in Act 2: area boss, permanent bonus, next destination, times and level (red when below the area level).' },
+      { t: 'demo', demo: 'hud', caption: 'HUD in Act 2: area boss, permanent bonus, next destination, times and level (green when close to the area level, red when too far).' },
       { t: 'goto', label: 'Open the Campaign', route: '/campanha' },
     ],
   },

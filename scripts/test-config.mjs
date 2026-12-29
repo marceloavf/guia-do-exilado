@@ -816,6 +816,52 @@ for (const port of [70000, -5, 0, 80, 3.5]) {
     const saved = (from) => ({ version: 22, ui: { lang: 'pt-BR', gameNames }, regex: from ? { seeded: true, saved: [{ id: 'seed-res', name: 'x', category: 'Vendedor', variants: OLD_RES[from] }] } : { seeded: false, saved: [] } });
     for (const from of [null, 'en', 'pt']) ok(finds((await load(saved(from))).svc, gameNames, TWO), `resistências elementais (${gameNames}${from ? `, salva em ${from}` : ''}): acha o mod de duas resistências`);
   }
+
+  // Main switches the game language by itself on the first Portuguese item copied, and F6 pastes what main has saved.
+  const detected = (await load(null)).svc;
+  const saves = bridgeState.sets.length;
+  bridgeState.listeners[0]({ ...detected.config(), ui: { ...detected.config().ui, gameNames: 'pt' } });
+  ok(finds(detected, 'pt'), 'jogo em português descoberto sozinho: as buscas prontas mudam na hora');
+  same([bridgeState.sets.length, bridgeState.sets.at(-1)?.regex.saved], [saves + 1, detected.config().regex.saved], 'e a config salva, que o F6 usa, também muda');
+  bridgeState.listeners[0](detected.config());
+  same(bridgeState.sets.length, saves + 1, 'depois disso, outra mudança não grava de novo');
+}
+
+// Vendor searches saved with their choices follow the game language too, with the text Create or the ready-made list gives.
+{
+  const { VENDOR_GROUPS, buildVendorRegex } = await import('../renderer/src/web/stash-search/vendor-regex.ts');
+  const { REGEX_LIBRARY } = await import('../renderer/src/web/stash-search/regex-library.ts');
+  const none = { classes: [], options: [], modMode: 'any', moveSpeed: 0, minItemLevel: 0, maxReqLevel: 0 };
+  const build = (sel, lang) => buildVendorRegex({ ...sel, classes: new Set(sel.classes), options: new Set(sel.options), lang }).text;
+  const boots = { ...none, classes: ['boots'], options: ['rarity:rare', 'defmods:life'], modMode: 'all', moveSpeed: 20 };
+  const many = { ...none, options: VENDOR_GROUPS.filter((g) => ['res', 'defmods', 'attr'].includes(g.id)).flatMap((g) => g.options.map((o) => `${g.id}:${o.id}`)) };
+  const ready = REGEX_LIBRARY.find((e) => e.id === 'lib-ms');
+  const item = (id, text, sel, kind) => ({ id, name: id, category: 'Vendedor', variants: [text], fav: id === 'criada', sel, kind });
+  // "Resistances" ticked and then hidden by the class: Create keeps the choice and leaves it out of the text.
+  const hidden = { ...none, classes: ['wands'], options: ['damage:spelldmg', 'res:fire'] };
+  const saved = (lang) => [
+    item('criada', build(boots, lang), boots),
+    item('pronta', lang === 'pt' ? ready.textPt : ready.text, { ...none, classes: ['boots'], moveSpeed: 10 }),
+    item('escondida', build({ ...hidden, options: ['damage:spelldmg'] }, lang), hidden),
+    item('longa', build(many, 'en'), many),
+    item('mudada', '"s: boo" "m life" "minha"', boots),
+    item('escrita', '"s: boo" "m life"'),
+    item('incompleta', '"s: boo" "m mana$"', { modMode: 'any' }),
+    item('tábua', '"s: tab"', { cls: 'tablet', bases: [], attr: '', rarity: [], mods: {}, mode: 'all', minUses: 0, minItemLevel: 0 }, 'tablet'),
+  ];
+  ok(build(many, 'en').length <= 250 && build(many, 'pt').length > 250, 'a busca longa só passa do limite em português');
+  const start = { version: 24, ui: { lang: 'pt-BR', gameNames: 'en' }, regex: { seeded: true, saved: saved('en') } };
+  const { svc, sets } = await load(start);
+  const got = () => JSON.parse(JSON.stringify(svc.config().regex.saved));
+  const want = (lang) => JSON.parse(JSON.stringify(saved(lang)));
+  same(got(), want('en'), 'jogo em inglês: buscas salvas em inglês ficam como estão');
+  svc.patch('ui', { gameNames: 'pt' });
+  same(got(), want('pt'), 'jogo em português: a criada e a pronta mudam; a longa demais e as escritas à mão ficam');
+  svc.patch('ui', { gameNames: 'en' });
+  same(got(), want('en'), 'e voltam com o jogo em inglês');
+  bridgeState.listeners[0]({ ...svc.config(), ui: { ...svc.config().ui, gameNames: 'pt' } });
+  same([got(), JSON.parse(JSON.stringify(sets.at(-1).regex.saved))], [want('pt'), want('pt')], 'jogo em português descoberto sozinho: mudam e ficam salvas');
+  same(JSON.parse(JSON.stringify((await load({ ...start, ui: { ...start.ui, gameNames: 'pt' } })).cfg.regex.saved)), want('pt'), 'salvas em inglês antes da troca: mudam ao abrir o app');
 }
 
 // Changes pushed by main go through the defaults too.
@@ -911,6 +957,13 @@ shared.config = structuredClone(writes[0]);
   calls.length = 0;
   await setCfg({ sender }, { ...shared.config, hotkeys: { hideout: 'F9' } });
   ok(calls.some(([m, f]) => m === 'shortcuts/hotkeys.cjs' && f === 'registerHotkeys'), 'ipc: atalho mudado registra de novo');
+}
+// The page sends its whole copy back, and it can be older than the last drag.
+for (const kind of ['layouts', 'gems', 'tree', 'runes', 'follow', 'live', 'castles', 'tradeRequests']) {
+  shared.config = { [kind]: { pos: { x: 700, y: 80 }, pinned: true, enabled: true } };
+  await setCfg({ sender }, { [kind]: { pos: { x: 1, y: 2 }, pinned: false, enabled: false } });
+  const { pos, pinned, enabled } = shared.config[kind];
+  same([pos, pinned, enabled], [{ x: 700, y: 80 }, true, false], `ipc: mudar uma opção de ${kind} não desfaz o lugar nem o alfinete`);
 }
 for (const [label, next] of [
   ['hud texto', { hud: 'x' }],

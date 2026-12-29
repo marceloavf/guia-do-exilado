@@ -35,7 +35,7 @@ export interface Step {
 
 export type BlockCode =
   | 'taken' | 'single' | 'oneSacrifice' | 'notTouching' | 'pathExits' | 'pathOnly' | 'generatorPath' | 'pair'
-  | 'legionCommander' | 'garrisonMix' | 'legionSynth' | 'spyLegion' | 'repeat' | 'noLink' | 'wouldCut';
+  | 'legionCommander' | 'garrisonMix' | 'legionSynth' | 'spyLegion' | 'noGain' | 'noLink' | 'wouldCut';
 export interface Block {
   readonly code: BlockCode;
   readonly a?: RoomId;

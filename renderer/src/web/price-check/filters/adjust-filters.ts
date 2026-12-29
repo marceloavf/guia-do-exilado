@@ -13,7 +13,7 @@ export function applyRange(plan: PricePlan, percent: number): PricePlan {
   const pct = Math.min(percent, plan.maxRange ?? percent);
   const unique = plan.rarity === 'Unique';
   const stats = plan.stats.map((s) => {
-    if (s.value === null || s.option !== undefined || isCount(s)) return s;
+    if (s.value === null || s.option !== undefined || s.edited || isCount(s)) return s;
     if (isSeed(s)) return { ...s, min: null, max: null };
     if (s.kind === 'prop' && s.lo !== undefined && s.hi !== undefined) return { ...s, ...rolledRange(s.value, pct, { lo: s.lo, hi: s.hi }, unique) };
     if (s.kind === 'prop' && s.propKey && DECIMAL_PROPS.has(s.propKey))
@@ -33,4 +33,17 @@ export function canWiden(plan: PricePlan, percent: number): boolean {
     if (!s.enabled) return false;
     return (s.min !== null && w.min !== null && w.min < s.min) || (s.max !== null && w.max !== null && w.max > s.max);
   });
+}
+
+// The same item with another catalyst: what the player ticked, typed and chose stays; its quality is the catalyst's.
+export function keepChoices(prev: PricePlan, next: PricePlan): PricePlan {
+  const id = (s: StatFilter): string => s.tradeId + '|' + s.key;
+  const old = new Map(prev.stats.map((s) => [id(s), s]));
+  const stats = next.stats.map((s) => {
+    const was = old.get(id(s));
+    if (!was) return s;
+    return { ...s, enabled: was.enabled, anyOrigin: was.anyOrigin, ...(was.edited ? { min: was.min, max: was.max, edited: true } : {}) };
+  });
+  const quality = { ...next.filters.quality, enabled: prev.filters.quality.enabled };
+  return { ...next, stats, filters: { ...prev.filters, quality } };
 }

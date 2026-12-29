@@ -9,7 +9,7 @@ import { I18n } from '../i18n/i18n';
 import { ItemLangService } from '../item-check/item-lang.service';
 import { tierCount } from '../item-check/mod-tiers';
 import { classTiers, craftSlug } from '../item-check/mod-tiers-data';
-import { applyRange, canWiden } from './filters/adjust-filters';
+import { applyRange, canWiden, keepChoices } from './filters/adjust-filters';
 import { buildPlan } from './filters/create-plan';
 import { addNamesakes } from './filters/pseudo/anointments';
 import { applyQuality } from './filters/pseudo/item-property';
@@ -163,7 +163,7 @@ export class PriceCheckState {
     let next = applyRange(p, this.rangePct());
     if (it && q !== null) next = applyQuality(next, it, q, this.rangePct());
     this.plan.set(next);
-    void this.search();
+    void this.search(true);
   }
 
   // When a newer check starts, older ones give up after each wait.
@@ -272,7 +272,7 @@ export class PriceCheckState {
   private async loadTiers(item: ParsedItem): Promise<TierCounter | undefined> {
     if (this.cfg.config().price.bestMods === false || item.rarity !== 'Rare') return undefined;
     const index = await classTiers(craftSlug(modifiersPage(item)));
-    return (text, tier) => (index ? tierCount(index, text, tier) : null);
+    return (lines, tier) => (index ? tierCount(index, lines, tier) : null);
   }
 
   private planFor(item: ParsedItem, preset: 'pseudo' | 'base'): PricePlan {
@@ -287,15 +287,20 @@ export class PriceCheckState {
     return { ...plan, stats: plan.stats.map((s) => (s.kind === 'stat' && !s.hidden && s.tradeId ? { ...s, enabled: true } : s)) };
   }
 
-  // The chosen rune is dropped; the rarity, currency and date the player picked stay.
+  // The chosen rune is dropped. Base and mods have filters of their own: only the rarity, currency and date the player picked go from one to the other.
   rebuild(preset: 'pseudo' | 'base'): void {
     const it = this.item();
     if (!it) return;
     this.augPicked.set('');
-    const prev = this.plan()?.filters;
+    const plan = this.plan();
     const next = this.planFor(this.withCatalyst(it), preset);
-    const picked = prev && this.rarityPicked() ? { rarity: prev.rarity } : {};
     this.startFilters.set(next.filters);
+    if (plan?.preset === next.preset) {
+      this.plan.set(keepChoices(plan, next));
+      return;
+    }
+    const prev = plan?.filters;
+    const picked = prev && this.rarityPicked() ? { rarity: prev.rarity } : {};
     this.plan.set(prev ? { ...next, filters: { ...next.filters, ...picked, currency: prev.currency, listed: prev.listed } } : next);
   }
 

@@ -66,6 +66,25 @@ test('cada mod indesejado vira um termo "!" próprio', () => {
   assert.deepEqual(r.cut, []);
 });
 
+test('relíquia sem tipo escolhido: cada mod acha só relíquias, e não botas com vida e mana', () => {
+  const relic = load('relic');
+  const boots = {
+    en: 'Item Class: Boots\nRarity: Rare\n+80 to maximum Life\n+60 to maximum Mana\n+40 to maximum Energy Shield\n25% increased Movement Speed',
+    pt: 'Classe do Item: Botas\nRaridade: Raro\n+80 de vida máxima\n+60 de mana máximo\n+40 de escudo de energia máximo\nVelocidade de movimento aumentada em 25%',
+  };
+  const head = { en: 'Item Class: Relics\nRarity: Magic\n', pt: 'Classe do Item: Relíquias\nRaridade: Mágico\n' };
+  for (const lang of ['en', 'pt']) {
+    const tokens = modTokens(relic, lang);
+    for (const l of statLines(relic)) {
+      const { text } = selectionSearch({ kind: 'relic', sel: sel({ mods: { [l.key]: 0 } }), data: relic, tokens, lang });
+      assert.ok(stashMatches(text, head[lang] + l[lang].replace(/#/g, '7')), `${text} acha "${l[lang]}"`);
+      assert.ok(!stashMatches(text, boots[lang]), `${text} ("${l[lang]}") não pode achar botas`);
+    }
+    const typed = selectionSearch({ kind: 'relic', sel: sel({ bases: ['Urn Relic'] }), data: relic, tokens, lang }).text;
+    assert.equal(typed, `"${tokens.base('Urn Relic')}"`, 'com tipo escolhido, só o nome da base');
+  }
+});
+
 test('"pelo menos N" faz o mesmo regex que "qualquer um"', () => {
   const tokens = modTokens(tablet, 'en');
   const picked = [XP, EFF, STONES].map((key) => ({ key, gen: 1, min: 0 }));
@@ -328,10 +347,9 @@ test('preço: nenhum modificador acende o termo', () => {
   }
 });
 
-test('preço sozinho: vale para tablets, mas não para relíquias (a busca não diria o que é)', () => {
+test('preço sozinho: vale para tablets e relíquias (a busca diz o que é)', () => {
   const only = (kind) => selectionSearch({ kind, sel: sel({}), data: load(kind), tokens: modTokens(load(kind), 'en'), lang: 'en', price: { max: 8, currency: 'chaos' } }).text;
-  assert.equal(terms(only('tablet')).length, 2);
-  assert.equal(only('relic'), '');
+  for (const kind of ['tablet', 'relic']) assert.equal(terms(only(kind)).length, 2, kind);
 });
 
 test('preço: guardado na busca salva, conferido na importação e fora das escolhas da tela', () => {

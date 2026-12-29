@@ -141,6 +141,28 @@ const asks = (site, line, itemClass = 'Belts', type = 'explicit') => {
   same(ids('Gloves', '15% chance to Daze on Hit'), [[global, 15]], 'e a luva com o dela');
 }
 
+// Texts whose id depends on the mod, not on the kind of item: a unique, an alloy or a rune can have the other one, so the search takes both.
+{
+  const site = await siteWith([
+    ...['explicit.stat_2897413282', 'explicit.stat_1379411836', 'implicit.stat_1379411836', 'crafted.stat_2897413282', 'rune.stat_2897413282', 'rune.stat_1379411836'].map((id) => [id, '# to all Attributes']),
+    ...['3217704906', '2886964002', '586295982'].map((n) => [`explicit.stat_${n}`, '#% more Spell Damage']),
+  ]);
+  const ids = (itemClass, ...lines) => {
+    const plan = buildPlan(parseItem([`Item Class: ${itemClass}`, 'Rarity: Unique', 'Test Unique', 'Test Base', '--------', 'Item Level: 80', '--------', ...lines].join('\n')), site, 0);
+    plan.stats = plan.stats.map((s) => ({ ...s, enabled: !s.tradeId.startsWith('pseudo.') }));
+    const [full, simple] = [false, true].map((x) => buildSearchQuery(plan, 'online', undefined, x).query.stats.flatMap((g) => g.filters.map((f) => f.id)).sort());
+    same(simple, full, `${itemClass} "${lines.at(-1)}": a busca simples pede os mesmos`);
+    return full;
+  };
+  const both = (type) => [`${type}.stat_1379411836`, `${type}.stat_2897413282`];
+  same(ids('One Hand Maces', '{ Unique Modifier }', '+12(10-15) to all Attributes'), both('explicit'), 'Quecholli: atributos numa arma única');
+  same(ids('Helmets', '+50 to all Attributes (rune)'), both('rune'), 'elmo com a runa Legacy of Greymake');
+  same(ids('Helmets', '+5 to all Attributes (rune)'), both('rune'), "elmo com a runa Legacy of Erian's Cobble");
+  same(ids('Amulets', '{ Unique Modifier }', '+12(10-15) to all Attributes'), ['explicit.stat_1379411836'], 'o amuleto só tem um');
+  same(ids('Staves', '{ Unique Modifier }', '55(52-59)% more Spell Damage'), ['explicit.stat_2886964002', 'explicit.stat_586295982'], 'Dusk Vigil: o dano mágico de um cajado único');
+  same(ids('Wands', '{ Unique Modifier }', '40(35-45)% more Spell Damage'), ['explicit.stat_586295982'], 'a varinha só tem o dela');
+}
+
 // Stats the site writes as "reduced" or "less": the number says how much is taken away, so the search asks for that much or more, and "increased" turns negative.
 {
   const taken = [
@@ -196,6 +218,7 @@ const asks = (site, line, itemClass = 'Belts', type = 'explicit') => {
     ['explicit.stat_3923947492', 'Hits against you have #% increased Critical Hit Chance while you are Chilled', 'Rings'],
     ['explicit.stat_752930724', 'Equipment and Skill Gems have #% increased Attribute Requirements', 'Amulets'],
     ['explicit.stat_548070846', '#% increased duration of Ailments on you', 'Boots'],
+    ['desecrated.stat_227374493', '#% increased Movement Speed Penalty while Readied', 'One Hand Swords'],
     ['explicit.stat_2580617872', 'Notable Passive Skills in Radius also grant #% increased Slowing Potency of Debuffs on You', 'Jewels'],
     ['explicit.stat_2135541924', 'Notable Passive Skills in Radius also grant Hits have #% increased Critical Hit Chance against you', 'Jewels'],
   ];
@@ -204,6 +227,24 @@ const asks = (site, line, itemClass = 'Belts', type = 'explicit') => {
     const line = text.replace('#', '20').replace('increased', 'reduced');
     same(asks(armour, line, itemClass), [id, { max: -20 }], `"${line}" busca 20% ou mais de redução`);
   }
+  // Written with a minus in the game: what the enemies lose or the player does not take.
+  const minus = [
+    ['explicit.stat_1772929282', 'Enemies you Curse have #% to Chaos Resistance', 'Staves'],
+    ['explicit.stat_990363519', 'Enemies in your Presence have #% to Fire Resistance', 'Amulets'],
+    ['explicit.stat_1427421137', 'Enemies in your Storms have #% to all Elemental Resistances', 'Rings'],
+    ['explicit.stat_2991563371', 'Abyssal Wasting also applies #% to Fire Resistance', 'Rings'],
+    ['explicit.stat_3979226081', 'Abyssal Wasting also applies #% to Cold Resistance', 'Rings'],
+    ['explicit.stat_1726353460', 'Abyssal Wasting also applies #% to Lightning Resistance', 'Rings'],
+    ['explicit.stat_3441651621', '# Physical Damage taken from Attack Hits', 'Body Armours'],
+    ['explicit.stat_321765853', '# Physical Damage taken from Hits', 'Bows'],
+    ['explicit.stat_3612407781', '# Physical damage taken from Projectile Attacks', 'Boots'],
+  ];
+  const foes = await siteWith([...minus, ['explicit.stat_3837707023', 'Minions have #% to Chaos Resistance']]);
+  for (const [id, text, itemClass] of minus) {
+    const line = text.replace('#', '-6');
+    same(asks(foes, line, itemClass), [id, { max: -6 }], `"${line}" busca -6 ou menos: -8 é melhor`);
+  }
+  same(asks(foes, 'Minions have -6% to Chaos Resistance', 'Rings'), ['explicit.stat_3837707023', { min: -6 }], 'a resistência dos lacaios continua com mínimo');
 }
 
 // "reduced" on a stat the site only has as "increased": the roll range turns around with the value, so the item itself is always inside the search.

@@ -1,4 +1,4 @@
-// Usage: node dataParser/import-poe2db-regex.mjs [id ...]   (--avoid: only refresh the lines to avoid, from the Craft data)
+// Usage: node dataParser/import-poe2db-regex.mjs [id ...]   (--avoid: only refresh the lines and names to avoid, from the Craft data and the lists here)
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -167,7 +167,7 @@ export function fixTablet(data) {
   return data;
 }
 
-// Words of rare equipment names ("Carrion Slicer"), from the game Words table; the Portuguese ones are not known yet.
+// Words of rare equipment names ("Carrion Slicer"), from the game Words table.
 const RARE_FIRST = [
   'Agony Apocalypse Armageddon Beast Behemoth Blight Blood Bramble Brimstone Brood Carrion Cataclysm Chimeric Corpse Corruption Damnation',
   'Death Demon Dire Dragon Dread Doom Dusk Eagle Empyrean Fate Foe Gale Ghoul Gloom Glyph Golem Grim Hate Havoc Honour Horror Hypnotic',
@@ -192,7 +192,14 @@ const RARE_SECOND = [
   'Bliss Delight Gaze Glimmer Glint Hope Joy Light Lustre Prize Gleam Facet',
   'Core Device Flame Gear Tool Vessel Lure Trap Spring',
 ].flatMap((l) => l.split(' '));
-const RARE_NAMES = { en: { first: RARE_FIRST, second: RARE_SECOND }, pt: { first: [], second: [] } };
+// Portuguese: only the words known so far, from real items and from the waystone and tablet names that share them.
+const RARE_FIRST_PT = [
+  'Agonia Dor Empyreana Empyreanas Empyreano Empyreanos Espírito Fênix Fúria Funesta Funestas Funesto Funestos Hipnótica Hipnóticas Hipnótico Hipnóticos',
+  'Honra Horror Infestação Mágoa Medonha Medonhas Medonho Medonhos Morte Ódio Pavor Perdição Sangue Sombria Sombrias Sombrio Sombrios',
+  'Terríveis Terrível Tétrica Tétricas Tétrico Tétricos Vingança Vórtice',
+].flatMap((l) => l.split(' '));
+const RARE_SECOND_PT = 'Brisa Estrela Fronte Luvas Mão Penacho Preparação Traje Trilha Véu'.split(' ');
+const RARE_NAMES = { en: { first: RARE_FIRST, second: RARE_SECOND }, pt: { first: RARE_FIRST_PT, second: RARE_SECOND_PT } };
 
 // The trade site's base list (saved by the app); a base it does not know is not offered. Missing file: every base stays.
 const TRADE_DATA = process.env.TRADE_DATA || path.join(process.env.APPDATA ?? '', 'guia-do-exilado', 'price-data', 'trade-data-en.json');
@@ -480,13 +487,19 @@ function craftFiles(id) {
   return fs.readdirSync(craftDir).filter((f) => f !== 'index.json' && starts.some((s) => f === `${s}.json` || (CRAFT_SLUGS[id] && f.startsWith(s))));
 }
 
+// The effects of an augment come in one line ("+30 to Armour, +30 to Evasion Rating"), some with the name of a hidden stat at the end.
+const augmentLines = (row) => {
+  const cut = (s) => s.replace(/, (?:local|display) [^,]*\[\d+\]$/, '').replace(/, (?!\w+,? and )(?=[-+ㅤ\d\p{Lu}])/gu, '\n');
+  return { en: cut(row.en), pt: cut(row.pt) };
+};
+
 export function withCraftLines(id, data) {
   const extra = { en: new Set(data.extra.en), pt: new Set(data.extra.pt) };
   for (const lang of ['en', 'pt']) {
     const own = new Set(data.mods.flatMap((m) => [...m[lang], ...(m.alt ?? []).flatMap((a) => a[lang])]).map((l) => l.toLowerCase()));
     for (const f of craftFiles(id)) {
       const d = JSON.parse(fs.readFileSync(path.join(craftDir, f), 'utf8'));
-      for (const row of [...d.mods, ...(d.desecrated ?? []), ...(d.sockets ?? []), ...(d.essences ?? []), ...(d.alloys ?? []), ...(d.sources ?? []).flatMap((s) => s.rows)]) {
+      for (const row of [...d.mods, ...(d.desecrated ?? []), ...(d.sockets ?? []).map(augmentLines), ...(d.essences ?? []), ...(d.alloys ?? []), ...(d.liquids ?? []), ...(d.sources ?? []).flatMap((s) => s.rows)]) {
         for (const l of String(row[lang] ?? '').split('\n').map((x) => template(x))) if (l && !own.has(l.toLowerCase())) extra[lang].add(l);
       }
     }
@@ -516,6 +529,11 @@ export function withJewelTypes(data) {
   return { ...data, bases, mods };
 }
 
+// Without a Portuguese text of its own, the client shows this line in English; the list pages still have the text of the stat it replaced.
+function pierceInEnglish(mods) {
+  for (const m of mods) m.pt = m.pt.map((l, i) => (/Surpassing chance to Pierce a target$/.test(m.en[i]) ? l.replace(/\+?#% de chance de perfurar um inimigo$/, '+#% Surpassing chance to Pierce a target') : l));
+}
+
 export function checkRegexData(id, data, { noBases = false } = {}) {
   if (!data?.mods?.length) throw new Error(`${id}: no mods read, ${id}.json kept as it was`);
   if (!data.bases?.length && !noBases) throw new Error(`${id}: no bases read, ${id}.json kept as it was`);
@@ -523,16 +541,18 @@ export function checkRegexData(id, data, { noBases = false } = {}) {
 
 function save(id, data, opts) {
   checkRegexData(id, data, opts);
+  pierceInEnglish(data.mods);
   fs.mkdirSync(outDir, { recursive: true });
   const typed = id === 'jewels' ? withJewelTypes(data) : data;
   fs.writeFileSync(path.join(outDir, `${id}.json`), JSON.stringify(withCraftLines(id, typed)));
   console.log(`${id}: ${data.bases.length} bases, ${data.mods.length} mods`);
 }
 
-// No network: the lists stay as they are and only the lines to avoid are read again.
+// No network: the lists stay as they are and only the lines and rare names to avoid are read again.
 function refreshAvoid() {
   for (const id of Object.keys(SETS)) {
     const data = JSON.parse(fs.readFileSync(path.join(outDir, `${id}.json`), 'utf8'));
+    if (data.names && id !== 'tablet') data.names = RARE_NAMES;
     save(id, data, { noBases: !data.bases.length });
   }
 }

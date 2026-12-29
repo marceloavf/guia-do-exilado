@@ -39,10 +39,16 @@ function currentLeague() {
   return String(cfg().league || '').trim() || price || DEFAULT_LEAGUE;
 }
 
-// Checks run only while something needs them: the tab, the card or a notification about the player's or a friend's castles.
+// The tab stays open in a window hidden in the tray, and its page cannot tell (see backgroundThrottling in main-window.cjs).
+function tabOnScreen() {
+  const win = shared.mainWin;
+  return watching && !!win && !win.isDestroyed() && win.isVisible() && !win.isMinimized();
+}
+
+// Checks run only while something needs them: the tab, the card or a notification (about the player's account or a friend's).
 function wants() {
   const c = cfg();
-  if (watching || c.card === true) return true;
+  if (tabOnScreen() || c.card === true) return true;
   return (!!account() && (c.notifyAttack !== false || c.notifyLost !== false)) || (c.notifyLost !== false && cleanFollowed(c.follow).length > 0);
 }
 
@@ -203,6 +209,7 @@ function startCastles() {
   // The chosen league may have ended: with the price check off, nobody else asks for the list.
   if (watcher && String(shared.config?.price?.league || '').trim()) void candidateLeagues();
   watcher?.start();
+  for (const ev of ['show', 'hide', 'minimize', 'restore']) shared.mainWin?.on(ev, () => watcher?.update());
 }
 
 function stopCastles() {

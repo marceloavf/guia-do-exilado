@@ -382,6 +382,7 @@ class PobWorker {
     return this.request('trader_detect_slot', {
       ...buildParams(opts),
       item_raw: String(opts.itemRaw || ''),
+      slot_name: opts.slotName || undefined,
     });
   }
 

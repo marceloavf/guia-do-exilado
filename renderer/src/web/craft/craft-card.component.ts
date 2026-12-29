@@ -3,7 +3,7 @@ import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { DataService } from '../background/data.service';
 import { I18n, TPipe } from '../i18n/i18n';
 import { CraftDataService } from './craft-data.service';
-import { apply, essenceType, firstUnrevealed, isBound, markTargets, revealOptions, waitsReveal } from './craft-engine';
+import { apply, essenceType, firstUnrevealed, isBound, markTargets, revealOptions } from './craft-engine';
 import type { CraftSocket, Rarity } from './craft-types';
 import { CraftSlotsComponent } from './craft-slots.component';
 import { CraftState, MAX_HISTORY } from './craft.state';
@@ -65,12 +65,13 @@ export class CraftCardComponent {
     let res = apply(it, d, m, live, Math.random, target);
     let err: Extract<ReturnType<typeof apply>, { ok: false }> | null = res.ok ? null : res;
     let last: Extract<ReturnType<typeof apply>, { ok: true }> | null = null;
+    const unspent = (res.ok && res.unspent) || [];
     while (res.ok) {
       done++;
       cur = res.item;
       last = res;
       if (done >= n) break;
-      if (!keep) live = os.filter(waitsReveal);
+      if (!keep) live = [];
       res = apply(cur, d, m, live, Math.random);
       if (!res.ok) err = res;
     }
@@ -80,9 +81,9 @@ export class CraftCardComponent {
       setTimeout(() => this.state.shake.set(false), 450);
       return;
     }
-    this.state.history.update((h) => [...h.slice(-(MAX_HISTORY - 1)), { item: it, used: this.state.used(), label: m.name + (done > 1 ? ` ×${done}` : '') }]);
+    this.state.history.update((h) => [...h.slice(-(MAX_HISTORY - 1)), { item: it, used: this.state.used(), omens: os, label: m.name + (done > 1 ? ` ×${done}` : '') }]);
     this.state.item.set(cur);
-    const spent = os.filter((o) => !last.unspent?.includes(o.id));
+    const spent = os.filter((o) => !unspent.includes(o.id));
     this.state.used.update((u) => {
       const out = { ...u, [m.id]: (u[m.id] ?? 0) + done };
       for (const o of spent) out[o.id] = (out[o.id] ?? 0) + (keep ? done : 1);
@@ -110,7 +111,7 @@ export class CraftCardComponent {
       this.state.say(this.i18n.t('craft.err.bound'), 'err');
       return;
     }
-    this.state.history.update((h) => [...h.slice(-(MAX_HISTORY - 1)), { item: it, used: this.state.used(), label: 'unsocket' }]);
+    this.state.history.update((h) => [...h.slice(-(MAX_HISTORY - 1)), { item: it, used: this.state.used(), omens: this.state.omens(), label: 'unsocket' }]);
     this.state.item.set({ ...it, socketed: it.socketed.filter((_, k) => k !== i) });
   }
 
@@ -125,6 +126,11 @@ export class CraftCardComponent {
   protected socketIcon(s: CraftSocket): string {
     this.cd.info();
     return this.cd.iconAny([s.name.en, essenceType(s.name.en)]);
+  }
+
+  // The rows show what was rolled; in the game the quality raises the modifiers of its kind.
+  protected qualityNote(): string {
+    return this.state.item()?.quality?.kind ? this.i18n.t('craft.quality.raw') : '';
   }
 
   protected openReveal(): void {

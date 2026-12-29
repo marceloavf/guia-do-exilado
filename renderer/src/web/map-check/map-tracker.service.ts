@@ -1,7 +1,7 @@
 import { Injectable, computed, effect, inject, signal } from '@angular/core';
 import { Subject } from 'rxjs';
 import { LogWatcherService } from '../background/log-watcher.service';
-import { isInsideMap, runWithoutMapId } from './session-core';
+import { MAX_STEP_MS, isInsideMap, runWithoutMapId } from './session-core';
 
 export interface AtlasMap {
   id: string;
@@ -18,6 +18,8 @@ export interface MapRun {
   at: number;
   // Sum of the trips to the same instance.
   secs: number;
+  /** Part of `secs` without the time away from the keyboard. */
+  played?: number;
   deaths: number;
 }
 
@@ -34,8 +36,10 @@ const KEY = 'gde.maptracker.v1';
 // The visit in progress, on its own: closing the app inside a map must not lose it.
 const TRIP_KEY = 'gde.maptracker.trip.v1';
 const MAX_RUNS = 2000;
-/** A longer stay is not play time: closing the game inside a map logs nothing until it is opened again. */
-const MAX_TRIP_SECS = 60 * 60;
+/** Longer with no play is not time in the map: closing the game inside it logs nothing until it is opened again. */
+const MAX_AWAY_MS = 60 * 60 * 1000;
+
+const withTime = (run: MapRun, secs: number, played: number): MapRun => ({ ...run, secs: run.secs + secs, played: (run.played ?? run.secs) + played });
 
 // Only from Client.txt ("Generating level ...", "has been slain"); reads neither the screen nor the game.
 @Injectable({ providedIn: 'root' })
@@ -53,7 +57,8 @@ export class MapTrackerService {
   // Runs taken out by a clear: an open session still counts them.
   readonly cleared$ = new Subject<MapRun[]>();
 
-  private open: { run: MapRun; since: number } | null = null;
+  // Time not in the run yet (`ms`, and `playedMs` without the time away), counted up to `since`.
+  private open: { run: MapRun; since: number; ms: number; playedMs: number } | null = null;
   // Last run before a clear: going back to that instance is still the same map.
   private lastCleared: MapRun | null = null;
 
@@ -102,7 +107,7 @@ export class MapTrackerService {
       if (!Array.isArray(list)) return [];
       return list
         .filter((r): r is MapRun => !!r && typeof r === 'object' && typeof r.mapId === 'string' && typeof r.secs === 'number')
-        .map((r) => ({ ...r, level: Number(r.level) || 0, at: Number(r.at) || 0, deaths: Number(r.deaths) || 0 }));
+        .map((r) => ({ ...r, level: Number(r.level) || 0, at: Number(r.at) || 0, deaths: Number(r.deaths) || 0, played: typeof r.played === 'number' ? r.played : undefined }));
     } catch {
       return [];
     }
@@ -111,25 +116,34 @@ export class MapTrackerService {
   private withSavedTrip(list: MapRun[]): MapRun[] {
     const last = list.at(-1);
     try {
-      const t = JSON.parse(localStorage.getItem(TRIP_KEY) ?? 'null') as { mapId?: string; at?: number; secs?: number } | null;
-      const secs = Math.min(MAX_TRIP_SECS, Math.round(Number(t?.secs)));
+      const t = JSON.parse(localStorage.getItem(TRIP_KEY) ?? 'null') as { mapId?: string; at?: number; secs?: number; played?: number } | null;
+      const secs = Math.round(Number(t?.secs));
       if (!last || !t || t.mapId !== last.mapId || t.at !== last.at || !(secs > 0)) return list;
       this.storeTrip(null);
-      return [...list.slice(0, -1), { ...last, secs: last.secs + secs }];
+      return [...list.slice(0, -1), withTime(last, secs, Number(t.played ?? secs) || 0)];
     } catch {
       return list;
     }
   }
 
+  // Called on every second of play.
+  play(now: number): void {
+    const o = this.open;
+    if (!o || now <= o.since) return;
+    const gap = now - o.since;
+    if (gap <= MAX_AWAY_MS) o.ms += gap;
+    o.playedMs += Math.min(gap, MAX_STEP_MS);
+    o.since = now;
+  }
+
   // Called every few seconds of play.
   saveTrip(): void {
     if (!this.open) return;
-    const { run, since } = this.open;
-    const secs = Math.round((Date.now() - since) / 1000);
-    this.storeTrip(secs > MAX_TRIP_SECS ? null : { mapId: run.mapId, at: run.at, secs });
+    const { run, ms, playedMs } = this.open;
+    this.storeTrip({ mapId: run.mapId, at: run.at, secs: Math.round(ms / 1000), played: Math.round(playedMs / 1000) });
   }
 
-  private storeTrip(trip: { mapId: string; at: number; secs: number } | null): void {
+  private storeTrip(trip: { mapId: string; at: number; secs: number; played: number } | null): void {
     try {
       localStorage.setItem(TRIP_KEY, JSON.stringify(trip));
     } catch {
@@ -155,7 +169,7 @@ export class MapTrackerService {
     // Went back to the same instance (portal): continues the previous run.
     const last = this.runs()[this.runs().length - 1];
     if (last && seed && last.seed === seed && last.mapId === map.id) {
-      this.open = { run: last, since: now };
+      this.open = { run: last, since: now, ms: 0, playedMs: 0 };
       return;
     }
     const before = this.lastCleared;
@@ -163,7 +177,7 @@ export class MapTrackerService {
     const at = before && seed && before.seed === seed && before.mapId === map.id ? before.at : now;
     const run: MapRun = { mapId: map.id, seed, level, at, secs: 0, deaths: 0 };
     this.runs.update((l) => [...l, run]);
-    this.open = { run, since: now };
+    this.open = { run, since: now, ms: 0, playedMs: 0 };
   }
 
   // App opened with the player already in this area. False while the map list is still loading.
@@ -175,13 +189,12 @@ export class MapTrackerService {
 
   // The session ended but the player may still be in the map: its time so far is saved and the trip goes on.
   settle(until: number): void {
-    if (!this.open || until <= this.open.since) return;
-    const { run, since } = this.open;
-    const add = Math.round((until - since) / 1000);
-    if (add > MAX_TRIP_SECS) return;
-    const next = { ...run, secs: run.secs + add };
+    if (!this.open) return;
+    this.play(until);
+    const { run, since, ms, playedMs } = this.open;
+    const next = withTime(run, Math.round(ms / 1000), Math.round(playedMs / 1000));
     this.replace(run, next);
-    this.open = { run: next, since: since + add * 1000 };
+    this.open = { run: next, since, ms: 0, playedMs: 0 };
     // Already in the run. If the app closes now the time away is left out; if the player comes back it still counts.
     this.storeTrip(null);
   }
@@ -214,9 +227,9 @@ export class MapTrackerService {
   clear(): void {
     const removed = this.runs();
     if (this.open) {
-      const { run, since } = this.open;
-      const fresh = run.secs ? { ...run, secs: 0, deaths: 0 } : run;
-      this.open = { run: fresh, since };
+      const { run } = this.open;
+      const fresh = run.secs ? { ...run, secs: 0, played: 0, deaths: 0 } : run;
+      this.open = { ...this.open, run: fresh };
       this.runs.set([fresh]);
     } else {
       this.lastCleared = removed[removed.length - 1] ?? null;

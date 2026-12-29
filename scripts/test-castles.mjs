@@ -1,7 +1,9 @@
 // Usage: npm run test:castles
 import assert from 'node:assert/strict';
+import { EventEmitter } from 'node:events';
 import path from 'node:path';
 import { createRequire, registerHooks } from 'node:module';
+import { mock } from 'node:test';
 import { useAngularSignals } from './fixtures/angular-signals.mjs';
 import { installTsHarness, provide, requireMain } from './fixtures/test-harness.mjs';
 
@@ -619,6 +621,71 @@ await test('liga escolhida nas configurações que já acabou: a guerra é a da 
     castles.stopCastles();
   }
   assert.deepEqual(asked, ['Liga que acabou'], 'ao abrir: a lista só é pedida quando há uma liga escolhida');
+});
+
+await test('aba Castelos aberta com o app escondido: as consultas param e voltam quando ele aparece; os avisos pedidos continuam', async () => {
+  const heard = new EventEmitter();
+  let asked = 0;
+  const electron = {
+    app: { getPath: () => 'nowhere' },
+    ipcMain: { handle: () => {}, on: (c, fn) => void heard.on(c, fn) },
+    net: { fetch: async (url) => (decodeURIComponent(url).endsWith('/Conquerors of Wraeclast') ? (asked++, response(200, reply([row(1)]))) : response(404)) },
+  };
+  class JsonStore {
+    read = () => null;
+    write = () => true;
+  }
+  delete require.cache[require.resolve('../main/src/castles/castles-ipc.cjs')];
+  const real = ['app/shared.cjs', 'castles/castles.cjs', 'castles/castles-history.cjs', 'castles/castle-names.cjs', 'castles/castles-report.cjs', 'trade/league.cjs'];
+  const war = requireMain('castles/castles-ipc.cjs', { electron, real, stubs: { 'host-files/store.cjs': { JsonStore } } });
+  const shared = require('../main/src/app/shared.cjs');
+  const win = Object.assign(new EventEmitter(), { shown: true, min: false, isDestroyed: () => false, isVisible: () => win.shown, isMinimized: () => win.min });
+  const turn = (event, state) => {
+    Object.assign(win, state);
+    win.emit(event);
+  };
+  // Checks of the player's league in the next `min` minutes.
+  const checks = async (min) => {
+    const before = asked;
+    for (let i = 0; i < min * 2; i++) {
+      mock.timers.tick(30_000);
+      await flush();
+      await flush();
+    }
+    return asked - before;
+  };
+  mock.timers.enable({ apis: ['setTimeout', 'Date'], now: Date.UTC(2026, 11, 17, 15) });
+  try {
+    Object.assign(shared, { mainWin: win, trade: null, config: { castles: { notifyAttack: true, notifyLost: true } } });
+    war.registerCastlesIpc();
+    war.startCastles();
+    const page = { sender: new EventEmitter() };
+    heard.emit('castles:watch', page, true);
+    assert.ok((await checks(11)) >= 2, 'na tela: consulta a cada 5 minutos');
+    turn('hide', { shown: false });
+    assert.equal(await checks(60), 0, 'na bandeja: não consulta');
+    turn('show', { shown: true });
+    assert.equal(await checks(1), 1, 'de volta à tela: consulta na hora');
+    turn('minimize', { min: true });
+    assert.equal(await checks(60), 0, 'minimizado: não consulta');
+    turn('restore', { min: false });
+    assert.equal(await checks(1), 1, 'restaurado: consulta na hora');
+    for (const [name, castles, wanted] of [
+      ['minha conta e avisos', { account: 'Zed#0001' }, true],
+      ['card no jogo', { card: true }, true],
+      ['amigo seguido', { follow: ['Bia#2222'] }, true],
+      ['amigo seguido, aviso de perda desligado', { follow: ['Bia#2222'], notifyLost: false }, false],
+    ]) {
+      shared.config.castles = castles;
+      turn('hide', { shown: false });
+      assert.equal((await checks(60)) >= 11, wanted, `na bandeja com ${name}`);
+      turn('show', { shown: true });
+    }
+  } finally {
+    war.stopCastles();
+    mock.timers.reset();
+    shared.mainWin = null;
+  }
 });
 
 class CastlesService {}

@@ -308,7 +308,7 @@ await test('search follows the whisper: a listing with no price is asked as unpr
   const seen = (text) => parseTradeMessage(text);
   await reqItem.readRequestItem({ trade, req: seen('Hi, I would like to buy your Grim Reach, Warmonger Bow listed for 1 exalted in Standard (stash tab "~price 1 exalted"; position: left 22, top 17)'), account: 'Seller#1234' });
   await reqItem.readRequestItem({ trade, req: seen('Hi, I would like to buy your Grim Reach, Warmonger Bow in Standard (stash tab "Arcos"; position: left 22, top 17)'), account: 'Seller#1234' });
-  assert.deepEqual(asked, [undefined, 'unpriced']);
+  assert.deepEqual([...new Set(asked)], [undefined, 'unpriced']);
 });
 
 await test('search type: magic items, coins and Portuguese names give the English base', () => {
@@ -357,6 +357,53 @@ await test('reading: one search and one fetch, with slots kept for Ctrl+D', asyn
   assert.equal(trade.calls[0][1], 'Standard');
   assert.ok(trade.calls[0][2].reserve >= 1);
   assert.equal(trade.calls[0][2].anonRetry, false);
+});
+
+// A seller with many rings of one base, cheapest first, as the site answers a search.
+function manyRings(rings) {
+  const calls = { searches: 0, fetches: 0 };
+  const all = rings.map(({ left, amount, currency = 'exalted' }) => ({ id: `r${left}`, price: { amount, currency }, item: { name: `Anel ${left}`, typeLine: 'Sapphire Ring' }, listing: { stash: { name: 'aneis', x: left - 1, y: 0 } } }));
+  const search = async (_l, { query }) => {
+    calls.searches++;
+    const { price, sale_type: sale } = query.filters.trade_filters.filters;
+    if (price && !['exalted', 'divine'].includes(price.option)) throw new Error('Invalid price option');
+    const hit = (r) => !sale && (!price || (r.price.currency === price.option && r.price.amount >= price.min && r.price.amount <= price.max));
+    return { id: 'Q', result: all.filter(hit).map((r) => r.id) };
+  };
+  const fetchListings = async (ids) => (calls.fetches++, assert.ok(ids.length <= 10), ids.map((id) => all.find((r) => r.id === id)));
+  return { calls, search, fetchListings };
+}
+const askRing = (left, price) => parseTradeMessage(`Hi, I would like to buy your Anel ${left}, Sapphire Ring listed for ${price} in Standard (stash tab "aneis"; position: left ${left}, top 1)`);
+
+await test('reading: the item is found among many of the same base', async () => {
+  const rings = Array.from({ length: 25 }, (_, i) => ({ left: i + 1, amount: i + 1 }));
+  for (const { left, amount } of rings) {
+    const trade = manyRings(rings);
+    const res = await reqItem.readRequestItem({ trade, req: askRing(left, `${amount} exalted`), account: 'Seller#1234' });
+    assert.deepEqual([res.item?.name, trade.calls], [`Anel ${left}`, { searches: 1, fetches: 1 }]);
+  }
+  const same = manyRings(rings.slice(0, 18).map((r) => ({ ...r, amount: 5 })));
+  const last = await reqItem.readRequestItem({ trade: same, req: askRing(18, '5 exalted'), account: 'Seller#1234' });
+  assert.deepEqual([last.item?.name, same.calls], ['Anel 18', { searches: 1, fetches: 2 }], 'all at one price: the second page too');
+});
+
+await test('reading: a new price, or a currency the site has no filter for, still finds the item', async () => {
+  const rings = [{ left: 1, amount: 3 }, { left: 2, amount: 9 }];
+  for (const [price, searches] of [['5 exalted', 2], ['5 mystery-coin', 1], ['5 Exalted Orb', 1]]) {
+    const trade = manyRings(rings);
+    const res = await reqItem.readRequestItem({ trade, req: askRing(2, price), account: 'Seller#1234' });
+    assert.deepEqual([res.item?.name, trade.calls.searches], ['Anel 2', searches], price);
+  }
+});
+
+await test('reading: never another item of the tab while there is more to read', async () => {
+  // The first page has only one of this tab, and it is not the one asked for.
+  const rings = Array.from({ length: 12 }, (_, i) => ({ left: i + 1, amount: 5 }));
+  const trade = manyRings(rings);
+  const read = trade.fetchListings;
+  trade.fetchListings = async (ids) => (await read(ids)).map((r) => (Number(r.id.slice(1)) > 1 && Number(r.id.slice(1)) < 11 ? { ...r, listing: { stash: { name: 'outra', x: 0, y: 0 } } } : r));
+  const res = await reqItem.readRequestItem({ trade, req: { ...askRing(12, '5 exalted'), item: 'Sapphire Ring' }, account: 'Seller#1234' });
+  assert.equal(res.item?.name, 'Anel 12');
 });
 
 await test('reading: a Portuguese name of two bases tries the second one', async () => {

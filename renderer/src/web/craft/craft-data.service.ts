@@ -8,6 +8,8 @@ import { ninjaImage } from '../ui/ninja-image';
 
 const CACHE_KEY = 'gde.craft.prices.v1';
 const MAX_RETRY_S = 15;
+// PoE2DB ends some augments with the name of a hidden stat: "+1 Suffix Modifier allowed, local maximum mods allowed + [1]".
+const HIDDEN_STAT = /, (?:local|display) [^,]*\[\d+\]$/;
 
 // Options rolled for one item (`for`), rerolled at most once by Abyssal Echoes.
 export interface Reveal {
@@ -21,7 +23,7 @@ export interface CraftSession {
   slug: string;
   ilvl: number;
   item: CraftItem | null;
-  history: { item: CraftItem; used: Record<string, number>; label: string }[];
+  history: { item: CraftItem; used: Record<string, number>; omens: Omen[]; label: string }[];
   used: Record<string, number>;
   omens: Omen[];
   keepOmens: boolean;
@@ -80,9 +82,14 @@ export class CraftDataService {
   loadClass(slug: string): Promise<CraftClassData> {
     let p = this.classes.get(slug);
     if (!p) {
-      p = fetch(`data/craft/${slug}.json`).then((r) => {
+      p = fetch(`data/craft/${slug}.json`).then(async (r) => {
         if (!r.ok) throw new Error(slug);
-        return r.json() as Promise<CraftClassData>;
+        const data = (await r.json()) as CraftClassData;
+        for (const s of data.sockets ?? []) {
+          s.en = s.en.replace(HIDDEN_STAT, '');
+          s.pt = s.pt.replace(HIDDEN_STAT, '');
+        }
+        return data;
       });
       this.classes.set(slug, p);
       p.catch(() => this.classes.delete(slug));

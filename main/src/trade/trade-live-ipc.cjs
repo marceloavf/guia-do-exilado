@@ -17,7 +17,7 @@ const { LIVE_LIMITS } = require('./trade.cjs');
 const { pickItem } = require('./request-item.cjs');
 const { tokenExp } = require('./hideout-token.cjs');
 const { leagueEnded } = require('./league.cjs');
-const { LiveSearches, LiveError, parseLink, describeQuery, readSaved, validPrice, LEAGUE_RE, WARN_MS, MAX_SEARCHES, MAX_SAVED, RUN_MS } = require('./trade-live.cjs');
+const { LiveSearches, LiveError, parseLink, describeQuery, queryOf, readSaved, validPrice, LEAGUE_RE, WARN_MS, MAX_SEARCHES, MAX_SAVED, RUN_MS } = require('./trade-live.cjs');
 
 const { SITE } = require('./trade-site.cjs');
 const MAX_FOUND = 30;
@@ -25,12 +25,17 @@ const CARD_ROWS = 4;
 // A listing with no hideout token stays on the card this long.
 const CARD_ROW_MS = 2 * 60 * 1000;
 const CARD_TICK_MS = 5000;
+const INVITE_MS = 5 * 60 * 1000;
+// Searches that stop together make one notice.
+const STOP_GROUP_MS = 3000;
 // The warning timer may fire a little early.
 const WARN_SLACK_MS = 5000;
 const QUERY_MAX_CHARS = 50_000;
 // A click this soon after the card appeared (or a row arrived) may have been meant for the game.
 const MISCLICK_MS = 700;
 const DISMISSED_MAX = 200;
+// The site converts currencies with its own rate: with this room a listing at the player's price is not left out.
+const MAX_ROOM = 1.1;
 
 let live = null;
 // The last write of the saved searches failed (the tab shows a short warning).
@@ -41,6 +46,10 @@ let currencyLoad = null;
 let found = [];
 const dismissed = new Set();
 let tick = null;
+// Searches the site stopped: id → when.
+const stops = new Map();
+let untold = [];
+let stopTimer = null;
 
 // Created on first use: shared.trade exists only after start-up. The saved searches come back turned off.
 function getLive() {
@@ -53,7 +62,7 @@ function getLive() {
     dlog('busca ao vivo: arquivo indisponível', { msg: String(err?.message || err) });
     saveFailed = true;
   }
-  live = new LiveSearches({ openSocket, fetchNew, canSign: () => tradeAuth.canSign(), onChange: push, onFound, onWarn, onSave: (searches) => saveSearches(store, searches), log: dlog });
+  live = new LiveSearches({ openSocket, fetchNew, canSign: () => tradeAuth.canSign(), freshId, onChange: push, onFound, onWarn, onStop, onSave: (searches) => saveSearches(store, searches), log: dlog });
   live.restore(readSaved(store?.read() ?? null));
   return live;
 }
@@ -83,8 +92,71 @@ async function openSocket(url) {
 }
 
 function fetchNew(search, { ids, token }) {
-  if (ids) return shared.trade.fetchListings(ids, search.searchId, LIVE_LIMITS);
-  return shared.trade.fetchLiveBatch(token, search.searchId);
+  const rows = ids ? shared.trade.fetchListings(ids, search.searchId, LIVE_LIMITS) : shared.trade.fetchLiveBatch(token, search.searchId);
+  return search.maxPrice ? rows.then((list) => upToMax(search, list)) : rows;
+}
+
+// Worth of one of each currency in Divine (0 = unknown, or no poe.ninja).
+async function currencyValues(league) {
+  try {
+    const { lines } = await shared.trade.ninja(league, 'Currency');
+    return (id) => lines[id]?.value || 0;
+  } catch {
+    return () => 0;
+  }
+}
+
+// The site's limit has some room, so the player's own price is checked here. A currency with no known rate stays.
+async function upToMax({ league, maxPrice: max }, rows) {
+  const priceIn = (r) => r?.listing?.price || {};
+  const value = rows.some((r) => priceIn(r).currency !== max.currency) ? await currencyValues(league) : null;
+  return rows.filter((r) => {
+    const { amount, currency } = priceIn(r);
+    if (currency === max.currency) return amount <= max.amount;
+    const [one, limit] = [value(currency), value(max.currency) * max.amount];
+    return !one || !limit || amount * one <= limit;
+  });
+}
+
+// Without a currency the site takes the limit in Exalted and finds every currency. False when the limit stays as it is.
+async function limitInExalted(league, query, max) {
+  const filters = query?.query?.filters?.trade_filters?.filters;
+  if (!filters?.price) return false;
+  const value = await currencyValues(league);
+  const limit = (max.amount * value(max.currency)) / value('exalted');
+  if (!(limit > 0 && Number.isFinite(limit))) return false;
+  const { option, max: old } = filters.price;
+  if (!option && Math.abs(old / (limit * MAX_ROOM) - 1) < 0.05) return false;
+  filters.price = { max: Math.ceil(limit * MAX_ROOM * 10) / 10 };
+  return true;
+}
+
+const priceIn = (query) => query?.query?.filters?.trade_filters?.filters?.price;
+const inOrder = (v) => (Array.isArray(v) ? v.map(inOrder) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, inOrder(v[k])])) : v);
+
+// The same item followed again after the rate changed has another id on the site: the searches are compared without the price filter.
+function sameWatch(league, query, max) {
+  const key = (q) => {
+    const search = structuredClone(q.query ?? null);
+    if (priceIn(q)) delete search.filters.trade_filters.filters.price;
+    return JSON.stringify(inOrder(search));
+  };
+  const wanted = key(query);
+  const saved = getLive().list().filter((s) => s.league === league && s.maxPrice?.amount === max.amount && s.maxPrice.currency === max.currency);
+  return saved.find((s) => {
+    const q = queryOf(s.searchId);
+    return q && key(q) === wanted;
+  });
+}
+
+// A saved search carries the rate of the day it was made: with another one now, the site is asked for it again.
+async function freshId({ league, searchId, maxPrice }) {
+  const query = maxPrice && queryOf(searchId);
+  if (!query || !(await limitInExalted(league, query, maxPrice))) return searchId;
+  return shared.trade.search(league, query, LIVE_LIMITS).then(
+    (s) => s.id,
+    () => searchId,
+  );
 }
 
 function loadCurrencies() {
@@ -124,6 +196,12 @@ function tipItem(it) {
   return out;
 }
 
+// A listing that just arrived is always new: an invite already over, or almost, means the PC clock is ahead.
+function inviteEnd(token, at) {
+  const exp = tokenExp(token);
+  return exp && exp - at < 60 * 1000 ? at + INVITE_MS : exp;
+}
+
 function toRow(search, r, at) {
   const l = r.listing || {};
   const it = r.item || {};
@@ -132,6 +210,7 @@ function toRow(search, r, at) {
   return {
     key: String(r.id),
     searchId: search.id,
+    queryId: search.searchId,
     searchName: search.name || search.league,
     at,
     name: String(it.name || '').slice(0, 80),
@@ -143,13 +222,13 @@ function toRow(search, r, at) {
     online: !!l.account?.online,
     travelToken,
     whisper,
-    tokenExp: tokenExp(travelToken),
+    tokenExp: inviteEnd(travelToken, at),
     item: tipItem(it),
   };
 }
 
 // The renderer never receives the hideout token.
-function view({ travelToken, whisper, ...row }) {
+function view({ travelToken, whisper, queryId, ...row }) {
   return { ...row, price: priceOf(row.price), canTravel: !!travelToken, canWhisper: !!whisper };
 }
 
@@ -175,8 +254,8 @@ function warnKey(s) {
 
 function warnings(now) {
   return (live ? live.list() : [])
-    .filter((s) => s.status !== 'paused' && s.expiresAt && s.expiresAt - now <= WARN_MS + WARN_SLACK_MS && !dismissed.has(warnKey(s)))
-    .map((s) => ({ id: s.id, name: s.name || s.league, expiresAt: s.expiresAt }));
+    .filter((s) => (s.status === 'paused' ? now - stops.get(s.id) < CARD_ROW_MS : s.expiresAt && s.expiresAt - now <= WARN_MS + WARN_SLACK_MS && !dismissed.has(warnKey(s))))
+    .map((s) => ({ id: s.id, name: s.name || s.league, expiresAt: s.expiresAt, reason: s.reason }));
 }
 
 // Unknown while the site's league list is not loaded: then no search counts as ended.
@@ -222,6 +301,7 @@ function refreshCard(opts) {
 
 function push() {
   const s = state();
+  for (const x of s.searches) if (x.status !== 'paused') stops.delete(x.id);
   if (shared.mainWin && !shared.mainWin.isDestroyed()) shared.mainWin.webContents.send('live:state', s);
   // The price window only shows the search list: no item boxes.
   if (shared.priceWin && !shared.priceWin.isDestroyed()) shared.priceWin.webContents.send('live:state', { ...s, found: s.found.map(({ item, ...r }) => r) });
@@ -239,6 +319,10 @@ function describe(row) {
   return price ? `${item} · ${amount} ${price.text}` : item;
 }
 
+function tell(title, body) {
+  notify({ title, body, silent: shared.config?.live?.sound === false }, openTab);
+}
+
 function onFound(searchId, listings) {
   const s = getLive().get(searchId);
   if (!s) return;
@@ -250,7 +334,7 @@ function onFound(searchId, listings) {
   push();
   if (cardWanted() && cardRows(at).length) return refreshCard({ show: true, ding: true });
   const title = rows.length > 1 ? tr(`${rows.length} anúncios novos`, `${rows.length} new listings`) : tr('Anúncio novo', 'New listing');
-  notify({ title: `${title} · ${s.name || s.league}`, body: describe(rows[0]) }, openTab);
+  tell(`${title} · ${s.name || s.league}`, describe(rows[0]));
 }
 
 function onWarn(searchId) {
@@ -260,7 +344,31 @@ function onWarn(searchId) {
   if (cardWanted()) return refreshCard({ show: true, ding: false });
   refreshCard();
   const name = s.name || s.league;
-  notify({ title: tr('Busca ao vivo pausa em 2 min', 'Live search pauses in 2 min'), body: tr(`${name}: renove na aba Busca ao vivo.`, `${name}: renew it in the Live search tab.`) }, openTab);
+  tell(tr('Busca ao vivo pausa em 2 min', 'Live search pauses in 2 min'), tr(`${name}: renove na aba Busca ao vivo.`, `${name}: renew it in the Live search tab.`));
+}
+
+function onStop(searchId) {
+  stops.set(searchId, Date.now());
+  untold.push(searchId);
+  stopTimer ??= setTimeout(tellStops, STOP_GROUP_MS);
+}
+
+const STOP_TEXT = {
+  login: () => tr('Entre de novo na sua conta do trade, na aba Busca ao vivo.', 'Sign in to the trade site again, in the Live search tab.'),
+  limit: () => tr('O site bloqueou os pedidos por um tempo. Ligue mais tarde na aba Busca ao vivo.', 'The site blocked requests for a while. Turn it on later in the Live search tab.'),
+  failed: () => tr('O site não respondeu. Ligue de novo na aba Busca ao vivo.', 'The site did not answer. Turn it on again in the Live search tab.'),
+};
+
+function tellStops() {
+  stopTimer = null;
+  const ids = untold.splice(0);
+  // Turned on again or deleted meanwhile: nothing to tell.
+  const list = getLive().list().filter((s) => stops.has(s.id) && ids.includes(s.id));
+  if (!list.length) return;
+  if (cardWanted()) return refreshCard({ show: true, ding: false });
+  refreshCard();
+  const title = list.length > 1 ? tr(`${list.length} buscas ao vivo pararam`, `${list.length} live searches stopped`) : tr(`Busca ao vivo parou · ${list[0].name || list[0].league}`, `Live search stopped · ${list[0].name || list[0].league}`);
+  tell(title, STOP_TEXT[list[0].reason]?.() ?? '');
 }
 
 function openTab() {
@@ -289,6 +397,10 @@ function liveMessage(err) {
       return tr('Preço máximo inválido.', 'Invalid maximum price.');
     case 'complex':
       return tr('O site achou essa busca grande demais. Confira se está com a conta do trade conectada ou tire alguns filtros da busca.', 'The site says this search is too big. Check that you are signed in to the trade site, or remove some filters from the search.');
+    case 'item':
+      return tr('O site de trade não conhece este item. Ele pode ter mudado de nome.', 'The trade site does not know this item. It may have been renamed.');
+    case 'refused':
+      return tr('O site de trade não aceitou esta busca. Mude os filtros e tente de novo.', 'The trade site did not accept this search. Change the filters and try again.');
     case 'login':
       return tr('Entre na sua conta do trade para usar a busca ao vivo.', 'Sign in to the trade site to use live search.');
     case 'game':
@@ -305,6 +417,15 @@ function checkQuery(league, query, maxPrice) {
   const price = validPrice(maxPrice);
   if (!price) throw new LiveError('price');
   return price;
+}
+
+// The site explains a search it refuses in English only.
+function newSearch(league, query) {
+  return shared.trade.search(league, query).catch((err) => {
+    if (shared.trade._isComplexityError(err)) throw new LiveError('complex');
+    if (err.status === 400) throw new LiveError(/^unknown item/i.test(err.message) ? 'item' : 'refused');
+    throw err;
+  });
 }
 
 function rowOf(key) {
@@ -350,12 +471,7 @@ function registerTradeLiveIpc() {
       let searchId = parsed.searchId;
       if (parsed.query) {
         getLive().checkRoom();
-        searchId = await shared.trade.search(parsed.league, parsed.query).then(
-          (s) => s.id,
-          (err) => {
-            throw shared.trade._isComplexityError(err) ? new LiveError('complex') : err;
-          },
-        );
+        searchId = (await newSearch(parsed.league, parsed.query)).id;
       }
       const own = parsed.query ? describeQuery(parsed.query) : null;
       await getLive().add({ league: parsed.league, searchId, name: String(name ?? '').trim() || own?.name || '', maxPrice: own?.maxPrice ?? null });
@@ -368,10 +484,17 @@ function registerTradeLiveIpc() {
       const price = checkQuery(league, query, maxPrice);
       needGame();
       if (!(await tradeAuth.canSign())) throw new LiveError('login');
+      const same = sameWatch(league, query, price);
+      if (same) {
+        if (same.status !== 'paused') throw new LiveError('duplicate');
+        await getLive().renew(same.id);
+        return { ...state(), oneCurrency: !!priceIn(queryOf(getLive().get(same.id)?.searchId ?? ''))?.option };
+      }
       getLive().checkRoom();
-      const s = await shared.trade.search(league, query);
+      const converted = await limitInExalted(league, query, price);
+      const s = await newSearch(league, query);
       await getLive().add({ league, searchId: s.id, name: String(name ?? ''), maxPrice: price });
-      return state();
+      return { ...state(), oneCurrency: !converted };
     }),
   );
   ipcMain.handle(
@@ -432,9 +555,20 @@ function registerTradeLiveIpc() {
     'live:travel',
     call(async (key) => {
       const row = rowOf(key);
-      if (!row.travelToken || (row.tokenExp && row.tokenExp <= Date.now())) throw new Error(tr('O anúncio expirou. Abra a busca no site.', 'The listing expired. Open the search on the site.'));
       checkClick(row);
-      const r = await shared.trade.travelToHideout(row.travelToken);
+      const r = await shared.trade.travelToHideout(row.travelToken, { id: row.key, queryId: row.queryId, price: row.price }).catch((err) => {
+        if (err.code === 'sold') {
+          row.travelToken = '';
+          push();
+        }
+        throw err;
+      });
+      if (r.changed) {
+        const { price, whisper, travelToken, tokenExp } = toRow({}, r.changed, row.at);
+        Object.assign(row, { price, whisper, travelToken, tokenExp });
+        push();
+        throw new Error(tr('O vendedor mudou o preço. Confira o valor novo e clique de novo para ir.', 'The seller changed the price. Check the new one and click again to go.'));
+      }
       if (r.success) dismissed.add(row.key);
       refreshCard();
       return r;
@@ -474,6 +608,7 @@ function registerTradeLiveIpc() {
       const now = Date.now();
       for (const r of cardRows(now)) dismissed.add(r.key);
       for (const w of warnings(now)) dismissed.add(warnKey(w));
+      stops.clear();
       refreshCard();
     },
   });
@@ -487,6 +622,8 @@ function stopTradeLive() {
   if (live) live.stopAll();
   if (tick) clearInterval(tick);
   tick = null;
+  clearTimeout(stopTimer);
+  stopTimer = null;
 }
 
 // Signed out: open sockets would keep the old cookie until they drop.

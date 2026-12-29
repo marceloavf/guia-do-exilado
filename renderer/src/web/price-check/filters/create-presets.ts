@@ -68,7 +68,7 @@ export function applyPreset(item: ParsedItem, plan: PricePlan, stats: StatFilter
     const mods = plan.stats.filter((s) => !totals.includes(s) && !s.hidden && s.kind === 'stat' && s.tag !== 'rune' && s.tag !== 'skill');
     const variable = mods.filter((s) => s.ranged || s.variant);
     const pick = variable.length || totals.length ? variable : mods;
-    for (const s of mods) s.enabled = (pick.length + totals.length <= 3 && pick.includes(s)) || !!s.variant || s.tradeId === UNREVEALED || s.tradeId === USES;
+    for (const s of mods) s.enabled = (pick.length + totals.length <= 3 && pick.includes(s)) || !!s.variant || !!s.mutated || s.tradeId === UNREVEALED || s.tradeId === USES;
   }
   if (rarity === 'Rare' && !baseMode && !item.unidentified) plan.stats = checkBest(plan.stats);
   plan.stats = applyAnointRules(item, plan.stats, (text) => data.oilsOf(text));
@@ -104,7 +104,7 @@ function uniqueProps(item: ParsedItem, stats: StatFilter[], range: number): Stat
   if (item.unidentified || item.veiled) return [];
   const props = uniqueProperties(item, range);
   const on = new Set(props.map((p) => p.propKey!));
-  for (const s of stats) if (s.kind === 'stat' && s.origin !== 'corrupted' && insideProperty(s.key, on)) s.hidden = true;
+  for (const s of stats) if (s.kind === 'stat' && s.origin !== 'corrupted' && !s.mutated && insideProperty(s.key, on)) s.hidden = true;
   return props;
 }
 

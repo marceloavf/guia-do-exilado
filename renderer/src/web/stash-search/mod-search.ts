@@ -6,7 +6,9 @@ import { type RegexPrice, priceTerm } from './price-note';
 import { VENDOR_GROUPS, type VendorOption, optPattern } from './vendor-regex';
 
 // "Item Class: Tablet" / "Classe do Item: Tábua": with no type chosen, mods alone also hit other items.
-const TABLET_CLASS: Record<ModLang, string> = { en: 's: tab', pt: 'm: t.bua' };
+export const TABLET_CLASS: Record<ModLang, string> = { en: 's: tab', pt: 'm: t.bua' };
+// "Item Class: Relics" / "Classe do Item: Relíquias", for the same reason.
+export const RELIC_CLASS: Record<ModLang, string> = { en: 's: rel', pt: 'm: rel' };
 
 export const MOD_RARITIES: Record<ModKind, string[]> = { tablet: ['rare', 'magic', 'normal'], relic: [], base: ['rare', 'magic', 'normal'] };
 
@@ -62,6 +64,7 @@ export function selectionSearch(i: SelectionSearchInput): ModSearch {
   const bases = chosenBases(data, sel);
   if (bases.length) required.push(bases.map((b) => tokens.base(b.en)).join('|'));
   else if (kind === 'tablet') required.push(TABLET_CLASS[lang]);
+  else if (kind === 'relic') required.push(RELIC_CLASS[lang]);
   // A base token is only unique inside its class ("gold" is also in other items), so the class always goes along.
   if (kind === 'base') {
     const cls = BASE_CLASSES.find((c) => c.id === sel.cls);

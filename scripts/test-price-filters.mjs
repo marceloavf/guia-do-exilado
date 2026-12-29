@@ -7,6 +7,7 @@ import { createRequire } from 'node:module';
 import { EMPTY_DATA, checkQuery, fixtureText, loadFixtures, loadTradeData, makePriceData, ptTranslator, runner, skip } from './item-fixtures.mjs';
 
 const { parseItem } = await import('../renderer/src/parser/item-parser.ts');
+const { translateItemText } = await import('../renderer/src/parser/item-lang.ts');
 const { buildPlan } = await import('../renderer/src/web/price-check/filters/create-plan.ts');
 const { createStatFilters } = await import('../renderer/src/web/price-check/filters/create-stat-filters.ts');
 const { createBasePlan } = await import('../renderer/src/web/price-check/filters/create-item-filters.ts');
@@ -21,6 +22,7 @@ const { CATALYSTS, TAG_TERMS } = await import('../renderer/src/web/price-check/i
 const { GAME_TERMS } = await import('../renderer/src/web/background/game-terms.ts');
 const { lowerIsBetter } = await import('../renderer/src/web/price-check/trade/stat-extra.ts');
 const { emptySockets } = await import('../renderer/src/web/price-check/item-editor/empty-sockets.ts');
+const { socketedAugments } = await import('../renderer/src/web/price-check/item-editor/price-extraction.ts');
 const { augCategoryOf, AUG_CLASSES } = await import('../renderer/src/web/price-check/filters/item-classes.ts');
 const { numChipsOf } = await import('../renderer/src/web/price-check/filters/num-chips.ts');
 const { buildSearchQuery } = await import('../renderer/src/web/price-check/trade/pathofexile-trade.ts');
@@ -244,6 +246,60 @@ test('propertyFilters (arco): DPS físico, elemental e total pelas propriedades'
   assert.deepEqual(propertyFilters(ring, BROAD), []);
 });
 
+// Real ids and texts of the site.
+const physSite = await makePriceData({
+  stats: [{ id: 'explicit', entries: [['stat_1509134228', '#% increased Physical Damage'], ['stat_1940865751', 'Adds # to # Physical Damage'], ['stat_210067635', '#% increased Attack Speed']].map(([id, text]) => ({ id: `explicit.${id}`, text })) }],
+  items: [],
+  static: [],
+});
+test('arma só com dano físico é buscada pelo DPS físico, não pelos mods que já estão nele', () => {
+  const mods = ['{ Prefix Modifier "Tempered" (Tier: 1) — Damage, Physical, Attack }', 'Adds 20(16-24) to 35(28-42) Physical Damage', '{ Prefix Modifier "Cruel" (Tier: 1) — Damage, Physical, Attack }', '150(135-154)% increased Physical Damage', '{ Suffix Modifier "of Skill" (Tier: 1) — Attack, Speed }', '15(14-16)% increased Attack Speed'];
+  const on = (cls, rarity = 'Rare', fire = '') => {
+    const text = [`Item Class: ${cls}`, `Rarity: ${rarity}`, 'Test Name', 'Test Base', '--------', `Physical Damage: 100-200 (augmented)${fire}`, 'Attacks per Second: 2.00 (augmented)', '--------', 'Item Level: 80', '--------', ...mods, '--------', 'Corrupted'].join('\n');
+    const tiersOf = rarity === 'Rare' ? () => 8 : undefined;
+    return buildPlan(parseItem(text), physSite, EXACT, 'pseudo', tiersOf).stats.filter((s) => s.enabled).map((s) => s.propKey ?? s.text);
+  };
+  for (const cls of ['One Hand Swords', 'Daggers', 'Claws', 'Talismans']) {
+    assert.deepEqual(on(cls), ['pdps'], cls);
+    assert.deepEqual(on(cls, 'Unique'), ['pdps'], `${cls}: único`);
+    assert.deepEqual(on(cls, 'Rare', '\nFire Damage: 60-90 (augmented)'), ['dps', 'edps'], `${cls}: com dano de fogo`);
+  }
+});
+
+const bellySite = await makePriceData({
+  stats: [{ id: 'explicit', entries: [['stat_1062208444', '#% increased Armour'], ['stat_51994685', '#% increased Flask Life Recovery rate'], ['stat_2901986750', '#% to all Elemental Resistances'], ['stat_983749596', '#% increased maximum Life'], ['stat_3299347043', '# to maximum Life'], ['stat_4220027924', '#% to Cold Resistance'], ['stat_3372524247', '#% to Fire Resistance']].map(([id, text]) => ({ id: `explicit.${id}`, text })) }],
+  items: [],
+  static: [],
+});
+test('único cultivado: o mod novo entra marcado e a busca pede só cópias cultivadas, em inglês e português', () => {
+  const none = new Map();
+  const dicts = { statPtToEn: none, classes: new Map([['peitorais', 'Body Armours']]), bases: none, uniques: none, items: none, names: none };
+  const mods = ['{ Unique Modifier — Defences, Armour }', '200(150-200)% increased Armour', '{ Unique Modifier — Life }', '90(60-100)% increased Flask Life Recovery rate', '{ Unique Modifier — Elemental, Resistance }', '+14(10-15)% to all Elemental Resistances', '{ Unique Modifier — Fire, Resistance }', '+30(20-40)% to Fire Resistance', '{ Unique Modifier — Cold, Resistance }', '+30(20-40)% to Cold Resistance'];
+  const check = (header, line, { pt = false, range = BROAD, tail = 'Corrupted' } = {}) => {
+    const text = pt
+      ? ['Classe do Item: Peitorais', 'Raridade: Único', 'Belly of the Beast', 'Full Plate', '--------', 'Nível do Item: 82', '--------', ...mods, header, line, '--------', 'Corrompido']
+      : ['Item Class: Body Armours', 'Rarity: Unique', 'Belly of the Beast', 'Full Plate', '--------', 'Armour: 400 (augmented)', '--------', 'Item Level: 82', '--------', ...mods, header, line, '--------', tail];
+    const plan = buildPlan(parseItem(pt ? translateItemText(text.join('\n'), dicts) : text.join('\n')), bellySite, range);
+    return { plan, on: plan.stats.filter((s) => s.enabled && s.kind === 'stat').map((s) => [s.text, s.min]), misc: buildSearchQuery(plan, 'securable').query.filters.misc_filters.filters };
+  };
+  const life = '8(5-10)% increased maximum Life';
+  assert.equal(check('{ Unique Modifier — Life }', life).misc.mutated, undefined, 'cópia comum');
+  assert.deepEqual(check('{ Unique Modifier — Life }', life).on, []);
+  for (const [header, pt] of [['{ Vaal Unique Modifier — Life }', false], ['{ Modificador Único Vaal — Vida }', true]]) {
+    const { on, misc } = check(header, life, { pt });
+    assert.deepEqual(on, [['8% increased maximum Life', 7]], header);
+    assert.deepEqual(misc, { twice_corrupted: { option: 'false' }, mutated: { option: 'true' } }, header);
+  }
+  assert.deepEqual(check('{ Vaal Unique Modifier — Defences, Armour }', '180(150-300)% increased Armour').on, [['380% increased Armour', 360]], 'somado ao mod igual que já existia');
+  assert.deepEqual(check('{ Vaal Unique Modifier }', 'Line the site does not know').on, [], 'sem filtro no site não há o que marcar');
+  assert.deepEqual(check('{ Vaal Unique Modifier }', 'Line the site does not know').misc.mutated, { option: 'true' });
+  const twice = check('{ Vaal Unique Modifier — Life }', life, { tail: 'Twice Corrupted' });
+  assert.deepEqual([twice.on, twice.misc.mutated], [[], { option: 'true' }], 'corrompido duas vezes não marca mod nenhum');
+  const off = check('{ Vaal Unique Modifier — Life }', life).plan;
+  off.filters.mutated = 'any';
+  assert.equal(buildSearchQuery(off, 'securable').query.filters.misc_filters.filters.mutated, undefined, 'o jogador pode desligar');
+});
+
 test('applyQuality: simular qualidade igual à atual não muda nada; 0% sobe para 20%', () => {
   const plan = { stats: propertyFilters(bow, EXACT), simQuality: null };
   const same = applyQuality(plan, bow, 20, EXACT);
@@ -282,8 +338,9 @@ test('números do cabeçalho: ficam na tela com 0 ou vazios, e o máximo escrito
 test('encaixes vazios: runas iguais ou somadas numa linha contam uma a uma, e uma runa de vários efeitos conta uma vez', () => {
   const augments = JSON.parse(fs.readFileSync(new URL('../renderer/public/data/augments.json', import.meta.url), 'utf8'));
   const cats = new Set(augments.flatMap((a) => a.effects.flatMap((e) => e.cats)));
-  assert.deepEqual([...AUG_CLASSES].filter((c) => c !== 'Shields' && !cats.has(augCategoryOf(c))), [], 'classe sem runa nenhuma');
-  const empty = (cls, sockets, ...runes) => emptySockets(parseItem([`Item Class: ${cls}`, 'Rarity: Rare', 'Test Item', 'Test Base', '--------', `Sockets: ${sockets} `, '--------', 'Item Level: 80', ...(runes.length ? ['--------', ...runes.map((r) => `${r} (rune)`)] : [])].join('\n')), augments);
+  assert.deepEqual([...AUG_CLASSES].filter((c) => c !== 'Shields' && !augCategoryOf(c).every((x) => cats.has(x))), [], 'classe sem runa nenhuma');
+  const socketed = (cls, sockets, ...runes) => parseItem([`Item Class: ${cls}`, 'Rarity: Rare', 'Test Item', 'Test Base', '--------', `Sockets: ${sockets} `, '--------', 'Item Level: 80', ...(runes.length ? ['--------', ...runes.map((r) => `${r} (rune)`)] : [])].join('\n'));
+  const empty = (...it) => emptySockets(socketed(...it), augments);
   assert.equal(empty('Helmets', 'S S'), 2);
   assert.equal(empty('Helmets', 'S S', '40% increased Armour, Evasion and Energy Shield'), 0, 'duas Perfect Iron');
   assert.equal(empty('Helmets', 'S S', '20% increased Armour, Evasion and Energy Shield'), 1);
@@ -294,7 +351,39 @@ test('encaixes vazios: runas iguais ou somadas numa linha contam uma a uma, e um
   const two = augments.find((a) => a.kind === 'rune' && a.effects.length === 2 && a.effects.every((e) => e.cats.includes('Gloves')));
   const lines = two.effects.map((e) => { let i = 0; return e.text.replace(/#/g, () => e.values[i++]); });
   assert.equal(empty('Gloves', 'S S', ...lines), 1, two.name);
+  assert.equal(empty('Bows', 'S S', '50% increased Attack Speed', '20% less Attack Damage'), 1, 'Legacy of Quill Rain');
+  assert.equal(empty('Body Armours', 'S S', '+20% to all Elemental Resistances', '-10% to all Maximum Elemental Resistances'), 1, 'Rune of the Prism');
+  assert.equal(empty('Helmets', 'S S', 'Enemies you Curse have -5% to Chaos Resistance'), 1, "Tacati's Soul Core of Affliction");
+  assert.equal(empty('Helmets', 'S S', 'Enemies you Curse have -10% to Chaos Resistance'), 0, "duas Tacati's Soul Core of Affliction");
+  assert.equal(empty('Boots', 'S S S', '30% reduced Slowing Potency of Debuffs on You'), 1, 'duas Soul Core of Quipolatl');
   assert.equal(empty('Two Hand Swords', 'J'), 0, 'encaixe de joia');
+  for (const cls of ['Tower Shields', 'Crest Shields', 'Targes']) {
+    assert.equal(empty(cls, 'S S', '30% increased Block chance'), 0, `${cls}: dois Ox Idol, que só servem em escudos`);
+    assert.equal(empty(cls, 'S S', '40% increased Armour, Evasion and Energy Shield'), 0, `${cls}: duas Perfect Iron`);
+    assert.deepEqual(socketedAugments(socketed(cls, 'S', 'Recover 15 Life when you Block'), augments), [{ name: 'Rune of Vitality', count: 1 }], cls);
+  }
+});
+
+const allAugments = JSON.parse(fs.readFileSync(new URL('../renderer/public/data/augments.json', import.meta.url), 'utf8'));
+const runeSite = await makePriceData({ stats: [{ id: 'rune', entries: allAugments.flatMap((a) => a.effects.map(({ id, text }) => ({ id, text }))) }], items: [], static: [] });
+test('runa com o efeito em duas linhas: um filtro só, e conta como uma runa', () => {
+  const read = (cls, ...lines) => {
+    const item = parseItem([`Item Class: ${cls}`, 'Rarity: Rare', 'Doom Grip', 'Test Base', '--------', 'Sockets: S S ', '--------', 'Item Level: 80', '--------', ...lines.map((l) => `${l} (rune)`), '--------', '{ Prefix Modifier "Healthy" (Tier: 5) — Life }', 'Unknown line'].join('\n'));
+    const { stats, unmatched } = buildPlan(item, runeSite, EXACT);
+    return [stats.filter((s) => s.tag === 'rune').map((s) => s.tradeId), unmatched, emptySockets(item, allAugments), socketedAugments(item, allAugments).map((r) => `${r.count} ${r.name}`)];
+  };
+  const CLASS = { Gloves: 'Gloves', Boots: 'Boots', 'Body Armour': 'Body Armours', 'One Hand Mace': 'One Hand Maces' };
+  const split = allAugments.flatMap((a) => a.effects.filter((e) => e.text.includes('\n')).map((e) => ({ ...e, name: a.name, kind: a.kind })));
+  assert.ok(split.length >= 7, `só ${split.length} runas de duas linhas`);
+  for (const { name, kind, id, cats, text, values } of split) {
+    // The hint is only about runes and soul cores.
+    const hint = kind === 'other' ? [] : [`1 ${name}`];
+    const cold = cats[0] === 'One Hand Mace' ? [] : ['1 Greater Glacial Rune'];
+    const lines = text.replace('#', String(values[0])).split('\n').map((l) => l.trim());
+    assert.deepEqual(read(CLASS[cats[0]], ...lines), [[id], ['Unknown line'], 1, hint], name);
+    assert.deepEqual(read(CLASS[cats[0]], '+18% to Cold Resistance', ...lines), [['rune.stat_4220027924', id], ['Unknown line'], 0, [...cold, ...hint]], `${name} ao lado de outra`);
+  }
+  assert.deepEqual(read('Gloves', '+18% to Cold Resistance', '+12% to Fire Resistance'), [['rune.stat_4220027924', 'rune.stat_3372524247'], ['Unknown line'], 0, ['1 Greater Glacial Rune']], 'duas runas de uma linha');
 });
 
 test('catalisador: toda etiqueta tem nome nos dois idiomas, igual ao que o jogo escreve', () => {

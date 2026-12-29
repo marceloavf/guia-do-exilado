@@ -9,6 +9,7 @@ const checkWindow = require('./trade-check-window.cjs');
 
 const site = require('./trade-site.cjs');
 const { tokenExp } = require('./hideout-token.cjs');
+const { isPrivateLeague } = require('./league.cjs');
 const { pricesInDivine } = require('./ninja-divine.cjs');
 const { takeTurns } = require('./take-turns.cjs');
 
@@ -40,7 +41,7 @@ const ninjaTurn = takeTurns(NINJA_AT_ONCE, (err, ms) => err?.network === true &&
 // Same names as the trade "static" group ids.
 const NINJA_TYPES = new Set(['Currency', 'Fragments', 'Abyss', 'UncutGems', 'LineageSupportGems', 'Essences', 'SoulCores', 'Idols', 'Runes', 'Ritual', 'Expedition', 'Delirium', 'Breach', 'Verisium', 'Forgemarks']);
 // Uniques come from poe.ninja's stash listings, a different page than the currency exchange.
-const NINJA_UNIQUE_TYPES = new Set(['UniqueWeapons', 'UniqueArmours', 'UniqueAccessories', 'UniqueFlasks', 'UniqueCharms', 'UniqueJewels', 'UniqueRelics', 'UniqueTablets']);
+const NINJA_UNIQUE_TYPES = new Set(['UniqueWeapons', 'UniqueArmours', 'UniqueAccessories', 'UniqueFlasks', 'UniqueCharms', 'UniqueJewels', 'UniqueSanctumRelics', 'UniqueTablets']);
 // New uniques have no price for the first days: keep only the last days in a row that have one.
 // The current day often comes empty: it is dropped first, or it would hide the whole line.
 const lastDays = (data) => {
@@ -55,6 +56,12 @@ const lastDays = (data) => {
 };
 
 const { tr } = require('../app/lang.cjs');
+
+// A price missing on either side says nothing.
+const priceChanged = (seen, now) => {
+  const known = (p) => !!p?.currency && Number(p.amount) > 0;
+  return known(seen) && known(now) && (seen.currency !== now.currency || Number(seen.amount) !== Number(now.amount));
+};
 
 class TradeError extends Error {
   constructor(message, extra = {}) {
@@ -166,6 +173,8 @@ class TradeClient {
     this.cache = new Map();
     // Hideout tokens already used: a cached fetch would bring them back as live buttons.
     this.spentTokens = new Set();
+    // Token on the screen → what the site asked to get back before traveling to an item in demand.
+    this.inDemand = new Map();
     this.prices = new Map();
     this.priceTimer = null;
     this.leagueList = null;
@@ -324,8 +333,9 @@ class TradeClient {
       if (blocked && !signed && ggg)
         throw new TradeError(tr('O site de trade pediu uma verificação. Abra a verificação, passe por ela e tente de novo.', 'The trade site asked for a check. Open the check, pass it and try again.'), { status: 403, blocked, code: 'blocked' });
       if (ggg && res.status >= 500 && !json?.error?.message) throw siteDown({ status: res.status });
+      if (authExpired) throw new TradeError(tr('Entre na sua conta do trade em Configurações → Preço.', 'Sign in to the trade site in Settings → Price.'), { status: res.status, authExpired, detail: json?.error?.message });
       const msg = json?.error?.message || (res.status === 403 ? tr('O site de trade recusou o acesso (403).', 'The trade site refused access (403).') : tr(`Resposta inesperada do site (${res.status}).`, `Unexpected response from the site (${res.status}).`));
-      throw new TradeError(msg, { status: res.status, authExpired, blocked });
+      throw new TradeError(msg, { status: res.status, blocked });
     }
     if (json.error) throw new TradeError(json.error.message || tr('Erro do site de trade.', 'Trade site error.'), { code: json.error.code });
     return json;
@@ -515,9 +525,9 @@ class TradeClient {
   }
 
   // A token works once and lasts a few minutes: a click on a used or expired one reads that listing again.
-  async freshHideoutToken(token, { id, queryId }) {
+  async freshHideoutToken(token, { id, queryId, price }) {
     const exp = tokenExp(token);
-    if (!this.spentTokens.has(token) && !(exp && exp <= Date.now())) return token;
+    if (!this.spentTokens.has(token) && !(exp && exp <= Date.now())) return { token };
     // Checked first, so a click too soon does not spend a listing request.
     const wait = this.gates.travel.peekMs();
     if (wait > 0) {
@@ -529,19 +539,31 @@ class TradeClient {
     if (!row?.listing || row.gone) throw new TradeError(tr('Este item já foi vendido ou saiu da venda.', 'This item was already sold or is no longer for sale.'), { code: 'sold' });
     const fresh = row.listing.hideout_token;
     if (!fresh) throw new TradeError(tr('Anúncio sem viagem ao esconderijo.', 'This listing has no hideout travel.'));
-    return fresh;
+    return { token: fresh, changed: priceChanged(price, row.listing.price) ? row : null };
   }
 
   // Same request as the site's "Travel to Hideout" button: one per player click, signed in only, no retry.
+  // `listing.price` is the one on screen: with another one now, nothing is sent and the listing comes back in `changed`.
   async travelToHideout(asked, listing = null) {
     let token = asked;
     if (typeof token !== 'string' || !/^[A-Za-z0-9._~+/=-]{16,4096}$/.test(token)) throw new TradeError(tr('Anúncio sem viagem ao esconderijo.', 'This listing has no hideout travel.'));
     // Checked before the rate gate, so a click while signed out does not use up the next slot.
     if (!(await this.hasLogin())) throw new TradeError(tr('Entre na sua conta do trade em Configurações → Preço.', 'Sign in to the trade site in Settings → Price.'), { code: 'login' });
-    if (listing?.id && listing.queryId) token = await this.freshHideoutToken(token, listing);
+    const held = this.inDemand.get(asked);
+    const until = held && tokenExp(held.token);
+    const confirmed = until && until <= Date.now() ? null : held;
+    if (confirmed) token = confirmed.token;
+    else if (listing?.id && listing.queryId) {
+      const read = await this.freshHideoutToken(token, listing);
+      if (read.changed) {
+        this.forgetListing(asked);
+        return { success: false, changed: read.changed };
+      }
+      token = read.token;
+    }
     const j = await this.http(`${API}/whisper`, {
       method: 'POST',
-      body: { token },
+      body: confirmed ? { token, continue: confirmed.answer } : { token },
       gate: 'travel',
       maxWaitMs: 0,
       fresh: true,
@@ -553,17 +575,26 @@ class TradeClient {
         throw new TradeError(tr('Você precisa estar online na mesma liga do vendedor. Entre nessa liga e clique de novo.', 'You must be online in the same league as the seller. Join that league and click again.'), { status: 400, code: 'league' });
       // The site read the token and refused it: the next click and "search again" need a new one.
       if (err.status >= 400 && err.status < 500 && !TRAVEL_KEEP_STATUS.has(err.status)) this.spendToken(asked, token);
+      if (err.status === 404)
+        throw new TradeError(tr('O site não achou este anúncio: ele pode já ter sido vendido. Clique de novo para conferir.', 'The site did not find this listing: it may be sold already. Click again to check.'), { status: 404, detail: err.message });
       throw err;
     });
+    this.log('esconderijo: viagem pedida', { ok: !!j.success, disputado: !!j.continue });
+    // Like the site: an item in demand needs a second click, with the same token and the value of this answer.
+    if (!j.success && j.continue) {
+      this.inDemand.set(asked, { token, answer: j.continue });
+      throw new TradeError(tr('O site diz que tem muita gente atrás deste item. Clique de novo para ir mesmo assim.', 'The site says this item is in demand. Click again to go anyway.'), { code: 'demand' });
+    }
     this.spendToken(asked, token);
-    this.log('esconderijo: viagem pedida', { ok: !!j.success });
-    return { success: !!j.success };
+    if (!j.success) throw new TradeError(tr('O site não confirmou a viagem. Entre no jogo com um personagem e clique de novo.', 'The site did not confirm the travel. Enter the game with a character and click again.'));
+    return { success: true };
   }
 
   // `asked` is the one the screen still holds.
   spendToken(...tokens) {
     if (this.spentTokens.size > 500) this.spentTokens.clear();
     for (const token of new Set(tokens)) {
+      this.inDemand.delete(token);
       this.spentTokens.add(token);
       this.forgetListing(token);
     }
@@ -600,6 +631,8 @@ class TradeClient {
   // `watch: false` = a one-off read (net worth) that must not keep the page refreshing in the background.
   async ninja(league, type, force = false, { watch = true } = {}) {
     if (!NINJA_TYPES.has(type) && !NINJA_UNIQUE_TYPES.has(type)) return null;
+    // poe.ninja has no private league: the current public one has the closest prices.
+    if (isPrivateLeague(league)) league = (await this.leagues()).suggested;
     const key = `${league}:${type}`;
     let entry = this.prices.get(key);
     if (!entry) this.prices.set(key, (entry = { league, type, value: null, interest: 0, loading: null }));
@@ -624,7 +657,7 @@ class TradeClient {
 
   downloadPrices(entry) {
     entry.loading ??= this.fetchPrices(entry.league, entry.type)
-      .then((value) => (entry.value = value))
+      .then((value) => (entry.value = { ...value, league: entry.league }))
       .finally(() => (entry.loading = null));
     return entry.loading;
   }
@@ -687,9 +720,10 @@ class TradeClient {
     try {
       j = await this.ninjaPage('stash/current/item', league, type);
     } catch (err) {
-      // poe.ninja answers 404 for a category with nothing listed in the league yet.
-      if (err?.status === 404) return { rates: {}, primary: 'divine', lines: {}, unpriced: {}, at: Date.now() };
-      throw err;
+      if (err?.status !== 404) throw err;
+      // poe.ninja does not know the league yet, or has no category with this name.
+      this.log('preço: poe.ninja respondeu 404', { league, type });
+      return { rates: {}, primary: 'divine', lines: {}, unpriced: {}, at: Date.now() };
     }
     const lines = {};
     for (const l of j.lines || []) {

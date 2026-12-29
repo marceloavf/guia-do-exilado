@@ -46,7 +46,7 @@ export class EconomyFlipComponent {
   private readonly pickedItem = signal('');
 
   protected readonly pairs = computed(() => this.order(filterPairs(this.h.summary()?.pairs ?? [], { text: this.text(), minVol: this.minVol() }, this.names), (p) => this.h.pairGoldPerDiv(p)));
-  protected readonly loops = computed(() => this.order(filterLoops(this.h.summary()?.loops ?? [], this.text(), this.names), (l) => this.h.loopGoldPerDiv(l)));
+  protected readonly loops = computed(() => this.order(filterLoops(this.h.loops(), this.text(), this.names), (l) => this.h.loopGoldPerDiv(l)));
   protected readonly trend = computed(() =>
     filterItems(this.h.items(), { cat: '', text: this.text() }, (n) => this.eco.nm(n))
       .filter((i) => i.vh >= this.minVol() && i.conf >= MIN_TREND_CONF)
