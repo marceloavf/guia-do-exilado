@@ -2,14 +2,26 @@
   cursor: none !important;
 }
 
+.item-col {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  height: var(--tall);
+}
+
+.item-col > :not(app-craft-card) {
+  flex: none;
+}
+
 .strip {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  margin-top: 12px;
-  padding: 10px 12px;
-  min-height: 3rem;
+  padding: 4px 12px;
+  // Room for two lines, so the picture does not jump when the message changes.
+  min-height: 3.4rem;
   border: 1px solid var(--line-2);
   border-radius: 10px;
   background: var(--bg-2);
@@ -44,25 +56,17 @@
   color: var(--text);
 }
 
-.keys {
-  margin: 8px 2px 0;
-  color: var(--muted);
-  font-size: var(--fs-xs);
-}
-
 .rep {
   display: flex;
   align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-  margin-top: 8px;
+  gap: 6px;
   color: var(--text-2);
   font-size: var(--fs-sm);
 }
 
 .rep input {
-  width: 4.5rem;
-  height: 2rem;
+  width: 4rem;
+  height: 2.2rem;
   padding: 0 8px;
   background: var(--bg-2);
   border: 1px solid var(--line-2);
@@ -71,15 +75,9 @@
   font: inherit;
 }
 
-.rep small {
-  color: var(--muted);
-  font-size: var(--fs-xs);
-}
-
 .acts {
   display: flex;
-  gap: 6px;
-  margin-top: 10px;
+  gap: 5px;
   flex-wrap: wrap;
 }
 
@@ -89,10 +87,24 @@
   white-space: nowrap;
   justify-content: center;
   height: 2.2rem;
-  padding: 0 10px;
+  padding: 0 6px;
+  gap: 5px;
 }
 
 .acts .btn:disabled {
   opacity: 0.4;
   cursor: default;
+}
+
+.reforge {
+  justify-content: center;
+  width: 100%;
+  border-color: var(--ember);
+  color: var(--ember);
+}
+
+.foresee {
+  margin: 0 2px;
+  font-size: var(--fs-sm);
+  color: var(--edge);
 }

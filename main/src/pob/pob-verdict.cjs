@@ -14,6 +14,8 @@ const OFFENSE_NOISE_FLOOR_PCT = 1.0;
 const SKILL_COLLAPSE = 1.0;
 const AT_CAP_EPSILON = 0.05;
 const RESOURCE_EPS = 0.01;
+// Share of the mana cost that regeneration must cover for the skill to still be usable.
+const MANA_COVERAGE = 0.95;
 const ATTR_EPS = 0.05;
 
 const SCORE = { equivalent: 50, useful: 60, minorUpgrade: 53, minorDowngrade: 47, meaningfulDowngrade: 40 };
@@ -68,9 +70,11 @@ const round1 = (v) => Math.round(v * 10) / 10;
 
 function offenseOutputs(metrics, prefix, hasFullSkills) {
   const m = (f) => zero(metrics, prefix + f);
+  // PoB multiplies only this total by them; left in, a build with Culling Strike would not match the other figures.
+  const combined = m('CombinedDPS') / ((m('CullMultiplier') || 1) * (m('ReservationDpsMultiplier') || 1));
   const ailments = { Ignite: m('IgniteDPS'), Poison: m('PoisonDPS'), Bleed: m('BleedDPS') };
   return {
-    combined: m('CombinedDPS'),
+    combined,
     full: hasFullSkills ? m('FullDPS') : 0,
     hit: m('TotalDPS'),
     dot: m('TotalDot'),
@@ -197,8 +201,9 @@ function resistState(cur, cand, capCur, capCand, overCur, overCand) {
   const was = cur >= capCur - AT_CAP_EPSILON;
   const now = cand >= capCand - AT_CAP_EPSILON;
   if (was && now) return overCur - overCand > AT_CAP_EPSILON ? 'OVER_CAP_REDUCED_BUT_STILL_CAPPED' : 'CAPPED_STAYS_CAPPED';
-  if (was) return 'CAP_LOST';
-  if (now) return 'CAP_REACHED';
+  // The cap moves too ("+1% to Maximum Fire Resistance"): 75% of 75% that becomes 75% of 76% lost nothing.
+  if (was && cand < cur - AT_CAP_EPSILON) return 'CAP_LOST';
+  if (now && cand > cur + AT_CAP_EPSILON) return 'CAP_REACHED';
   if (cand > cur + AT_CAP_EPSILON) return 'BELOW_CAP_IMPROVED';
   if (cand < cur - AT_CAP_EPSILON) return 'BELOW_CAP_WORSENED';
   return 'BELOW_CAP_UNCHANGED';
@@ -220,6 +225,7 @@ function analyzeResistance(rawCur, rawCand, el) {
     cur,
     cand,
     cap: capCand ?? capCur,
+    oldCap: capCur,
     candidateDeficit: candDef,
     deficitDelta: baseDef !== null && candDef !== null ? candDef - baseDef : null,
     flex: bufCur !== null && bufCand !== null ? overcapUtility(bufCand) - overcapUtility(bufCur) : 0,
@@ -281,19 +287,29 @@ function equipWarnings(item, rawCur, rawCand, equipped) {
   return [{ code: 'EQUIP_REQUIREMENT_NOT_MET', severity: 'critical', metric: f.metric, values: { cand: f.have, cap: f.need }, explains: failed.map((x) => x.metric) }];
 }
 
-// An attribute the item itself lacks is its own warning, not "other items" too (ExileLens).
+// An attribute the item itself lacks is its own warning, not "other items" too.
 function wearWarnings(item, rawCur, rawCand, equipped) {
   const equip = equipWarnings(item, rawCur, rawCand, equipped);
   const explained = new Set(equip.flatMap((w) => w.explains));
   return [...attributeWarnings(rawCur, rawCand).filter((w) => !explained.has(w.metric)), ...equip.map(({ explains, ...w }) => w)];
 }
 
-function manaSustainLost(rawCur, rawCand) {
+// PoB's cost is for using the skill without a break and its regeneration leaves out leech and flasks:
+// a few percent short is still playable (0 = enough, 1 = a little short, 2 = runs out).
+function manaState(cost, regen) {
+  if (cost <= regen + RESOURCE_EPS) return 0;
+  return regen >= cost * MANA_COVERAGE - 1e-9 ? 1 : 2;
+}
+
+// Only what the item changes counts.
+function manaWarning(rawCur, rawCand) {
   const cost = [num(rawCur, 'ManaPerSecondCost'), num(rawCand, 'ManaPerSecondCost')];
   const regen = [num(rawCur, 'ManaRegenRecovery'), num(rawCand, 'ManaRegenRecovery')];
   if ([...cost, ...regen].some((v) => v === null)) return null;
-  const lost = cost[0] <= regen[0] + RESOURCE_EPS && cost[1] > regen[1] + RESOURCE_EPS;
-  return lost ? { cand: cost[1], cap: regen[1] } : null;
+  const after = manaState(cost[1], regen[1]);
+  if (after <= manaState(cost[0], regen[0])) return null;
+  const [code, severity] = after === 2 ? ['RESOURCE_FAILURE', 'critical'] : ['RESOURCE_SHORT', 'high'];
+  return { code, severity, metric: 'mana', values: { cand: cost[1], cap: regen[1] } };
 }
 
 // PoB keeps every skill on when Spirit runs out, so the numbers alone never show it. Only a shortage the item causes counts.
@@ -314,14 +330,15 @@ function buildWarnings(profile, resist, rawCur, rawCand, item, equipped) {
   for (const r of Object.values(resist.elements)) {
     const values = { cur: r.cur, cand: r.cand, cap: r.cap };
     if (r.state === 'CAP_LOST') warnings.push({ code: 'RES_CAP_LOST', severity: 'critical', metric: `${r.element}_res`, values });
-    else if (r.state === 'BELOW_CAP_WORSENED') warnings.push({ code: 'RES_DEFICIT_WORSENED', severity: 'high', metric: `${r.element}_res`, values });
+    // When the limit came down with it, the one it was short of is the old one.
+    else if (r.state === 'BELOW_CAP_WORSENED') warnings.push({ code: 'RES_DEFICIT_WORSENED', severity: 'high', metric: `${r.element}_res`, values: { ...values, cap: r.cand < r.cap ? r.cap : r.oldCap } });
   }
   const hit = profile.worst_max_hit;
   if (hit.absolute_delta !== null && hit.absolute_delta < 0 && Math.abs(hit.percent_delta ?? 0) >= 0.5) {
     warnings.push({ code: 'MAX_HIT_DOWN', hidden: true });
   }
-  const mana = manaSustainLost(rawCur, rawCand);
-  if (mana) warnings.push({ code: 'RESOURCE_FAILURE', severity: 'critical', metric: 'mana', values: mana });
+  const mana = manaWarning(rawCur, rawCand);
+  if (mana) warnings.push(mana);
   const spirit = spiritShortage(rawCur, rawCand);
   if (spirit) {
     const [code, severity] = spirit.unverified ? ['SPIRIT_SHORTAGE_UNVERIFIED', 'high'] : ['SPIRIT_SHORTAGE', 'critical'];
@@ -464,7 +481,7 @@ const AILMENTS = ['Poison', 'Ignite', 'Bleed'];
 const pctChange = (before, after) => (before === null || after === null || Math.abs(before) <= OFFENSE_EPS ? null : (after / before - 1) * 100);
 const dotRate = (raw) => num(raw, 'TotalDotDPS') ?? AILMENTS.reduce((s, a) => s + zero(raw, `${a}DPS`), 0);
 
-// ExileLens ailment checks: the scored number alone does not show which way the total damage went.
+// The scored number alone does not show which way the total damage went.
 function ailmentDisagrees(primary, rawCur, rawCand) {
   if (primary.owner !== 'PLAYER') return false;
   if (!AILMENTS.some((a) => zero(rawCur, `${a}DPS`) > OFFENSE_EPS || zero(rawCand, `${a}DPS`) > OFFENSE_EPS)) return false;

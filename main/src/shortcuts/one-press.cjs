@@ -5,7 +5,6 @@
 const KEY_POLL_MS = 25;
 /** Extra wait after the Windows repeat delay before a key whose release the app fakes counts as a new press. */
 const REPEAT_MARGIN_MS = 80;
-const UNKNOWN_KEY_SHOW_MS = 3000;
 const MODIFIER_RE = /^(ctrl|control|alt|shift|super|meta|cmd|command|cmdorctrl|commandorcontrol)$/i;
 
 function createPressGuard(deps) {
@@ -43,42 +42,12 @@ function createPressGuard(deps) {
     };
   }
 
-  // A key whose release cannot be read shows for UNKNOWN_KEY_SHOW_MS.
-  function whileHeld(accel, onDown, onUp) {
-    const vk = mainKeyOf(accel);
-    return () => {
-      const lock = held.get(accel);
-      if (lock) {
-        lock.lastEvent = now();
-        return;
-      }
-      const started = now();
-      const entry = { lastEvent: started, timer: null, onRelease: onUp };
-      const release = () => {
-        stop(entry.timer);
-        held.delete(accel);
-        onUp();
-      };
-      entry.timer = every(() => {
-        const down = vk ? deps.isKeyDown(vk) : now() - started < UNKNOWN_KEY_SHOW_MS;
-        if (!down) release();
-      }, KEY_POLL_MS);
-      held.set(accel, entry);
-      onDown();
-    };
-  }
-
   function reset() {
-    const releases = [];
-    for (const entry of held.values()) {
-      stop(entry.timer);
-      if (entry.onRelease) releases.push(entry.onRelease);
-    }
+    for (const entry of held.values()) stop(entry.timer);
     held.clear();
-    for (const fn of releases) fn();
   }
 
-  return { oncePerPress, whileHeld, reset, mainKeyOf };
+  return { oncePerPress, reset, mainKeyOf };
 }
 
-module.exports = { createPressGuard, KEY_POLL_MS, UNKNOWN_KEY_SHOW_MS };
+module.exports = { createPressGuard, KEY_POLL_MS };

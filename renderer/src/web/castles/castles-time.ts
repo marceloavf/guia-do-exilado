@@ -4,7 +4,7 @@ const MIN = 60 * 1000;
 const HOUR = 60 * MIN;
 const DAY = 24 * HOUR;
 
-// "3 min", "2 h", "1 d": how long ago (or how long until) in short words.
+// "3 min", "2 h", "5 days": how long ago (or how long until) in short words.
 export function span(i18n: I18n, ms: number): string {
   const m = Math.max(0, ms);
   if (m < MIN) return i18n.t('castles.time.now');
@@ -16,6 +16,12 @@ export function span(i18n: I18n, ms: number): string {
 export function clockHM(i18n: I18n, at: number): string {
   return new Date(at).toLocaleTimeString(i18n.locale(), { hour: '2-digit', minute: '2-digit' });
 }
+
+export function dayMonth(i18n: I18n, at: number): string {
+  return new Date(at).toLocaleDateString(i18n.locale(), { day: '2-digit', month: '2-digit' });
+}
+
+export const dayClock = (i18n: I18n, at: number): string => `${dayMonth(i18n, at)} ${clockHM(i18n, at)}`;
 
 export const parseTime = (iso: string): number => {
   const t = Date.parse(iso);

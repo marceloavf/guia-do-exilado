@@ -31,6 +31,11 @@ export class ItemInfoState {
   });
   private readonly index = resource({ params: () => this.slug() || undefined, loader: ({ params }) => classTiers(params) });
 
+  // A table that failed to load is asked again with the next item, also when the class is the same.
+  retryTiers(): void {
+    if (this.index.value() === null) this.index.reload();
+  }
+
   private readonly craftClasses = resource({ loader: () => craftIndex().then((ix) => ix?.classes ?? []) });
   readonly simulable = computed(() => {
     const it = this.item();
@@ -47,6 +52,9 @@ export class ItemInfoState {
 
   // Same options as the stash search of the Maps tab.
   private readonly prefs = computed(() => this.maps.searchPrefs());
+
+  // Off, this window only opens for a Waystone rating.
+  readonly itemCard = computed(() => this.cfg.config().itemInfo.enabled !== false);
 
   readonly mapInfo = computed(() => {
     const it = this.item();

@@ -14,41 +14,40 @@ const { layoutTab } = await import('../renderer/src/web/stash-prices/stash-layou
 
 const r = (x, y, width, height) => ({ x, y, width, height });
 
-// The centred 16:9 rectangle.
-assert.deepEqual(uw.uiRect(r(0, 0, 3440, 1440), 'auto'), r(440, 0, 2560, 1440), '21:9 (3440x1440)');
-assert.deepEqual(uw.uiRect(r(0, 0, 5120, 1440), 'auto'), r(1280, 0, 2560, 1440), '32:9 (5120x1440)');
-assert.deepEqual(uw.uiRect(r(100, 50, 2560, 1080), 'auto'), r(420, 50, 1920, 1080), 'janela fora da origem (2560x1080)');
-assert.deepEqual(uw.uiRect(r(0, 0, 1920, 1080), 'auto'), r(0, 0, 1920, 1080), '16:9 fica igual');
-assert.deepEqual(uw.uiRect(r(0, 0, 1920, 1200), 'always'), r(0, 0, 1920, 1200), '16:10 nunca alarga');
-assert.deepEqual(uw.uiRect(r(0, 0, 1940, 1080), 'auto'), r(0, 0, 1940, 1080), 'automático ignora borda pequena');
-assert.deepEqual(uw.uiRect(r(0, 0, 1940, 1080), 'always'), r(10, 0, 1920, 1080), 'sempre: qualquer sobra');
-assert.deepEqual(uw.uiRect(r(0, 0, 3440, 1440), 'never'), r(0, 0, 3440, 1440), 'nunca');
+// Up to 21:9 the game fills the window; wider, it keeps 12:5 in the middle.
+const whole = (w, h) => assert.deepEqual(uw.uiRect(r(0, 0, w, h), 'auto'), r(0, 0, w, h), `${w}x${h} sem barras`);
+for (const [w, h] of [[1920, 1080], [1920, 1200], [2560, 1080], [3440, 1440], [3840, 1600], [5120, 2160]]) whole(w, h);
+assert.deepEqual(uw.uiRect(r(0, 0, 5120, 1440), 'auto'), r(832, 0, 3456, 1440), '32:9 (5120x1440)');
+assert.deepEqual(uw.uiRect(r(100, 50, 3840, 1080), 'auto'), r(724, 50, 2592, 1080), 'janela fora da origem (3840x1080)');
+assert.deepEqual(uw.uiRect(r(0, 0, 5120, 1440), 'never'), r(0, 0, 5120, 1440), 'nunca');
 assert.equal(uw.uiRect(null, 'auto'), null, 'sem janela do jogo');
 // Work area: the screen decides, the taskbar only trims.
-const fhd = r(0, 0, 1920, 1080);
-assert.notDeepEqual(uw.uiRect(r(0, 0, 1920, 1020), 'auto'), r(0, 0, 1920, 1020), 'barra alta faria 16:9 parecer largo');
-assert.deepEqual(uw.uiRectIn(fhd, r(0, 0, 1920, 1020), 'auto'), r(0, 0, 1920, 1020), '16:9 com barra embaixo fica igual');
-assert.deepEqual(uw.uiRectIn(fhd, r(0, 0, 1920, 1040), 'always'), r(0, 0, 1920, 1040), '16:9 com barra, modo sempre');
-assert.deepEqual(uw.uiRectIn(r(0, 0, 3440, 1440), r(0, 0, 3440, 1400), 'auto'), r(440, 0, 2560, 1400), '21:9 com barra embaixo');
-assert.deepEqual(uw.uiRectIn(r(0, 0, 3440, 1440), r(500, 0, 2940, 1440), 'auto'), r(500, 0, 2500, 1440), '21:9 com barra larga do lado');
-assert.deepEqual(uw.uiRectIn(r(0, 0, 3440, 1440), r(0, 0, 3440, 1400), 'never'), r(0, 0, 3440, 1400), 'nunca: área útil inteira');
+assert.deepEqual(uw.uiRectIn(r(0, 0, 3440, 1440), r(0, 0, 3440, 1400), 'auto'), r(0, 0, 3440, 1400), '21:9 com barra de tarefas não vira mais largo');
+assert.deepEqual(uw.uiRectIn(r(0, 0, 5120, 1440), r(0, 0, 5120, 1400), 'auto'), r(832, 0, 3456, 1400), '32:9 com barra embaixo');
+assert.deepEqual(uw.uiRectIn(r(0, 0, 5120, 1440), r(900, 0, 4220, 1440), 'auto'), r(900, 0, 3388, 1440), '32:9 com barra larga do lado');
+assert.deepEqual(uw.uiRectIn(r(0, 0, 5120, 1440), r(0, 0, 5120, 1400), 'never'), r(0, 0, 5120, 1400), 'nunca: área útil inteira');
 
-assert.equal(uw.sideBand(3440, 1440, 'auto'), 440, 'faixa lateral 21:9');
-assert.equal(uw.sideBand(1920, 1080, 'auto'), 0, 'sem faixa em 16:9');
+assert.deepEqual([[1920, 1080], [3440, 1440], [5120, 1440]].map(([w, h]) => uw.sideBand(w, h, 'auto')), [0, 0, 832], 'barra preta de cada lado');
+// Middle of the space the inventory leaves free: (width - 0.616 of the height) / 2.
+for (const [w, h] of [[1920, 1080], [1920, 1200], [2560, 1080], [3440, 1440], [5120, 1440]]) {
+  assert.ok(Math.abs(0.581 * h + uw.middleShift(w, h) - (w - 0.616 * h) / 2) < 2, `janela do Ritual e do Well no meio do espaço livre (${w}x${h})`);
+}
 
 assert.equal(uw.ultrawideMode({ display: { ultrawide: 'never' } }), 'never', 'modo salvo');
-assert.equal(uw.ultrawideMode({ display: { ultrawide: 'x' } }), 'auto', 'modo inválido');
+for (const old of ['always', 'x']) assert.equal(uw.ultrawideMode({ display: { ultrawide: old } }), 'auto', `modo que não existe mais: ${old}`);
 assert.equal(uw.ultrawideMode(null), 'auto', 'sem config');
 
-// F7: the stash panel moves right by the side band.
+// F7: the prices follow the stash, which starts at the edge or after the black bar.
 const tab = { box: 20, gap: [1, 160], types: [], buttons: [], slots: [{ x: 49, y: 204, w: 1, h: 1, name: 'a', ninjaId: 'a' }] };
-const plain = layoutTab(tab, 1440).slots[0];
-const wide = layoutTab(tab, 1440, { offsetX: uw.sideBand(3440, 1440, 'auto') }).slots[0];
-assert.equal(wide.x - plain.x, 440, 'baú deslocado pela faixa');
-assert.equal(wide.y, plain.y, 'altura igual');
+const slotAt = (w, h) => layoutTab(tab, h, { offsetX: uw.sideBand(w, h, 'auto') }).slots[0];
+const plain = slotAt(2560, 1440);
+assert.deepEqual(slotAt(3440, 1440), plain, 'F7 em 3440x1440: mesmo lugar que em 16:9');
+assert.equal(slotAt(5120, 1440).x - plain.x, 832, 'F7 em 5120x1440: depois da barra preta');
+assert.equal(slotAt(5120, 1440).y, plain.y, 'altura igual');
 
-// Config from the page: only the three modes.
-assert.equal(sanitizeConfig({ display: { ultrawide: 'always' } }, {}).display.ultrawide, 'always', 'modo válido passa');
+// Config from the page: only the two modes.
+assert.equal(sanitizeConfig({ display: { ultrawide: 'never' } }, {}).display.ultrawide, 'never', 'modo válido passa');
+assert.equal(sanitizeConfig({ display: { ultrawide: 'always' } }, {}).display.ultrawide, 'auto', 'o antigo "Sempre" vira automático');
 assert.equal(sanitizeConfig({ display: { ultrawide: '<x>' } }, {}).display.ultrawide, 'auto', 'modo inválido volta ao automático');
 assert.equal(sanitizeConfig({ display: 'x' }, {}).display.ultrawide, 'auto', 'bloco inválido');
 

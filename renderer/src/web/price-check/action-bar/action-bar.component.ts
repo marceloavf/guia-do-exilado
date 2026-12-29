@@ -69,7 +69,14 @@ export class ActionBarComponent {
     let next = applyRange(p, this.state.rangePct());
     if (it && q !== null) next = applyQuality(next, it, q, this.state.rangePct());
     this.state.plan.set(next);
-    void this.state.search();
+    void this.state.search(true);
+  }
+
+  // Filters changed since the last search: the site opens with the ones on screen.
+  protected openSite(): void {
+    const p = this.state.plan();
+    if (p?.mode === 'search' && this.state.dirty()) void bridge.files.openExternal(this.svc.siteUrl(p, this.state.listing()));
+    else this.state.openTrade();
   }
 
   protected readonly editText = startTyping;
@@ -100,7 +107,7 @@ export class ActionBarComponent {
     this.watchBusy.set(true);
     try {
       const r = await bridge.live.addQuery(this.svc.league(), q, name, { amount, currency });
-      this.watchMsg.set(r.ok ? { text: this.i18n.t('live.started'), bad: false } : { text: r.error, bad: true });
+      this.watchMsg.set(r.ok ? { text: this.i18n.t(r.data.oneCurrency ? 'live.startedOne' : 'live.started', { cur: this.i18n.t('price.currency.' + currency) }), bad: false } : { text: r.error, bad: true });
     } finally {
       this.watchBusy.set(false);
     }

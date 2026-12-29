@@ -3,8 +3,8 @@ import { connector, nodeKind, nodePosition, visibleIn, type GeoNode, type GeoTre
 import { edgeState, stateMap, type NodeState, type TreeDiff } from './tree-diff';
 import { attrMap, type Attr, type AttrLists } from './tree-attr';
 
-// 1 or 2 = the point only counts with that weapon set; 0 = always.
-type WeaponSet = 0 | 1 | 2;
+// 1, 2 or 3 = the point only counts with that weapon set; 0 = always.
+type WeaponSet = 0 | 1 | 2 | 3;
 
 interface SceneNode {
   id: number;
@@ -26,6 +26,7 @@ interface SceneEdge {
 export interface WeaponSets extends AttrLists {
   set1?: readonly number[];
   set2?: readonly number[];
+  set3?: readonly number[];
 }
 
 export interface Scene {
@@ -42,8 +43,9 @@ export function buildScene(tree: GeoTree, diff: TreeDiff, ascendancy: string | n
   const states = stateMap(diff);
   const set1 = new Set(sets.set1 ?? []);
   const set2 = new Set(sets.set2 ?? []);
+  const set3 = new Set(sets.set3 ?? []);
   // A removed point is drawn as removed, whatever set it had.
-  const setOf = (id: number): WeaponSet => (states.get(id) === 'removed' ? 0 : set1.has(id) ? 1 : set2.has(id) ? 2 : 0);
+  const setOf = (id: number): WeaponSet => (states.get(id) === 'removed' ? 0 : set1.has(id) ? 1 : set2.has(id) ? 2 : set3.has(id) ? 3 : 0);
   const attrs = attrMap(sets);
   const nodes: SceneNode[] = [];
   for (const [id, state] of states) {

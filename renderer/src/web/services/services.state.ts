@@ -14,7 +14,12 @@ export interface ServicesNote {
 
 type PerKind<T> = Record<ServiceKind, T>;
 const NOTE_MS = 4000;
+// A long text stays long enough to be read.
+const NOTE_MS_PER_LETTER = 60;
 const TICK_MS = 30_000;
+const LOGOUT_AGAIN_MS = 2 * 60_000;
+// Ads expire and are taken down while the list stays open.
+const LIST_OLD_MS = 5 * 60_000;
 const EMPTY_LISTS: PerKind<ServiceItem[] | null> = { service: null, sell: null };
 
 // One per open tab (provided by ServicesComponent): nothing keeps running after the tab closes.
@@ -38,6 +43,8 @@ export class ServicesState {
   readonly busy = signal('');
   // False until the first answer about the sign-in: the screens say "loading", not "sign in".
   readonly meAsked = signal(false);
+  // The account could not be read and there is nothing to show: not the same as signed out.
+  readonly meError = signal('');
   readonly refreshing = signal(false);
   readonly note = signal<ServicesNote | null>(null);
   readonly now = signal(Date.now());
@@ -112,6 +119,7 @@ export class ServicesState {
     this.refreshing.set(true);
     try {
       if (!this.league()) await this.loadLeagues();
+      else void this.loadRates();
       const skipList = this.ownView() || !this.league();
       await Promise.all([skipList ? null : this.loadList(this.kind(), true), this.loadMe(), this.view() === 'history' && this.loggedIn() ? this.loadRequests() : null]);
     } finally {
@@ -119,12 +127,15 @@ export class ServicesState {
     }
   }
 
-  // Loads the list of the open screen once per league.
+  // Loads the list of the open screen; coming back to an old one reads it again.
   private async ensure(): Promise<void> {
     if (this.ownView() || !this.league()) return;
     const kind = this.kind();
-    if (!this.lists()[kind] && this.inFlight !== `${this.league()}|${kind}`) await this.loadList(kind, false);
+    const old = !this.lists()[kind] || Date.now() - this.readAt[kind] > LIST_OLD_MS;
+    if (old && this.inFlight !== `${this.league()}|${kind}`) await this.loadList(kind, false);
   }
+
+  private readAt: PerKind<number> = { service: 0, sell: 0 };
 
   // League and kind of the load in flight; a load for another league must not block this one.
   private inFlight = '';
@@ -141,6 +152,7 @@ export class ServicesState {
       // A slower reply for the previous league must not land under the new one.
       if (wanted !== this.league()) return;
       if (r.ok) {
+        this.readAt[kind] = Date.now();
         this.lists.update((l) => ({ ...l, [kind]: r.data.services }));
         this.errors.update((e) => ({ ...e, [kind]: '' }));
       } else this.errors.update((e) => ({ ...e, [kind]: r.error }));
@@ -170,7 +182,11 @@ export class ServicesState {
 
   private async loadMe(): Promise<void> {
     const r = await bridge.services.me().finally(() => this.meAsked.set(true));
-    if (!r.ok) return;
+    if (!r.ok) {
+      if (!this.me()) this.meError.set(r.error);
+      return;
+    }
+    this.meError.set('');
     this.me.set(r.data);
     // History opened before the sign-in was known.
     if (this.view() === 'history' && this.loggedIn() && !this.requests()) void this.loadRequests();
@@ -187,7 +203,7 @@ export class ServicesState {
   flash(key: string, text: string, bad: boolean): void {
     this.note.set({ key, text, bad });
     if (this.noteTimer) clearTimeout(this.noteTimer);
-    this.noteTimer = setTimeout(() => this.note.set(null), NOTE_MS);
+    this.noteTimer = setTimeout(() => this.note.set(null), Math.max(NOTE_MS, text.length * NOTE_MS_PER_LETTER));
   }
 
   // Runs one action at a time; the reply's error shows next to the button that asked for it.
@@ -198,8 +214,10 @@ export class ServicesState {
       const r = await fn();
       if (!r.ok) {
         this.flash(key, r.error, true);
-        // The server knows better: refresh the sign-in or the listing counts.
-        if (r.code === 'login' || r.code === 'full_service' || r.code === 'full_sell') void this.loadMe();
+        // The server knows better: refresh the sign-in or the listing counts. An ad whose answer got lost may be on the air.
+        const lost = key === 'create' && (r.code === 'offline' || r.code === 'server');
+        if (lost) void this.findLostAd();
+        else if (r.code === 'login' || r.code === 'full_service' || r.code === 'full_sell') void this.loadMe();
         return false;
       }
       done?.(r.data);
@@ -209,9 +227,21 @@ export class ServicesState {
     }
   }
 
+  private async findLostAd(): Promise<void> {
+    const before = this.me()?.services.length ?? 0;
+    await this.loadMe();
+    const me = this.me();
+    if (me && me.services.length > before) this.changed(me);
+  }
+
   // Own listings changed: every list is read again when next shown.
-  private changed = (me: ServicesMe) => {
-    this.me.set(me);
+  // Without the new account, it is read again; until it comes, `known` is what the action surely changed.
+  private changed = (me: ServicesMe | null, known: Partial<ServicesMe> = {}) => {
+    if (me) this.me.set(me);
+    else {
+      this.me.update((old) => old && { ...old, ...known });
+      void this.loadMe();
+    }
     this.lists.set(EMPTY_LISTS);
     void this.ensure();
   };
@@ -219,16 +249,24 @@ export class ServicesState {
   login(): Promise<boolean> {
     return this.run('login', () => bridge.services.login(), (me) => {
       this.me.set(me);
-      void this.loadRequests();
+      if (me) return void this.loadRequests();
+      this.meAsked.set(false);
+      void this.loadMe();
     });
   }
 
-  logout(): Promise<boolean> {
+  // When the server last did not confirm: another click soon after signs out here even without it.
+  private logoutFailedAt = 0;
+
+  async logout(): Promise<boolean> {
+    if (this.busy()) return false;
     // Signing out takes the user's ads down, so the lists reload too.
-    return this.run('login', () => bridge.services.logout(), (me) => {
+    const ok = await this.run('logout', () => bridge.services.logout(Date.now() - this.logoutFailedAt < LOGOUT_AGAIN_MS), (me) => {
       this.changed(me);
       this.requests.set(null);
     });
+    this.logoutFailedAt = ok ? 0 : Date.now();
+    return ok;
   }
 
   addLink(character: string, account: string, league: string): Promise<boolean> {
@@ -236,7 +274,7 @@ export class ServicesState {
   }
 
   removeLink(id: number): Promise<boolean> {
-    return this.run(`link:${id}`, () => bridge.services.removeLink(id), this.changed);
+    return this.run(`link:${id}`, () => bridge.services.removeLink(id), (me) => this.changed(me, { links: (this.me()?.links ?? []).filter((l) => l.id !== id) }));
   }
 
   async create(draft: ServiceDraft): Promise<boolean> {
@@ -246,7 +284,7 @@ export class ServicesState {
   }
 
   remove(id: number): Promise<boolean> {
-    return this.run(`mine:${id}`, () => bridge.services.remove(id), this.changed);
+    return this.run(`mine:${id}`, () => bridge.services.remove(id), (me) => this.changed(me, { services: (this.me()?.services ?? []).filter((s) => s.id !== id) }));
   }
 
   renew(id: number): Promise<boolean> {
@@ -260,13 +298,17 @@ export class ServicesState {
   request(s: ServiceItem, mode: 'whisper' | 'copy', qty?: number): Promise<boolean> {
     const key = `svc:${s.id}`;
     return this.run(key, () => bridge.services.request(s.id, mode, qty), (r) => {
-      this.flash(key, this.i18n.t(r.copied ? 'svc.copied' : 'svc.sent'), false);
+      const text = this.i18n.t(r.copied ? 'svc.copied' : 'svc.sent');
+      // Without a sign-in nothing is ever saved, so there is nothing to warn about.
+      const unsaved = !r.recorded && this.loggedIn();
+      this.flash(key, unsaved ? `${text} ${this.i18n.t('svc.unsaved')}` : text, false);
+      if (unsaved) void this.loadMe();
     });
   }
 
   vouch(requestId: number, stars: number, text: string): Promise<boolean> {
     return this.run(`req:${requestId}`, () => bridge.services.vouch(requestId, stars, text), (list) => {
-      this.requests.set(list);
+      this.requests.update((old) => list ?? old?.map((r) => (r.id === requestId ? { ...r, vouched: true } : r)) ?? null);
       this.flash(`req:${requestId}`, this.i18n.t('svc.vouched'), false);
     });
   }

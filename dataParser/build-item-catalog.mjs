@@ -9,7 +9,8 @@ const discovery = require('../main/src/pob/pob-discovery.cjs');
 
 const root = path.resolve(import.meta.dirname, '..');
 const out = path.join(root, 'renderer', 'public', 'data', 'item-catalog.json');
-const MOD_FILES = ['ModItem.lua', 'ModItemExclusive.lua', 'ModFlask.lua', 'ModCharm.lua', 'ModCorrupted.lua', 'ModJewel.lua'];
+// ModVeiled = Abyss, Genesis Tree and Heart mods.
+const MOD_FILES = ['ModItem.lua', 'ModItemExclusive.lua', 'ModFlask.lua', 'ModCharm.lua', 'ModCorrupted.lua', 'ModJewel.lua', 'ModVeiled.lua', 'ModBloodmarked.lua', 'ModAssassinCoin.lua'];
 
 const found = process.env.POB2_PATH || discovery.detectCommonPobInstallation?.();
 const pobPath = typeof found === 'string' ? found : found?.path;
@@ -27,7 +28,8 @@ function parseMods(text) {
   const mods = {};
   for (const m of text.matchAll(/^\t\["([^"]+)"\] = \{(.*?)statOrder =/gm)) {
     const body = m[2].replace(/\b(?:type|affix)\s*=\s*"(?:[^"\\]|\\.)*",?/g, '');
-    const lines = [...body.matchAll(STRING)].map((s) => unquote(s[1])).filter(Boolean);
+    // One Abyss line has no text for its number ("You take {0:+%}% of damage...").
+    const lines = [...body.matchAll(STRING)].map((s) => unquote(s[1])).filter((l) => l && !l.includes('{'));
     if (lines.length) mods[m[1]] = lines;
   }
   return mods;
@@ -53,6 +55,10 @@ function currentBase(lines) {
   return base;
 }
 
+// Uniques an Orb of Chance never gives: the id names the content that drops them, or PoB has a "Source: Drops from..." line.
+const DROP_ONLY_ID = /^FourUnique(Sanctum|Pinnacle|Ultimatum|Ritual|Breach|Delirium|Expedition|Corruption)/;
+const dropOnly = new Set();
+
 // Uniques/*.lua: [[ name \n base \n ... ]]
 function parseUniqueBases() {
   const bases = {};
@@ -62,9 +68,26 @@ function parseUniqueBases() {
     for (const block of text.matchAll(/\[\[\s*\n([^\n]+)\n([\s\S]*?)\]\]/g)) {
       const name = block[1].trim();
       if (!bases[name]) bases[name] = currentBase(block[2].split('\n'));
+      if (/^Source: /m.test(block[2])) dropOnly.add(name);
     }
   }
+  // This one builds the items in code: { "Megalomaniac", "Diamond", "Source: ...", ... }
+  for (const m of read('Uniques/Special/Generated.lua').matchAll(/"([^"]+)",\s*"[^"]+",\s*"Source: /g)) dropOnly.add(m[1]);
+  if (!dropOnly.size) throw new Error('Uniques: no "Source:" line read, item-catalog.json kept as it was');
   return bases;
+}
+
+// Bases that only exist as a unique (every game id with that name says so): no white one ever drops.
+function parseUniqueOnlyBases() {
+  const idsOf = new Map();
+  const dir = path.join(data, 'Bases');
+  for (const file of fs.readdirSync(dir).filter((f) => f.endsWith('.lua'))) {
+    const text = fs.readFileSync(path.join(dir, file), 'utf8');
+    for (const m of text.matchAll(/^itemBases\["[^"]*\/([^"/]+)"\] = \{\s*name = "([^"]*)"/gm)) idsOf.set(m[2], [...(idsOf.get(m[2]) ?? []), m[1]]);
+  }
+  const only = [...idsOf].filter(([name, ids]) => !/^(Runemastered|Runeforged) /.test(name) && ids.every((id) => id.includes('Unique'))).map(([name]) => name);
+  if (!only.length) throw new Error('Bases: no base read, item-catalog.json kept as it was');
+  return only.sort();
 }
 
 // A missing file means a PoB2 layout change: stop instead of writing a catalog without its mods.
@@ -75,14 +98,15 @@ for (const file of MOD_FILES) {
   Object.assign(mods, found);
 }
 const baseOf = parseUniqueBases();
+const uniqueOnlyBases = parseUniqueOnlyBases();
 const uniques = {};
 for (const [id, name] of Object.entries(parseUniqueIds(read('FlavourText.lua')))) {
-  uniques[id] = { name, base: baseOf[name] || '' };
+  uniques[id] = { name, base: baseOf[name] || '', ...(DROP_ONLY_ID.test(id) || dropOnly.has(name) ? { dropOnly: true } : {}) };
 }
 if (!Object.keys(uniques).length) throw new Error('FlavourText.lua: no uniques read, item-catalog.json kept as it was');
 
 fs.writeFileSync(
   out,
-  JSON.stringify({ _source: 'Path of Building PoE2, Data/Mod*.lua, FlavourText.lua, Uniques', generated: new Date().toISOString().slice(0, 10), uniques, mods }) + '\n',
+  JSON.stringify({ _source: 'Path of Building PoE2, Data/Mod*.lua, FlavourText.lua, Uniques', generated: new Date().toISOString().slice(0, 10), uniques, uniqueOnlyBases, mods }) + '\n',
 );
 console.log(`item-catalog.json: ${Object.keys(uniques).length} uniques, ${Object.keys(mods).length} mods, ${(fs.statSync(out).size / 1024).toFixed(0)} KB`);

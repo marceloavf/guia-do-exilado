@@ -3,15 +3,16 @@
 // One click or key = one chat line, only with PoE2 in front (chat.cjs); nothing is sent by itself.
 const fs = require('node:fs');
 const path = require('node:path');
-const { ipcMain, Notification } = require('electron');
+const { ipcMain } = require('electron');
 const { foregroundInfo, focusGameWindow } = require('../app/win32.cjs');
 const shared = require('../app/shared.cjs');
 const { dlog } = require('../app/debug-log.cjs');
 const { tr } = require('../app/lang.cjs');
+const { notify } = require('../app/notify.cjs');
 const { RENDERER_DIR } = require('../app/constants.cjs');
 const chat = require('../shortcuts/chat.cjs');
 const requestsWindow = require('../windowing/requests-window.cjs');
-const { parseTradeMessage, buildCommand, fillLastWhisper } = require('./whisper-parse.cjs');
+const { parseTradeMessage, unknownShape, buildCommand, fillLastWhisper } = require('./whisper-parse.cjs');
 const { pruneExpired, msUntilExpiry, addRequest, noteWhisper } = require('./request-list.cjs');
 const { readRequestItem, createItemCache } = require('./request-item.cjs');
 const { cleanAccount } = require('../patrimony/patrimony.cjs');
@@ -22,16 +23,12 @@ const CARD_ACTIONS = new Set(['invite', 'wait', 'trade', 'thanks', 'kick']);
 const KEY_ACTIONS = new Set(['invite', 'trade', 'hideout', 'thanks']);
 // The expiry timer fires a little late so the oldest request is surely past its hour.
 const EXPIRY_SLACK_MS = 1000;
-// Windows notices that never report close (left in the Action Center) must not pile up.
-const MAX_LIVE_NOTICES = 20;
 
 let requests = [];
 let lastWhisper = { any: '', trade: '' };
 let seq = 0;
 let lockUntil = 0;
 let expiryTimer = null;
-// A Notification that is garbage collected loses its click handler.
-const liveNotices = new Set();
 // English base -> Portuguese, from the app's own data. Without it only names that are already an English base are found.
 let bases = null;
 function baseNames() {
@@ -93,45 +90,40 @@ function currencyIconPath(currency) {
   return fs.existsSync(file) ? file : undefined;
 }
 
-function notify(req) {
-  if (cfg().notify === false || !Notification.isSupported()) return;
+function notifyRequest(req) {
+  if (cfg().notify === false) return;
   const price = req.priceText ? tr(` por ${req.priceText}`, ` for ${req.priceText}`) : '';
-  const n = new Notification({
+  const notice = {
     title: tr('Pedido de compra', 'Trade request'),
     body: tr(`${req.player} quer ${req.item}${price}`, `${req.player} wants ${req.item}${price}`),
     silent: cfg().sound === false,
     icon: currencyIconPath(req.price?.currency),
-  });
-  liveNotices.add(n);
-  if (liveNotices.size > MAX_LIVE_NOTICES) liveNotices.delete(liveNotices.values().next().value);
-  const forget = () => liveNotices.delete(n);
+  };
   // A click on the notice is the player asking for the game.
-  n.on('click', () => {
-    forget();
-    focusGameWindow();
-  });
-  n.on('close', forget);
-  n.on('failed', forget);
-  n.show();
+  notify(notice, focusGameWindow);
 }
 
 function onWhisper(ev) {
   if (!ev || ev.initial || !ev.player) return;
   const trade = parseTradeMessage(ev.text);
   lastWhisper = noteWhisper(lastWhisper, ev.player, !!trade);
-  if (!trade) return;
+  if (!trade) {
+    const shape = unknownShape(ev.text);
+    if (shape) dlog('pedido de compra em formato desconhecido', { forma: shape });
+    return;
+  }
   const added = addRequest(requests, { ...trade, player: ev.player, guild: ev.guild || '' }, Date.now(), () => `r${++seq}`);
   requests = added.list;
   dlog('pedido de compra', { tipo: trade.kind, idioma: trade.lang, conferido: trade.checked });
-  if (!foregroundInfo().poeFocused) notify(added.list[0]);
+  if (!foregroundInfo().poeFocused) notifyRequest(added.list[0]);
   push({ ding: cfg().sound !== false && added.isNew });
 }
 
-async function send(command, heldAccelerator = '') {
+async function send(command) {
   if (!command || Date.now() < lockUntil) return 'busy';
   if (!foregroundInfo().poeFocused) return 'no-game';
   lockUntil = Date.now() + CLICK_LOCK_MS;
-  const sent = await chat.sendChatCommand(command, heldAccelerator).catch((err) => {
+  const sent = await chat.sendChatCommand(command).catch((err) => {
     dlog('pedidos de compra: erro', { msg: err.message });
     return false;
   });
@@ -157,10 +149,10 @@ async function cardAction(id, action) {
 }
 
 // Hotkeys: the last buyer (last trade request whisper), so a friend's chat in between does not steal the key.
-function lastWhisperAction(action, heldAccelerator) {
+function lastWhisperAction(action) {
   if (!KEY_ACTIONS.has(action)) return;
   if (!lastWhisper.trade) return dlog('último comprador: nenhum pedido ainda');
-  void send(buildCommand(action, lastWhisper.trade, replyText(action)), heldAccelerator);
+  void send(buildCommand(action, lastWhisper.trade, replyText(action)));
 }
 
 // F3 macros: "{last}" becomes whoever whispered last (any whisper); null = nobody yet, nothing is sent.

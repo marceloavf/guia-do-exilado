@@ -1,0 +1,118 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.card-over {
+  flex: 0 1 auto;
+  min-height: 0;
+  padding: 9px 12px 5px;
+  overflow-y: auto;
+  &.shut {
+    flex: none;
+    overflow: hidden;
+    min-height: 2.5rem;
+  }
+}
+
+.h {
+  align-items: center;
+  margin: 0;
+  white-space: nowrap;
+}
+
+app-select {
+  flex: 0 1 auto;
+  min-width: 0;
+  --select-h: 1.75rem;
+  font-family: var(--font-body);
+  font-size: var(--fs-sm);
+  letter-spacing: 0;
+}
+
+.fold {
+  width: 100%;
+  padding: 0 0 4px;
+  border: 0;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+  &:hover {
+    color: #ffe0bd;
+  }
+}
+
+.best {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  margin: 7px 0 8px;
+  padding: 3px;
+  border: 0;
+  border-radius: 9px;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+  &:hover {
+    background: rgba(255, 240, 220, 0.08);
+  }
+  small {
+    font-size: var(--fs-sm);
+  }
+}
+
+.ops {
+  margin-top: 7px;
+}
+
+.more {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  margin-top: 6px;
+  padding: 5px;
+  border: 0;
+  border-top: 1px solid var(--glass-line);
+  background: none;
+  color: var(--copper-2);
+  font-family: var(--font-body);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  cursor: pointer;
+  &:hover {
+    color: #ffe0bd;
+  }
+  svg {
+    width: 11px;
+    height: 11px;
+    fill: none;
+    stroke: currentColor;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-width: 1.7;
+  }
+  .flip {
+    transform: rotate(180deg);
+  }
+}
+
+.ask {
+  margin: 5px 0 7px;
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+}
+
+form {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 6px;
+  input {
+    flex: 1;
+    min-width: 0;
+  }
+}

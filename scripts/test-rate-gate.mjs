@@ -1,9 +1,10 @@
 // Usage: npm run test:rate-gate
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
+import { requireMain } from './fixtures/test-harness.mjs';
 
 const require = createRequire(import.meta.url);
-const { TradeClient, TradeError, RateGate } = require('../main/src/trade/trade.cjs');
+const { TradeClient, TradeError, RateGate, LIVE_LIMITS } = require('../main/src/trade/trade.cjs');
 
 let errors = 0;
 let checked = 0;
@@ -174,6 +175,34 @@ await test('reserva: regra pequena ainda deixa um pedido passar', () => {
   assert.equal(g.waitMs(5), 0);
   g.record();
   assert.equal(g.waitMs(5), 10_000);
+});
+
+await test('reserva: muitas buscas ao vivo não tiram a lista do price check', async () => {
+  const c = Object.create(TradeClient.prototype);
+  c.hostBlockedUntil = new Map();
+  c.hasLogin = async () => true;
+  c.gates = { fetch: new RateGate([{ max: 12, period: 4 }, { max: 16, period: 12 }]) };
+  // The two ways live search reads a new listing.
+  const live = [() => c.fetchLiveBatch('a'.repeat(16), 'q1'), () => c.fetchListings(['ab12'], 'q1', LIVE_LIMITS)];
+  c.cache = new Map();
+  fill(c.gates.fetch, 10);
+  for (const read of live) await assert.rejects(read(), (err) => err.retry === 4);
+  assert.equal(c.gates.fetch.waitMs(), 0, 'as duas primeiras páginas do price check saem na hora');
+});
+
+await test('gemas do Remnant: a busca pelo app deixa duas vagas, o price check não', async () => {
+  const handlers = new Map();
+  const { registerTradeIpc } = requireMain('trade/trade-ipc.cjs', { electron: { ipcMain: { handle: (name, fn) => handlers.set(name, fn), on: () => undefined } }, real: ['app/shared.cjs'] });
+  const shared = require('../main/src/app/shared.cjs');
+  const seen = [];
+  shared.onGameFocused ??= [];
+  shared.trade = { search: async (...a) => seen.push(a.at(-1)), fetchListings: async (...a) => seen.push(a.at(-1)) };
+  registerTradeIpc();
+  for (const opts of [{ background: true }, undefined, { background: 'x', reserve: 99 }]) {
+    await handlers.get('price:search')({}, 'L', {}, opts);
+    await handlers.get('price:fetch')({}, ['ab'], 'q', opts);
+  }
+  assert.deepEqual(seen, [{ reserve: 2 }, { reserve: 2 }, {}, {}, {}, {}]);
 });
 
 await test('reserva: bloqueio do site vale para todos', () => {

@@ -27,6 +27,7 @@
             [starts]="follow.starts()"
             [bases]="follow.bases()"
             [current]="follow.current()"
+            [reached]="follow.reached()"
             [selected]="selected()"
             [level]="follow.level()"
             (pick)="pick($event)"
@@ -85,7 +86,7 @@
             <app-follow-gems [stage]="s" [prev]="prev()" />
           }
           @if (hasTree()) {
-            <app-follow-tree [tree]="s.tree!" [prevTree]="prev()?.tree ?? null" />
+            <app-follow-tree [tree]="s.tree!" [prevTree]="prev()?.tree ?? null" [className]="b.className" [ascName]="b.ascendancy" />
           }
           @if (s.notes.trim()) {
             <app-follow-notes [text]="s.notes" [heading]="'follow.notes.stage' | t" />

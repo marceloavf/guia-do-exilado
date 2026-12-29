@@ -17,6 +17,12 @@
     <p>{{ state.loc(guide.desc) }}</p>
     <div class="ft last">
       <span>{{ state.creator(guide.creator)?.name ?? '—' }} · {{ guide.readMin }} min</span>
+      @if (state.creator(guide.creator)?.partner) {
+        <i class="ptag">{{ 'content.partner' | t }}</i>
+      }
+      @if (guide.lang && guide.lang !== i18n.lang()) {
+        <i class="ptag other">{{ 'builds.l.' + guide.lang | t }}</i>
+      }
       @if (state.isDone(guide.id)) {
         <span class="ok"><app-icon name="check" [size]="13" /> {{ 'guides.done' | t }}</span>
       } @else {

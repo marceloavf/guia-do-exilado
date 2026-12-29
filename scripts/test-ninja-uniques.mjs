@@ -1,6 +1,7 @@
 // Usage: npm run test:ninja-uniques
 import assert from 'node:assert/strict';
 import Module, { createRequire } from 'node:module';
+import { NINJA_UNIQUES } from './fixtures/ninja-types.mjs';
 
 const require = createRequire(import.meta.url);
 const electron = { net: {}, app: { getPath: () => '' }, session: {}, BrowserWindow: class {} };
@@ -25,6 +26,8 @@ const client = (answer) => {
   const t = Object.create(TradeClient.prototype);
   t.prices = new Map();
   t.watchPrices = () => {};
+  t.logs = [];
+  t.log = (...args) => t.logs.push(args);
   t.urls = [];
   t.http = async (url) => {
     t.urls.push(url);
@@ -58,10 +61,30 @@ await test('únicos vêm da página de anúncios e cada base é uma linha', asyn
   assert.equal(r.rates.exalted, 150);
 });
 
-await test('categoria sem anúncios na liga (404) vem vazia, sem erro', async () => {
+await test('toda categoria de únicos do poe.ninja abre com os preços, relíquias também', async () => {
+  for (const type of NINJA_UNIQUES) {
+    const t = client(PAGE);
+    assert.equal(Object.keys((await t.ninja('Conquerors of Wraeclast', type))?.lines ?? {}).length, 2, type);
+    assert.equal(new URL(t.urls[0]).searchParams.get('type'), type);
+  }
+});
+
+await test('liga privada, que o poe.ninja não tem: vêm os preços da liga pública atual, moedas e únicos', async () => {
+  const t = client(PAGE);
+  t.leagues = async () => ({ suggested: 'Conquerors of Wraeclast', list: [] });
+  for (const type of ['Currency', 'UniqueArmours']) assert.equal((await t.ninja('Amigos (PL12345)', type)).league, 'Conquerors of Wraeclast', type);
+  assert.deepEqual(t.urls.map((u) => new URL(u).searchParams.get('league')), ['Conquerors of Wraeclast', 'Conquerors of Wraeclast']);
+  await t.ninja('Conquerors of Wraeclast', 'UniqueArmours');
+  assert.equal(t.urls.length, 2, 'as duas ligas usam a mesma página');
+  t.leagues = async () => { throw new TradeError('sem internet', { network: true }); };
+  await assert.rejects(() => t.ninja('Amigos (PL12345)', 'Runes'), /sem internet/);
+});
+
+await test('404 do poe.ninja vem vazio, sem erro, e fica no log', async () => {
   const t = client(new TradeError('404', { status: 404 }));
-  const r = await t.ninja('Conquerors of Wraeclast', 'UniqueRelics');
+  const r = await t.ninja('Conquerors of Wraeclast', 'UniqueJewels');
   assert.deepEqual(r.lines, {});
+  assert.deepEqual(t.logs.map(([, info]) => info), [{ league: 'Conquerors of Wraeclast', type: 'UniqueJewels' }]);
 });
 
 await test('outro erro do site continua sendo erro', async () => {

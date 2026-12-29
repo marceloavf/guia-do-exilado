@@ -51,15 +51,12 @@ export class CampaignRewardsComponent {
   private readonly rows = computed<Row[]>(() => {
     const all = this.data.allSteps();
     const cur = this.guide.current();
-    const curPos = cur ? all.findIndex((s) => s.id === cur.id) : -1;
-    const finished = this.guide.finished();
     return this.data
       .bonuses()
       .map((b, key) => {
         const { stepId, doneId } = this.rewards.stepsOfBonus(b);
         const pos = all.findIndex((s) => s.id === stepId);
-        const donePos = all.findIndex((s) => s.id === doneId);
-        const behind = donePos >= 0 && (donePos < curPos || finished);
+        const behind = this.guide.done().has(doneId);
         return { key, b, kind: kindOf(b), stepId, pos, behind, now: !behind && stepId === cur?.id, items: this.rewards.questItems(b) };
       })
       .sort((a, b) => a.pos - b.pos || a.key - b.key);

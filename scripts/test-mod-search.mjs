@@ -13,6 +13,7 @@ registerHooks({
 const { buildModSearch, modTokens, statLines } = await import('../renderer/src/web/stash-search/mod-regex.ts');
 const { selectionSearch, possibleLines } = await import('../renderer/src/web/stash-search/mod-search.ts');
 const { emptySelection, pruneSelection, selectionFromSaved } = await import('../renderer/src/web/stash-search/mod-selection.ts');
+const { priceTerm } = await import('../renderer/src/web/stash-search/price-note.ts');
 const { cleanSel } = await import('../renderer/src/web/stash-search/saved-sel.ts');
 const { SEARCH_LIMIT } = await import('../renderer/src/web/stash-search/regex.ts');
 
@@ -63,6 +64,25 @@ test('cada mod indesejado vira um termo "!" próprio', () => {
   assert.equal(t[1], '!' + tokens.term(EFF));
   assert.equal(t[2], '!' + tokens.term(STONES));
   assert.deepEqual(r.cut, []);
+});
+
+test('relíquia sem tipo escolhido: cada mod acha só relíquias, e não botas com vida e mana', () => {
+  const relic = load('relic');
+  const boots = {
+    en: 'Item Class: Boots\nRarity: Rare\n+80 to maximum Life\n+60 to maximum Mana\n+40 to maximum Energy Shield\n25% increased Movement Speed',
+    pt: 'Classe do Item: Botas\nRaridade: Raro\n+80 de vida máxima\n+60 de mana máximo\n+40 de escudo de energia máximo\nVelocidade de movimento aumentada em 25%',
+  };
+  const head = { en: 'Item Class: Relics\nRarity: Magic\n', pt: 'Classe do Item: Relíquias\nRaridade: Mágico\n' };
+  for (const lang of ['en', 'pt']) {
+    const tokens = modTokens(relic, lang);
+    for (const l of statLines(relic)) {
+      const { text } = selectionSearch({ kind: 'relic', sel: sel({ mods: { [l.key]: 0 } }), data: relic, tokens, lang });
+      assert.ok(stashMatches(text, head[lang] + l[lang].replace(/#/g, '7')), `${text} acha "${l[lang]}"`);
+      assert.ok(!stashMatches(text, boots[lang]), `${text} ("${l[lang]}") não pode achar botas`);
+    }
+    const typed = selectionSearch({ kind: 'relic', sel: sel({ bases: ['Urn Relic'] }), data: relic, tokens, lang }).text;
+    assert.equal(typed, `"${tokens.base('Urn Relic')}"`, 'com tipo escolhido, só o nome da base');
+  }
 });
 
 test('"pelo menos N" faz o mesmo regex que "qualquer um"', () => {
@@ -282,6 +302,62 @@ if (fs.existsSync(examples)) {
 } else {
   console.log('(pulado: docs/EXEMPLOS_ITENS.md não existe nesta pasta)');
 }
+
+// ---------- Price of the item for sale ----------
+const note = (n, cur, kind = '~b/o', label = 'Note') => `${label}: ${kind} ${n} ${cur}`;
+const CURRENCY_IDS = ['wisdom', 'transmute', 'aug', 'chance', 'alch', 'chaos', 'greater-chaos-orb', 'vaal', 'regal', 'exalted', 'greater-exalted-orb', 'perfect-exalted-orb', 'divine', 'annul', 'mirror', 'mark-of-silas', 'etcher'];
+
+test('preço: só a moeda escolhida, até o valor', () => {
+  assert.equal(priceTerm({ max: 8, currency: 'chaos' }), '(/o|ice) [1-8] chao');
+  for (const currency of CURRENCY_IDS) {
+    for (const max of [1, 5, 8, 9, 10, 19, 45, 91, 100, 137, 480, 999, 1000, 1234]) {
+      const term = new RegExp(priceTerm({ max, currency }), 'i');
+      for (const n of [1, 2, 8, 9, 10, 11, 45, 46, 91, 92, 99, 100, 101, max - 1, max, max + 1, max * 10, max + 1000]) {
+        if (n < 1) continue;
+        for (const kind of ['~b/o', '~price']) assert.equal(term.test(note(n, currency, kind, 'Nota')), n <= max, `${n} ${currency} com máximo ${max}`);
+      }
+      for (const other of CURRENCY_IDS) if (other !== currency) assert.equal(term.test(note(1, other)), false, `${other} com ${currency}`);
+    }
+  }
+});
+
+test('preço: sem valor inteiro a partir de 1, ou com moeda estranha, não entra', () => {
+  for (const p of [null, { max: 0, currency: 'chaos' }, { max: 0.5, currency: 'chaos' }, { max: NaN, currency: 'chaos' }, { max: 5, currency: '' }, { max: 5, currency: 'a|b"' }]) assert.equal(priceTerm(p), '');
+  assert.equal(priceTerm({ max: 8.9, currency: 'chaos' }), priceTerm({ max: 8, currency: 'chaos' }));
+});
+
+test('preço: entra junto com os mods e nunca é cortado', () => {
+  const price = { max: 8, currency: 'chaos' };
+  const s = sel({ mods: { [XP]: 0 } });
+  const plain = search(s).text;
+  const priced = selectionSearch({ kind: 'tablet', sel: s, data: tablet, tokens: modTokens(tablet, 'en'), lang: 'en', price });
+  assert.equal(terms(priced.text).length, terms(plain).length + 1);
+  const item = (n, cur) => `Item Class: Tablet\n20% increased Experience gain in Map\n${note(n, cur)}`;
+  assert.ok(stashMatches(priced.text, item(8, 'chaos')), priced.text);
+  for (const [n, cur] of [[9, 'chaos'], [1, 'divine'], [1, 'exalted']]) assert.equal(stashMatches(priced.text, item(n, cur)), false, `${n} ${cur}`);
+  const all = selectionSearch({ kind: 'tablet', sel: sel({ mode: 'any', mods: Object.fromEntries(lines.map((l) => [l.key, 0])) }), data: tablet, tokens: modTokens(tablet, 'en'), lang: 'en', price });
+  assert.ok(all.cut.length && all.text.length <= SEARCH_LIMIT && terms(all.text).includes(priceTerm(price)), all.text);
+});
+
+test('preço: nenhum modificador acende o termo', () => {
+  for (const id of ['tablet', 'relic', 'rings', 'jewels']) {
+    for (const l of statLines(load(id))) for (const currency of ['chaos', 'exalted', 'divine']) for (const n of [1, 5, 8]) {
+      for (const text of [l.en, l.pt]) assert.equal(new RegExp(priceTerm({ max: 8, currency }), 'i').test(text.replaceAll('#', n)), false, text);
+    }
+  }
+});
+
+test('preço sozinho: vale para tablets e relíquias (a busca diz o que é)', () => {
+  const only = (kind) => selectionSearch({ kind, sel: sel({}), data: load(kind), tokens: modTokens(load(kind), 'en'), lang: 'en', price: { max: 8, currency: 'chaos' } }).text;
+  for (const kind of ['tablet', 'relic']) assert.equal(terms(only(kind)).length, 2, kind);
+});
+
+test('preço: guardado na busca salva, conferido na importação e fora das escolhas da tela', () => {
+  const saved = { ...sel({ mods: { [XP]: 0 } }), price: { max: 8, currency: 'chaos' } };
+  assert.deepEqual(cleanSel(saved, 'tablet').price, { max: 8, currency: 'chaos' });
+  for (const price of [undefined, null, 5, { max: 0, currency: 'chaos' }, { max: '8', currency: 'chaos' }, { max: 8, currency: '"|.*' }]) assert.equal('price' in cleanSel({ ...saved, price }, 'tablet'), false);
+  assert.equal('price' in selectionFromSaved(saved), false);
+});
 
 if (errors) {
   console.log(`\n${errors} de ${checked} testes falharam.`);

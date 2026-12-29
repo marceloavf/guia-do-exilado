@@ -30,8 +30,8 @@ export function applyPreset(item: ParsedItem, plan: PricePlan, stats: StatFilter
   plan.preset = baseMode ? 'base' : 'pseudo';
   // Magic item priced by its base (see createItemPlan): its own mods are the search, not pseudo totals.
   const magicByBase = !baseMode && rarity === 'Magic' && plan.filters.byBase && !item.unidentified && !isWaystone && !isFlask && !/^(Charms|Relics|Tablets)$/.test(item.itemClass);
-  // Waystones only use the properties; the base sums nothing.
-  const pseudo = isUnique ? uniqueTotals(item, stats, range) : isWaystone || baseMode || magicByBase || isFlask || item.itemClass === 'Tablets' ? [] : pseudoFilters(stats, range);
+  // Waystones only use the properties; the base sums nothing. The site finds no relic by a pseudo total.
+  const pseudo = isUnique ? uniqueTotals(item, stats, range) : isWaystone || baseMode || magicByBase || isFlask || /^(Tablets|Relics)$/.test(item.itemClass) ? [] : pseudoFilters(stats, range);
   const props = isWaystone ? [...mapFilters(item, range), ...mapModCountFilter(item, data)] : baseMode ? [] : isUnique ? uniqueProps(item, stats, range) : propertyFilters(item, range);
   plan.stats = [...tabletUses(item, stats, data), ...unrevealedMods(item, data), ...pseudo, ...props, ...stats];
   const empty = emptyModifierFilter(item, stats, isWaystone, baseMode);
@@ -68,7 +68,7 @@ export function applyPreset(item: ParsedItem, plan: PricePlan, stats: StatFilter
     const mods = plan.stats.filter((s) => !totals.includes(s) && !s.hidden && s.kind === 'stat' && s.tag !== 'rune' && s.tag !== 'skill');
     const variable = mods.filter((s) => s.ranged || s.variant);
     const pick = variable.length || totals.length ? variable : mods;
-    for (const s of mods) s.enabled = (pick.length + totals.length <= 3 && pick.includes(s)) || !!s.variant || s.tradeId === UNREVEALED || s.tradeId === USES;
+    for (const s of mods) s.enabled = (pick.length + totals.length <= 3 && pick.includes(s)) || !!s.variant || !!s.mutated || s.tradeId === UNREVEALED || s.tradeId === USES;
   }
   if (rarity === 'Rare' && !baseMode && !item.unidentified) plan.stats = checkBest(plan.stats);
   plan.stats = applyAnointRules(item, plan.stats, (text) => data.oilsOf(text));
@@ -81,8 +81,8 @@ export function applyPreset(item: ParsedItem, plan: PricePlan, stats: StatFilter
   }
   plan.unmatched = unmatched;
   plan.fixedRange = item.itemClass === 'Tablets';
-  // Like EE2: relic mods exact; base preset and flasks at most 2%; uniques by the roll spread (see applyRange).
-  plan.maxRange = item.itemClass === 'Relics' && !isUnique ? 0 : baseMode || (isFlask && !isUnique) ? EXACT_PRESET_RANGE : undefined;
+  // Like EE2: relic mods exact; base preset, flasks and coins at most 2%; uniques by the roll spread (see applyRange).
+  plan.maxRange = item.itemClass === 'Relics' && !isUnique ? 0 : baseMode || ((isFlask || /^Coins?$/.test(item.itemClass)) && !isUnique) ? EXACT_PRESET_RANGE : undefined;
   if (plan.maxRange !== undefined || isUnique) plan = applyRange(plan, range);
   // Defense and physical damage compared at quality 20: a 0% item is searched as if 20%, unless it can no longer change (like EE2).
   const takesQuality = (AUG_CLASSES.has(item.itemClass) || item.itemClass === 'Traps') && !item.corrupted && !item.mirrored && !item.sanctified;
@@ -104,7 +104,7 @@ function uniqueProps(item: ParsedItem, stats: StatFilter[], range: number): Stat
   if (item.unidentified || item.veiled) return [];
   const props = uniqueProperties(item, range);
   const on = new Set(props.map((p) => p.propKey!));
-  for (const s of stats) if (s.kind === 'stat' && s.origin !== 'corrupted' && insideProperty(s.key, on)) s.hidden = true;
+  for (const s of stats) if (s.kind === 'stat' && s.origin !== 'corrupted' && !s.mutated && insideProperty(s.key, on)) s.hidden = true;
   return props;
 }
 

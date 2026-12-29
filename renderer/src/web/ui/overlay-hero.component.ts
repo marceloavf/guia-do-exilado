@@ -14,18 +14,20 @@ import { holdDrag, startsDrag } from './hold-drag';
     }
     <div class="tx"><ng-content /></div>
     <div class="btns">
-      <button
-        class="pin"
-        [class.on]="pinned()"
-        (click)="pinChange.emit(!pinned())"
-        [title]="(pinned() ? 'ov.unpin' : 'ov.pin') | t"
-        [attr.aria-label]="(pinned() ? 'ov.unpin' : 'ov.pin') | t"
-        [attr.aria-pressed]="pinned()"
-      >
-        <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
-          <path d="M9.5 1.5l5 5-1.4 1.4-1-.3-2.6 2.6.3 2.2-1.2 1.2-2.7-2.7L2 14.2 1.8 14l3.3-3.4L2.4 7.9l1.2-1.2 2.2.3 2.6-2.6-.3-1z" fill="currentColor" />
-        </svg>
-      </button>
+      @if (canPin()) {
+        <button
+          class="pin"
+          [class.on]="pinned()"
+          (click)="pinChange.emit(!pinned())"
+          [title]="(pinned() ? 'ov.unpin' : 'ov.pin') | t"
+          [attr.aria-label]="(pinned() ? 'ov.unpin' : 'ov.pin') | t"
+          [attr.aria-pressed]="pinned()"
+        >
+          <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+            <path d="M9.5 1.5l5 5-1.4 1.4-1-.3-2.6 2.6.3 2.2-1.2 1.2-2.7-2.7L2 14.2 1.8 14l3.3-3.4L2.4 7.9l1.2-1.2 2.2.3 2.6-2.6-.3-1z" fill="currentColor" />
+          </svg>
+        </button>
+      }
       <button class="x" (click)="closed.emit()" [title]="'widget.close' | t" [attr.aria-label]="'widget.close' | t">×</button>
     </div>
   `,
@@ -103,6 +105,7 @@ export class OverlayHeroComponent implements OnDestroy {
   // Art with its own outline (an item): no frame around it.
   readonly bare = input(false);
   readonly pinned = input(false);
+  readonly canPin = input(true);
 
   readonly pinChange = output<boolean>();
   readonly closed = output<void>();

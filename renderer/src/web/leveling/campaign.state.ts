@@ -32,7 +32,7 @@ export class CampaignState {
   }
 
   // The current step only counts once the campaign is finished.
-  readonly stepsDone = computed(() => this.guide.index() + (this.guide.finished() ? 1 : 0));
+  readonly stepsDone = this.guide.doneCount;
 
   isTown(s: FlatStep): boolean {
     return s.kind === 'town' || /town/i.test(s.area ?? '');
@@ -45,12 +45,11 @@ export class CampaignState {
 
   readonly perfActs = computed(() => {
     const all = this.guide.steps();
-    const behind = this.stepsDone();
     const run = this.timer.run();
     const best = this.best();
     return this.guide.acts().map((act) => {
       const steps = all.filter((s) => s.act === act);
-      const done = steps.filter((s) => all.indexOf(s) < behind).length;
+      const done = steps.filter((s) => this.guide.done().has(s.id)).length;
       const secs = act <= TIMER_ACTS ? (run?.acts[act - 1] ?? 0) : 0;
       const rec = act <= TIMER_ACTS ? (best?.acts[act - 1] ?? 0) : 0;
       // The live act only counts once over or already slower than the record (earlier it would always look ahead).
@@ -80,7 +79,8 @@ export class CampaignState {
     const same = this.timer.history().filter((r) => r.finished && (r.lastAct ?? last) === last);
     // A run started mid-campaign has 0 in the first acts and would always look fastest.
     const full = same.filter((r) => r.acts.slice(0, last).every((s) => s > 0));
-    const done = full.length ? full : same;
+    // One finished with the app closed has 0 in the last act: that time is not the whole campaign either.
+    const done = full.length ? full : same.filter((r) => r.acts[last - 1] > 0);
     if (!done.length) return null;
     return done.reduce((a, b) => (a.acts.reduce((x, y) => x + y, 0) <= b.acts.reduce((x, y) => x + y, 0) ? a : b));
   });

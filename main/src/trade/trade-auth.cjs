@@ -8,18 +8,21 @@ const { SITE, API, SITE_HOST_RE, LEGACY_SITE } = require('./trade-site.cjs');
 
 const PARTITION = 'persist:ggg-trade';
 // Anything else goes to the system browser. A sign-in that leaves this window midway breaks (the provider's cookie stays here),
-// so the whole Steam and Microsoft/Xbox flows are allowed.
+// so the whole flow of each sign-in the site offers is allowed: Steam, Epic, Microsoft/Xbox and PlayStation.
 const LOGIN_HOSTS = [
   SITE_HOST_RE,
   /(^|\.)pathofexile\.com$/i,
   /(^|\.)steamcommunity\.com$/i,
   /(^|\.)steampowered\.com$/i,
+  /(^|\.)epicgames\.com$/i,
   /^(login|account|signup)\.live\.com$/i,
   /^login\.microsoftonline\.com$/i,
   /^login\.microsoft\.com$/i,
   /^account\.microsoft\.com$/i,
   /(^|\.)xboxlive\.com$/i,
   /^account\.xbox\.com$/i,
+  /(^|\.)account\.sony\.com$/i,
+  /(^|\.)sonyentertainmentnetwork\.com$/i,
 ];
 const STATUS_TTL_MS = 5 * 60 * 1000;
 const UNKNOWN_TTL_MS = 60 * 1000;
@@ -32,6 +35,9 @@ let loginDone = null;
 let state = { loggedIn: false, account: '', checkedAt: 0 };
 // Set when the trade site refused the cookie; cleared only when the site confirms the login again.
 let expired = false;
+// The site said nobody is signed in with this cookie (it gives one to every visitor); cleared only when it confirms a login.
+let visitor = false;
+let signOuts = 0;
 
 function authSession() {
   const ses = session.fromPartition(PARTITION);
@@ -129,7 +135,10 @@ let expiredAt = 0;
 
 async function canSign() {
   if (expired && Date.now() - expiredAt > EXPIRED_RETRY_MS) expired = false;
-  return !expired && (await hasSiteCookie());
+  if (expired || !(await hasSiteCookie())) return false;
+  // Asked again in the background, at most once every STATUS_TTL_MS.
+  if (visitor) void status();
+  return !visitor;
 }
 
 // The ignore list answers only signed in (checked 18/12/2026): 200 = signed in, 401 = not; anything else (Cloudflare 403, site down) = null, last state kept.
@@ -165,12 +174,16 @@ const unknownCheckedAt = () => Date.now() - STATUS_TTL_MS + UNKNOWN_TTL_MS;
 
 async function status(force = false) {
   if (!force && state.checkedAt && Date.now() - state.checkedAt < STATUS_TTL_MS) return publicState();
+  const before = signOuts;
   try {
     if (!(await hasSiteCookie())) {
       state = { loggedIn: false, account: '', checkedAt: Date.now() };
     } else {
       const site = await askSite();
+      // Signed out while the site was answering: the answer is about a session that is gone.
+      if (before !== signOuts) return publicState();
       if (site?.loggedIn) expired = false;
+      if (site) visitor = !site.loggedIn;
       state = site ? { ...site, checkedAt: Date.now() } : { ...state, checkedAt: unknownCheckedAt() };
     }
   } catch (err) {
@@ -239,8 +252,14 @@ function login() {
     }
     dlog('trade login: redirecionado para site fora da lista', { host });
   });
+  // Electron shows an empty page when the address does not load: closes and says so instead.
+  let failed = false;
   win.webContents.on('did-fail-load', (_ev, code, desc, url, isMain) => {
-    if (isMain && code !== -3) dlog('trade login: página não abriu', { code, desc, url: logUrl(url) });
+    // -3: another page took its place, which is not a failure.
+    if (!isMain || code === -3) return;
+    failed = true;
+    dlog('trade login: página não abriu', { code, desc, url: logUrl(url) });
+    if (!win.isDestroyed()) win.close();
   });
   win.webContents.on('did-navigate', async (_ev, url) => {
     let u;
@@ -252,18 +271,21 @@ function login() {
     if (!SITE_HOST_RE.test(u.hostname) || /^\/login/i.test(u.pathname)) return;
     if (/^\/my-account/i.test(u.pathname)) {
       expired = false;
+      visitor = false;
       state = { loggedIn: true, account: state.account, checkedAt: 0 };
     }
     const now = await status(true);
     if (now.loggedIn && !win.isDestroyed()) win.close();
   });
-  loginDone = new Promise((resolve) => {
+  loginDone = new Promise((resolve, reject) => {
     win.on('closed', async () => {
       loginWin = null;
-      resolve(await status(true));
+      const now = await status(true);
+      if (failed && !now.loggedIn) reject(new Error(tr('A página de login não abriu. Confira a internet e tente de novo.', 'The sign-in page did not open. Check your internet connection and try again.')));
+      else resolve(now);
     });
   });
-  void win.loadURL(`${SITE}/login`);
+  void win.loadURL(`${SITE}/login`).catch(() => {});
   dlog('trade login: janela aberta');
   return loginDone;
 }
@@ -273,10 +295,12 @@ async function logout() {
   const ses = authSession();
   await ses.clearStorageData();
   await ses.clearCache();
+  signOuts++;
   state = { loggedIn: false, account: '', checkedAt: Date.now() };
   expired = false;
+  visitor = false;
   dlog('trade login: saiu');
   return publicState();
 }
 
-Object.assign(exports, { authSession, status, login, logout, canSign, markMaybeExpired, markExpired, isLoginContents });
+Object.assign(exports, { authSession, status, login, logout, canSign, markMaybeExpired, markExpired, isLoginContents, isLoginHost });

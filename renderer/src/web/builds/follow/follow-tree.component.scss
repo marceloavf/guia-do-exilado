@@ -116,13 +116,17 @@
     background: var(--ember);
     margin-left: 6px;
   }
-  // Same colours as SET1 and SET2 in follow-tree-paint.ts.
+  // Same colours as SET1, SET2 and SET3 in follow-tree-paint.ts.
   &.set1 {
     background: #e5484d;
     margin-left: 6px;
   }
   &.set2 {
     background: #45d483;
+    margin-left: 6px;
+  }
+  &.set3 {
+    background: #b388ff;
     margin-left: 6px;
   }
   &.removed {

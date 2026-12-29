@@ -83,15 +83,22 @@ function addUpgradeSearch(TradeClient, TradeError) {
       return next;
     }
 
-    async _fetchBatches(ids, queryId, maxFetch, anon, onProgress) {
+    // A page that fails after others came keeps what was read, unless the player has to act (login or the site's check).
+    async _fetchBatches(ids, queryId, maxFetch, anon, onProgress, before = 0) {
       const slice = ids.slice(0, maxFetch);
       const pages = Math.max(1, Math.ceil(slice.length / 10));
       const items = [];
       for (let i = 0; i < slice.length; i += 10) {
         onProgress?.({ stage: 'fetching', page: Math.floor(i / 10) + 1, pages, fetched: items.length, total: slice.length });
-        items.push(...(await this.fetchListings(slice.slice(i, i + 10), queryId, { maxWaitMs: UPGRADE_WAIT_MS, forceAnonymous: anon })));
+        try {
+          items.push(...(await this.fetchListings(slice.slice(i, i + 10), queryId, { maxWaitMs: UPGRADE_WAIT_MS, forceAnonymous: anon })));
+        } catch (err) {
+          if (!(before + items.length) || err?.blocked || this._isLoginError(err)) throw err;
+          this.log('upgrade: parte dos anúncios não veio', { lidos: before + items.length, faltam: slice.length - i, msg: err?.message });
+          return { items, missed: slice.length - i };
+        }
       }
-      return items;
+      return { items, missed: 0 };
     }
 
     async _upgradeSearch(league, body, anon, isWeapon) {
@@ -205,8 +212,9 @@ function addUpgradeSearch(TradeClient, TradeError) {
       }
       const need = maxFetch - out.length;
       const rest = need > 0 ? broad.ids.filter((id) => !seen.has(id)).slice(0, need) : [];
-      if (rest.length) out.push(...(await this._fetchBatches(rest, broad.id, need, anon, onProgress)));
-      return out;
+      if (!rest.length) return { items: out, missed: 0 };
+      const more = await this._fetchBatches(rest, broad.id, need, anon, onProgress, out.length);
+      return { items: [...out, ...more.items], missed: more.missed };
     }
 
     async searchUpgradesPaginated({ league, postBody, anonymousPostBody, isWeapon = false, fetchPages = UPGRADE_MAX_PAGES, adjustWeight = true, onProgress } = {}) {
@@ -221,13 +229,14 @@ function addUpgradeSearch(TradeClient, TradeError) {
       const { res, body, broad } = adjusted;
 
       const ids = Array.isArray(res.result) ? res.result : [];
-      let items = ids.length ? await this._fetchBatches(ids, res.id, maxFetch, anon, onProgress) : [];
-      if (broad && items.length < maxFetch) items = await this._backfillUpgrades(items, broad, maxFetch, anon, onProgress);
+      let { items, missed } = ids.length ? await this._fetchBatches(ids, res.id, maxFetch, anon, onProgress) : { items: [], missed: 0 };
+      if (broad && !missed && items.length < maxFetch) ({ items, missed } = await this._backfillUpgrades(items, broad, maxFetch, anon, onProgress));
 
       return {
         queryId: res.id,
         total: Number(res.total) || items.length,
         fetchedCount: items.length,
+        missedCount: missed,
         items,
         finalQuery: body,
         usedAnonymousFallback: first.usedAnonymousFallback,

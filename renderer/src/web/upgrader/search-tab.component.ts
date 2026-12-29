@@ -1,12 +1,14 @@
 import { ChangeDetectionStrategy, Component, computed, inject, linkedSignal, output, signal } from '@angular/core';
-import { tradeSiteUrl } from '../background/trade-site';
+import { TradeSiteService } from '../background/trade-site.service';
 import { bridge, type PobTraderResultItem } from '../background/bridge';
 import { DataService } from '../background/data.service';
 import { I18n, TPipe } from '../i18n/i18n';
 import { WaystoneTradeService } from '../map-check/waystone-trade.service';
+import { BusyDirective } from '../ui/busy.directive';
 import { IconComponent } from '../ui/icon.component';
 import { SelectComponent, type SelectOption } from '../ui/select.component';
 import { GearStripComponent } from './gear-strip.component';
+import { ListingActionsService } from './listing-actions.service';
 import { ListingPanelComponent } from './listing-panel.component';
 import { SORT_MODES, cannotWear, sortListings } from './listings';
 import { PobUpgradeStore } from './pob-upgrade.store';
@@ -18,7 +20,7 @@ import { UpgraderGearService } from './upgrader-gear.service';
 
 @Component({
   selector: 'app-search-tab',
-  imports: [TPipe, IconComponent, SelectComponent, GearStripComponent, ListingPanelComponent, SearchFiltersComponent, SearchOptionsComponent, SearchStatusComponent],
+  imports: [BusyDirective, TPipe, IconComponent, SelectComponent, GearStripComponent, ListingPanelComponent, SearchFiltersComponent, SearchOptionsComponent, SearchStatusComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './search-tab.component.html',
   styleUrl: './search-tab.component.scss',
@@ -26,10 +28,12 @@ import { UpgraderGearService } from './upgrader-gear.service';
 export class SearchTabComponent {
   protected readonly search = inject(UpgradeSearchService);
   protected readonly gear = inject(UpgraderGearService);
+  protected readonly actions = inject(ListingActionsService);
   private readonly store = inject(PobUpgradeStore);
   private readonly trade = inject(WaystoneTradeService);
   private readonly data = inject(DataService);
   private readonly i18n = inject(I18n);
+  private readonly site = inject(TradeSiteService);
   readonly testItem = output<string>();
 
   protected readonly cannotWear = cannotWear;
@@ -42,13 +46,24 @@ export class SearchTabComponent {
   protected readonly items = computed(() => sortListings(this.search.result()?.items ?? [], this.sortMode()));
   protected readonly active = computed(() => this.items().find((x) => x.id === this.store.selectedId()) ?? this.items()[0] ?? null);
 
+  constructor() {
+    this.actions.clear();
+  }
+
   protected toggleOptions(): void {
     this.options.update((v) => !v);
     if (this.options()) this.search.openOptions();
   }
 
   protected select(id: string): void {
+    this.actions.clear();
     this.store.selectedId.set(id);
+  }
+
+  // The answer shows in the panel (in the row too, when the panel is below the list), so that listing becomes the picked one.
+  protected travel(it: PobTraderResultItem): void {
+    this.select(it.id);
+    void this.actions.travel(it);
   }
 
   protected image(it: PobTraderResultItem): string {
@@ -65,12 +80,11 @@ export class SearchTabComponent {
     return { amount: this.search.fmtNum(it.price_amount), img: cur ? this.trade.currencyImage(cur) : '', name: cur ? this.data.gameName(cur.text) : it.price_currency };
   }
 
-  protected openSite(url: string): void {
-    void bridge.files.openExternal(tradeSiteUrl(url, this.data.namesMode()));
+  protected openSite(url: string): Promise<void> {
+    return this.site.open(url);
   }
 
-  protected copyLink(url: string): void {
-    void bridge.clipboard.write(url);
-    this.copied.set(true);
+  protected async copyLink(url: string): Promise<void> {
+    if (await bridge.clipboard.write(url).catch(() => false)) this.copied.set(true);
   }
 }

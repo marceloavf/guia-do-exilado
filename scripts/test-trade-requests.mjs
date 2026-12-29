@@ -5,6 +5,7 @@ import { createRequire } from 'node:module';
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { requireMain } from './fixtures/test-harness.mjs';
 
 const root = path.resolve(import.meta.dirname, '..');
 const require = createRequire(import.meta.url);
@@ -13,6 +14,7 @@ const { parseLine } = require(path.join(root, 'main/src/host-files/log-watcher.c
 const list = require(path.join(root, 'main/src/trade/request-list.cjs'));
 const reqItem = require(path.join(root, 'main/src/trade/request-item.cjs'));
 const view = await import(pathToFileURL(path.join(root, 'renderer/src/web/trade-requests/requests-view.ts')).href);
+const { toTip } = await import(pathToFileURL(path.join(root, 'renderer/src/web/price-check/trade/price-tip.ts')).href);
 const guard = await import(pathToFileURL(path.join(root, 'renderer/src/web/ui/click-guard.ts')).href);
 
 let failed = 0;
@@ -183,6 +185,39 @@ test('a repeated whisper refreshes the request instead of adding one', () => {
   assert.equal(b.list[0].at, 60_000);
 });
 
+test('the same buyer asking for two items with the same name makes two requests', () => {
+  let n = 0;
+  const id = () => `r${++n}`;
+  const at = (left, top) => ({ player: 'Lumen', item: 'Waystone (Tier 15)', tab: 'mapas', left, top });
+  const a = list.addRequest([], at(1, 1), 0, id);
+  const b = list.addRequest(a.list, at(2, 1), 5000, id);
+  const c = list.addRequest(b.list, at(1, 1), 9000, id);
+  assert.deepEqual([a.isNew, b.isNew, c.isNew], [true, true, false]);
+  assert.deepEqual(c.list.map((r) => [r.id, r.left]), [['r1', 1], ['r2', 2]]);
+  const repriced = list.addRequest(c.list, { ...at(1, 1), priceText: '3 divine' }, 12_000, id);
+  assert.deepEqual([repriced.isNew, repriced.list[0].priceText], [false, '3 divine'], 'same place, new price: the same sale');
+  // A bulk whisper has no place: the amount, part of the item, tells two apart.
+  const bulk = (n, priceText) => ({ player: 'Lumen', item: `${n} Exalted Orb`, tab: '', left: null, top: null, priceText });
+  const d = list.addRequest([], bulk(40, '10 Chaos Orb'), 0, id);
+  assert.equal(list.addRequest(d.list, bulk(80, '20 Chaos Orb'), 1000, id).isNew, true);
+  const offer = list.addRequest(d.list, bulk(40, '12 Chaos Orb'), 1000, id);
+  assert.deepEqual([offer.isNew, offer.list.length, offer.list[0].priceText], [false, 1, '12 Chaos Orb'], 'same amount, new price: the same sale');
+});
+
+test('a buyer who asks for many items never pushes the others out', () => {
+  let n = 0;
+  const id = () => `r${++n}`;
+  let reqs = [];
+  const ask = (player, left) => (reqs = list.addRequest(reqs, { player, item: 'Waystone (Tier 15)', tab: 'mapas', left, top: 1 }, n * 1000, id).list);
+  ask('Ana', 1);
+  ask('Beto', 2);
+  for (let i = 0; i < 12; i++) ask('Caio', 10 + i);
+  assert.equal(reqs.length, list.MAX_REQUESTS);
+  assert.deepEqual(['Ana', 'Beto'].map((p) => reqs.some((r) => r.player === p)), [true, true]);
+  assert.equal(reqs[0].left, 21, 'the newest one is always there');
+  assert.deepEqual(reqs.map((r) => r.at), reqs.map((r) => r.at).sort((a, b) => b - a), 'newest first');
+});
+
 test('old requests expire even without new whispers', () => {
   const H = list.EXPIRE_MS;
   const reqs = [{ id: 'a', at: 10_000 }, { id: 'b', at: 0 }];
@@ -252,7 +287,7 @@ test('a click right after the list slid under a still mouse sends nothing', () =
 });
 
 // --- hover box: the seller's own listing ---
-const REQ = { kind: 'item', item: 'Grim Reach, Warmonger Bow', league: 'Standard', tab: '~price 1 exalted', left: 22, top: 17 };
+const REQ = { kind: 'item', item: 'Grim Reach, Warmonger Bow', priceText: '1 exalted', league: 'Standard', tab: '~price 1 exalted', left: 22, top: 17 };
 const row = (name, tab, x, y) => ({ id: name + x, item: { name, typeLine: 'Warmonger Bow' }, listing: { stash: { name: tab, x, y } } });
 
 await test('item text splits into name and base', () => {
@@ -265,6 +300,15 @@ await test('search asks by base and account only', () => {
   assert.equal(q.query.type, 'Warmonger Bow');
   assert.equal(q.query.name, undefined);
   assert.equal(q.query.filters.trade_filters.filters.account.input, 'Seller#1234');
+});
+
+await test('search follows the whisper: a listing with no price is asked as unpriced', async () => {
+  const asked = [];
+  const trade = { search: async (_l, q) => (asked.push(q.query.filters.trade_filters.filters.sale_type?.option), { id: 'Q', result: [] }) };
+  const seen = (text) => parseTradeMessage(text);
+  await reqItem.readRequestItem({ trade, req: seen('Hi, I would like to buy your Grim Reach, Warmonger Bow listed for 1 exalted in Standard (stash tab "~price 1 exalted"; position: left 22, top 17)'), account: 'Seller#1234' });
+  await reqItem.readRequestItem({ trade, req: seen('Hi, I would like to buy your Grim Reach, Warmonger Bow in Standard (stash tab "Arcos"; position: left 22, top 17)'), account: 'Seller#1234' });
+  assert.deepEqual([...new Set(asked)], [undefined, 'unpriced']);
 });
 
 await test('search type: magic items, coins and Portuguese names give the English base', () => {
@@ -315,6 +359,53 @@ await test('reading: one search and one fetch, with slots kept for Ctrl+D', asyn
   assert.equal(trade.calls[0][2].anonRetry, false);
 });
 
+// A seller with many rings of one base, cheapest first, as the site answers a search.
+function manyRings(rings) {
+  const calls = { searches: 0, fetches: 0 };
+  const all = rings.map(({ left, amount, currency = 'exalted' }) => ({ id: `r${left}`, price: { amount, currency }, item: { name: `Anel ${left}`, typeLine: 'Sapphire Ring' }, listing: { stash: { name: 'aneis', x: left - 1, y: 0 } } }));
+  const search = async (_l, { query }) => {
+    calls.searches++;
+    const { price, sale_type: sale } = query.filters.trade_filters.filters;
+    if (price && !['exalted', 'divine'].includes(price.option)) throw new Error('Invalid price option');
+    const hit = (r) => !sale && (!price || (r.price.currency === price.option && r.price.amount >= price.min && r.price.amount <= price.max));
+    return { id: 'Q', result: all.filter(hit).map((r) => r.id) };
+  };
+  const fetchListings = async (ids) => (calls.fetches++, assert.ok(ids.length <= 10), ids.map((id) => all.find((r) => r.id === id)));
+  return { calls, search, fetchListings };
+}
+const askRing = (left, price) => parseTradeMessage(`Hi, I would like to buy your Anel ${left}, Sapphire Ring listed for ${price} in Standard (stash tab "aneis"; position: left ${left}, top 1)`);
+
+await test('reading: the item is found among many of the same base', async () => {
+  const rings = Array.from({ length: 25 }, (_, i) => ({ left: i + 1, amount: i + 1 }));
+  for (const { left, amount } of rings) {
+    const trade = manyRings(rings);
+    const res = await reqItem.readRequestItem({ trade, req: askRing(left, `${amount} exalted`), account: 'Seller#1234' });
+    assert.deepEqual([res.item?.name, trade.calls], [`Anel ${left}`, { searches: 1, fetches: 1 }]);
+  }
+  const same = manyRings(rings.slice(0, 18).map((r) => ({ ...r, amount: 5 })));
+  const last = await reqItem.readRequestItem({ trade: same, req: askRing(18, '5 exalted'), account: 'Seller#1234' });
+  assert.deepEqual([last.item?.name, same.calls], ['Anel 18', { searches: 1, fetches: 2 }], 'all at one price: the second page too');
+});
+
+await test('reading: a new price, or a currency the site has no filter for, still finds the item', async () => {
+  const rings = [{ left: 1, amount: 3 }, { left: 2, amount: 9 }];
+  for (const [price, searches] of [['5 exalted', 2], ['5 mystery-coin', 1], ['5 Exalted Orb', 1]]) {
+    const trade = manyRings(rings);
+    const res = await reqItem.readRequestItem({ trade, req: askRing(2, price), account: 'Seller#1234' });
+    assert.deepEqual([res.item?.name, trade.calls.searches], ['Anel 2', searches], price);
+  }
+});
+
+await test('reading: never another item of the tab while there is more to read', async () => {
+  // The first page has only one of this tab, and it is not the one asked for.
+  const rings = Array.from({ length: 12 }, (_, i) => ({ left: i + 1, amount: 5 }));
+  const trade = manyRings(rings);
+  const read = trade.fetchListings;
+  trade.fetchListings = async (ids) => (await read(ids)).map((r) => (Number(r.id.slice(1)) > 1 && Number(r.id.slice(1)) < 11 ? { ...r, listing: { stash: { name: 'outra', x: 0, y: 0 } } } : r));
+  const res = await reqItem.readRequestItem({ trade, req: { ...askRing(12, '5 exalted'), item: 'Sapphire Ring' }, account: 'Seller#1234' });
+  assert.equal(res.item?.name, 'Anel 12');
+});
+
 await test('reading: a Portuguese name of two bases tries the second one', async () => {
   const bases = { 'Chain Mail': 'Cota de Malha', 'Ring Mail': 'Cota de Malha' };
   const asked = [];
@@ -338,6 +429,81 @@ await test('reading: no result means no fetch', async () => {
   const trade = fakeTrade([]);
   assert.deepEqual(await reqItem.readRequestItem({ trade, req: REQ, account: 'Seller#1234' }), { ok: false, error: 'not-found' });
   assert.deepEqual(trade.calls.map((c) => c[0]), ['search']);
+});
+
+// What the site sends for one listing: every part its own item box draws, plus fields the app has no use for.
+const SITE_ITEM = {
+  name: 'Grim Reach',
+  typeLine: 'Warmonger Bow',
+  baseType: 'Warmonger Bow',
+  rarity: 'Rare',
+  frameType: 2,
+  ilvl: 82,
+  stackSize: 3,
+  maxStackSize: 20,
+  icon: 'https://web.poecdn.com/bow.png',
+  properties: [{ name: 'Physical Damage', values: [['56-84', 1]] }],
+  requirements: [{ name: 'Level', values: [['80', 0]] }],
+  sockets: [{}, {}],
+  socketedItems: [{ typeLine: 'Iron Rune' }],
+  grantedSkills: [{ name: 'Grants Skill', values: [['Level 16 Fulmination', 0]] }],
+  enchantMods: ['enchant'],
+  runeMods: ['rune'],
+  implicitMods: ['implicit'],
+  fracturedMods: ['fractured'],
+  desecratedMods: ['desecrated'],
+  mutatedMods: ['mutated'],
+  explicitMods: ['explicit'],
+  craftedMods: ['crafted'],
+  veiledMods: [{}, {}],
+  descrText: 'description',
+  secDescrText: 'second description',
+  flavourText: ['flavour'],
+  corrupted: true,
+  doubleCorrupted: true,
+  duplicated: true,
+  sanctified: true,
+  identified: false,
+  realm: 'poe2',
+  verified: true,
+};
+const partsSeen = (item) => ({ box: toTip(item), extra: ['realm', 'verified'].filter((k) => k in item) });
+
+await test('hover box of a request: nothing the site shows on the item is missing', async () => {
+  // "Twice Corrupted" takes the place of "Corrupted" in the box, so both are read.
+  for (const item of [SITE_ITEM, { ...SITE_ITEM, doubleCorrupted: false }]) {
+    const listing = { ...row('Grim Reach', '~price 1 exalted', 21, 16), item };
+    const res = await reqItem.readRequestItem({ trade: fakeTrade([listing]), req: REQ, account: 'Seller#1234' });
+    assert.deepEqual(partsSeen(res.item), { box: toTip(item), extra: [] });
+  }
+});
+
+await test('hover box of the live search list: the same item, with nothing missing', async () => {
+  const handlers = {};
+  let socket;
+  globalThis.WebSocket = class {
+    constructor() {
+      socket = this;
+    }
+    close() {}
+  };
+  const trade = { liveBlockedUntil: () => 0, data: async () => ({ static: [] }), fetchListings: async (ids) => ids.map((id) => ({ id, item: SITE_ITEM, listing: {} })) };
+  const live = requireMain('trade/trade-live-ipc.cjs', {
+    electron: { app: { getPath: () => '' }, ipcMain: { handle: (channel, fn) => (handlers[channel] = fn), on() {} } },
+    real: ['app/security.cjs', 'trade/request-item.cjs', 'trade/trade-live.cjs', 'trade/trade-site.cjs'],
+    stubs: {
+      'app/shared.cjs': { mainWin: null, priceWin: null, onGameGone: [], gameMissing: false, trade },
+      'app/win32.cjs': { foregroundInfo: () => ({ poeFocused: false }) },
+      'trade/trade-auth.cjs': { canSign: async () => true, authSession: () => ({ cookies: { get: async () => [] }, getUserAgent: () => 'x' }) },
+    },
+  });
+  live.registerTradeLiveIpc();
+  await handlers['live:add-link']({}, 'https://pathofexile2.com/trade/search/poe2/Standard/abcd1234', 'Arco');
+  socket.onopen();
+  await socket.onmessage({ data: JSON.stringify({ new: ['a'.repeat(32)] }) });
+  const { found } = (await handlers['live:state']({})).data;
+  live.stopTradeLive();
+  assert.deepEqual(partsSeen(found[0].item), { box: toTip(SITE_ITEM), extra: [] });
 });
 
 await test('cache: one load per request, errors kept, gone requests dropped', async () => {

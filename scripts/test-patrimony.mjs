@@ -1,5 +1,6 @@
 // Usage: npm run test:patrimony
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
@@ -40,6 +41,10 @@ function fakeTrade({ totals = {}, fail } = {}) {
   };
   return {
     calls,
+    async exchange(league, q, opts) {
+      calls.push({ kind: 'exchange', q, opts });
+      return { total: 0, result: [] };
+    },
     async search(league, q, opts) {
       calls.push({ kind: 'search', q, opts });
       if (fail && fail.at === calls.length) throw fail.err;
@@ -53,10 +58,45 @@ function fakeTrade({ totals = {}, fail } = {}) {
   };
 }
 
+// A site with a real stash: each search gives at most 100 ids, in the order of the asking price.
+// `free`: searches that find a free slot; the app itself refuses the next one, before it leaves.
+function siteWith(stash, free = Infinity) {
+  const calls = [];
+  const matches = (it, f) => (f?.category ? `${it.cat}.`.startsWith(`${f.category.option}.`) : f?.rarity ? it.cat === 'unique' : true);
+  return {
+    calls,
+    // No tab set up for the app.
+    async exchange() {
+      calls.push('exchange');
+      return { total: 0, result: [] };
+    },
+    async search(_league, q) {
+      if (calls.filter((c) => c === 'search').length >= free) throw Object.assign(new Error('Aguarde 20 s'), { retry: 20 });
+      calls.push('search');
+      const f = q.query.filters.type_filters?.filters;
+      const all = stash.map((it, i) => ({ it, i })).filter(({ it }) => matches(it, f)).sort((a, b) => a.it.ask - b.it.ask);
+      if (q.sort.price === 'desc') all.reverse();
+      return { id: 'q' + calls.length, total: all.length, result: all.slice(0, 100).map((x) => `${x.i}`) };
+    },
+    async fetchListings(ids) {
+      calls.push('fetch');
+      return ids.map((i) => cur(stash[i].name, 1, stash[i].cat));
+    },
+  };
+}
+const many = (n, cat, name, ask = (i) => i) => Array.from({ length: n }, (_, i) => ({ name, cat, ask: ask(i) }));
+const readFrom = async (stash, free) => {
+  const site = siteWith(stash, free);
+  const r = await p.readStash({ trade: site, league: 'Standard', account: 'Exilado#1234' });
+  assert.ok(site.calls.length <= p.MAX_REQUESTS && r.requests >= site.calls.length, `${site.calls.length} pedidos`);
+  const saved = store.nextSaved(null, { league: 'Standard', account: 'Exilado#1234', at: 1, pricesAt: 1, exPerDiv: 1, unread: r.unread, capped: r.capped, missed: r.missed, partial: null, items: p.aggregate(r.listings, p.buildPriceIndex(PAGES)) });
+  return { ...r, saved, count: (cat) => r.listings.filter((l) => l.tab === cat).length };
+};
+
 await test('busca: filtro de conta, status any e ordem pedida', () => {
   const q = p.buildQuery(p.SEARCHES[0], 'Exilado#1234', 'desc');
   assert.deepEqual(q.query.status, { option: 'any' });
-  assert.deepEqual(q.query.filters.trade_filters, { filters: { account: { input: 'Exilado#1234' } } });
+  assert.deepEqual(q.query.filters.trade_filters, { filters: { account: { input: 'Exilado#1234' }, sale_type: { option: 'any' } } }, 'sem o tipo de venda o site esconde as abas sem preço');
   assert.deepEqual(q.query.filters.type_filters, { filters: { category: { option: 'currency' } } });
   assert.deepEqual(q.sort, { price: 'desc' });
   q.query.filters.type_filters.filters.category.option = 'mudou';
@@ -87,6 +127,9 @@ await test('leitura do anúncio: aba, pilha, ícone só do CDN da GGG', () => {
   assert.equal(u.icon, '');
   assert.equal(p.readListing({ item: { typeLine: 'X' }, listing: {} }), null, 'sem aba não entra');
   assert.equal(p.readListing(cur('Divine Orb', -3)).qty, 1);
+  const long = p.readListing(cur('Divine Orb', 1, 'x'.repeat(60))).tab;
+  assert.equal(long, 'x'.repeat(39) + '…', 'nome comprido é cortado, a aba não some');
+  assert.equal(p.readListing(cur('Divine Orb', 1, '  ')).tab, '—', 'aba com nome em branco também aparece');
 });
 
 await test('soma por aba e por tipo; itens sem preço contados', () => {
@@ -108,6 +151,22 @@ await test('soma por aba e por tipo; itens sem preço contados', () => {
   assert.equal(off.byTab.Moedas.value, 17, 'mas a aba continua com o valor dela');
 });
 
+await test('página de preços que falhou: só os itens dela ficam com o preço da última leitura', () => {
+  const unique = (name, base, price) => ({ name, base, icon: '', qty: 1, price, tab: 'Únicos', kind: price == null ? '' : 'unique', unique: true });
+  const flux = (price) => ({ name: 'Blazing Flux', base: 'Blazing Flux', icon: '', qty: 9, price, tab: 'Exp', kind: price == null ? '' : 'Expedition', unique: false });
+  const last = { pricesAt: 1000, items: [unique('Headhunter', 'Heavy Belt', 41), unique('Mageblood', 'Heavy Belt', null), flux(0.12)] };
+  const now = [unique('Headhunter', 'Heavy Belt', null), unique('Mageblood', 'Heavy Belt', null), unique('Headhunter', 'Runemastered Belt', 30), flux(null)];
+  const r = p.fillPrices(now, ['UniqueAccessories'], last, 2000);
+  assert.deepEqual(r, { items: [last.items[0], now[1], now[2], now[3]], used: true, lost: false }, 'o Flux sem preço é da página que veio');
+  assert.deepEqual(p.fillPrices(now, ['UniqueAccessories'], last, 1000 + 8 * 24 * 60 * 60 * 1000), { items: now, used: false, lost: true }, 'preço de mais de uma semana não vale');
+  // Nothing to tell whether a price is missing: the first reading of the league, or one that stopped early itself.
+  const lost = (items, failed, before = null) => p.fillPrices(items, failed, before, 2000).lost;
+  const ring = { ...flux(null), name: 'Sapphire Ring', base: 'Sapphire Ring', gear: true };
+  assert.deepEqual([lost(now, ['UniqueAccessories']), lost(now, ['UniqueAccessories'], { ...last, partial: { code: 'wait' } })], [true, true], 'um único sem preço pode ser da página que falhou');
+  assert.deepEqual([lost([flux(null)], ['Runes']), lost([flux(null)], ['UniqueAccessories']), lost([ring], ['Runes']), lost(now, [])], [true, false, false, false]);
+  assert.deepEqual(p.fillPrices([ring], ['Runes'], null, 2000).items, [{ ...flux(null), name: 'Sapphire Ring', base: 'Sapphire Ring' }], 'a marca de equipamento não vai para o disco');
+});
+
 await test('leitura: buscas por tipo, segunda busca só passando de 100, anúncios de 10 em 10', async () => {
   const t = fakeTrade({ totals: { currency: 150, 'map.fragment': 20, unique: 5, all: 400 } });
   const seen = [];
@@ -125,11 +184,62 @@ await test('leitura: buscas por tipo, segunda busca só passando de 100, anúnci
 });
 
 await test('mais de 100 itens comuns: segunda busca ao contrário lê até 200', async () => {
-  const t = fakeTrade({ totals: { currency: 0, 'map.fragment': 0, unique: 0, all: 250 } });
+  const t = fakeTrade({ totals: { currency: 0, 'map.fragment': 0, unique: 0, all: 250, gem: 0, map: 0 } });
   const r = await p.readStash({ trade: t, league: 'Standard', account: 'Exilado#1234' });
   assert.equal(r.listings.length, 200);
   assert.equal(r.unread, 50);
   assert.ok(r.requests <= p.MAX_REQUESTS);
+});
+
+// Half of them cheaper than everything else, half dearer.
+const rares = (n) => many(n, 'armour', 'Glacier Coil', (i) => (i < n / 2 ? i / 1e6 : 1000 + i));
+
+await test('gemas brutas à venda no meio de centenas de raros: todas são lidas', async () => {
+  const r = await readFrom([...rares(300), ...many(10, 'gem', 'Uncut Skill Gem (Level 20)', () => 3)]);
+  assert.equal(r.count('gem'), 10);
+  assert.equal(r.unread, 310 - r.listings.length);
+  const small = await readFrom([...many(40, 'armour', 'Glacier Coil'), ...many(10, 'gem', 'Uncut Skill Gem (Level 20)')]);
+  assert.deepEqual([small.requests, small.unread], [1 + 4 + 5, 0], 'baú que cabe nas buscas de sempre: nenhuma busca a mais');
+  const busy = await readFrom([...rares(300), ...many(20, 'currency', 'Divine Orb')], 5);
+  assert.deepEqual([busy.partial, busy.count('currency'), busy.saved.history.length], [false, 20, 1], 'sem vaga para a busca a mais: a leitura segue sem ela');
+});
+
+await test('uma busca a mais que falha não joga fora o resto da leitura, menos quando o jogador precisa agir', async () => {
+  const totals = { currency: 40, 'map.fragment': 0, unique: 0, all: 900 };
+  const failing = (extra) => p.readStash({ trade: fakeTrade({ totals, fail: { at: 7, err: Object.assign(new Error('site'), extra) } }), league: 'Standard', account: 'Exilado#1234' });
+  for (const extra of [{ status: 500 }, { status: 400 }, { status: 429, retry: 30 }, { network: true }]) {
+    const r = await failing(extra);
+    assert.deepEqual([r.partial, r.listings.length], [false, 240], JSON.stringify(extra));
+  }
+  for (const extra of [{ code: 'cancelled' }, { status: 403, blocked: true, code: 'blocked' }, { status: 401, authExpired: true }]) await assert.rejects(failing(extra), JSON.stringify(extra));
+});
+
+await test('baú enorme: o que ficou de fora são raros, então a leitura ainda vira ponto do gráfico', async () => {
+  const r = await readFrom([...many(300, 'currency', 'Divine Orb'), ...many(60, 'map.fragment', 'Fragment'), ...many(250, 'unique', 'Headhunter'), ...rares(1200)]);
+  assert.ok(r.count('currency') >= 200 && r.count('map.fragment') === 60 && r.count('unique') === 200, 'moedas, fragmentos e únicos lidos antes dos raros');
+  assert.deepEqual([r.capped, r.saved.history.length], [false, 1]);
+});
+
+await test('abas especiais com mais de 200 pilhas: omens, runas, soul cores e ídolos têm busca própria', async () => {
+  const between = (i) => 1 + i / 1000;
+  const special = [...many(210, 'currency', 'Divine Orb', (i) => (i < 105 ? i / 1e6 : 1000 + i)), ...many(40, 'currency.omen', 'Omen', between), ...many(130, 'currency.rune', 'Rune', between), ...many(50, 'currency.soulcore', 'Core', between), ...many(30, 'currency.idol', 'Idol', between), ...many(20, 'map.fragment', 'Fragment')];
+  const r = await readFrom(special);
+  assert.deepEqual([r.count('currency.omen'), r.count('currency.rune'), r.count('currency.soulcore'), r.count('currency.idol')], [40, 130, 50, 30]);
+  assert.deepEqual([r.missed, r.saved.history.length], [10, 1]);
+  const big = await readFrom([...special, ...many(250, 'unique', 'Headhunter'), ...rares(1200)]);
+  assert.deepEqual([big.count('currency'), big.count('unique'), big.capped, big.saved.history.length], [200, 200, false, 1], 'as buscas a mais nunca tiram do baú enorme o que já era lido');
+});
+
+await test('ponto do gráfico diz quando ficou item com preço de fora; raro não conta', async () => {
+  const some = await readFrom(many(300, 'currency', 'Divine Orb'));
+  assert.deepEqual([some.unread, some.saved.history[0].missed], [100, 100]);
+  assert.equal(store.cleanSaved(JSON.parse(JSON.stringify(some.saved))).history[0].missed, 100, 'sobrevive a salvar e abrir');
+  assert.ok(!('missed' in store.cleanSaved({ ...some.saved, history: [{ at: 1, div: 1, missed: 'x' }] }).history[0]));
+  const t = fakeTrade({ totals: { currency: 205, 'currency.omen': 0, 'currency.rune': 0, 'currency.soulcore': 0, 'currency.idol': 0, 'map.fragment': 0, unique: 0, all: 205 } });
+  const other = await p.readStash({ trade: t, league: 'Standard', account: 'Exilado#1234' });
+  assert.deepEqual([other.unread, other.missed], [0, 0], 'o que uma busca não mostrou e outra achou não ficou de fora');
+  const onlyRares = await readFrom([...many(50, 'currency', 'Divine Orb'), ...rares(300)]);
+  assert.ok(onlyRares.unread >= 100 && !('missed' in onlyRares.saved.history[0]));
 });
 
 await test('gema bruta: nível pelas propriedades quando não vem no nome', () => {
@@ -162,10 +272,10 @@ await test('erro do site (429) antes de ler itens: para, não repete e nada é d
 
 await test('erro do site no meio dos anúncios: devolve o que leu, marcado parcial, e não repete', async () => {
   const err = Object.assign(new Error('limit'), { status: 429, retry: 30 });
-  // 4 searches (none passes 100) + 2 pages read, the 3rd page fails.
-  const t = fakeTrade({ totals: { currency: 0, 'map.fragment': 0, unique: 0, all: 60 }, fail: { at: 7, err } });
+  // The exchange, 4 searches (none passes 100) and 2 pages read; the 3rd page fails.
+  const t = fakeTrade({ totals: { currency: 0, 'map.fragment': 0, unique: 0, all: 60 }, fail: { at: 8, err } });
   const r = await p.readStash({ trade: t, league: 'Standard', account: 'Exilado#1234' });
-  assert.equal(t.calls.length, 7, 'nenhum pedido depois do erro');
+  assert.equal(t.calls.length, 8, 'nenhum pedido depois do erro');
   assert.equal(r.partial, true);
   assert.equal(r.error, err);
   assert.equal(r.listings.length, 20);
@@ -202,7 +312,7 @@ await test('cancelar: para antes do próximo pedido', async () => {
     return r;
   };
   await assert.rejects(p.readStash({ trade: t, league: 'Standard', account: 'Exilado#1234', signal: ctl.signal }), (e) => e.code === 'cancelled');
-  assert.equal(t.calls.length, 1);
+  assert.deepEqual(t.calls.map((c) => c.kind), ['exchange', 'search']);
 });
 
 await test('conta inválida: nenhum pedido', async () => {
@@ -278,6 +388,59 @@ await test('histórico: um ponto por atualização, até 200, recomeça em outra
   s = store.nextSaved(s, { league: 'Outra Liga', account: 'Exilado#1234', at: 1000, pricesAt: 0, exPerDiv: 0, unread: 0, capped: false, items });
   assert.equal(s.history.length, 1);
   assert.deepEqual(s.off, []);
+});
+
+// One item per [tab, value].
+const readingIn = (league, account, at, tabs) => ({ league, account, at, pricesAt: at, exPerDiv: 1, unread: 0, capped: false, partial: null, items: tabs.map(([tab, price]) => ({ name: 'Divine Orb', base: 'Divine Orb', icon: '', qty: 1, price, tab, kind: 'Currency', unique: false })) });
+const reopen = (s) => store.cleanSaved(JSON.parse(JSON.stringify(s)));
+
+await test('histórico: ver outra liga ou a conta de um amigo não apaga o da liga', () => {
+  const [me, friend] = ['Exilado#1234', 'Amigo#9999'];
+  const mine = [['Moedas', 10], ['Venda', 5]];
+  let s = store.nextSaved(null, readingIn('Liga', me, 1, mine));
+  s = store.withTabs(store.nextSaved(s, readingIn('Liga', me, 2, mine)), ['Venda']);
+  s = store.nextSaved(reopen(s), readingIn('Standard', me, 3, [['Velharia', 700]]));
+  assert.deepEqual([s.history.map((h) => h.div), s.off], [[700], []], 'a outra liga começa o gráfico dela');
+  s = store.nextSaved(reopen(s), readingIn('Liga', friend, 4, [['Moedas', 90]]));
+  assert.deepEqual([s.history.map((h) => h.div), s.off], [[90], []], 'a conta do amigo na mesma liga também');
+  s = store.nextSaved(reopen(s), readingIn('Liga', me, 5, mine));
+  assert.deepEqual([s.history.map((h) => [h.at, h.div]), s.off], [[[1, 15], [2, 15], [5, 10]], ['Venda']], 'de volta: os pontos e as abas fora do total continuam');
+  s = store.nextSaved(reopen(s), readingIn('Standard', me, 6, [['Velharia', 710]]));
+  assert.deepEqual(s.history.map((h) => h.div), [700, 710]);
+  const none = store.nextSaved(reopen(s), readingIn('Liga', 'Errada#0000', 7, []));
+  assert.deepEqual(store.nextSaved(reopen(none), readingIn('Liga', me, 8, mine)).history.map((h) => h.at), [1, 2, 5, 8], 'conta digitada errado no caminho não perde nada');
+});
+
+await test('histórico das outras ligas: o arquivo abre no app antigo, que ignora o maior que 4 MB', () => {
+  const played = (leagues, tabs) => {
+    let s = null;
+    for (let l = 0; l < leagues; l++) {
+      for (let at = 1; at <= 200; at++) s = store.nextSaved(s, readingIn(`Liga ${l}`, 'Exilado#1234', l * 1000 + at, tabs));
+    }
+    return s;
+  };
+  const named = (n) => Array.from({ length: n }, (_, i) => [`Aba de nome comprido com muita coisa ${i}`, 1234.5678]);
+  const back = (s, league, tabs) => store.nextSaved(s, readingIn(league, 'Exilado#1234', 9999, tabs)).history;
+  let s = played(9, named(75));
+  const item = { ...s.items[0], icon: 'https://web.poecdn.com/' + 'x'.repeat(230) };
+  s = reopen({ ...s, items: Array.from({ length: store.MAX_ITEMS }, () => item) });
+  assert.equal(s.items.length, store.MAX_ITEMS);
+  assert.ok(Buffer.byteLength(JSON.stringify(s, null, 2)) < store.MAX_FILE_BYTES, `${Buffer.byteLength(JSON.stringify(s, null, 2))} bytes`);
+  assert.deepEqual([s.v, s.league, s.history.length], [1, 'Liga 8', 200], 'a leitura atual fica onde o app antigo procura');
+  const most = back(s, 'Liga 7', named(75));
+  assert.ok(most.length > 100 && most.at(-2).at === 7200, 'com 75 abas saem só os pontos mais velhos da outra liga');
+  assert.equal(back(played(2, named(40)), 'Liga 0', named(40)).length, 200, 'com 40 abas ela volta inteira');
+  const few = played(9, [['Moedas', 1]]);
+  assert.deepEqual([back(few, 'Liga 3', named(1)).length, back(few, 'Liga 2', named(1)).length], [200, 1], 'ficam as cinco últimas');
+});
+
+await test('histórico das outras ligas: arquivo antigo abre e o que estiver estragado sai', () => {
+  const { others, ...old } = store.nextSaved(null, readingIn('Liga', 'Exilado#1234', 1, [['Moedas', 10]]));
+  assert.deepEqual(others, []);
+  assert.deepEqual(reopen(old), { ...old, others: [] });
+  const good = { league: 'Standard', account: 'Exilado#1234', off: ['Venda'], history: [{ at: 1, div: 2 }] };
+  assert.deepEqual(reopen({ ...old, others: [good, null, { ...good, account: 'x' }, { ...good, league: '' }, { ...good, league: 'HC', off: 'x', history: 'x' }] }).others, [good, { ...good, league: 'HC', off: [], history: [] }]);
+  assert.deepEqual(reopen({ ...old, others: 'x' }).others, []);
 });
 
 await test('trava de 30 min: conta da última leitura com itens e vale depois de reabrir', () => {

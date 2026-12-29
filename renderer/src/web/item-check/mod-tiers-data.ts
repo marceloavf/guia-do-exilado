@@ -15,8 +15,6 @@ export interface ClassMods {
   art: string[];
 }
 
-const modRows = (d: CraftClassData): CraftRow[] => [...d.mods, ...(d.desecrated ?? [])];
-
 // A failed load is tried again next time.
 export function craftIndex(): Promise<CraftIndex | null> {
   index ??= fetch('data/craft/index.json')
@@ -57,10 +55,14 @@ function craftClass(slug: string): Promise<CraftClassData | null> {
 // These three have one file each, whatever the defence.
 export const craftSlug = (page: string): string => page.trim().replace(/ /g, '_').replace(/^(Tower_Shields|Crest_Shields|Targes)_.*/, '$1');
 
+// A failed load is tried again next time.
 export function classTiers(slug: string): Promise<TierIndex | null> {
   let p = indexes.get(slug);
   if (!p) {
-    p = craftClass(slug).then((d) => (d ? buildIndex([modRows(d)]) : null));
+    p = craftClass(slug).then((d) => {
+      if (!d) indexes.delete(slug);
+      return d ? buildIndex([d.mods, d.desecrated ?? []]) : null;
+    });
     indexes.set(slug, p);
   }
   return p;

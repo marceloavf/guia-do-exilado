@@ -1,60 +1,70 @@
 <div class="cw">
-  <app-castles-hero (guide)="openGuide()" />
+  <div class="bar">
+    <div class="seg" role="group" [attr.aria-label]="'castles.title' | t">
+      <button type="button" [class.on]="svc.tab() === 'map'" [attr.aria-pressed]="svc.tab() === 'map'" (click)="svc.tab.set('map')">{{ 'castles.tab.map' | t }}</button>
+      <button type="button" [class.on]="svc.tab() === 'report'" [attr.aria-pressed]="svc.tab() === 'report'" (click)="svc.tab.set('report')">{{ 'castles.tab.report' | t }}</button>
+    </div>
+    @if (svc.failed()) {
+      <span class="warn" role="status">{{ 'castles.actionFailed' | t }}</span>
+    } @else if (staleAt()) {
+      <span class="warn" role="status">{{ 'castles.stale' | t: { t: staleAt() } }}</span>
+    }
+    <span class="gap"></span>
+    @if (svc.tab() === 'report') {
+      <div class="seg" role="group" [attr.aria-label]="'castles.rep.period' | t">
+        @for (p of periods; track p) {
+          <button type="button" [class.on]="svc.period() === p" [attr.aria-pressed]="svc.period() === p" (click)="svc.period.set(p)">{{ 'castles.rep.period.' + p | t }}</button>
+        }
+      </div>
+    }
+    @if (leagues().length > 1) {
+      <div class="seg" role="group" [attr.aria-label]="'castles.league' | t">
+        @for (l of leagues(); track l.name) {
+          <button type="button" [class.on]="l.on" [attr.aria-pressed]="l.on" [title]="l.name" [disabled]="svc.busy()" [appBusy]="svc.busy()" (click)="pick(l.name)">{{ l.label }}</button>
+        }
+      </div>
+    }
+    @if (svc.tab() === 'report' || view() !== 'data') {
+      <app-castles-refresh />
+    }
+  </div>
 
   @switch (view()) {
     @case ('loading') {
-      <div class="skel-facs" aria-busy="true">
+      <p class="wait" role="status">{{ 'castles.loading' | t }}</p>
+      <div class="skel-facs" aria-hidden="true">
         @for (i of [1, 2, 3]; track i) {
           <div class="skel"></div>
         }
       </div>
-      <div class="skel strip"></div>
+      <div class="skel big" aria-hidden="true"></div>
     }
     @case ('no-war') {
-      <section class="card msg">
+      <section class="pn msg">
         <h3>{{ 'castles.noWar' | t }}</h3>
         <p>{{ 'castles.noWar.d' | t }}</p>
       </section>
     }
     @case ('error') {
-      <section class="card msg">
+      <section class="pn msg">
         <h3>{{ 'castles.error' | t }}</h3>
         <p>{{ svc.state()?.error || ('castles.error.d' | t) }}</p>
-        <button class="btn small primary" [disabled]="svc.busy()" [appBusy]="svc.busy()" (click)="svc.refresh()">{{ 'castles.retry' | t }}</button>
+        <button type="button" class="btn small primary" [disabled]="svc.busy()" [appBusy]="svc.busy()" (click)="svc.refresh()">{{ 'castles.retry' | t }}</button>
       </section>
     }
     @default {
-      <app-castles-factions />
-      <div class="main">
+      @if (svc.tab() === 'report') {
+        <app-castles-report />
+      } @else {
+        <app-castles-factions />
         <app-castles-map class="map" />
-        <aside class="side">
-          <app-castles-target />
-          <app-castles-mine />
-          <app-castles-detail />
-          <app-castles-side-faction />
-        </aside>
-      </div>
-      <div class="bottom">
-        <app-castles-conquests />
-        <app-castles-ranking />
-        <app-castles-friends />
-      </div>
-      <p class="note">{{ 'castles.note' | t }}</p>
+        <div class="three">
+          <app-castles-conquests />
+          <app-castles-ranking />
+          <app-castles-friends />
+        </div>
+        <app-castles-lists />
+      }
     }
-  }
-
-  <section class="guide-strip">
-    <app-icon name="help" [size]="22" />
-    <div>
-      <b>{{ 'castles.strip.t' | t }}</b>
-      <span>{{ 'castles.strip.d' | t }}</span>
-    </div>
-    <button type="button" class="btn small" [attr.aria-expanded]="guideOpen()" (click)="toggleGuide()">
-      {{ (guideOpen() ? 'castles.strip.close' : 'castles.strip.open') | t }}
-    </button>
-  </section>
-
-  @if (guideOpen()) {
-    <app-castles-guide />
   }
 </div>

@@ -75,16 +75,15 @@ export class CampaignPerfComponent {
 
   private snapshot(): CampaignExport {
     const run = this.timer.run();
-    const all = this.data.allSteps();
-    const cur = this.guide.current();
-    const curPos = cur ? all.findIndex((s) => s.id === cur.id) : -1;
     const finished = this.guide.finished();
+    // Maps and hideouts are not in the area data: only the log's id would show.
+    const area = this.data.area(this.log.areaId())?.id;
     return {
       exportedAt: new Date().toISOString(),
       character: run?.character || this.log.character(),
       className: this.log.className(),
       level: this.log.level(),
-      area: this.state.areaName(this.log.areaId() ?? undefined),
+      area: this.state.areaName(area),
       finished: !!run?.finished || finished,
       totalSecs: this.timer.totalSeconds(),
       totalTime: this.timer.totalLabel(),
@@ -92,10 +91,7 @@ export class CampaignPerfComponent {
       stepsDone: this.state.stepsDone(),
       stepsTotal: this.guide.steps().length,
       acts: this.state.perfActs().map((a) => ({ ...a, label: this.i18n.actLabel(a.act) })),
-      bonuses: this.data.bonuses().map((b) => {
-        const pos = all.findIndex((s) => s.id === this.rewards.stepsOfBonus(b).doneId);
-        return { act: b.act, title: b.title, where: this.data.localize(b.where), done: pos >= 0 && (pos < curPos || finished) };
-      }),
+      bonuses: this.data.bonuses().map((b) => ({ act: b.act, title: b.title, where: this.data.localize(b.where), done: this.guide.done().has(this.rewards.stepsOfBonus(b).doneId) })),
     };
   }
 

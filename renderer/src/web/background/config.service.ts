@@ -2,12 +2,12 @@ import { Injectable, signal } from '@angular/core';
 import { bridge } from './bridge';
 import type { AppConfig } from './models';
 import { osLang, seedName, seedTexts, seedsInGame, translateDefaults, vendorCategory } from './default-names';
-import { refreshSavedSearches } from '../stash-search/vendor-regex-recover';
+import { refreshSavedSearches, savedInGame } from '../stash-search/vendor-regex-recover';
 
 const SEED_IDS = ['seed-ms', 'seed-res', 'seed-life', 'seed-lvl'];
 
 /** Config format version; goes up when a default changes and needs migration. */
-const CONFIG_VERSION = 22;
+const CONFIG_VERSION = 24;
 
 export const APP_SCALE_DEFAULT = 1;
 
@@ -35,7 +35,7 @@ const DEFAULT_CONFIG: AppConfig = {
   // --- slot: runes ---
   runes: { enabled: true, pos: null, pinned: false },
   // --- slot: rewards ---
-  rewardsScan: { enabled: true, minExalted: 50 },
+  rewardsScan: { enabled: false, minExalted: 50 },
   // --- slot: follow ---
   follow: { enabled: true, activeId: '', notify: true, pos: null, pinned: false },
   // --- slot: live ---
@@ -44,10 +44,12 @@ const DEFAULT_CONFIG: AppConfig = {
   whiteboard: { enabled: true, color: '#ff9b4a', width: 5, medalAt: null, collapsed: false },
   // --- slot: castles ---
   castles: { account: '', league: '', card: false, notifyAttack: true, notifyLost: true, follow: [], faction: '', pos: null, pinned: false },
+  // --- slot: vaal temple ---
+  temple: { current: null, saved: [], run: null },
   // --- slot: treq ---
   tradeRequests: { card: true, notify: true, sound: true, waitText: '', thanksText: '', pos: null, pinned: false },
   // --- slot: sessions ---
-  sessions: { summary: true, idleMin: 30 },
+  sessions: { summary: true, idleMin: 30, stash: true, follow: true },
   // --- slot: display ---
   display: { ultrawide: 'auto' },
 
@@ -65,7 +67,7 @@ const DEFAULT_CONFIG: AppConfig = {
     ],
   },
   itemInfo: { enabled: true, omnikey: true, tiers: true },
-  updates: { autoCheck: true },
+  updates: { mode: 'auto' },
   ui: { lang: 'pt-BR', gameNames: 'en', appScale: APP_SCALE_DEFAULT, welcomed: false },
   window: { escMenu: true, startMinimized: false, disableGpu: false },
   obs: { enabled: false, port: 47631, key: '' },
@@ -136,7 +138,12 @@ function withDefaults(stored: unknown): AppConfig {
   return isPlainObject(interest) ? { ...cfg, mapInfo: { ...cfg.mapInfo, interest: { ...(interest as Record<string, number>) } } } : cfg;
 }
 
-const seedsFollowGame = (cfg: AppConfig): AppConfig => ({ ...cfg, regex: { ...cfg.regex, saved: seedsInGame(cfg.regex.saved, cfg.ui.gameNames === 'pt' ? 'pt' : 'en') } });
+// Gives back the same config when there is nothing to swap.
+function seedsFollowGame(cfg: AppConfig): AppConfig {
+  const game = cfg.ui.gameNames === 'pt' ? 'pt' : 'en';
+  const saved = savedInGame(seedsInGame(cfg.regex.saved, game), game);
+  return saved.some((s, i) => s !== cfg.regex.saved[i]) ? { ...cfg, regex: { ...cfg.regex, saved } } : cfg;
+}
 
 // An overlay still opens, with the defaults filled in, if the main window never answers.
 const CONVERT_WAIT_MS = 15_000;
@@ -314,19 +321,34 @@ export class ConfigService {
       const { showOptionals, ...guide } = cfg.guide as AppConfig['guide'] & { showOptionals?: unknown };
       cfg = { ...cfg, version: 22, guide: { ...guide, style: showOptionals === false ? 'rush' : 'complete' } };
     }
+    if ((cfg.version ?? 1) < 23) {
+      // v23: the reward reading was hidden but saved as on; it stays on only for whoever had picked a key.
+      const enabled = cfg.rewardsScan.enabled && !!cfg.hotkeys.rewardsScan;
+      cfg = { ...cfg, version: 23, rewardsScan: { ...cfg.rewardsScan, enabled } };
+    }
+    if ((cfg.version ?? 1) < 24) {
+      // v24: the "check for updates" switch became three choices; on = updates by itself.
+      const { autoCheck, ...updates } = cfg.updates as AppConfig['updates'] & { autoCheck?: unknown };
+      cfg = { ...cfg, version: 24, updates: { ...updates, mode: autoCheck === false ? 'off' : 'auto' } };
+    }
     if (!cfg.regex.seeded) {
       const lg = cfg.ui.lang;
       const seeds = SEED_IDS.map((id) => ({ id, name: seedName(id, lg, id), category: vendorCategory(lg), variants: seedTexts(id, 'en') }));
       cfg = { ...cfg, regex: { ...cfg.regex, saved: [...seeds, ...cfg.regex.saved], seeded: true } };
     }
-    cfg = seedsFollowGame(cfg);
     // Searches saved with patterns that hit the wrong items are fixed before F6 or copy can paste them.
     const refreshed = refreshSavedSearches(cfg.regex.saved);
     if (refreshed) cfg = { ...cfg, regex: { ...cfg.regex, saved: refreshed } };
+    cfg = seedsFollowGame(cfg);
     if (JSON.stringify(stored ?? {}) !== JSON.stringify(cfg)) await bridge.config.set(cfg);
     this.config.set(cfg);
     this.loaded.set(true);
-    bridge.config.onChanged((c) => this.config.set(withDefaults(c)));
+    bridge.config.onChanged((c) => {
+      const next = withDefaults(c);
+      this.config.set(next);
+      // The main process can find out the game language by itself, and F6 pastes the texts it has saved.
+      if (seedsFollowGame(next) !== next) void this.update(seedsFollowGame);
+    });
   }
 
   private async waitConverted(): Promise<void> {

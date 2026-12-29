@@ -24,7 +24,8 @@ const POB_TO_PRODUCT = {
   'Weapon 1': 'WEAPON_1',
   'Weapon 2': 'WEAPON_2',
 };
-const OFFHAND_TYPES = new Set(['Shield', 'Focus', 'Quiver']);
+// PoB2 0.28 has a type for each kind of shield.
+const OFFHAND_TYPES = new Set(['Shield', 'Targe', 'Tower Shield', 'Crest Shield', 'Buckler', 'Focus', 'Quiver']);
 
 const STRUCTURAL_MARKERS = {
   en: {
@@ -347,7 +348,7 @@ function resistRows(resists) {
   return rows;
 }
 
-// ExileLens best_slot, plus Spirit: a slot that breaks resistances, mana, Spirit or the main skill is never the recommended one.
+// A slot that breaks resistances, mana, Spirit or the main skill is never the recommended one.
 function guardrailPenalty(warnings) {
   const codes = new Set(warnings.map((w) => w.code));
   let penalty = 0;

@@ -1,4 +1,4 @@
-// Usage: npm run test:rewards-scan (experimental Ritual / Well of Souls reading: switch file, OCR answer, screen type, icon search, GGG rules)
+// Usage: npm run test:rewards-scan (Ritual / Well of Souls reading: switch, OCR answer, screen type, icon search, GGG rules)
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -9,9 +9,9 @@ import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 const root = path.resolve(import.meta.dirname, '..');
 const dir = path.join(root, 'main/src/rewards-scan');
-const { readExperimental } = require(path.join(dir, 'experimental.cjs'));
+const { readExperimental, isRewardsScanOn } = require(path.join(dir, 'experimental.cjs'));
 const { parseOcrOutput } = require(path.join(dir, 'ocr.cjs'));
-const { panelRegion, namesRegion, classifyScreen, ritualGrid, wellSlot, rewardsPayload } = require(path.join(dir, 'scan-parse.cjs'));
+const { panelRegion, namesRegion, classifyScreen, ritualGrid, wellSlot, overWellSlot, isUnrevealed, rewardsPayload } = require(path.join(dir, 'scan-parse.cjs'));
 const { findInGrid, iconFeature } = require(path.join(dir, 'icon-match.cjs'));
 
 let errors = 0;
@@ -22,7 +22,7 @@ const ok = (cond, msg) => {
 };
 const same = (a, b, msg) => ok(JSON.stringify(a) === JSON.stringify(b), `${msg}: ${JSON.stringify(a)} != ${JSON.stringify(b)}`);
 
-// --- experimental.json: off unless it says exactly true ---
+// --- experimental.json: only calibration, never the feature itself ---
 const fakeFs = (text, size = text?.length ?? 0) => ({
   statSync: () => {
     if (text === null) throw new Error('ENOENT');
@@ -30,14 +30,19 @@ const fakeFs = (text, size = text?.length ?? 0) => ({
   },
   readFileSync: () => text,
 });
-same(readExperimental('x', fakeFs(null)).rewardsScan, false, 'sem arquivo: desligado');
-same(readExperimental('x', fakeFs('{"rewardsScan": true}')).rewardsScan, true, 'arquivo com true: ligado');
-same(readExperimental('x', fakeFs('\uFEFF{"rewardsScan": true}')).rewardsScan, true, 'arquivo com BOM do Bloco de Notas');
-same(readExperimental('x', fakeFs('{"rewardsScan": "true"}')).rewardsScan, false, 'texto "true" não liga');
-same(readExperimental('x', fakeFs('{"rewardsScan": true}', 10_000)).rewardsScan, false, 'arquivo grande demais');
-same(readExperimental('x', fakeFs('not json')).rewardsScan, false, 'arquivo quebrado');
-same(readExperimental('x', fakeFs('[true]')).rewardsScan, false, 'lista não vale');
-same(readExperimental('x', fakeFs('{"rewardsScan":true,"ritualGrid":{"cellFrac":0.04,"top":2,"left":"x"}}')).ritualGrid, { cellFrac: 0.04 }, 'grade: só números entre 0 e 1');
+const OFF = { saveCaptures: false, ritualGrid: null };
+same(readExperimental('x', fakeFs(null)), OFF, 'sem arquivo: nada salvo');
+same(readExperimental('x', fakeFs('{"rewardsScan": true}')), OFF, 'o arquivo não liga a leitura');
+same(readExperimental('x', fakeFs('\uFEFF{"saveCaptures": true}')).saveCaptures, true, 'arquivo com BOM do Bloco de Notas');
+same(readExperimental('x', fakeFs('{"saveCaptures": "true"}')).saveCaptures, false, 'texto "true" não liga');
+same(readExperimental('x', fakeFs('{"saveCaptures": true}', 10_000)), OFF, 'arquivo grande demais');
+same(readExperimental('x', fakeFs('not json')), OFF, 'arquivo quebrado');
+same(readExperimental('x', fakeFs('[true]')), OFF, 'lista não vale');
+same(readExperimental('x', fakeFs('{"ritualGrid":{"cellFrac":0.04,"top":2,"left":"x"}}')).ritualGrid, { cellFrac: 0.04 }, 'grade: só números entre 0 e 1');
+
+// --- the switch in the settings: only an explicit true turns the key on ---
+for (const [cfg, want] of [[undefined, false], [{}, false], [{ enabled: false }, false], [{ enabled: 'true' }, false], [{ enabled: true }, true]]) same(isRewardsScanOn({ rewardsScan: cfg }), want, `leitura com ${JSON.stringify(cfg)}`);
+same(isRewardsScanOn(null), false, 'sem configuração: desligada');
 
 // --- OCR helper answer ---
 const good = parseOcrOutput('{"lang":"en-US","lines":[{"t":" +92 to maximum Life ","x":10.4,"y":-3,"w":100,"h":20},{"t":""},{"x":1}]}');
@@ -69,24 +74,53 @@ same([rem.kind, rem.lines.length], ['remnant', 3], 'Remnant: a lista da esquerda
 // Real screen (22/12/2026), names only: the title is not read and a gem comes without its level.
 const fire = [["2x Gemcutter's Prism", 355, 164, 180, 15], ["2x Glassblower's Bauble", 334, 211, 202, 16], ["IX Lesser Jeweller's Orb", 338, 259, 198, 18], ['Uncut Spirit Gem', 388, 308, 147, 18], ['2x Orb of Transmutation', 326, 354, 209, 15], ['2x Orb of Augmentation', 330, 401, 204, 20]].map((l) => L(...l));
 same([classifyScreen(fire, 1080).kind, classifyScreen(fire, 1080).lines.length], ['remnant', 6], 'Remnant: tela real');
+// One numbered reward: only the place where the game ends the names tells it from the chat, unless the title was read.
+const single = L('1x Orb of Annulment', 366, 164, 169, 16);
+const kindOf = (...ls) => classifyScreen(ls, 1080).kind;
+same([kindOf(single), kindOf({ ...single, x: 200 }), kindOf(L('1x Divine Orb please', 200, 690, 150, 15))], ['remnant', 'none', 'none'], 'Remnant sem título: uma recompensa só, no alinhamento da lista');
+same(classifyScreen([{ ...single, x: single.x + 320 }], 1080, { left: 320, mid: 640 }).kind, 'remnant', 'Remnant sem título: uma recompensa só no ultrawide');
+same([kindOf(L('Runeshape Combinations', 230, 122, 210, 20), L('Uncut Spirit Gem', 388, 164, 147, 18)), kindOf(L('Runeshape Combinations', 230, 122, 210, 20))], ['remnant', 'none'], 'Remnant com título: só gemas também é a janela dele');
+// Real list (27/12/2026) with a single "1x" and the rest gems; the title was not read.
+const gems = ['IX Thaumaturgic Flux (Level 19)', "' Skill Level 20$ Verisium Manifestations", 'Skill Level 20: Grim Pillars', 'Verisium Pile', 'Support: Scouring Flame', 'Skill: Powered by Verisium'].map((t, i) => L(t, 330, 160 + i * 47, 200, 18));
+same([classifyScreen(gems, 1080).kind, classifyScreen(gems, 1080).lines.length], ['remnant', 6], 'Remnant: lista quase só de gemas');
+const gemsPt = ['Habilidade Nível 20: Pilares Funestos', 'Reforço: Chama do Expurgo'].map((t, i) => L(t, 330, 160 + i * 47, 200, 18));
+same(classifyScreen(gemsPt, 1080).kind, 'remnant', 'Remnant: gemas em português');
+same(classifyScreen([L('Support me please', 330, 160, 200, 18), L('Skill issue: lol', 330, 207, 200, 18)], 1080).kind, 'none', 'conversa não é gema');
 const nr = namesRegion(1920, 1080);
 ok(fire.every((l) => l.x > nr.x && l.x + l.w < nr.x + nr.width && l.y > nr.y && l.y + l.h < nr.y + nr.height), 'Remnant: a segunda leitura cobre todos os nomes');
 same(namesRegion(5120, 2160, 640).x - 640, namesRegion(3840, 2160).x, 'Remnant: ultrawide');
+// 5120x2160: the Ritual and Well windows move right with the screen, the Remnant's list stays at the edge.
 const wide = (l) => ({ ...l, x: l.x + 640 });
-same([classifyScreen(ritLines.map(wide), 2160, 640).kind, classifyScreen([...list, ...chat].map(wide), 2160, 640).lines.length], ['ritual', 3], 'ultrawide: painéis a partir da área 16:9');
-same([panelRegion(5120, 2160, 640).x, Math.round(ritualGrid(null, 5120, 2160, null, 640).x - 640)], [640, 617], 'ultrawide: área e grade deslocadas');
+const WIDE = { left: 0, mid: 640 };
+same([classifyScreen(ritLines.map(wide), 2160, WIDE).kind, classifyScreen([corner, ...wellTexts].map(wide), 2160, WIDE).kind], ['ritual', 'well'], 'ultrawide: Ritual e Well no meio');
+same([classifyScreen([...list, ...chat], 2160, WIDE).lines.length, classifyScreen(list.map(wide), 2160, WIDE).kind], [3, 'none'], 'ultrawide: Remnant na borda');
+same(classifyScreen(list.map(wide), 2160, { left: 640, mid: 1280 }).lines.length, 3, 'mais largo que 21:9: Remnant depois da barra preta');
+same([panelRegion(5120, 2160, WIDE).x, panelRegion(5120, 2160, WIDE).width, Math.round(ritualGrid(5120, 2160, null, 640).x - 640)], [0, 640 + 2592, 617], 'ultrawide: a área lida vai da borda até as janelas do meio');
+const tall = (l) => ({ ...l, x: l.x - 192 });
+same([classifyScreen(ritLines.map(tall), 2160, { mid: -192 }).kind, panelRegion(3456, 2160, { mid: -192 }).x], ['ritual', 0], '16:10: Ritual mais à esquerda');
 same(classifyScreen(null, 2160).kind, 'none', 'sem texto: nenhuma');
 const panel = panelRegion(...UHD);
 ok(panel.x === 0 && panel.y === 216 && panel.width === 2592 && panel.y + panel.height < 2160, 'área lida: começa abaixo da pílula');
 ok(panelRegion(1024, 768).width <= 1024, 'área lida dentro de uma janela estreita');
-const grid = ritualGrid(rit.header, ...UHD, null);
+// Never from the title: the background behind it drags its box by up to 0.2 cells in real captures, and the icons bear 0.05.
+const grid = ritualGrid(...UHD, null);
 ok(Math.abs(grid.x - 617) < 4 && Math.abs(grid.y - 534) < 4 && Math.abs(grid.cell - 105.4) < 0.5, `grade medida na foto: ${JSON.stringify(grid)}`);
-const loose = ritualGrid(null, ...UHD, null);
-ok(Math.abs(loose.x - grid.x) < 6 && Math.abs(loose.y - grid.y) < 6, 'grade sem título: mesmo lugar');
-same(ritualGrid(rit.header, 1000, 1000, { cellFrac: 0.05, top: 0.2, left: 0.1 }), { x: 100, y: 200, cell: 50, cols: 12, rows: 10 }, 'grade calibrada');
+same(ritualGrid(1000, 1000, { cellFrac: 0.05, top: 0.2, left: 0.1 }), { x: 100, y: 200, cell: 50, cols: 12, rows: 10 }, 'grade calibrada');
+same(ritualGrid(5120, 2160, { left: 0.2 }, 640).x, 1024, 'ultrawide: a grade calibrada continua valendo');
 const slot = wellSlot(well.header, ...UHD);
 ok(slot.x < 1138 && slot.x + slot.width > 1370 && slot.y < 515 && slot.y + slot.height > 940, `lugar do item no Well: ${JSON.stringify(slot)}`);
 same(wellSlot(L('x', 0, 0, 10, 10), 200, 200), null, 'lugar do item fora da foto');
+
+// --- mouse on the item: its tooltip may hide the title, so the options are found by their place ---
+const mid = { x: slot.x + slot.width / 2, y: slot.y + slot.height / 2 };
+same([overWellSlot(mid, ...UHD), overWellSlot({ x: slot.x - 20, y: mid.y }, ...UHD), overWellSlot({ x: mid.x, y: slot.y + slot.height + 20 }, ...UHD)], [true, false, false], 'mouse no quadradinho do item');
+same([overWellSlot({ x: mid.x / 2, y: mid.y / 2 }, 1920, 1080), overWellSlot({ x: mid.x + 640, y: mid.y }, 5120, 2160, 640), overWellSlot(mid, 5120, 2160, 640)], [true, true, false], 'mouse no item: 1080p e ultrawide');
+const tip = [L('+61 TO MAXIMUM ENERGY SHIELD', 1000, 700, 510, 31), L('KAMASAN TIARA', 1150, 240, 210, 31)];
+const hidden = classifyScreen([...wellTexts.slice(1), ...tip, ...chat], 2160, {}, true);
+same([hidden.kind, hidden.lines.map((l) => l.t)], ['well', wellTexts.slice(1, 4).map((l) => l.t)], 'item copiado e título tapado: só as três opções');
+same(classifyScreen([...wellTexts.slice(1), ...chat], 2160).kind, 'none', 'sem título e sem item copiado: nenhuma janela');
+const file = (n) => fs.readFileSync(path.join(root, 'scripts/fixtures/items', n), 'utf8');
+same([isUnrevealed(file('tiara-unrevealed-prefix.txt')), isUnrevealed('a\r\nSufixo Profanado\r\n'), isUnrevealed(file('breach-ring.txt')), isUnrevealed('')], [true, true, false, false], 'item com mod não revelado, em inglês e português');
 
 // --- icon search on a synthetic picture ---
 const ICON = 64;
@@ -212,11 +246,90 @@ const real = ninja.flatMap(([name, rel]) => {
 const shot = decodePng(fs.readFileSync(path.join(root, 'scripts/fixtures/rewards/ritual-4k.png')));
 const found = findInGrid(shot.bgra, shot.w, shot.h, { x: 10, y: 10, cell: 105.4, cols: 2, rows: 5 }, real);
 same(found.map((h) => h.name), ['omen of dextral crystallisation', 'omen of sinistral crystallisation', 'omen of gambling'], 'foto real: os três Omens e nada nos únicos apagados');
+// The same capture at 1080p, with the cells starting at each half pixel.
+for (const [ox, oy] of [[0, 0], [1, 0], [0, 1], [1, 1]]) {
+  const [w, h] = [(shot.w >> 1) - 1, (shot.h >> 1) - 1];
+  const small = Buffer.alloc(w * h * 4, 255);
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++)
+      for (let c = 0; c < 3; c++) {
+        const at = (dx, dy) => shot.bgra[((y * 2 + oy + dy) * shot.w + x * 2 + ox + dx) * 4 + c];
+        small[(y * w + x) * 4 + c] = (at(0, 0) + at(1, 0) + at(0, 1) + at(1, 1)) / 4;
+      }
+  same(findInGrid(small, w, h, { x: 5 - ox / 2, y: 5 - oy / 2, cell: 52.7, cols: 2, rows: 5 }, real).map((h) => h.name), found.map((h) => h.name), `foto real em 1080p (${ox}, ${oy}): os mesmos três Omens`);
+}
+// The whole reward grids of two captures, made small. The margin stands for the rest of the window.
+for (const [n, want] of [[1, ['omen of dextral crystallisation', 'omen of sinistral crystallisation', 'omen of gambling', 'omen of the ancients']], [2, ['omen of the ancients']]]) {
+  const pic = decodePng(fs.readFileSync(path.join(root, `scripts/fixtures/rewards/ritual-uniques-${n}.png`)));
+  const [w, h] = [pic.w + 16, pic.h + 16];
+  const wide = Buffer.alloc(w * h * 4, 10);
+  for (let y = 0; y < pic.h; y++) pic.bgra.copy(wide, ((y + 8) * w + 8) * 4, y * pic.w * 4, (y + 1) * pic.w * 4);
+  same(findInGrid(wide, w, h, { x: 8, y: 8, cell: pic.w / 12, cols: 12, rows: 10 }, real).map((h) => h.name), want, `foto real ${n} inteira: os Omens, e nada nos pedaços dos únicos`);
+}
 
 // Set-aside rewards that cannot be paid for lose their colour and get darker.
 const dull = Buffer.from(shot.bgra);
 for (let i = 0; i < dull.length; i += 4) dull[i] = dull[i + 1] = dull[i + 2] = 0.6 * (0.114 * dull[i] + 0.587 * dull[i + 1] + 0.299 * dull[i + 2]);
 same(findInGrid(dull, shot.w, shot.h, { x: 10, y: 10, cell: 105.4, cols: 2, rows: 5 }, real).map((h) => h.name), found.map((h) => h.name), 'foto sem cor: os mesmos três Omens');
+
+// Pieces of uniques look like orbs, runes and idols: only what the Ritual sells is compared.
+const sold = ninja.filter(([, rel]) => /^icons\/ninja\/(ritual|currency|idols)-/.test(rel));
+{
+  const { findIconsOffThread, stopIconWorker } = require(path.join(dir, 'icon-search.cjs'));
+  // Items drawn as the game does in the free column of the real capture, 3 pixels off as a title can be.
+  const withMore = (...names) => {
+    const more = Buffer.from(shot.bgra);
+    names.forEach((name, r) => {
+      const icon = decodePng(fs.readFileSync(path.join(pub, Object.fromEntries(ninja)[name])));
+      const [x0, y0] = [Math.round(10 + 0.975 * 105.4) + 3, Math.round(10 + (r + 0.005) * 105.4)];
+      for (let y = 0; y < 101; y++)
+        for (let x = 0; x < 101; x++) {
+          const i = (((y * icon.h) / 101 | 0) * icon.w + ((x * icon.w) / 101 | 0)) * 4;
+          const a = icon.bgra[i + 3] / 255;
+          for (let c = 0; c < 3; c++) more[((y0 + y) * shot.w + x0 + x) * 4 + c] = icon.bgra[i + c] * a + [40, 4, 4][c] * (1 - a);
+        }
+    });
+    return more;
+  };
+  const search = (bitmap) => findIconsOffThread({ bitmap, imgW: shot.w, imgH: shot.h, grid: { x: 10, y: 10, cell: 105.4, cols: 2, rows: 5 }, rendererDir: pub, log: () => undefined });
+  const r = await search(withMore('divine orb', 'idol of eeshta', 'warding rune of hollowing'));
+  ok(r.templates > 100 && r.templates <= sold.length, `só os itens do Ritual são comparados: ${r.templates} de ${ninja.length}`);
+  same(r.items.map((h) => [h.name, h.cat]), [['omen of dextral crystallisation', 'ritual'], ['divine orb', 'currency'], ['omen of sinistral crystallisation', 'ritual'], ['idol of eeshta', 'idols'], ['omen of gambling', 'ritual']], 'moeda e ídolo ao lado dos Omens da foto real; a runa não vira ídolo');
+  const set = withMore('idol of alira', "lesser jeweller's orb");
+  for (let i = 0; i < set.length; i += 4) set[i] = set[i + 1] = set[i + 2] = 0.6 * (0.114 * set[i] + 0.587 * set[i + 1] + 0.299 * set[i + 2]);
+  same((await search(set)).items.map((h) => h.name), found.map((h) => h.name), 'sem cor, ídolo e moeda ficam sem nome em vez de virar um Omen');
+  stopIconWorker();
+}
+// 113 uniques drawn on the slot, in colour and in grey: no piece of them gets the name of an orb or an idol.
+{
+  const templates = sold.flatMap(([name, rel]) => {
+    const png = decodePng(fs.readFileSync(path.join(pub, rel)));
+    const f = png && iconFeature(png.bgra, png.w, png.h);
+    return f ? [{ name, cat: rel.slice(12).split('-')[0], ...f }] : [];
+  });
+  const sheet = decodePng(fs.readFileSync(path.join(root, 'scripts/fixtures/rewards/unique-art.png')));
+  const named = (grey) =>
+    JSON.parse(fs.readFileSync(path.join(root, 'scripts/fixtures/rewards/unique-art.json'), 'utf8')).flatMap(([unique, sx, sy, cols, rows]) => {
+      const [w, h] = [cols * 28 + 8, rows * 28 + 8];
+      const px = Buffer.alloc(w * h * 4, 10);
+      for (let y = 0; y < rows * 28; y++)
+        for (let x = 0; x < cols * 28; x++) {
+          const i = ((sy + (y >> 1)) * sheet.w + sx + (x >> 1)) * 4;
+          const a = sheet.bgra[i + 3] / 255;
+          const over = [40, 4, 4].map((b, c) => sheet.bgra[i + c] * a + b * (1 - a));
+          px.set(grey ? over.map(() => 0.114 * over[0] + 0.587 * over[1] + 0.299 * over[2]) : over, ((y + 4) * w + x + 4) * 4);
+        }
+      return findInGrid(px, w, h, { x: 4, y: 4, cell: 28, cols, rows }, templates).map((hit) => `${unique}: ${hit.cat} ${hit.name} ${hit.score}`);
+    });
+  same(named(false), [], 'pedaços de únicos: nenhum nome errado');
+  same(named(true).filter((n) => !/: ritual /.test(n)), [], 'pedaços de únicos sem cor: nenhuma moeda e nenhum ídolo');
+}
+// A weak match leaves the cell free for the unique that may be there.
+{
+  const blend = (k) => { const b = scene(); paste(b, (x, y) => shapes['divine orb'](x, y).map((v, i) => v * (1 - k) + shapes['chaos orb'](x, y)[i] * k), 68, 58, 48); return findInGrid(b, W, H, cells, [templates[0]])[0]?.score ?? 0; };
+  const scores = Array.from({ length: 21 }, (_, i) => blend(i / 20));
+  ok(scores[0] > 0.95 && scores.every((s) => s === 0 || s >= 0.83), `nota mínima do omen: ${Math.min(...scores.filter(Boolean))}`);
+}
 
 // --- the search runs in a worker thread with the icons decoded there ---
 const workerIcons = Object.entries(shapes).map(([name, fn]) => ({ name, cat: 'currency', png: new Uint8Array(encodePng(makeIcon(fn), ICON, ICON)) }));
@@ -272,14 +385,25 @@ if (process.platform === 'win32') {
 
 // --- GGG rules in the code: one capture per key press, no timer reading the screen ---
 const src = Object.fromEntries(fs.readdirSync(dir).map((f) => [f, fs.readFileSync(path.join(dir, f), 'utf8')]));
-for (const [f, text] of Object.entries(src)) ok(!/setInterval\s*\(/.test(text), `${f}: nada de leitura repetida`);
+for (const [f, text] of Object.entries(src)) {
+  // well-copy.cjs only waits for the clipboard, and never sees the screen.
+  if (f === 'well-copy.cjs') ok(!/captureGame|desktopCapturer|recognize/.test(text), `${f}: não lê a tela`);
+  else ok(!/setInterval\s*\(/.test(text), `${f}: nada de leitura repetida`);
+}
 same(Object.keys(src).filter((f) => /desktopCapturer\.getSources/.test(src[f])), ['rewards-scan.cjs'], 'captura só num lugar');
-ok(!/\b(keybd_event|sendInput|SendInput|sendItemCopy|mouse_event)\b/.test(Object.values(src).join('\n')), 'nenhuma tecla ou clique mandado ao jogo');
+ok(!/\b(keybd_event|sendInput|SendInput|sendItemCopy|mouse_event)\b/.test(Object.values(src).join('\n')), 'nenhuma tecla ou clique direto daqui');
+same(Object.keys(src).filter((f) => /\bcopyItem\w*\(/.test(src[f])), ['well-copy.cjs'], 'a única tecla mandada é a cópia do item, num lugar só');
+ok((src['rewards-scan.cjs'].match(/copyWellItem\(/g) || []).length === 1, 'uma cópia por aperto');
 ok(/if \(!foregroundInfo\(\)\.poeFocused\) return/.test(src['rewards-scan.cjs']), 'só com o jogo em foco');
 const hotkeys = fs.readFileSync(path.join(root, 'main/src/shortcuts/hotkeys.cjs'), 'utf8');
-ok(/if \(rewardsScan\.rewardsScanOn\(\) && hk\.rewardsScan\) \{\s*bindFn\(hk\.rewardsScan/.test(hotkeys), 'tecla só registrada com o arquivo experimental');
+ok(/if \(rewardsScan\.rewardsScanOn\(\) && hk\.rewardsScan\) \{\s*bindFn\(hk\.rewardsScan/.test(hotkeys), 'tecla só registrada com a opção ligada');
+ok(/rewardsScan\.scanOnce\(\), \{ fakesRelease: true \}\)/.test(hotkeys), 'segurar a tecla não manda outra cópia');
+ok(hotkeys.indexOf('rewardsScan.stopRewardsScan()') < hotkeys.indexOf('if (!shared.hotkeysActive)'), 'desligar encerra o leitor na hora, mesmo com o jogo fora de foco');
 const cfgSrc = fs.readFileSync(path.join(root, 'renderer/src/web/background/config.service.ts'), 'utf8');
 ok(/rewardsScan: ''/.test(cfgSrc), 'tecla vazia por padrão');
+ok(/rewardsScan: \{ enabled: false,/.test(cfgSrc), 'desligada por padrão');
+const ipcSrc = fs.readFileSync(path.join(root, 'main/src/app/ipc.cjs'), 'utf8');
+ok(/const switched = \[[^\]]*'rewardsScan'/.test(ipcSrc), 'ligar ou desligar registra as teclas de novo na hora');
 ok(!/-EncodedCommand/.test(src['ocr.cjs']), 'sem comando codificado (o caminho da imagem vai por variável de ambiente)');
 ok(/mkdtemp\(/.test(src['ocr.cjs']) && /clearLeftovers\(root\)/.test(src['ocr.cjs']), 'OCR em pasta própria, sobras apagadas antes');
 ok(!/icon-match\.cjs|findInGrid\(|nativeImage/.test(src['rewards-scan.cjs']), 'busca de ícones fora da thread principal');
@@ -308,4 +432,5 @@ ok(/'rscan:close', \(\) => \{\s*if \(!busy\)/.test(src['rewards-scan.cjs']), 'fe
 ok(/catch \(err\) \{[\s\S]*error: 'failed'/.test(scanFn), 'erro inesperado mostra o motivo');
 
 console.log(errors ? `${errors} erro(s) em ${checked} conferências` : `ok: ${checked} conferências`);
-process.exit(errors ? 1 : 0);
+// Not process.exit(): right after a worker thread, Node sometimes never ends (3 in 60 runs).
+process.exitCode = errors ? 1 : 0;

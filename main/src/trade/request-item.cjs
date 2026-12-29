@@ -4,11 +4,14 @@
 
 // One fetch page; the trade site takes at most 10 ids.
 const PAGE = 10;
+const MAX_PAGES = 2;
+// Currencies the site's price filter takes; with another one it refuses the search.
+const PRICE_IDS = new Set(['exalted', 'divine', 'chaos', 'regal', 'vaal', 'alch', 'annul', 'aug', 'transmute', 'mirror']);
 // Same budget as the stash reading: a Ctrl+D in the middle still goes out at once.
 const RESERVE = 2;
 const WAIT_MS = 15_000;
-// Only what the item box draws goes to the card.
-const ITEM_KEYS = ['name', 'typeLine', 'baseType', 'rarity', 'frameType', 'ilvl', 'icon', 'corrupted', 'mirrored', 'sanctified', 'identified', 'stackSize', 'maxStackSize', 'properties', 'requirements', 'sockets', 'socketedItems', 'enchantMods', 'runeMods', 'implicitMods', 'fracturedMods', 'desecratedMods', 'explicitMods', 'craftedMods', 'mutatedMods', 'descrText', 'secDescrText', 'flavourText'];
+// Only what the item box draws goes to the card (what price-tip.ts reads); the live search uses the same list.
+const ITEM_KEYS = ['name', 'typeLine', 'baseType', 'rarity', 'frameType', 'ilvl', 'icon', 'corrupted', 'doubleCorrupted', 'duplicated', 'sanctified', 'identified', 'stackSize', 'maxStackSize', 'properties', 'requirements', 'sockets', 'socketedItems', 'grantedSkills', 'enchantMods', 'runeMods', 'implicitMods', 'fracturedMods', 'desecratedMods', 'explicitMods', 'craftedMods', 'mutatedMods', 'veiledMods', 'descrText', 'secDescrText', 'flavourText'];
 
 const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
 
@@ -48,21 +51,26 @@ function searchTypes(req, bases = {}) {
 }
 
 // By base only: the trade site knows unique names, not rare ones.
-function buildItemQuery(type, account) {
+// With no sale_type the site only returns priced items; the whisper tells which kind this one is.
+// price: { amount, currency } finds only the ones at that price.
+function buildItemQuery(type, account, priced = true, price = null) {
+  const sale = !priced ? { sale_type: { option: 'unpriced' } } : price ? { price: { option: price.currency, min: price.amount, max: price.amount } } : {};
   return {
-    query: { status: { option: 'any' }, type, filters: { trade_filters: { filters: { account: { input: account } } } } },
+    query: { status: { option: 'any' }, type, filters: { trade_filters: { filters: { account: { input: account }, ...sale } } } },
     sort: { price: 'asc' },
   };
 }
 
 // The whisper counts the stash from 1 (left 1, top 1 = the corner); the site from 0.
-function pickListing(results, req) {
+// placeOnly: more listings are still to be read, so only the exact place is sure.
+function pickListing(results, req, placeOnly = false) {
   const rows = (Array.isArray(results) ? results : []).filter((r) => isObj(r?.item));
   const inTab = req.tab ? rows.filter((r) => r.listing?.stash?.name === req.tab) : rows;
   if (req.left != null && req.top != null) {
     const at = inTab.find((r) => Number(r.listing?.stash?.x) + 1 === req.left && Number(r.listing?.stash?.y) + 1 === req.top);
     if (at) return at;
   }
+  if (placeOnly) return null;
   const { name } = splitItem(req.item);
   const named = name ? inTab.filter((r) => r.item.name === name) : [];
   if (named.length === 1) return named[0];
@@ -75,16 +83,25 @@ function pickItem(item) {
   return out;
 }
 
-// { ok, item } or { ok: false, error: 'account' | 'not-found' | 'failed' }. A second search only when the base name is ambiguous.
+// { ok, item } or { ok: false, error: 'account' | 'not-found' | 'failed' }.
+// A second search only when the base name is ambiguous or nothing has the whisper's price any more.
 async function readRequestItem({ trade, req, account, bases }) {
   if (!account) return { ok: false, error: 'account' };
   if (req.kind !== 'item' || !req.league || !splitItem(req.item).type) return { ok: false, error: 'not-found' };
   const opts = { maxWaitMs: WAIT_MS, reserve: RESERVE, noCache: true, anonRetry: false };
+  // A seller with many items of one base has more than fit in the pages read: the price brings the right ones.
+  const prices = PRICE_IDS.has(req.price?.currency) ? [req.price, null] : [null];
   for (const type of searchTypes(req, bases)) {
-    const found = await trade.search(req.league, buildItemQuery(type, account), opts);
-    const ids = (Array.isArray(found?.result) ? found.result : []).slice(0, PAGE);
-    const hit = ids.length ? pickListing(await trade.fetchListings(ids, found.id, opts), req) : null;
-    if (hit) return { ok: true, item: pickItem(hit.item) };
+    for (const price of prices) {
+      const found = await trade.search(req.league, buildItemQuery(type, account, !!req.priceText, price), opts);
+      const ids = (Array.isArray(found?.result) ? found.result : []).slice(0, PAGE * MAX_PAGES);
+      const rows = [];
+      for (let i = 0; i < ids.length; i += PAGE) {
+        rows.push(...(await trade.fetchListings(ids.slice(i, i + PAGE), found.id, opts)));
+        const hit = pickListing(rows, req, i + PAGE < ids.length);
+        if (hit) return { ok: true, item: pickItem(hit.item) };
+      }
+    }
   }
   return { ok: false, error: 'not-found' };
 }
@@ -113,4 +130,4 @@ function createItemCache(load) {
   };
 }
 
-module.exports = { splitItem, searchTypes, buildItemQuery, pickListing, readRequestItem, createItemCache };
+module.exports = { pickItem, splitItem, searchTypes, buildItemQuery, pickListing, readRequestItem, createItemCache };

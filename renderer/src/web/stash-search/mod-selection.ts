@@ -45,9 +45,11 @@ const renamed = (key: string): string => RENAMED[key] ?? key;
 // A saved search from before avoid/needN (or from an import) gets the defaults; its own mode is kept.
 export function selectionFromSaved(sel: SavedModSel): ModSelection {
   const base = emptySelection(sel.cls);
+  // The price belongs to the panel, not to the choices.
+  const { price: _price, ...own } = sel;
   const mods = Object.fromEntries(Object.entries(sel.mods).map(([k, min]) => [renamed(k), min]));
   const avoid = (sel.avoid ?? []).map(renamed).filter((k) => !Object.hasOwn(mods, k));
-  return { ...base, ...sel, mods, allMods: !!sel.allMods, avoid, needN: sel.needN && sel.needN >= 1 ? Math.floor(sel.needN) : base.needN };
+  return { ...base, ...own, mods, allMods: !!sel.allMods, avoid, needN: sel.needN && sel.needN >= 1 ? Math.floor(sel.needN) : base.needN };
 }
 
 // Picks that cannot roll on the chosen types are removed, not hidden: a hidden pick would still change the search.

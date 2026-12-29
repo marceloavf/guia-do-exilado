@@ -1,7 +1,9 @@
 import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, HostListener, Injector, afterNextRender, computed, inject, signal, viewChild } from '@angular/core';
 import { ConfigService } from '../background/config.service';
+import { DataService } from '../background/data.service';
 import type { SavedString } from '../background/models';
+import { plainText } from '../background/plain-text';
 import { COPY_NOTE_MS } from '../background/trade-regex-copy';
 import { I18n, TPipe } from '../i18n/i18n';
 import { ClickOutsideDirective } from '../ui/click-outside.directive';
@@ -57,6 +59,7 @@ const colsFor = (width: number): number => Math.max(1, Math.floor((width + COL_G
 export class RegexLibraryComponent {
   private readonly cfg = inject(ConfigService);
   private readonly i18n = inject(I18n);
+  private readonly game = inject(DataService);
   private readonly store = inject(ModRegexStore);
   private readonly tradeSvc = inject(ModTradeService);
   protected readonly state = inject(RegexState);
@@ -93,14 +96,14 @@ export class RegexLibraryComponent {
 
   protected readonly hasAny = computed(() => this.cfg.config().regex.saved.length > 0);
   private readonly lang = computed<ModLang>(() => (this.cfg.config().ui?.gameNames === 'pt' ? 'pt' : 'en'));
-  private readonly q = computed(() => this.query().trim().toLowerCase());
+  private readonly q = computed(() => plainText(this.query().trim()));
 
   private readonly rows = computed<LibRow[]>(() => {
     const q = this.q();
-    const deps = { lang: this.lang(), t: (k: string, p?: Record<string, string | number>) => this.i18n.t(k, p), data: (id: string) => this.store.data(id), selOf: (s: SavedString) => this.state.selOf(s) };
+    const deps = { lang: this.lang(), t: (k: string, p?: Record<string, string | number>) => this.i18n.t(k, p), data: (id: string) => this.store.data(id), selOf: (s: SavedString) => this.state.selOf(s), mapMods: () => this.game.mapMods(), currency: (id: string) => this.tradeSvc.currencyName(id) };
     return this.cfg
       .config()
-      .regex.saved.filter((s) => !q || s.name.toLowerCase().includes(q) || s.category.toLowerCase().includes(q) || s.variants.some((v) => v.toLowerCase().includes(q)))
+      .regex.saved.filter((s) => !q || plainText(s.name).includes(q) || plainText(s.category).includes(q) || s.variants.some((v) => plainText(v).includes(q)))
       .map((s) => {
         const card = libCard(s, deps);
         return { id: s.id, name: s.name, item: card.item, icon: card.icon, variants: s.variants.filter(Boolean), chips: card.chips, desc: '', card, ready: null };
@@ -126,7 +129,7 @@ export class RegexLibraryComponent {
     const q = this.q();
     const rows = this.state
       .libAll()
-      .filter((e) => !q || e.name.toLowerCase().includes(q) || e.desc.toLowerCase().includes(q) || e.text.toLowerCase().includes(q))
+      .filter((e) => !q || plainText(e.name).includes(q) || plainText(e.desc).includes(q) || plainText(e.text).includes(q))
       .map((e): LibRow => {
         const cls = e.sel.classes?.[0] ?? '';
         return { id: e.id, name: e.name, item: CLASS_ITEM[cls] ?? '', icon: CLASS_ICON[cls] || e.icon, variants: [e.text], chips: [], desc: e.desc, card: null, ready: e };
@@ -147,7 +150,10 @@ export class RegexLibraryComponent {
 
   protected edit(r: LibRow): void {
     if (r.ready) this.state.customize(r.ready.sel);
-    else if (r.card?.editable) this.state.customizeSaved(r.card.s);
+    else if (r.card?.editable) {
+      if (r.card.trade) this.tradeSvc.openPrice(r.card.trade.sel.price);
+      this.state.customizeSaved(r.card.s);
+    }
     else if (r.card) this.openDialog({ mode: 'text', item: r.card.s });
   }
 
@@ -161,7 +167,7 @@ export class RegexLibraryComponent {
     this.tradeBusy.set(c.s.id);
     let note: TradeNote;
     try {
-      const r = await this.tradeSvc.open(c.trade.kind, selectionFromSaved(c.trade.sel));
+      const r = await this.tradeSvc.open(c.trade.kind, selectionFromSaved(c.trade.sel), c.trade.sel.price ?? null);
       const lines = [r.ok ? this.i18n.t('mp.t.opened', { league: r.league ?? '' }) : this.tradeSvc.errorText(r.error)];
       if (r.copy) lines.push(this.i18n.t(r.copy.key));
       if (r.skipped.length) lines.push(this.i18n.t('tt.skipped', { names: r.skipped.map(shortLine).join(', ') }));

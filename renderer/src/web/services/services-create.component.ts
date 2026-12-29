@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, HostListener, computed, effect, inject, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, HostListener, afterNextRender, computed, effect, inject, output, signal } from '@angular/core';
 import type { ServiceCurrency, ServiceDraft, ServiceEta, ServiceKind } from '../background/bridge';
 import { I18n, TPipe } from '../i18n/i18n';
 import { BusyDirective } from '../ui/busy.directive';
@@ -6,7 +6,7 @@ import { SelectComponent, type SelectOption } from '../ui/select.component';
 import { IconComponent } from '../ui/icon.component';
 import { SvcPriceComponent } from './services-bits.component';
 import { ServicesState } from './services.state';
-import { CURRENCIES, CURRENCY_IMAGES, CURRENCY_NAMES, ETAS, MAX_ACTIVE, WEEK, dayOn, typeKey, typesOf } from './services-view';
+import { CURRENCIES, CURRENCY_IMAGES, CURRENCY_NAMES, ETAS, MAX_ACTIVE, WEEK, dayOn, typeKey, typesOf, wholeOf } from './services-view';
 
 const KINDS: readonly ServiceKind[] = ['service', 'sell'];
 const MAX_AMOUNT = 1e6;
@@ -20,7 +20,10 @@ const toMin = (hhmm: string): number => {
   const m = /^(\d{1,2}):(\d{2})$/.exec(hhmm);
   return m ? Number(m[1]) * 60 + Number(m[2]) : -1;
 };
-const twoDecimals = (n: number) => Math.abs(n * 100 - Math.round(n * 100)) < 1e-6;
+// "0,5" or "0.5", up to 2 places: "1.500" may mean a thousand, so it is refused instead of going out as 1.5.
+const priceOf = (text: string): number => (/^\d*[.,]?\d{0,2}$/.test(text.trim()) ? Number(text.trim().replace(',', '.')) : NaN);
+// On Discord the player types the league, and the server takes any case.
+const sameLeague = (a: string, b: string): boolean => a.toLowerCase() === b.toLowerCase();
 
 // The "new listing" window: service or bulk sale, always from a verified character.
 @Component({
@@ -46,11 +49,16 @@ export class ServicesCreateComponent {
 
   protected readonly kind = signal<ServiceKind>(this.state.view() === 'market' ? 'sell' : 'service');
   protected readonly type = signal<string>('');
-  protected readonly linkId = signal(0);
+  // Chosen by hand; until then, the character of the league on screen.
+  protected readonly pickedLink = signal(0);
   protected readonly title = signal('');
-  protected readonly qty = signal(100);
-  protected readonly minQty = signal(10);
-  protected readonly amount = signal(1);
+  // The fields keep the text as typed: writing the number back would erase it halfway ("0.").
+  protected readonly qtyText = signal('100');
+  protected readonly minQtyText = signal('10');
+  protected readonly amountText = signal('1');
+  protected readonly qty = computed(() => wholeOf(this.qtyText()));
+  protected readonly minQty = computed(() => wholeOf(this.minQtyText()));
+  protected readonly amount = computed(() => priceOf(this.amountText()));
   protected readonly currency = signal<ServiceCurrency>('divine');
   protected readonly eta = signal<ServiceEta>('30m');
   protected readonly needs = signal('');
@@ -59,11 +67,25 @@ export class ServicesCreateComponent {
   protected readonly to = signal('23:00');
   protected readonly details = signal('');
 
-  protected pressedOut = false;
+  private pressedOut = false;
 
   protected readonly bulk = computed(() => this.kind() !== 'service');
+  protected readonly publishing = computed(() => this.state.busy() === 'create');
   protected readonly full = computed(() => this.state.fullKinds()[this.kind()]);
   protected readonly links = computed(() => this.state.verifiedLinks());
+  private readonly link = computed(() => {
+    const links = this.links();
+    return links.find((l) => l.id === this.pickedLink()) ?? links.find((l) => sameLeague(l.league, this.state.league())) ?? links[0];
+  });
+  protected readonly linkId = computed(() => this.link()?.id ?? 0);
+  // The listing goes to the character's league, which may have ended.
+  protected readonly leagueWarning = computed(() => {
+    const league = this.link()?.league;
+    const shown = this.state.league();
+    const leagues = this.state.leagues();
+    if (!league || !shown || sameLeague(league, shown)) return null;
+    return { key: leagues.length && !leagues.some((o) => sameLeague(String(o.value), league)) ? 'svc.new.league.gone' : 'svc.new.league.other', league };
+  });
   protected readonly typeOptions = computed<SelectOption[]>(() => typesOf(this.kind()).map((t) => ({ value: t, label: this.i18n.t(typeKey(this.kind(), t)) })));
   protected readonly linkOptions = computed<SelectOption[]>(() => this.links().map((l) => ({ value: l.id, label: `${l.character} · ${l.league}` })));
   protected readonly etaOptions = computed<SelectOption[]>(() => ETAS.map((e) => ({ value: e, label: this.i18n.t('svc.eta.' + e) })));
@@ -72,7 +94,7 @@ export class ServicesCreateComponent {
     const title = this.title().trim();
     if (title.length < TITLE[0]) return 'svc.new.err.title';
     const a = this.amount();
-    if (!Number.isFinite(a) || a <= 0 || a > MAX_AMOUNT || !twoDecimals(a)) return 'svc.new.err.price';
+    if (!Number.isFinite(a) || a <= 0 || a > MAX_AMOUNT) return 'svc.new.err.price';
     if (this.bulk()) {
       const q = this.qty();
       const m = this.minQty();
@@ -84,20 +106,23 @@ export class ServicesCreateComponent {
   });
 
   constructor() {
+    // Tab goes on inside the dialog, not in the page behind it.
+    const host = inject<ElementRef<HTMLElement>>(ElementRef);
+    afterNextRender(() => host.nativeElement.querySelector<HTMLElement>('.modal')?.focus());
     effect(() => {
       const types = typesOf(this.kind());
       if (!types.includes(this.type())) this.type.set(types[0]);
     });
-    effect(() => {
-      const links = this.links();
-      if (!links.some((l) => l.id === this.linkId())) this.linkId.set(links[0]?.id ?? 0);
-    });
   }
 
-  // Closing mid-publish would hide the result of a request already sent.
   @HostListener('document:keydown.escape')
   protected escape(): void {
     if (!this.state.busy()) this.close();
+  }
+
+  // A method, not an expression: a template listener that ends in false cancels the event, and no field in here would get the cursor.
+  protected press(ev: Event): void {
+    this.pressedOut = ev.target === ev.currentTarget;
   }
 
   // Selecting a field's text and letting go out here is a click too: it must not throw the draft away.
@@ -105,8 +130,9 @@ export class ServicesCreateComponent {
     if (this.pressedOut) this.close();
   }
 
+  // Closing mid-publish would hide the result of a request already sent.
   protected close(): void {
-    this.closed.emit(false);
+    if (!this.publishing()) this.closed.emit(false);
   }
 
   protected dayOn(d: number): boolean {
@@ -115,10 +141,6 @@ export class ServicesCreateComponent {
 
   protected toggleDay(d: number): void {
     this.days.update((m) => m ^ (1 << d));
-  }
-
-  protected num(v: string): number {
-    return v.trim() === '' ? NaN : Number(v.replace(',', '.'));
   }
 
   protected async publish(): Promise<void> {

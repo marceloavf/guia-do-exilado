@@ -68,6 +68,16 @@ function parseTradeMessage(text) {
   return null;
 }
 
+const TRADE_START = /^(?:Olá, eu gostaria de comprar|Hi, I(?:'d| would) like to buy) /;
+const FIXED_WORDS = new Set('olá eu gostaria de comprar seu sua seus suas por pelo pela pelos pelas meu minha meus minhas na no em listado aba baú posição esquerda topo hi i i\'d would like to buy your for my in listed stash tab position left top'.split(' '));
+
+// A trade whisper in a format not known yet, for the debug log: only the fixed words stay, never the item, a name or the chat. '' for anything else.
+function unknownShape(text) {
+  const t = clip(text, 600);
+  if (!TRADE_START.test(t) || parseTradeMessage(t)) return '';
+  return t.replace(/[\p{L}\p{M}\p{N}'_-]+/gu, (w) => (FIXED_WORDS.has(w.toLowerCase()) ? w : '_')).replace(/_(?: _)+/g, '_');
+}
+
 // One action = one chat line; null when the name or the reply is not usable.
 function buildCommand(action, player, replyText = '') {
   if (!NAME_RE.test(String(player || ''))) return null;
@@ -97,4 +107,4 @@ function fillLastWhisper(command, player) {
   return NAME_RE.test(String(player || '')) ? cmd.split('{last}').join(player) : null;
 }
 
-module.exports = { parseWhisperLine, parseTradeMessage, parsePrice, buildCommand, fillLastWhisper };
+module.exports = { parseWhisperLine, parseTradeMessage, unknownShape, parsePrice, buildCommand, fillLastWhisper };

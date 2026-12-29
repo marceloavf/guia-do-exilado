@@ -4,12 +4,16 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import Module, { createRequire } from 'node:module';
+import Module, { createRequire, registerHooks } from 'node:module';
 import { pathToFileURL } from 'node:url';
 
 const require = createRequire(import.meta.url);
 const root = path.resolve(import.meta.dirname, '..');
 const ipcFile = path.join(root, 'main', 'src', 'app', 'ipc.cjs');
+// The app imports TypeScript files without extension.
+registerHooks({
+  resolve: (spec, ctx, next) => (spec.startsWith('.') && !path.extname(spec) && ctx.parentURL?.endsWith('.ts') ? next(spec + '.ts', ctx) : next(spec, ctx)),
+});
 const { csvLine } = await import(pathToFileURL(path.join(root, 'renderer/src/web/map-check/session-core.ts')).href);
 
 const docs = fs.mkdtempSync(path.join(os.tmpdir(), 'gde-export-'));

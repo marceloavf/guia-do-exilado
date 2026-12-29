@@ -18,7 +18,7 @@ import { plainText as fold } from '../background/plain-text';
 import { I18n } from '../i18n/i18n';
 import { LootfilterNoticeService } from './lootfilter-notice.service';
 import { LootfilterIconsService } from './lootfilter-icons.service';
-import { fitsTier, holderFor, knownItems, takesItem } from './lootfilter-items';
+import { fitsTier, holderFor, knownItems, onlyDecorates, reachedTier, takesItem } from './lootfilter-items';
 import { LootfilterPlaceStore } from './lootfilter-place.store';
 import { FilterGroup, buildGroups, groupLabelKey, subLabelKey } from './lootfilter-groups';
 import { Words, tierDetails, tierWords } from './lootfilter-names';
@@ -96,8 +96,30 @@ export class LootfilterState {
 
   // The filter itself always uses the English name.
   displayName(base: string): string {
-    return this.data.gameName(base);
+    const name = this.data.gameName(base);
+    return this.twins().has(base) ? `${name} (${base})` : name;
   }
+
+  // What can be added: the items of the filter, with the ones the player took out.
+  private readonly known = computed(() => {
+    const intents = (this.view()?.intents ?? []).filter((_, i) => this.unresolved().get(i) !== 'base-gone');
+    return knownItems([...this.byType().values()].flat(), intents);
+  });
+
+  // Two bases the game calls the same in Portuguese ("Luvas Vaal"): only the English name tells them apart.
+  private readonly twins = computed(() => {
+    const out = new Set<string>();
+    for (const bases of this.known().values()) {
+      const first = new Map<string, string>();
+      for (const base of bases) {
+        const name = this.data.gameName(base);
+        const other = first.get(name);
+        if (other) out.add(other).add(base);
+        else first.set(name, base);
+      }
+    }
+    return out;
+  });
 
   // One more than shown, to know there are more.
   private readonly hits = computed<BaseHit[]>(() => {
@@ -108,6 +130,7 @@ export class LootfilterState {
       for (const tier of g.tiers)
         for (const base of tier.bases) {
           if (!fold(base).includes(q) && !fold(this.data.ptName(base) ?? '').includes(q)) continue;
+          if (tier.enabled && this.reached(tier, base) !== tier) continue;
           hits.push({ base, tier });
           if (hits.length > MAX_HITS) break scan;
         }
@@ -188,7 +211,12 @@ export class LootfilterState {
     return (this.byType().get(tier.type) ?? []).filter((t) => takesItem(t, tier, base));
   }
 
+  private reached(tier: LootfilterTier, base: string): LootfilterTier {
+    return reachedTier(tier, base, this.byType().get(tier.type) ?? []);
+  }
+
   setVisibility(tier: LootfilterTier, visibility: 'Show' | 'Hide'): Promise<boolean> {
+    if (onlyDecorates(tier)) return this.edit({ type: 'set-enabled', target: { type: tier.type, tier: tier.tier }, enabled: visibility === 'Show' });
     return this.edit({ type: 'set-visibility', target: { type: tier.type, tier: tier.tier }, visibility });
   }
 
@@ -199,8 +227,9 @@ export class LootfilterState {
   // false when nothing moved (cancelled, busy or refused).
   moveBase(from: LootfilterTier, base: string, targetId: string | number | null): Promise<boolean> {
     const target = this.moveTargets(from, base).find((t) => tierId(t) === targetId);
-    if (!target || !this.lastBaseOk(from)) return Promise.resolve(false);
-    return this.edit({ type: 'move-base', target: { type: target.type, tier: target.tier }, from: from.tier, base });
+    const source = this.reached(from, base);
+    if (!target || source === target || !this.lastBaseOk(source)) return Promise.resolve(false);
+    return this.edit({ type: 'move-base', target: { type: target.type, tier: target.tier }, from: source.tier, base });
   }
 
   removeBase(tier: LootfilterTier, base: string): Promise<boolean> {
@@ -341,12 +370,13 @@ export class LootfilterState {
   // Only known names can be added: a typo would break the filter in the game.
   private readonly knownBases = computed(() => {
     const byType = new Map<string, Map<string, string>>();
-    for (const [type, bases] of knownItems([...this.byType().values()].flat(), this.view()?.intents ?? [])) {
+    for (const [type, bases] of this.known()) {
       const map = new Map<string, string>();
       for (const b of bases) {
         map.set(fold(b).trim(), b);
         const pt = this.data.ptName(b);
         if (pt) map.set(fold(pt), b);
+        map.set(fold(this.displayName(b)), b);
       }
       byType.set(type, map);
     }
@@ -391,7 +421,8 @@ export class LootfilterState {
 
   constructor() {
     const unsub = bridge.lootfilter.onUpdate((s) => {
-      if (s?.updateAvailable !== this.status()?.updateAvailable && this.loaded()) void this.refresh();
+      if (!this.loaded()) return;
+      void (s?.updateAvailable !== this.status()?.updateAvailable ? this.refresh() : this.refreshStatus());
     });
     inject(DestroyRef).onDestroy(() => {
       unsub();
@@ -411,8 +442,10 @@ export class LootfilterState {
       const status = await this.api.status();
       if (isError(status)) return this.fail(status);
       this.setStatus(status);
-      if (status.active) await this.loadView();
-      else this.view.set(null);
+      if (!status.active) return this.view.set(null);
+      await this.loadView();
+      // Opening the filter can rewrite changes saved by an older version.
+      await this.refreshStatus();
     });
   }
 

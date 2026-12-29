@@ -3,12 +3,12 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
-const { JsonStore } = require('../host-files/store.cjs');
+const { JsonStore, replaceOnDisk } = require('../host-files/store.cjs');
 const { validateIntent } = require('./filter-intents.cjs');
 
 const BACKUPS_KEPT = 5;
 const MAX_INTENTS = 2000;
-const EMPTY = Object.freeze({ version: 1, gameDir: null, active: null, intents: {}, applied: {} });
+const EMPTY = Object.freeze({ version: 1, gameDir: null, active: null, intents: {}, applied: {}, fetched: null });
 
 let store = null;
 let backupDir = '';
@@ -34,7 +34,7 @@ function normalize(raw) {
     isPlainObject(raw.active) && cleanName(raw.active.file) && cleanName(raw.active.name)
       ? { file: raw.active.file, name: raw.active.name }
       : null;
-  return { version: 1, gameDir: cleanName(raw.gameDir), active, intents, applied };
+  return { version: 1, gameDir: cleanName(raw.gameDir), active, intents, applied, fetched: cleanName(raw.fetched) };
 }
 
 function initStore(dir, onProblem) {
@@ -63,15 +63,25 @@ function followActive(file, name) {
     const { [from]: moved, [name]: _stale, ...rest } = map;
     return moved ? { ...rest, [name]: moved } : rest;
   };
-  update({ active: { file, name }, intents: move(data.intents), applied: move(data.applied) });
+  update({ active: { file, name }, intents: move(data.intents), applied: move(data.applied), fetched: data.fetched === from ? name : data.fetched });
 }
 const intentsFor = (name) => (name && data.intents[name]) || [];
 const setIntents = (name, list) => update({ intents: { ...data.intents, [name]: list.slice(-MAX_INTENTS) } });
-const markApplied = (name, hash, changes) => update({ applied: { ...data.applied, [name]: { hash, at: Date.now(), changes } } });
+const markApplied = (name, hash, changes) => update({ applied: { ...data.applied, [name]: { hash, at: Date.now(), changes } }, fetched: null });
+/** The game went to this online filter, as it is on the site, until the next Apply. */
+const markFetched = (name) => update({ fetched: name });
+/** There is one copy in the game's folder: it holds the filter applied last. */
+const lastApplied = () => Object.entries(data.applied).sort(([, a], [, b]) => b.at - a.at)[0]?.[0] ?? null;
 const changesKey = (list) => crypto.createHash('sha1').update(JSON.stringify(list)).digest('hex');
 
 /** Down to the millisecond: two Applies in the same second must not overwrite each other's backup. */
-const stamp = (d) => d.toISOString().replace(/[-:.]/g, '').replace('T', '-').slice(0, 18);
+const stamp = (at) => new Date(at).toISOString().replace(/[-:.]/g, '').replace('T', '-').slice(0, 18);
+/** Always after the newest copy: with the PC clock set back, the copy just made would sort as the oldest and be the one removed. */
+function nextStamp(newest) {
+  const m = /(\d{4})(\d\d)(\d\d)-(\d\d)(\d\d)(\d\d)(\d{3})\.filter$/.exec(newest || '');
+  const last = m ? Date.parse(`${m[1]}-${m[2]}-${m[3]}T${m[4]}:${m[5]}:${m[6]}.${m[7]}Z`) || 0 : 0;
+  return stamp(Math.max(Date.now(), last + 1));
+}
 
 function backupLocal(filePath) {
   if (!backupDir || !fs.existsSync(filePath)) return;
@@ -85,7 +95,7 @@ function backupLocal(filePath) {
   // Same text as the newest backup: no new copy, or repeated Applies would push older (different) backups out.
   const newest = listBackups().at(-1);
   if (newest && fs.readFileSync(path.join(backupDir, newest)).equals(fs.readFileSync(filePath))) return;
-  fs.copyFileSync(filePath, path.join(backupDir, `${base}-${stamp(new Date())}.filter`));
+  fs.copyFileSync(filePath, path.join(backupDir, `${base}-${nextStamp(newest)}.filter`));
   for (const f of listBackups().slice(0, -BACKUPS_KEPT)) fs.rmSync(path.join(backupDir, f), { force: true });
 }
 
@@ -93,8 +103,7 @@ function backupLocal(filePath) {
 function writeAtomic(filePath, text) {
   const tmp = filePath + '.tmp';
   try {
-    fs.writeFileSync(tmp, text, 'utf8');
-    fs.renameSync(tmp, filePath);
+    replaceOnDisk(filePath, tmp, text);
   } catch (err) {
     fs.rmSync(tmp, { force: true });
     throw err;
@@ -111,6 +120,8 @@ Object.assign(exports, {
   intentsFor,
   setIntents,
   markApplied,
+  markFetched,
+  lastApplied,
   changesKey,
   backupLocal,
   writeAtomic,

@@ -5,7 +5,7 @@ import { IconsService } from '../background/icons.service';
 import { I18n } from '../i18n/i18n';
 import { PriceDataService } from '../price-check/trade/price-data.service';
 import { ninjaImage } from '../ui/ninja-image';
-import { DIVINE_ID, EcoItem, EcoSummary, LeagueStartData, dataTimeText, inShownCurrency, isStale, pctText, priceIn } from './economy-history';
+import { DIVINE_ID, EcoItem, EcoSummary, LeagueStartData, dataTimeText, inShownCurrency, isStale, pctText, priceIn, wholeLoops } from './economy-history';
 import { currencyPicture } from './economy-trade';
 import { EconomyState, RefreshResult } from './economy.state';
 
@@ -51,6 +51,7 @@ export class EconomyHistoryState {
   // Series and changes in the currency each price is shown in; `p` stays in Exalted.
   readonly items = computed(() => (this.summary()?.items ?? []).map((i) => inShownCurrency(i, this.divine())));
   readonly byId = computed(() => new Map(this.items().map((i) => [i.id, i])));
+  readonly loops = computed(() => wholeLoops(this.summary()?.loops ?? []));
 
   private loadPictures(): void {
     if (this.picturesAsked) return;
@@ -65,6 +66,7 @@ export class EconomyHistoryState {
   async load(force = false): Promise<void> {
     this.loadPictures();
     const league = this.eco.league();
+    if (!league) return;
     // A league change during a download loads the new league as soon as the old one finishes.
     if (this.busy()) {
       if (league !== this.inFlightFor) this.again = true;
@@ -165,7 +167,15 @@ export class EconomyHistoryState {
     return pctText(v, this.i18n.locale());
   }
 
+  // "Now", or how long ago the last trade was.
+  whenText(it: Pick<EcoItem, 'at'>): string {
+    if (!it.at) return this.i18n.t('eco2.now');
+    const hours = Math.max(0, Math.floor((Date.now() / 1000 - it.at) / 3600) - 1);
+    return hours < 48 ? this.i18n.t('eco2.last.hour', { n: hours }) : this.i18n.t('eco2.last.day', { n: Math.floor(hours / 24) });
+  }
+
   num(v: number): string {
+    if (v > 0 && v < 1) return '<1';
     return Math.round(v).toLocaleString(this.i18n.locale());
   }
 

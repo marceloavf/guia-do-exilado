@@ -128,6 +128,13 @@ export class EconomyComponent implements OnInit {
   // The hourly history is downloaded only when its tabs are opened (or on Refresh).
   protected readonly usesHistory = computed(() => this.state.mode() === 'rates' || this.state.mode() === 'flip');
 
+  // Said in the place of the hourly numbers. Opened without internet there is no league, so nothing was asked.
+  protected readonly noHistory = computed(() => {
+    const league = this.state.league();
+    if (this.hist.busy() || (!league && this.state.busy())) return 'eco2.loading';
+    return !league || this.hist.failed() ? 'eco2.failed' : 'eco2.noData';
+  });
+
   protected setMode(m: EconomyMode): void {
     this.state.mode.set(m);
     this.state.refreshed.set('');
@@ -135,10 +142,12 @@ export class EconomyComponent implements OnInit {
     if (m === 'rates' || m === 'flip') void this.hist.load();
   }
 
-  protected refresh(): void {
+  protected async refresh(): Promise<void> {
     this.clicks.update((n) => n + 1);
-    if (this.usesHistory()) void this.hist.load(true);
-    else void this.state.refresh();
+    const history = this.usesHistory();
+    // Opened without internet: the hourly history needs the league too.
+    if (!history || !this.state.leagues().length) await this.state.refresh();
+    if (history && this.state.leagues().length) await this.hist.load(true);
   }
 
   protected async setLeague(id: string): Promise<void> {

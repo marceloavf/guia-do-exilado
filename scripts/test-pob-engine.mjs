@@ -82,9 +82,15 @@ try {
   };
   const endgame = await atLevel(90);
   const resist = async (level, penalty) => (await atLevel(level, penalty)).FireResistTotal - endgame.FireResistTotal;
-  assert.deepEqual([await resist(10), await resist(20), await resist(40), await resist(60), await resist(65)], [60, 50, 40, 10, 0], 'penalidade de cada ato');
+  assert.deepEqual([await resist(10), await resist(32), await resist(33), await resist(45), await resist(60), await resist(61), await resist(65)], [60, 50, 40, 40, 20, 10, 0], 'penalidade de cada ato');
   assert.equal(await resist(20, -30), 30, 'a penalidade escolhida no PoB2 vale mais');
   assert.ok((await atLevel(20)).CombinedDPS > 0);
+
+  // PoB goes back to its build list when it refuses a build: the next good one must still open.
+  const refused = path.join(dir, 'refused.xml');
+  fs.writeFileSync(refused, xml.replace(/treeVersion="[^"]*"/g, 'treeVersion="9_9"'));
+  assert.equal((await worker.loadBuild({ ...build, buildPath: refused })).code, 'BUILD_PARSE_FAILED', 'versão de árvore que o PoB não conhece');
+  assert.deepEqual(must(await worker.loadBuild(build)).build.metrics, before, 'a build boa abre depois da recusada');
 
   const belt = must(await worker.traderGenerateQuery({ ...build, slotName: 'Belt', statWeights: [{ stat: 'FullDPS', weight: 1 }, { stat: 'TotalEHP', weight: 1 }] }));
   assert.ok(belt.mod_weights.length > 3 && !belt.mod_weights.some((m) => /^Legacy of/.test(m.text)), 'cinto não procura mods do Mageblood');
@@ -94,6 +100,10 @@ try {
 
   const life = async (itemRaw) => percent(must(await worker.evaluateItem({ ...build, itemRaw })).slots[0], 'ehp');
   assert.equal(await life(QUALITY_COPIED), await life(QUALITY_FINAL), 'mod aumentado pela qualidade vale o número do jogo');
+
+  // The game copies the roll with its range, and writes a "+" in one that crosses zero.
+  const fireWith = async (mod) => must(await worker.evaluateItem({ ...build, itemRaw: text('Rings', 'Gold Ring', '{ Unique Modifier — Elemental, Fire, Resistance }', mod) })).slots[0].presentation.resists.find((r) => r.key === 'fire').cand;
+  assert.equal(await fireWith('+38(-40-+40)% to Fire Resistance'), await fireWith('+38% to Fire Resistance'), 'resistência com a faixa que passa pelo zero');
 
   // The third ring only counts for a character that has the slot, from Unfurled Finger in the Ritualist tree.
   const ring3 = path.join(dir, 'ring3.xml');
@@ -198,6 +208,43 @@ try {
   const query = must(await worker.traderGenerateQuery({ ...build, slotName: 'Weapon 1' }));
   assert.equal(query.category_query, 'weapon.wand');
   assert.equal(query.anonymous_post_body.query.stats[0].type, 'count');
+
+  // The options of the screen are in both searches, with login and without.
+  const queries = async (options) => {
+    const made = must(await worker.traderGenerateQuery({ ...build, slotName: 'Belt', ...options }));
+    return [made.post_body.query, made.anonymous_post_body.query];
+  };
+  for (const { filters } of await queries({ includeCorrupted: false, includeMirrored: false })) {
+    assert.deepEqual(filters.misc_filters.filters, { corrupted: { option: 'false' }, mirrored: { option: 'false' } }, 'corrompidos e espelhados ficam de fora');
+  }
+  for (const { filters } of await queries({ includeCorrupted: false, includeMirrored: true })) assert.deepEqual(filters.misc_filters.filters, { corrupted: { option: 'false' } });
+  for (const { filters } of await queries({ includeCorrupted: true, includeMirrored: true })) assert.equal(filters.misc_filters, undefined, 'com as duas marcadas, nada fica de fora');
+  const wanted = { id: 'explicit.stat_3299347043', text: '# to maximum Life', min: 50 };
+  const unwanted = { id: 'explicit.stat_1050105434', text: '# to maximum Mana', min: 10 };
+  for (const { status, stats, filters } of await queries({ tradeType: 'online', maxPrice: 5, maxPriceType: 'divine', maxLevel: 38, sockets: 2, requiredMods: [wanted], blockedMods: [unwanted] })) {
+    assert.equal(status.option, 'online', 'tipo de anúncio escolhido');
+    assert.deepEqual(filters.trade_filters.filters.price, { max: 5, option: 'divine' }, 'preço máximo');
+    assert.deepEqual(filters.req_filters.filters.lvl, { max: 38 }, 'nível máximo exigido');
+    assert.deepEqual(filters.equipment_filters.filters.rune_sockets, { min: 2 }, 'encaixes');
+    const group = (type) => stats.filter((g) => g.type === type).flatMap((g) => g.filters);
+    assert.deepEqual([group('and'), group('not')], [[{ id: wanted.id, value: { min: 50 } }], [{ id: unwanted.id, value: { min: 10 } }]], 'mods pedidos e mods recusados');
+  }
+
+  // Prices in another currency are compared in Divine Orbs; without its rate the price stays unknown.
+  const priced = [['one', 1, 'divine'], ['cheap', 100, 'exalted'], ['none', 3, 'chaos']].map(([id, amount, currency]) => ({ ...listing, id, listing: { price: { amount, currency } } }));
+  const { items: paid } = must(await worker.traderEvaluateResults({ ...build, slotName: 'Weapon 2', listings: priced, league: 'Standard', currencyRates: { exalted: 0.005 } }));
+  assert.deepEqual(Object.fromEntries(paid.map((i) => [i.id, i.price_div ?? null])), { one: 1, cheap: 0.5, none: null }, 'preço em Divine Orbs');
+
+  // An item sent from the comparison is searched for the slot it was compared with, when it fits there.
+  const slotFor = async (itemRaw, slotName) => {
+    const found = must(await worker.traderDetectSlot({ ...build, itemRaw, slotName }));
+    return [found.slot_name, found.node_id ?? null, found.needs_temp_baseline];
+  };
+  assert.deepEqual(await slotFor(text('Rings', 'Gold Ring', '+30 to maximum Life'), 'Ring 2'), ['Ring 2', null, true]);
+  assert.deepEqual(await slotFor(text('Jewels', 'Emerald', '10% increased Attack Speed'), 'Jewel 21984'), ['Jewel 21984', 21984, true]);
+  assert.deepEqual(await slotFor(text('Rings', 'Gold Ring', '+30 to maximum Life'), 'Belt'), ['Ring 1', null, true], 'onde não cabe, vale o espaço encontrado');
+  const ring1 = xml.match(/<Item id="8">\s*([^<]*)/)[1];
+  assert.deepEqual([await slotFor(ring1, 'Ring 1'), await slotFor(ring1, 'Ring 2')], [['Ring 1', null, false], ['Ring 2', null, true]], 'o anel 1 só é novidade no espaço do anel 2');
 
   // A main skill without damage: the player picks another one, and every number comes from it.
   const mute = path.join(dir, 'mute.xml');

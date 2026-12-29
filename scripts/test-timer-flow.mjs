@@ -283,6 +283,27 @@ await test('guide not loaded: no act is the last, so the endgame town cannot end
   assert.equal(t.currentAct(), 5);
 });
 
+await test('last acts played with the app closed: the run ends when its character levels up in a map', () => {
+  const { app, t, play, go } = running();
+  play(10);
+  app.level('Zed', 60);
+  go('g2_1', 'g3_1', 'g_endgame_town', 'mapaugury');
+  app.level('Friend', 70);
+  assert.equal(t.run().finished, false, 'someone else');
+  app.level('Zed', 66);
+  assert.equal(t.status(), 'finished');
+  assert.equal(t.history()[0].id, t.run().id);
+  play(60);
+  assert.ok(near(t.totalSeconds(), 10), 'maps are not campaign time');
+});
+
+await test('a low level character taken to a map by a friend is still in the campaign', () => {
+  const { app, t, go } = running();
+  go('g2_1', 'mapaugury');
+  app.level('Zed', 40);
+  assert.equal(t.run().finished, false);
+});
+
 await test('a finished run plus the Riverbank starts a fresh run', () => {
   const { t, go } = running();
   go('g2_1', 'g3_1', 'g4_town', 'g5_1', 'g6_town', 'g_endgame_town');
@@ -438,6 +459,24 @@ await test('reset clears the run and is saved at once', () => {
   assert.equal(bridgeCalls.stateSets.at(-1).timer.run, null);
 });
 
+await test('fechar o app: o passo do guia e os últimos segundos do cronômetro são gravados', async () => {
+  const listen = globalThis.addEventListener;
+  let close;
+  globalThis.addEventListener = (name, fn) => name === 'beforeunload' && (close = fn);
+  const { app, t, play, go } = boot();
+  await app.state.load();
+  globalThis.addEventListener = listen;
+  app.engine().init();
+  app.level('Zed', 1);
+  go('g1_1', 'g1_town');
+  bridgeCalls.stateSets.length = 0;
+  play(3);
+  assert.equal(bridgeCalls.stateSets.length, 0, 'durante o jogo a gravação espera');
+  close?.();
+  const last = bridgeCalls.stateSets.at(-1);
+  assert.deepEqual([last?.guide.stepId, last?.timer.run.acts[0], t.run().acts[0]], ['a1-02', 3, 3]);
+});
+
 // ---------- CSV ----------
 
 await test('CSV: header with the acts, one row per run, current run first, quotes escaped', async () => {
@@ -468,6 +507,22 @@ await test('CSV: file open in Excel marks the failure and passes the error on; t
 await test('formatSeconds: minutes, hours, rounding down, negatives', () => {
   const cases = [[0, '00:00'], [0.99, '00:00'], [59.99, '00:59'], [60, '01:00'], [3599, '59:59'], [3600, '1:00:00'], [36_061, '10:01:01'], [-5, '00:00']];
   for (const [s, want] of cases) assert.equal(formatSeconds(s), want, String(s));
+});
+
+await test('progresso gravado em formato errado: a campanha abre sem a parte estragada', async () => {
+  const good = { id: 'a', startedAt: '2026-12-20T10:00:00.000Z', acts: [1, 2, 3, 4, 5, 6], finished: true };
+  const { PersistedStateService } = await import('../renderer/src/web/leveling/persisted-state.service.ts');
+  const load = async (raw) => {
+    globalThis.__gdeBridge.state.get = async () => raw;
+    const { timer, history } = await new PersistedStateService().load();
+    return [timer.run?.id ?? null, history.map((r) => r.id)];
+  };
+  try {
+    assert.deepEqual(await load({ timer: { run: good }, history: [good, { id: 'b' }, null, 'x'] }), ['a', ['a']]);
+    assert.deepEqual(await load({ timer: { run: { id: 'c' } }, history: { 0: good } }), [null, []]);
+  } finally {
+    globalThis.__gdeBridge.state.get = async () => null;
+  }
 });
 
 console.log(errors ? `\n${errors} de ${checked} testes falharam.` : `cronômetro da campanha: ${checked} testes OK`);

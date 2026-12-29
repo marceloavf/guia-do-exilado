@@ -25,6 +25,11 @@ export class GuideCodeComponent {
     return b.patternPt || null;
   }
 
+  protected patts(b: { pattern: string; patternPt?: string }): string[] {
+    const all = this.state.showAll() ? [b.pattern, b.patternPt] : [this.patt(b)];
+    return [...new Set(all.filter((p): p is string => !!p))];
+  }
+
   protected async copy(pattern: string): Promise<void> {
     if (!(await bridge.clipboard.write(pattern).catch(() => false))) return;
     this.state.copiedPattern.set(pattern);

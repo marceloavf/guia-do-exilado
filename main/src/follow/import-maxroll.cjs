@@ -2,7 +2,7 @@
 // Maxroll planner → followed build. Each profile ("Leveling", "Endgame") splits into its sub-steps (Act1, Act2...) when it has them.
 const model = require('./follow-model.cjs');
 const common = require('./import-common.cjs');
-const { pairStages } = require('./pob-follow.cjs');
+const { pairStages, stagesOfProfiles } = require('./pob-follow.cjs');
 const { HOSTS } = require('./import-input.cjs');
 const { fail } = require('./follow-errors.cjs');
 const { fillRanges } = require('../pob/roll-ranges.cjs');
@@ -32,7 +32,7 @@ const minLevel = (o) =>
 function gemOf(g) {
   const known = common.gemById(g?.id);
   return {
-    name: known?.name || common.humanizeGameId(g?.id),
+    name: common.gemLabel(known, g?.minion) || common.humanizeGameId(g?.id),
     support: known ? known.support : /SupportGem/.test(String(g?.id)),
     level: Number.isInteger(g?.level) && g.level > 0 ? g.level : null,
     gameId: String(g?.id || ''),
@@ -54,10 +54,10 @@ function groupsOf(step) {
 const nodeId = (n) => (typeof n === 'number' ? n : Number(n?.id));
 
 // History is either a flat node list or steps of { add: [...], remove: [...] } replayed in order.
-// A point given as { id, set: 1 | 2 } only counts with that weapon set.
+// A point given as { id, set: 1 | 2 | 3 } only counts with that weapon set.
 function treeOf(variant) {
   const nodes = new Map();
-  const add = (n) => nodes.set(nodeId(n), n?.set === 1 || n?.set === 2 ? n.set : 0);
+  const add = (n) => nodes.set(nodeId(n), [1, 2, 3].includes(n?.set) ? n.set : 0);
   for (const h of arr(variant?.history)) {
     if (h && typeof h === 'object' && (Array.isArray(h.add) || Array.isArray(h.remove))) {
       for (const n of arr(h.add)) add(n);
@@ -66,7 +66,7 @@ function treeOf(variant) {
   }
   const ids = (want) => [...nodes].filter(([n, set]) => Number.isInteger(n) && n > 0 && (want == null || set === want)).map(([n]) => n);
   const list = ids(null);
-  return list.length ? { version: '', nodes: list, ...model.treeSets({ set1: ids(1), set2: ids(2) }) } : null;
+  return list.length ? { version: '', nodes: list, ...model.treeSets({ set1: ids(1), set2: ids(2), set3: ids(3) }) } : null;
 }
 
 // "(65-74)% increased Spell Damage" + { spell_damage_+%: 70 } → "70% increased Spell Damage"; a range with no rolled value stays.
@@ -108,14 +108,14 @@ function itemOf(it) {
   };
 }
 
-function itemsOf(variant, items) {
+function itemsOf(variant, items, read) {
   const out = [];
   for (const [rawSlot, itemId] of Object.entries(variant?.items || {})) {
     const slotName = Object.hasOwn(SLOT_NAMES, rawSlot) ? SLOT_NAMES[rawSlot] : rawSlot;
     const slot = slotName ? model.slotOf(slotName) : null;
     const it = items && Object.hasOwn(items, itemId) ? items[itemId] : null;
     if (!slot || !it) continue;
-    const item = itemOf(it);
+    const item = read(it);
     if (item.name || item.mods.length) out.push({ slot, ...item });
   }
   return out;
@@ -130,31 +130,51 @@ function profileNotes(profile) {
   ]);
 }
 
-function stagesOfProfile(profile, index, items) {
+function stagesOfProfile(profile, index, items, read) {
   const row = (v) => ({ ...v, title: String(v?.name || ''), level: minLevel(v) });
   const steps = arr(profile?.skills?.steps).map(row);
-  const trees = arr(profile?.passives?.variants).map(row);
+  const tree = model.once(treeOf);
+  const allTrees = arr(profile?.passives?.variants).map(row);
   const gear = arr(profile?.equipment?.variants).map(row);
+  // An empty step ("Step 1" with no points) is not a stage, unless the author drew no tree or the lists go step by step.
+  const drawn = allTrees.filter((v) => tree(v));
+  const trees = drawn.length && ![steps, gear].some((rows) => rows.length === allTrees.length) ? drawn : allTrees;
   const pairs =
     steps.length || trees.length || gear.length ? pairStages(steps, trees, gear) : [{ title: '' }];
   const name = String(profile?.name || '');
+  const [groups, equip] = [model.once(groupsOf), model.once((set) => itemsOf(set, items, read))];
   return pairs.map((p, i) => {
-    // The profile's level starts its first sub-step; the others use the skill step level, then the equipment's
-    // (a gear set shared with the stage before says nothing about this stage).
+    // The profile's level starts its first sub-step (a level 1 only when the row that splits the profile has none); the others use
+    // that row's level, then the skill step's and the equipment's (a gear set shared with the stage before says nothing about this stage).
+    const ofProfile = i === 0 ? minLevel(profile) : null;
+    const ofRow = minLevel(p.lead);
     const ownGear = pairs[i - 1]?.itemSet !== p.itemSet ? minLevel(p.itemSet) : null;
-    const level = (i === 0 ? minLevel(profile) : null) ?? minLevel(p.skills) ?? ownGear;
+    const level = (ofProfile > 1 || ofRow == null ? ofProfile : null) ?? ofRow ?? minLevel(p.skills) ?? ownGear;
     const sub = pairs.length > 1 ? p.title : '';
-    return model.makeStage({
+    return {
       id: `${index + 1}.${i + 1}`,
       title: sub && name ? `${name}: ${sub}` : name || sub,
       level,
-      groups: groupsOf(p.skills),
-      tree: treeOf(p.spec),
-      items: itemsOf(p.itemSet, items),
+      groups: groups(p.skills),
+      tree: tree(p.spec),
+      items: equip(p.itemSet),
       notes: i === 0 ? profileNotes(profile) : '',
-    });
+    };
   });
 }
+
+// Some authors leave level 1 on every profile, the endgame too: only one stage is where the character starts, the others say nothing.
+const RE_ENDGAME = /end\s*game|\bmap/i;
+function startOnce(stages) {
+  const ones = stages.filter((s) => s.level === 1);
+  const start = ones.find((s) => !RE_ENDGAME.test(s.title)) ?? ones[0];
+  return stages.map((s) => (s.level === 1 && s !== start ? { ...s, level: null } : s));
+}
+
+// The planner fills a gem without a level with 20 (19 for the weapon's own attack), and level 20 needs a level 90 character.
+const GEM_20_AT = 90;
+const filledIn = (g) => g.level === 20 || (g.level === 19 && g.gameId.includes('SkillGemPlayerDefault'));
+const withoutFilled = (group) => ({ ...group, gems: group.gems.map((g) => (filledIn(g) ? { ...g, level: null } : g)) });
 
 // The planner keeps class and ascendancy in the game's ascendancy code ("Huntress1"); internal ids from PoB2's tree 1_0.
 const ASCENDANCIES = {
@@ -209,7 +229,9 @@ function buildFromMaxrollPlanner(planner, opts = {}) {
   }
   const profiles = arr(data?.profiles);
   if (!profiles.length) fail('invalid');
-  const stages = profiles.flatMap((p, i) => stagesOfProfile(p, i, data.items || {}));
+  const read = model.once(itemOf);
+  const stages = stagesOfProfiles(profiles, (p, i) => stagesOfProfile(p, i, data.items || {}, read));
+  const early = model.once(withoutFilled);
   return model.makeBuild({
     id: opts.id,
     name: model.cleanTitle(planner?.name) || String(profiles[0]?.name || ''),
@@ -218,7 +240,9 @@ function buildFromMaxrollPlanner(planner, opts = {}) {
     sourceKind: 'maxroll',
     sourceUrl: opts.sourceUrl,
     importedAt: opts.importedAt,
-    stages,
+    stages: startOnce(stages)
+      .map((s) => model.makeStage(s))
+      .map((s) => (s.level >= GEM_20_AT ? s : { ...s, groups: s.groups.map(early) })),
   });
 }
 

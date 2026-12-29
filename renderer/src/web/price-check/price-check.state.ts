@@ -9,7 +9,9 @@ import { I18n } from '../i18n/i18n';
 import { ItemLangService } from '../item-check/item-lang.service';
 import { tierCount } from '../item-check/mod-tiers';
 import { classTiers, craftSlug } from '../item-check/mod-tiers-data';
+import { keepChoices } from './filters/adjust-filters';
 import { buildPlan } from './filters/create-plan';
+import { addNamesakes } from './filters/pseudo/anointments';
 import type { TierCounter } from './filters/create-stat-filters';
 import { GameTextService } from './game-text.service';
 import type { ItemFilterState, ListedOption, Listing, PricePlan } from './filters/interfaces';
@@ -43,6 +45,8 @@ export class PriceCheckState {
 
   readonly item = signal<ParsedItem | null>(null);
   readonly plan = signal<PricePlan | null>(null);
+  // The filters as the item set them, before the player changes a number.
+  readonly startFilters = signal<ItemFilterState | null>(null);
   readonly head = computed(() => {
     const p = this.plan();
     return p ? itemHead(p, this.item()?.name || this.item()?.base || '') : null;
@@ -219,7 +223,8 @@ export class PriceCheckState {
       return;
     }
     this.tiersOf = tiersOf;
-    const plan = this.withDefaults(buildPlan(parsed, this.data, this.rangePct(), 'pseudo', tiersOf));
+    const plan = this.planFor(parsed, 'pseudo');
+    this.startFilters.set(plan.filters);
     this.plan.set(plan);
     if (plan.listing && this.listing() === 'securable') this.listing.set(plan.listing);
     // Lines the site did not recognise go to debug.log, so a player's report shows which mod failed.
@@ -247,7 +252,14 @@ export class PriceCheckState {
   private async loadTiers(item: ParsedItem): Promise<TierCounter | undefined> {
     if (this.cfg.config().price.bestMods === false || item.rarity !== 'Rare') return undefined;
     const index = await classTiers(craftSlug(modifiersPage(item)));
-    return (text, tier) => (index ? tierCount(index, text, tier) : null);
+    return (lines, tier) => (index ? tierCount(index, lines, tier) : null);
+  }
+
+  private planFor(item: ParsedItem, preset: 'pseudo' | 'base'): PricePlan {
+    const plan = buildPlan(item, this.data, this.rangePct(), preset, this.tiersOf);
+    const names = this.itemLang.isPt(this.lastText) ? this.itemLang : this.data;
+    plan.stats = addNamesakes(plan.stats, (id) => names.namesakes(id), (t) => this.data.oilsOf(t));
+    return this.withDefaults(plan);
   }
 
   private withDefaults(plan: PricePlan): PricePlan {
@@ -255,13 +267,19 @@ export class PriceCheckState {
     return { ...plan, stats: plan.stats.map((s) => (s.kind === 'stat' && !s.hidden && s.tradeId ? { ...s, enabled: true } : s)) };
   }
 
-  // The chosen rune is dropped; the rarity, currency and date the player picked stay.
+  // The chosen rune is dropped. Base and mods have filters of their own: only the rarity, currency and date the player picked go from one to the other.
   rebuild(preset: 'pseudo' | 'base'): void {
     const it = this.item();
     if (!it) return;
     this.augPicked.set('');
-    const prev = this.plan()?.filters;
-    const next = this.withDefaults(buildPlan(this.withCatalyst(it), this.data, this.rangePct(), preset, this.tiersOf));
+    const plan = this.plan();
+    const next = this.planFor(this.withCatalyst(it), preset);
+    this.startFilters.set(next.filters);
+    if (plan?.preset === next.preset) {
+      this.plan.set(keepChoices(plan, next));
+      return;
+    }
+    const prev = plan?.filters;
     const picked = prev && this.rarityPicked() ? { rarity: prev.rarity } : {};
     this.plan.set(prev ? { ...next, filters: { ...next.filters, ...picked, currency: prev.currency, listed: prev.listed } } : next);
   }

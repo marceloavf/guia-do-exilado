@@ -48,8 +48,7 @@ export class CampaignRouteComponent {
   }
 
   protected stepState(s: FlatStep): 'done' | 'current' | 'todo' {
-    const idx = this.guide.steps().findIndex((x) => x.id === s.id);
-    return idx < this.state.stepsDone() ? 'done' : idx === this.guide.index() ? 'current' : 'todo';
+    return this.guide.done().has(s.id) ? 'done' : s.id === this.guide.current()?.id ? 'current' : 'todo';
   }
 
   protected inArea(s: FlatStep): boolean {

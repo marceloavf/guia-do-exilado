@@ -3,16 +3,20 @@ import { ConfigService } from '../background/config.service';
 import { DataService } from '../background/data.service';
 import { LogWatcherService } from '../background/log-watcher.service';
 import { CAMPAIGN_ACTS, ENDGAME_ACT } from './campaign-acts';
+import { ENDGAME_LEVEL, leveledInMap } from './campaign-fit';
 import { guideStyleOf } from './guide-style';
 import { PersistedStateService } from './persisted-state.service';
 import type { FlatStep, GuideProgress } from '../background/models';
 
 const MANUAL_GRACE_MS = 2000;
 const SYNC_LOOKAHEAD = 8;
-// Leveling outside every act: from here on it is the endgame, not a side area of the campaign.
-const ENDGAME_LEVEL = 60;
+// Areas of the trips that the game lets the player do in any order (Act 2 after Halani Gates, the Act 4 islands).
+const FREE_ORDER = new Set(['g2_4_1', 'g2_4_2', 'g2_4_3', 'g2_5_1', 'g2_5_2', 'g2_6', 'g2_7', 'g4_1_1', 'g4_1_2', 'g4_2_1', 'g4_2_2', 'g4_3_1', 'g4_3_2', 'g4_4_1', 'g4_4_2', 'g4_5_1', 'g4_5_2', 'g4_7']);
+const anyOrder = (areaId: string | undefined): boolean => !!areaId && FREE_ORDER.has(areaId);
 // Steps removed from the guide, mapped to where a saved run should resume (1.0: Una is summoned in The Grim Tangle).
 const REMOVED_STEPS: Record<string, string> = { 'a1-10': 'a1-11' };
+// The road after this boss starts inside its own area, so coming back from town is not a sign that it is still alive.
+const CROSSED_AGAIN = 'a1-16';
 
 @Injectable({ providedIn: 'root' })
 export class GuideEngine {
@@ -24,13 +28,20 @@ export class GuideEngine {
   private readonly currentId = signal<string | null>(null);
   private lastManual = 0;
   private readonly ended = signal(false);
+  private readonly outOfOrder = signal<string[]>([]);
   // Only after opening the app or switching characters.
   private allowBackward = true;
   private respawnPending = 0;
   // The game regenerates the same area on "Respawn at checkpoint" and on reload.
   private lastAreaId: string | null = null;
+  // The step that ended by reaching the town of its act: coming straight back means it was only a portal.
+  private leftForTown: string | null = null;
   // A character with no saved campaign: the next campaign area says where it is.
   private unplaced = false;
+  // False when part of the act may have been played out of the guide's sight: a trip it jumps over then counts as done.
+  private sawAll = true;
+  // Steps the "next" arrow found already done: the "previous" one leaves them so.
+  private doneBefore = new Set<string>();
   // The campaign on screen is not the one being played.
   frozen = false;
 
@@ -73,26 +84,42 @@ export class GuideEngine {
 
   readonly finished = computed(() => this.ended() && this.isLast());
 
+  readonly done = computed<ReadonlySet<string>>(() => (this.finished() ? new Set(this.data.allSteps().map((s) => s.id)) : this.doneIn({ stepId: this.current()?.id ?? null, outOfOrder: this.outOfOrder() })));
+
+  readonly doneCount = computed(() => this.steps().filter((s) => this.done().has(s.id)).length);
+
+  private doneIn({ stepId, outOfOrder }: GuideProgress): Set<string> {
+    const all = this.data.allSteps();
+    const at = all.findIndex((s) => s.id === stepId);
+    return new Set(all.filter((s, i) => i < at !== !!outOfOrder?.includes(s.id)).map((s) => s.id));
+  }
+
   stepsOfAct(act: number): FlatStep[] {
     return this.steps().filter((s) => s.act === act);
   }
 
   init(): void {
-    const saved = this.state.get().guide.stepId;
-    this.currentId.set((saved && REMOVED_STEPS[saved]) || saved);
-    this.ended.set(!!this.state.get().guide.finished);
+    this.load(this.state.get().guide);
     this.log.area$.subscribe((ev) => this.onArea(ev.areaId, ev.initial));
+    this.log.levelUp$.subscribe((ev) => this.onLevel(ev.level));
     this.log.login$.subscribe(() => {
       // Went back to character selection: the next one may be at another point of the campaign.
       this.allowBackward = true;
       this.respawnPending = 0;
       this.lastAreaId = null;
+      this.leftForTown = null;
     });
     this.log.death$.subscribe(() => (this.respawnPending = Date.now()));
   }
 
+  private load({ stepId, finished, outOfOrder }: GuideProgress): void {
+    this.currentId.set((stepId && REMOVED_STEPS[stepId]) || stepId);
+    this.ended.set(!!stepId && !!finished);
+    this.outOfOrder.set(Array.isArray(outOfOrder) ? outOfOrder : []);
+  }
+
   snapshot(): GuideProgress {
-    return { stepId: this.currentId(), finished: this.ended() };
+    return { stepId: this.currentId(), finished: this.ended(), ...(this.outOfOrder().length && { outOfOrder: this.outOfOrder() }) };
   }
 
   movedByHandSince(ms: number): boolean {
@@ -100,8 +127,9 @@ export class GuideEngine {
   }
 
   isBehind(saved: GuideProgress): boolean {
-    const at = this.steps().findIndex((s) => s.id === saved.stepId);
-    return at >= 0 && (this.index() < at || (!!saved.finished && !this.ended()));
+    if (!this.steps().some((s) => s.id === saved.stepId)) return false;
+    // By what was done: a skipped step sends the guide back without losing anything.
+    return [...this.doneIn(saved)].some((id) => !this.done().has(id)) || (!!saved.finished && !this.ended());
   }
 
   // Another character took over: its saved point, or the point of the campaign it is at.
@@ -110,9 +138,9 @@ export class GuideEngine {
     const areaId = this.lastAreaId;
     this.unplaced = !saved?.stepId;
     this.lastManual = 0;
-    const stepId = saved?.stepId ?? null;
-    this.currentId.set((stepId && REMOVED_STEPS[stepId]) || stepId);
-    this.ended.set(!!stepId && !!saved?.finished);
+    this.leftForTown = null;
+    this.sawAll = false;
+    this.load(saved ?? { stepId: null });
     this.state.update((s) => (s.guide = this.snapshot()), true);
     if (!areaId || level == null) return;
     if (this.unplaced) {
@@ -131,6 +159,7 @@ export class GuideEngine {
       const k = steps.findIndex((s) => s.act === act && s.area === areaId);
       this.setEnded(false);
       this.setIndex(Math.max(0, k >= 0 ? k : steps.findIndex((s) => s.act === act)), false);
+      this.sawAll = k === 0;
     }
     return true;
   }
@@ -142,8 +171,12 @@ export class GuideEngine {
   }
 
   next(manual = true): void {
-    if (this.hasNext()) this.setIndex(this.index() + 1, manual);
-    else if (this.current()) this.setEnded(true);
+    const cur = this.current();
+    if (cur && this.hasNext()) {
+      const { id } = this.steps()[this.index() + 1];
+      if (this.done().has(id)) this.doneBefore.add(id);
+      this.setIndex(this.index() + 1, manual, this.withDone(cur.id));
+    } else if (cur) this.setEnded(true);
   }
 
   private setEnded(ended: boolean): void {
@@ -154,7 +187,7 @@ export class GuideEngine {
 
   prev(): void {
     if (!this.hasPrev()) return;
-    this.setIndex(this.index() - 1, true);
+    this.setIndex(this.index() - 1, true, this.done());
   }
 
   goTo(id: string): void {
@@ -171,14 +204,41 @@ export class GuideEngine {
     this.setIndex(0, true);
   }
 
-  private setIndex(i: number, manual: boolean): void {
+  // What is done once this step is, with the way that led to it: the travel step before it, or the trip that left the town.
+  private withDone(id: string): Set<string> {
+    const done = new Set(this.done()).add(id);
+    const steps = this.steps();
+    for (let k = steps.length - 2; k >= 0; k--) {
+      const s = steps[k];
+      const end = this.data.isTown(s.area) ? steps.find((x, i) => i > k && x.act === s.act && x.target === s.area) : s.kind === 'travel' ? steps[k + 1] : undefined;
+      if (end && done.has(end.id)) done.add(s.id);
+    }
+    return done;
+  }
+
+  // Without `done` (step picked by hand, another act or character), what comes before the step counts as done.
+  private setIndex(i: number, manual: boolean, done?: ReadonlySet<string>): void {
     const step = this.steps()[i];
     if (!step) return;
-    if (manual) this.lastManual = Date.now();
+    const all = this.data.allSteps();
+    const at = all.findIndex((s) => s.id === step.id);
+    if (!manual) this.doneBefore.clear();
+    const outOfOrder = done ? all.filter((s, k) => s.act === step.act && (k !== at || this.doneBefore.has(s.id)) && k < at !== done.has(s.id)).map((s) => s.id) : [];
+    if (manual) {
+      this.lastManual = Date.now();
+      this.sawAll = true;
+    }
     this.unplaced = false;
+    this.leftForTown = null;
     if (step.id !== this.current()?.id) this.setEnded(false);
     this.currentId.set(step.id);
-    this.state.update((s) => (s.guide.stepId = step.id), true);
+    this.outOfOrder.set(outOfOrder);
+    this.state.update((s) => (s.guide = { ...s.guide, stepId: step.id, outOfOrder }), true);
+  }
+
+  private onLevel(level: number): void {
+    if (this.frozen || this.lastManual || !this.cfg.config().guide.autoAdvance) return;
+    if (!this.finished() && leveledInMap(level, this.log)) this.finishAll();
   }
 
   private onArea(areaId: string, initial: boolean): void {
@@ -190,9 +250,11 @@ export class GuideEngine {
       return;
     }
     this.respawnPending = 0;
-    const backward = this.allowBackward || initial;
+    // The log is also read again when a setting changes: only the first read may go back.
+    const backward = this.allowBackward || (initial && !prevArea);
     // Kept through the hideout (no act) right after login: the first campaign area decides.
     if (this.data.actOf(areaId)) this.allowBackward = false;
+    if (initial && this.log.missedAreas) this.sawAll = false;
     // Same area again (Respawn at checkpoint, reload): the player did not go anywhere.
     if (!initial && prevArea === areaId) return;
     if (this.frozen) return;
@@ -224,11 +286,29 @@ export class GuideEngine {
       return;
     }
 
-    if (!initial && cur.target && cur.target === areaId) {
+    if (this.leftForTown && reached && !this.data.isTown(areaId)) {
+      const left = steps.findIndex((s) => s.id === this.leftForTown);
+      this.leftForTown = null;
+      if (steps[left]?.area === areaId) return this.setIndex(left, false, this.done());
+    }
+
+    const optional = (s: FlatStep) => !!s.side || !!s.tags?.includes('optional');
+    const onFreeTrip = anyOrder(cur.area) || anyOrder(cur.target);
+    // What the player jumps over is still to do, unless it may be a trip made out of sight.
+    const known = !onFreeTrip || this.sawAll || this.outOfOrder().length > 0;
+    // In town, only a trip that could be left for later, and while the player is still at them.
+    const skipped = (done: ReadonlySet<string>) => steps.findIndex((s, k) => k < this.index() && s.area === areaId && !optional(s) && !done.has(s.id) && (!this.data.isTown(areaId) || (onFreeTrip && anyOrder(s.target))));
+
+    // The app opened inside a side area: its step is the one being played.
+    if (cur.target && cur.target === areaId && (!initial || steps[this.index() + 1]?.side)) {
       // Optional steps in other areas are passed over: the player went straight on with the main route.
-      let k = this.index() + 1;
-      while (k < steps.length - 1 && steps[k].tags?.includes('optional') && steps[k].area !== areaId) k++;
-      this.setIndex(k, false);
+      const done = this.withDone(cur.id);
+      let k = skipped(done);
+      if (k < 0) k = this.index() + 1;
+      while (k < steps.length - 1 && (done.has(steps[k].id) || (steps[k].tags?.includes('optional') && steps[k].area !== areaId))) k++;
+      if (steps[k].act !== cur.act) this.sawAll = true;
+      this.setIndex(k, false, done);
+      if (reached === cur.act && this.data.isTown(areaId) && cur.id !== CROSSED_AGAIN) this.leftForTown = cur.id;
       return;
     }
 
@@ -240,24 +320,27 @@ export class GuideEngine {
       if (k >= 0) this.setIndex(k, false);
       return;
     }
+    // A step the lookahead jumped over: now the player went to do it.
+    const back = cur.area === areaId || this.data.isTown(areaId) ? -1 : skipped(this.done());
+    if (back >= 0) return this.setIndex(back, false, this.done());
     // Another character in the same act: if the area is unrelated to the current step, goes to its step.
-    if (act && act === cur.act && backward && !this.data.isTown(areaId) && cur.area !== areaId && cur.target !== areaId) {
+    // The area a side one opens from is related: it is the way back.
+    const wayBack = !!cur.side && steps[this.index() - 1]?.area === areaId;
+    if (act && act === cur.act && backward && !wayBack && !this.data.isTown(areaId) && cur.area !== areaId && cur.target !== areaId) {
       const k = this.steps().findIndex((s) => s.act === act && s.area === areaId);
-      if (k >= 0) {
-        this.setIndex(k, false);
-        return;
-      }
+      // Another trip of those in any order: what is known to be missing stays so.
+      if (k >= 0) return this.setIndex(k, false, k > this.index() && onFreeTrip && anyOrder(areaId) && known ? this.done() : undefined);
     }
     if (initial) return;
 
     // Skipped stages: look ahead for a step in this area (towns are ignored, the player returns to them all the time).
     if (this.data.isTown(areaId) || cur.area === areaId) return;
-    const start = this.index();
-    for (let k = start + 1; k < Math.min(steps.length, start + 1 + SYNC_LOOKAHEAD); k++) {
-      if (steps[k].area === areaId) {
-        this.setIndex(k, false);
-        return;
-      }
-    }
+    const ahead = steps.slice(this.index() + 1).filter((s) => !this.done().has(s.id));
+    const n = ahead.slice(0, anyOrder(areaId) && onFreeTrip ? steps.length : SYNC_LOOKAHEAD).findIndex((s) => s.area === areaId);
+    if (n < 0) return;
+    // Nothing but towns and side areas in between: the current step is over, and not one more to come back to.
+    const over = ahead.slice(0, n).every((s) => optional(s) || this.data.isTown(s.area));
+    const to = steps.indexOf(ahead[n]);
+    this.setIndex(to, false, over ? this.withDone(cur.id) : known ? this.done() : new Set([...this.done(), ...steps.slice(0, to).map((s) => s.id)]));
   }
 }

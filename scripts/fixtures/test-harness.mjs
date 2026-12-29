@@ -54,6 +54,7 @@ input.required = () => signal(undefined);
 const ANGULAR_CORE = {
   signal,
   computed: (fn) => () => fn(),
+  linkedSignal: (fn) => signal(fn()),
   inject: (token) => {
     if (!injected.has(token)) throw new Error('harness: nothing provided for ' + (token?.name ?? token));
     return injected.get(token);
@@ -131,6 +132,8 @@ export function requireMain(file, { electron, real = [], stubs = {}, calls = [] 
   const orig = Module._load;
   Module._load = function (request, parent, isMain) {
     if (request === 'electron') return electron;
+    // Electron's plain fs, the one that takes an .asar file for a file.
+    if (request === 'original-fs') return req('node:fs');
     let resolved;
     try {
       resolved = Module._resolveFilename(request, parent, isMain);

@@ -32,9 +32,11 @@ function loadItemCatalog() {
   return itemCatalog;
 }
 
+// Maxroll ends a few ids with "_" ("FourUniqueOneHandSword6_").
 function uniqueById(id) {
   const u = loadItemCatalog().uniques;
-  return Object.hasOwn(u, String(id || '')) ? u[id] : null;
+  const key = [String(id || ''), String(id || '').replace(/_+$/, '')].find((k) => Object.hasOwn(u, k));
+  return key ? u[key] : null;
 }
 
 function modLinesById(id) {
@@ -57,11 +59,14 @@ function loadCatalog() {
     for (const [name, g] of Object.entries(gems || {})) {
       const entry = { name, id: String(g.id || ''), support: g.support === true };
       if (g.slug) bySlug.set(String(g.slug), entry);
-      if (entry.id) {
-        byId.set(entry.id, entry);
-        byTail.set(entry.id.split('/').pop(), entry);
+      // "old" = a renamed gem under its previous name; its id is the current gem's. "also" = other ids with this name.
+      for (const id of [entry.id, ...(g.also ?? [])]) {
+        if (!id || (g.old && byId.has(id))) continue;
+        byId.set(id, entry);
+        byTail.set(id.split('/').pop(), entry);
       }
     }
+    for (const [slug, entry] of bySlug) bySlug.set(slug, byId.get(entry.id) ?? entry);
     break;
   }
   catalog = { bySlug, byId, byTail };
@@ -91,6 +96,11 @@ function gemById(id) {
   const s = String(id || '');
   const { byId, byTail } = loadCatalog();
   return byId.get(s) || byTail.get(s.split('/').pop()) || null;
+}
+
+// "Spectre: {0}" with the monster the gem is bound to, or only "Spectre" when the source does not say it.
+function gemLabel(gem, minion) {
+  return String(gem?.name || '').replace(/: \{0\}$/, () => (typeof minion === 'string' && minion ? `: ${minion}` : ''));
 }
 
 // "Metadata/Items/Gems/SupportGemMagnifiedEffectTwo" → "Magnified Effect Two" when the catalog does not know the id.
@@ -146,13 +156,19 @@ function tidy(text) {
 }
 
 function joinNotes(parts) {
-  const text = parts.filter(Boolean).join('\n\n');
+  let text = '';
+  for (const part of parts.filter(Boolean)) {
+    text += (text && '\n\n') + part;
+    // The rest is cut anyway: a build can repeat one long note hundreds of times.
+    if (text.length > MAX_NOTES_CHARS) break;
+  }
   return text.length > MAX_NOTES_CHARS ? text.slice(0, MAX_NOTES_CHARS - 1).trimEnd() + '…' : text;
 }
 
 Object.assign(exports, {
   gemBySlug,
   gemById,
+  gemLabel,
   uniqueById,
   modLinesById,
   humanizeSlug,

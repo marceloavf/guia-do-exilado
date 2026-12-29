@@ -46,13 +46,26 @@ for (const g of set.groups) for (const x of g.gems) x.name = x.name.toUpperCase(
 const spec = clone.treeSpecs.find((s) => s.active) ?? clone.treeSpecs[0];
 const [n1, n2, n3] = stage.tree.nodes;
 spec.nodes = spec.nodes.filter((n) => n !== n1 && n !== n2 && n !== n3).concat([999001, 999002]);
-const names = { [n1]: { name: 'Notable B', notable: true }, [n2]: { name: 'Keystone A', keystone: true }, 999001: { name: 'Elsewhere', notable: true } };
+const names = { [n1]: { name: 'Notable B', notable: true }, [n2]: { name: 'Keystone A', keystone: true }, [n3]: { name: 'Small' }, 999001: { name: 'Elsewhere', notable: true }, 999002: { name: 'Small' } };
 const behind = diff.characterDiff(clone, stage, 'pob', (id) => names[id] ?? null);
 ok(behind.missingSkills.includes(otherSkill), `skill que falta: ${otherSkill}`);
 ok(!behind.missingSkills.includes(firstSkill), 'skill presente não falta (maiúsculas não importam)');
 same(behind.missingSupports.find((r) => r.skill === firstSkill)?.supports.includes(firstSupport), true, 'suporte que falta na skill');
 same(behind.missingNotables, ['Keystone A', 'Notable B'], 'notáveis e keystones que faltam, em ordem');
 same([behind.missingSmall, behind.extraNotables, behind.extraSmall], [1, ['Elsewhere'], 1], 'pontos pequenos e pontos fora da build');
+
+// --- a PoB writes the class and ascendancy starts among the points, a site's planner does not ---
+const [startA, startB, ...points] = stage.tree.nodes;
+const starts = { [startA]: { name: 'SORCERESS', classesStart: ['Sorceress'] }, [startB]: { name: 'Stormweaver', ascendancyStart: true } };
+const siteStage = { ...stage, tree: { ...stage.tree, nodes: points } };
+const sameTree = diff.characterDiff(mine, siteStage, 'mobalytics', (id) => starts[id] ?? null);
+same([sameTree.extraNotables, sameTree.extraSmall, sameTree.missingSmall], [[], 0, 0], 'mesma árvore da etapa do site: nada fora da build');
+
+// --- PoB2 keeps the quest rewards among the points, but they are not on the passive tree ---
+const quest = { ...mine, treeSpecs: mine.treeSpecs.map((s) => ({ ...s, nodes: [...s.nodes, 7753, 7855] })) };
+const questTree = diff.characterDiff(quest, stage, 'pob', () => null);
+same([questTree.extraSmall, questTree.missingSmall], [0, 0], 'recompensas de missão não são pontos fora da build');
+same(diff.characterDiff(quest, stage, 'pob').extraSmall, 2, 'sem o PoB2 para ler a árvore, conta como veio');
 
 // --- turned-off groups of the build are alternatives ---
 const offStage = structuredClone(stage);

@@ -47,7 +47,8 @@ export const HELP_EN: HelpSection[] = [
         t: 'list',
         items: [
           'The window **X** only hides the app. To quit, use **Quit** on the tray icon, next to the Windows clock.',
-          'When a new version is out, the footer shows a notice with an **Update now** button. The same button is in **Settings → Version**.',
+          'When a new version is out, the app downloads it and installs it when you use **Quit**. If you just turn the PC off, it installs the next time you open it.',
+          'To choose when to update, go to **Settings → Version** and pick **Only check for updates**. The portable version, and the one installed for all users of the PC, always work like that: the footer tells you and you click **Update now**.',
           'Settings, saved searches, builds and notes stay after updating.',
         ],
       },
@@ -75,7 +76,7 @@ export const HELP_EN: HelpSection[] = [
         t: 'list',
         items: [
           'Entering the step destination moves the guide to the next step.',
-          'Skipping steps is fine: entering an area further ahead catches the guide up.',
+          'Skipping steps is fine: the guide follows the area you enter and goes back to a skipped step when you go do it.',
           'Dying or going back to a checkpoint does not count as progress.',
           'Optional content (extra bosses, chests) shows with the step, without changing the route.',
         ],
@@ -83,7 +84,7 @@ export const HELP_EN: HelpSection[] = [
       { t: 'h', text: 'Area layouts' },
       {
         t: 'p',
-        text: 'In the current objective, **View area layouts** shows the possible maps of the area. Click the one that matches your minimap: the Guide remembers the choice. In the game, the same panel opens on top of the screen with [[hk:zoneLayouts]].',
+        text: 'In the current objective, **View area layouts** shows the possible maps of the area. Click the one that matches your minimap to see only that one. In the game, the same panel opens on top of the screen with [[hk:zoneLayouts]] and remembers the choice for that map.',
       },
       { t: 'h', text: 'Rewards' },
       {
@@ -93,14 +94,14 @@ export const HELP_EN: HelpSection[] = [
       { t: 'h', text: 'Performance and timer' },
       {
         t: 'p',
-        text: 'The **Performance** view shows the time of each act, the record, the difference and the deaths of the run. **Export** saves it all to a spreadsheet, copies a summary ready to paste on Discord or saves a data file. The timer pauses on its own when the game loses focus, when the character stands still and on the login screen. The rules are in **Settings → Campaign**.',
+        text: 'The **Performance** view shows the time of each act, the record, the difference and the deaths of the run. **Export** saves it all to a spreadsheet, copies a summary ready to paste on Discord or saves a data file. The timer pauses on its own when the game is closed and after 10 s idle (10 min on a controller). The rules are in **Settings → Campaign**.',
       },
       { t: 'h', text: 'HUD' },
       {
         t: 'p',
         text: 'The current step also shows on top of the game, in a small panel called the **HUD**. Clicks go through the panel: only the buttons take the mouse. Drag it by the picture of the act and close it with the X.',
       },
-      { t: 'demo', demo: 'hud', caption: 'HUD in Act 2: area boss, permanent bonus, next destination, times and level (red when below the area level).' },
+      { t: 'demo', demo: 'hud', caption: 'HUD in Act 2: area boss, permanent bonus, next destination, times and level (green when close to the area level, red when too far).' },
       { t: 'goto', label: 'Open the Campaign', route: '/campanha' },
     ],
   },
@@ -181,11 +182,22 @@ export const HELP_EN: HelpSection[] = [
         ],
       },
       { t: 'p', text: 'What you mark is kept in profiles. The three dots let you create others, for example one for each build or for each farming strategy.' },
-      { t: 'h', text: 'Map history and Sessions' },
+      { t: 'h', text: 'Maps and sessions' },
       {
         t: 'p',
-        text: 'Both screens are in the side menu, under **General**. Guia do Exilado keeps track of every map you run. In **Map history**, you see the average time, the best time and how many maps had a death. Click a map to see only that one, with its boss and every run you did. In **Sessions**, you see how each time you played went: how many maps you ran, how many per hour and where the time went.',
+        text: 'It is in the side menu, under **General**. Guia do Exilado keeps track of every map you run and every time you play. Pick a session in the list to see how much you made, how many maps you ran and how long you played. **What came in** shows the currency of the session and **Maps** shows its maps. In **Everything**, you see all the sessions together and the average time of each map.',
       },
+      {
+        t: 'p',
+        text: 'The gain comes from your public tabs. Type your account name and the stash is read on the trade site when the game opens, every 30 minutes and when it closes. To read it only when you want, open the three dots, turn off **Read the stash on its own** and use **Read the stash now**.',
+      },
+      { t: 'h', text: 'Set up stashes' },
+      {
+        t: 'p',
+        text: 'In the **Stash Tracker**, click **Set up stashes**. A card opens over the game and shows one stash at a time. Copy the name, paste it as the tab name, tick **Public** and go to the next one. At the end, change area and the app checks the stashes. This way the whole stash counts and you do not need to price each item.',
+      },
+      { t: 'p', text: 'The **Stash Tracker** shows which stash you are on. Your other public tabs still count.' },
+      { t: 'p', text: 'The name puts a fake price on the items, only so the app can find the tab. If someone asks to buy, just ignore it. To sell, use another tab.' },
       { t: 'h', text: 'Waystone panel' },
       {
         t: 'p',
@@ -355,7 +367,7 @@ export const HELP_EN: HelpSection[] = [
         rows: [
           { hk: 'zoneLayouts', text: 'Shows the layouts of the current area. Pick the one that matches your minimap.' },
           { hk: 'passiveTree', text: 'Shows your build tree on top of the game tree. Green is a new point, white stays and red goes away.' },
-          { hk: 'stashPrices', text: 'Hold it with a special stash tab open, such as Currency or Essences, to see the price of each item.' },
+          { hk: 'stashPrices', text: 'Press it with a special stash tab open, such as Currency or Essences, to see the price of each item. Press again to close.' },
           { hk: 'runeshape', text: 'Shows the possible rune rewards, with the price of each one.' },
         ],
       },
@@ -370,7 +382,7 @@ export const HELP_EN: HelpSection[] = [
       },
       {
         t: 'tip',
-        text: '**Tip:** in **Settings → General & interface** you can turn each panel on or off and change its size, position and look.',
+        text: '**Tip:** in **Settings → General & interface** you can turn the panels on or off and, for most of them, change the size, position and look.',
       },
     ],
   },
@@ -439,20 +451,49 @@ export const HELP_EN: HelpSection[] = [
       {
         t: 'list',
         items: [
-          '**Scoreboard**: how many castles each faction holds, its share of the atlas and how much it changed today.',
-          '**Ranking and conquests**: the players with the most castles and the castles that changed hands since you opened the app.',
-          '**War map**: every castle with its faction emblem. The dashed gold line marks the border between factions.',
+          '**Scoreboard**: how many castles each faction holds, how many it took today and their average power.',
+          '**Map**: the land of each faction and its castles. The ring around a castle is the power it still has, and the dashed orange line links enemy castles. Click a castle to see its owner, its power and how much it gains or loses per hour.',
+          '**Best target**: the easiest enemy castle to take near the faction you pick.',
+          '**Journal, ranking and lists**: what changed in the last 24 h, who holds the most castles, the longest held, the most protected and the weakest.',
+          '**War report**: how the war went in 24 hours, 7 days or the whole league. Press **Replay the war** to watch the map change.',
         ],
       },
       {
         t: 'p',
-        text: 'Type your account (**Name#1234**) to see your castles highlighted: gold glow and a crown on yours, red glow and a danger triangle on the ones under attack.',
+        text: 'Type your account (**Name#1234**) to see your castles on the map: a gold ring on yours and a red ring on the ones under attack.',
       },
       {
         t: 'tip',
         text: '**Tip:** in **Settings → General & interface → Castles** you turn on the card over the game and the Windows notifications when one of your castles is attacked or lost.',
       },
       { t: 'goto', label: 'Open Castles', route: '/castelos' },
+    ],
+  },
+  {
+    id: 'templo',
+    icon: 'diamond',
+    title: 'Vaal Temple (beta)',
+    short: "Plan Atziri's temple before spending your cards.",
+    intro: "Build Atziri's temple here at your own pace, outside the game. It helps most when you don't know where to place a room, or when you want to plan the whole temple before you start. You don't need to memorise the rules: the app shows where each room fits and, when it doesn't fit, tells you why.",
+    blocks: [
+      {
+        t: 'list',
+        items: [
+          '**Build**: pick a room and click one of the lit tiles. You can save your layouts and copy a code so a friend can open the same temple in their app.',
+          '**My temple**: for when you are playing. Make the temple match yours, mark the cards and medallions you were given and click **Show where to place**. The app shows the order and the spot for each card.',
+          '**Ready layouts**: three finished temples, one to reach Atziri, one to farm the full temple and one with lots of Smithies. They all open step by step.',
+          '**Rooms and rules**: what each room gives at each tier and which rooms it works with.',
+        ],
+      },
+      {
+        t: 'p',
+        text: '**Example:** you were given a Path, a Garrison and a Smithy. Mark all three in My temple, click **Show where to place** and place them in the game in the order shown.',
+      },
+      {
+        t: 'tip',
+        text: '**Tip:** some rooms go away after the run. Click them in the app before the next round, and your temple stays the same as the one in the game.',
+      },
+      { t: 'goto', label: 'Open Vaal Temple', route: '/templo' },
     ],
   },
   {
@@ -510,7 +551,7 @@ export const HELP_EN: HelpSection[] = [
       },
       {
         t: 'tip',
-        text: '**Tip:** **Interface scale** changes the size of the main window, and **General overlay size** changes every in-game panel at once.',
+        text: '**Tip:** **Interface scale** changes the size of the main window, and **General overlay size** changes every in-game panel at once. Most panels can also be changed one by one: drag the bottom corner; a double click brings back 100%.',
       },
       { t: 'goto', label: 'Open Settings', route: '/configuracoes' },
     ],

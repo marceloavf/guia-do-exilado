@@ -50,6 +50,30 @@ await test('sem login: usa a busca simples e baixa as páginas pedidas', async (
   assert.equal(r.authenticated, false);
 });
 
+await test('o site cai no meio da busca: fica com os anúncios já lidos e diz quantos faltaram', async () => {
+  const run = async (failAt, err, site = () => ({ id: 'q1', total: 100, result: ids(100) }), body = countBody()) => {
+    const c = fakeClient(site);
+    let page = 0;
+    c.fetchListings = async (batch) => {
+      if (++page === failAt) throw err;
+      return batch.map((id) => listing(id, 50));
+    };
+    const r = await c.searchUpgradesPaginated({ league: 'Standard', anonymousPostBody: body }).catch((e) => e);
+    return r instanceof Error ? r : [r.items.length, r.fetchedCount, r.missedCount, page];
+  };
+  const down = new TradeError('fora do ar', { status: 502 });
+  const check = new TradeError('verificação', { status: 403, blocked: true });
+  const login = new TradeError('entre', { status: 401 });
+  assert.deepEqual(await run(8, down), [70, 70, 30, 8], 'e não insiste com o site fora do ar');
+  assert.deepEqual(await run(0, down), [100, 100, 0, 10]);
+  assert.equal(await run(1, down), down, 'nada lido: o erro aparece');
+  assert.equal(await run(3, check), check, 'a verificação do site é o jogador que passa');
+  assert.equal(await run(3, login), login);
+  // Too many listings: the first page of the broad search completes a narrower one.
+  const narrow = (body) => (body.query.stats[0].value.min > 10 ? { id: 'n', total: 100, result: ids(20, 'n') } : { id: 'w', total: 20000, result: ids(100) });
+  assert.deepEqual(await run(5, down, narrow, weightBody(10)), [40, 40, 60, 5], 'também quando falha ao completar com a busca larga');
+});
+
 await test('poucos anúncios com peso: a nota mínima cai pela metade', async () => {
   const c = fakeClient((body) => {
     const min = body.query.stats[0].value.min;
@@ -77,7 +101,7 @@ await test('busca por contagem: pede um mod a menos quando vem pouca coisa', asy
 
 await test('completa com a busca larga sem repetir anúncios', async () => {
   const c = fakeClient(() => ({}));
-  const out = await c._backfillUpgrades([listing('a'), listing('b')], { id: 'w', ids: ['a', 'c', 'd', 'e'], items: [listing('a'), listing('c')] }, 4, false);
+  const { items: out } = await c._backfillUpgrades([listing('a'), listing('b')], { id: 'w', ids: ['a', 'c', 'd', 'e'], items: [listing('a'), listing('c')] }, 4, false);
   assert.deepEqual(
     out.map((x) => x.id),
     ['a', 'b', 'c', 'd'],
@@ -214,6 +238,62 @@ await test('ligas: site vazio e poe.ninja fora viram erro, nunca Standard calado
     return { result: [] };
   };
   await assert.rejects(() => c.leagues(), /manutenção|maintenance/);
+});
+
+await test('ligas: com o app aberto há horas, a liga nova entra sem ninguém esperar por ela', async () => {
+  const c = Object.create(TradeClient.prototype);
+  Object.assign(c, { log: () => {}, leagueList: null, leagueGuess: null, failures: new Map() });
+  const site = { ninja: true, now: 'Dawn', asked: 0, slow: null };
+  c.http = async (url) => {
+    const name = site.now;
+    if (!url.includes('poe.ninja')) return { result: [{ id: name }, { id: 'Standard' }] };
+    site.asked++;
+    await site.slow;
+    if (!site.ninja) throw new TradeError('ninja down');
+    return { economyLeagues: [{ name, indexed: true, hardcore: false }, { name: 'Standard', indexed: true }] };
+  };
+  const settle = () => new Promise((r) => setImmediate(r));
+  const suggested = () => Promise.race([c.leagues().then((r) => r.suggested), new Promise((r) => setTimeout(r, 200, 'esperando'))]);
+  const realNow = Date.now;
+  let minutes = 0;
+  Date.now = () => realNow() + minutes * 60_000;
+  try {
+    // poe.ninja down when the app opened: the guess answers, and is asked again later.
+    site.ninja = false;
+    assert.equal(await suggested(), 'Dawn');
+    site.ninja = true;
+    minutes += 5;
+    let open;
+    site.slow = new Promise((r) => (open = r));
+    assert.equal(await suggested(), 'Dawn', 'o poe.ninja demorando não segura a busca');
+    open();
+    await settle();
+    site.asked = 0;
+    minutes += 30;
+    site.now = 'Nova';
+    assert.deepEqual([await suggested(), site.asked], ['Dawn', 0], 'lista recente: não pergunta de novo');
+
+    minutes += 60;
+    site.slow = new Promise((r) => (open = r));
+    assert.deepEqual([await suggested(), await suggested(), site.asked], ['Dawn', 'Dawn', 1], 'lista antiga: responde na hora e pergunta uma vez só');
+    open();
+    await settle();
+    assert.deepEqual([await suggested(), (await c.leagues()).list.map((l) => l.id)], ['Nova', ['Nova', 'Standard']]);
+
+    site.ninja = false;
+    minutes += 90;
+    await suggested();
+    await settle();
+    assert.deepEqual([await suggested(), site.asked], ['Nova', 2], 'sem resposta: a lista de antes fica, e o site não é perguntado a cada busca');
+    site.ninja = true;
+    site.now = 'Outra';
+    minutes += 5;
+    await suggested();
+    await settle();
+    assert.equal(await suggested(), 'Outra');
+  } finally {
+    Date.now = realNow;
+  }
 });
 
 await test('dados do site: lista vazia não é guardada', async () => {

@@ -42,12 +42,16 @@ export class StatListComponent {
   }
 
   protected setMin(s: StatFilter, v: string): void {
-    s.min = v === '' ? null : Number(v);
+    const min = v === '' ? null : Number(v);
+    s.edited ||= min !== s.min;
+    s.min = min;
     this.state.touch();
   }
 
   protected setMax(s: StatFilter, v: string): void {
-    s.max = v === '' ? null : Number(v);
+    const max = v === '' ? null : Number(v);
+    s.edited ||= max !== s.max;
+    s.max = max;
     this.state.touch();
   }
 

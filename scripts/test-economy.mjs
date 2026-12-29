@@ -211,6 +211,9 @@ test('categoria igual à do poe.ninja para o que o jogo guarda como moeda comum'
   assert.equal(cat('Currency/EndgameDistilledEmotion2', 'StackableCurrency', 'Potent Liquid Ferocity'), 'Delirium');
   assert.equal(cat('Currency/CurrencyVerisiumAlloy5', 'StackableCurrency', 'Swift Alloy'), 'Verisium');
   assert.equal(cat('Currency/CurrencyArcaneFluxChaos', 'StackableCurrency', 'Void Flux'), 'Expedition');
+  assert.equal(cat('Currency/ConquerorsReforgeWeapon', 'StackableCurrency', 'Sanguine Iron'), 'Forgemarks');
+  assert.equal(cat('Currency/ConquerorsReforgeEzomyte', 'StackableCurrency', 'Bloodvial of Eldra'), 'Forgemarks');
+  assert.equal(cat('Currency/Conquerors/EzomyteKey', 'PinnacleKey', "Sevira's First Signet"), 'Fragments');
   assert.equal(cat('MapFragments/CurrencyBreachFragment', 'Breachstone', 'Breachstone'), 'Breach');
   assert.equal(cat('Currency/Abyss/AbyssPinnacleKey', 'MapFragment', "Kulemak's Invitation"), 'Fragments');
   assert.equal(cat('Expedition/Expedition2LogbookUhtred', 'Omen', "Uhtred's Saga"), 'Ritual');
@@ -300,6 +303,43 @@ test('app: só campos conhecidos do arquivo passam', () => {
   assert.equal(c.items[0].extra, undefined);
   assert.deepEqual(c.loops, []);
   assert.equal(c.league, 'L');
+});
+
+test('resumo do item: a variação de 30 dias não depende de uma hora só', () => {
+  const s = m.emptyState('L');
+  const t0 = 600_000 * HOUR;
+  for (let t = t0; t < t0 + 30 * DAY; t += HOUR) {
+    const h = (t - t0) / HOUR;
+    // The Omen has no trade in the first hour, and the rune has a wild one.
+    const rows = [market(DIV, EX, 10, 2000), market(RUNE, EX, 2, h === 0 ? 4000 : h < 360 ? 40 : 60)];
+    m.addHour(s, t, m.readMarkets(h === 0 ? rows : [...rows, market(OMEN, EX, 2, h < 360 ? 1000 : 1500)]));
+  }
+  assert.deepEqual([OMEN, RUNE, DIV].map((id) => m.itemSummary(s, id).c30), [0.5, 0.5, 0]);
+});
+
+test('resumo do item: sem troca há dias sai com a hora da última, sem variação inventada', () => {
+  const s = m.emptyState('L');
+  const t0 = 600_000 * HOUR;
+  const end = t0 + 12 * DAY;
+  const old = t0 + 2 * DAY;
+  // The Divine rises all along: against it alone, an old price would look like it fell.
+  for (let t = t0; t <= end; t += HOUR) {
+    const rare = t === old ? [market(OMEN, EX, 2, 1000)] : [];
+    const slow = t === old || t === end - 5 * HOUR ? [market(RUNE, EX, 2, 40)] : [];
+    m.addHour(s, t, m.readMarkets([market(DIV, EX, 10, 10 * (200 + (t - t0) / HOUR)), ...rare, ...slow]));
+  }
+  const sum = m.itemSummary(s, OMEN);
+  assert.deepEqual([sum.p, sum.at, sum.c24, sum.c7, sum.c30, sum.vh], [500, old, null, null, null, 0]);
+  assert.deepEqual([sum.up, sum.refs, sum.conf, sum.verdict], [0, 0, 1, 'steady']);
+  // Traded today: a price of now, but none to compare it with a day or a week ago.
+  const slow = m.itemSummary(s, RUNE);
+  assert.deepEqual([slow.p, slow.at, slow.c24, slow.c7], [20, undefined, null, null]);
+  assert.equal(m.itemSummary(s, DIV).at, undefined);
+  const file = summary(s, m.readMarkets([market(DIV, EX, 10, 4880)]), {}, {}, end);
+  // The app in use reads version 1 and shows a dash for a missing change.
+  assert.equal(file.v, 1);
+  const read = hist.clean(JSON.parse(JSON.stringify(file)), 'L').items;
+  assert.deepEqual([OMEN, RUNE].map((id) => read.find((i) => i.id === id)).map((i) => [i.p, i.at, i.c24]), [[500, old, null], [20, null, null]]);
 });
 
 test('moeda do anúncio sempre com imagem e nome oficial', () => {
@@ -618,6 +658,30 @@ test('voltas: item do meio, passos e pesquisa por qualquer passo', () => {
   assert.deepEqual(view.filterLoops([loop], ' ', name), [loop]);
 });
 
+test('voltas: só quantidades inteiras, no menor começo que vale a pena', () => {
+  const gold = { steps: [EX, OMEN, DIV, EX], amounts: [100, 0.06932, 0.315, 108.1], gain: 0.081, conf: 4 };
+  const [whole] = view.wholeLoops([gold]);
+  // One item (1,443 Exalted) becomes 4 Divine, a loss; with two the loop closes.
+  assert.deepEqual(whole.amounts, [2885, 2, 9, 3088]);
+  near(whole.gain, 3088 / 2885 - 1);
+  const loops = [
+    { steps: [DIV, CH, EX, DIV], amounts: [1, 26.4, 351.2, 1.024], gain: 0.024, conf: 4 },
+    { steps: [CH, RUNE, EX, CH], amounts: [100, 0.0295, 1360, 104.6], gain: 0.046, conf: 4 },
+    // 100 Exalted for a third of a Divine, written as 0.3333 in the file.
+    { steps: [EX, DIV, CH, EX], amounts: [100, 0.3333, 8, 104], gain: 0.04, conf: 4 },
+  ];
+  for (const l of view.wholeLoops(loops)) {
+    assert.ok(l.amounts.every((a) => Number.isInteger(a) && a > 0), String(l.amounts));
+    assert.ok(l.amounts[3] > l.amounts[0]);
+  }
+  assert.equal(view.wholeLoops(loops).length, 3);
+  assert.deepEqual(view.wholeLoops([loops[2]])[0].amounts, [300, 1, 24, 312]);
+  // The best gain first, now that whole items changed it; a loop that never closes in whole items is left out.
+  const gains = view.wholeLoops(loops).map((l) => l.gain);
+  assert.deepEqual(gains, [...gains].sort((a, b) => b - a));
+  assert.deepEqual(view.wholeLoops([{ ...gold, amounts: [100, 0, 0, 0] }, { ...gold, amounts: [100, 1e-9, 5, 101] }]), []);
+});
+
 test('pelo nome: o que sobe, o que cai e o mais caro', () => {
   const row = (name, div, change, listings = null) => ({ name, div, change, listings });
   const rows = [row('A', 10, 50), row('B', 5, -20), row('C', 100, 5), row('Barato', 0.1, 900), row('Raro', 50, 700, 2), row('Sem', 80, null), { ...row('Zero', 9, 9), noPrice: true }, row('C', 90, 4), row('Parado', 2, 0)];
@@ -681,6 +745,17 @@ test('cotações: dia antigo usa o Divine daquele dia', () => {
   assert.equal(view.inShownCurrency(cheap, divine), cheap);
   assert.equal(view.inShownCurrency(divine, divine), divine);
   assert.equal(view.inShownCurrency(mirror, undefined), mirror);
+});
+
+test('cotações: preço antigo vale o que valia em Divine no dia da troca', () => {
+  const divine = { id: DIV, p: 300, c24: 0, c7: 0.5, c30: null, s: [150, 200, 300], sv: [] };
+  const old = { id: OMEN, p: 1000, at: 5, c24: null, c7: null, c30: null, s: [null, 1000, null], sv: [] };
+  const shown = view.inShownCurrency(old, divine);
+  near(view.priceIn(shown.p, divine.p, OMEN).value, 5);
+  assert.deepEqual([shown.s, shown.c7], [[null, 5, null], null]);
+  // Close to 1 Divine it stays in the currency the chart is in.
+  assert.equal(view.priceIn(view.inShownCurrency({ ...old, p: 310, s: [null, null, 310] }, { ...divine, s: [150, 200, 320] }).p, divine.p, OMEN).unit, 'div');
+  assert.equal(view.inShownCurrency({ ...old, at: null }, divine).p, 1000);
 });
 
 test('preços: a pesquisa ignora acento e acha a base nos dois idiomas', () => {

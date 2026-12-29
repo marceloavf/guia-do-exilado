@@ -53,6 +53,8 @@ local IGNORED_PSEUDO = {
 }
 
 local _queryModsCache = nil
+local _completedTypes = {}
+local _failedTypes = {}
 
 -- Stats only a Bloodmarked mod gives (Mageblood's "Legacy of Granite"). The trade site keeps them under "fractured." ids,
 -- so an "explicit." filter finds nothing and only pushes the real belt mods out of the search.
@@ -88,7 +90,120 @@ local function get_query_mods()
 	end
 	drop_bloodmarked(mod_data.Explicit)
 	_queryModsCache = mod_data
+	_completedTypes = {}
+	_failedTypes = {}
 	return _queryModsCache
+end
+
+-- PoB2 0.28 split "Shield" and "Staff" into these types, and its QueryMods.lua has almost none of their mods.
+local NEW_TYPES = {
+	["Targe"] = "Targe", ["Tower Shield"] = "TowerShield", ["Crest Shield"] = "CrestShield", ["Buckler"] = "Buckler",
+	["Quarterstaff"] = "Quarterstaff",
+}
+local NEW_SHIELDS = { "Targe", "TowerShield", "CrestShield", "Buckler" }
+
+-- A failure is remembered this long: each try goes through PoB's whole mod list.
+local RETRY_SECONDS = 60
+
+-- The tags most bases of the type have: an odd one (Golden Shield) must not decide the mods of the others.
+local function type_tags(item_type)
+	local count, total = {}, 0
+	for _, base in pairs(data.itemBases) do
+		if base.type == item_type and not base.hidden then
+			total = total + 1
+			for tag in pairs(base.tags or {}) do count[tag] = (count[tag] or 0) + 1 end
+		end
+	end
+	local tags = {}
+	for tag, n in pairs(count) do tags[tag] = n > total / 2 or nil end
+	return tags
+end
+
+-- PoB's own rule: the first weight whose tag the base has decides.
+local function mod_can_spawn(mod, tags)
+	for i, key in ipairs(mod.weightKey or {}) do
+		if key ~= "default" and tags[key] then return (mod.weightVal[i] or 0) > 0 end
+	end
+	return false
+end
+
+local function query_generator(mod_data)
+	if not common.classes.TradeQueryGenerator then
+		-- Its file asks for PoB's network library, used only to download what already ships with PoB.
+		local curl = package.loaded["lcurl.safe"]
+		package.loaded["lcurl.safe"] = curl or {}
+		local ok, err = pcall(LoadModule, "Classes/TradeQueryGenerator")
+		package.loaded["lcurl.safe"] = curl
+		if not ok then error(err, 0) end
+	end
+	return setmetatable({ modData = mod_data }, { __index = common.classes.TradeQueryGenerator })
+end
+
+-- PoB keeps the stats of an implicit in its Exclusive list, found by the text of the line.
+local function implicit_mods(item_type)
+	local lines, mods = {}, {}
+	for _, base in pairs(data.itemBases) do
+		if base.type == item_type and not base.hidden then
+			for line in tostring(base.implicit or ""):gmatch("[^\n]+") do lines[line] = true end
+		end
+	end
+	for _, mod in pairs(data.itemMods.Exclusive or {}) do
+		if lines[mod[1]] and type(mod.tradeHashes) == "table" then
+			t_insert(mods, { type = "Implicit", tradeHashes = mod.tradeHashes })
+		end
+	end
+	return mods
+end
+
+-- PoB still files the runes of any armour under "Shield" only; the ones of a single kind of shield are already under it.
+local function copy_armour_runes(mod_data)
+	for _, entry in pairs(mod_data.Rune or {}) do
+		local own = false
+		for _, shield in ipairs(NEW_SHIELDS) do own = own or entry[shield] ~= nil end
+		if entry.Shield and not own then
+			for _, shield in ipairs(NEW_SHIELDS) do entry[shield] = entry.Shield end
+		end
+	end
+end
+
+local function add_type_mods(mod_data, item_type, category)
+	local gen = query_generator(mod_data)
+	local tags = type_tags(item_type)
+	local only = { [category] = true }
+	local tried, failed, last_error = 0, 0, nil
+	local function add(mod)
+		local ok, err = pcall(gen.ProcessMod, gen, mod, only, only)
+		tried = tried + 1
+		if not ok then failed, last_error = failed + 1, err end
+	end
+	for _, source in ipairs({ "Item", "Desecrated", "Corruption" }) do
+		for _, mod in pairs(data.itemMods[source] or {}) do
+			if type(mod.tradeHashes) == "table" and mod_can_spawn(mod, tags) then add(mod) end
+		end
+	end
+	if tried == 0 then error("PoB2 lists no mods for this type", 0) end
+	for _, mod in ipairs(implicit_mods(item_type)) do add(mod) end
+	if failed == tried then error(last_error, 0) end
+	copy_armour_runes(mod_data)
+end
+
+-- Adds the missing mods from PoB's own list, with PoB's own ProcessMod: nothing changes once its QueryMods.lua is complete.
+-- Returns why it could not, or nil.
+local function complete_new_type(mod_data, item, category)
+	local item_type = item and item.base and (item.type or item.base.type)
+	if not item_type or NEW_TYPES[item_type] ~= category or _completedTypes[category] then return nil end
+	local last = _failedTypes[category]
+	if last and os.time() - last.at < RETRY_SECONDS then return last.reason end
+	local ok, err = pcall(add_type_mods, mod_data, item_type, category)
+	if ok then
+		_completedTypes[category] = true
+		_failedTypes[category] = nil
+		return nil
+	end
+	local reason = tostring(err):gsub("%s+", " ")
+	_failedTypes[category] = { at = os.time(), reason = reason }
+	ConPrintf("[upgrader] mods of " .. category .. ": " .. reason)
+	return reason
 end
 
 local function num(v, fallback)
@@ -308,7 +423,33 @@ local function resolve_slot_and_item(slot_name, node_id)
 	return slot, name, existing, nil
 end
 
+-- What an empty off hand is searched for: the first type PoB accepts beside the main hand.
+local OFF_HAND_TYPES = { "Quiver", "One Hand Mace", "Focus", "Sceptre" }
+
+local function off_hand_sample(slot_name)
+	for _, item_type in ipairs(OFF_HAND_TYPES) do
+		for _, base in pairs(data.itemBases) do
+			local sample = { type = item_type, rarity = "RARE", base = base }
+			if base.type == item_type and not base.hidden and build.itemsTab:IsItemValidForSlot(sample, slot_name) then
+				return sample
+			end
+		end
+	end
+	return nil
+end
+
 local function resolve_category(slot_name, existing_item, jewel_type)
+	-- Not its jewel sockets ("Weapon 2 Jewel Socket 1").
+	if not existing_item and slot_name:find("^Weapon 2") and not slot_name:find("Jewel") then
+		existing_item = off_hand_sample(slot_name)
+		if not existing_item then
+			return nil, nil
+		end
+		if existing_item.type == "One Hand Mace" then
+			-- PoB2 0.28 answers "weapon.one" for any one-handed weapon, which the PoE2 site does not list.
+			return "weapon.onemelee", "1HWeapon"
+		end
+	end
 	local q_str, cat = tradeHelpers.getTradeCategory(slot_name, existing_item)
 	if not cat then
 		return nil, nil
@@ -321,6 +462,9 @@ local function resolve_category(slot_name, existing_item, jewel_type)
 		cat = "LifeFlask"
 	elseif cat == "Mana Flask" then
 		cat = "ManaFlask"
+	elseif cat == "Targe" then
+		-- PoB2 0.28 answers "armour.focus" here.
+		q_str = "armour.targe"
 	end
 	return q_str, cat
 end
@@ -478,11 +622,7 @@ local function recalc_build_output()
 	for _ = 1, 4 do
 		local level = build.characterLevel
 		build.buildFlag = true
-		if type(runCallback) == "function" then
-			runCallback("OnFrame")
-		elseif build.BuildOutput then
-			build:BuildOutput()
-		end
+		gde_frame()
 		if build.characterLevel == level and not build.buildFlag then
 			return
 		end
@@ -733,6 +873,13 @@ function M.detect_slot_for_item(params)
 			chosen = best_cand
 		end
 	end
+	-- Sent from the comparison: the slot it was compared with.
+	if params.slot_name then
+		local compared = gde_active_weapon_slot and gde_active_weapon_slot(params.slot_name) or params.slot_name
+		for _, c in ipairs(pool) do
+			if c.slot_name == compared then chosen = c end
+		end
+	end
 
 	local needs_temp_baseline = true
 	if chosen.existing and item_signature(chosen.existing) == item_signature(item) then
@@ -863,6 +1010,7 @@ function M.list_slot_mods(params)
 		if not item_category then
 			return { mods = {} }
 		end
+		complete_new_type(mod_data, active_item, item_category)
 
 		local mods = {}
 		local included = {}
@@ -922,6 +1070,7 @@ function M.generate_query(params)
 		if not item_category or not item_category_q then
 			error({ code = "SLOT_UNSUPPORTED", message = "Slot is not supported for trade upgrade search: " .. tostring(phys_slot) })
 		end
+		local incomplete = complete_new_type(mod_data, active_item, item_category)
 
 		local stat_weights = resolve_stat_weights(params.stat_weights)
 		local test_item_type = active_item and active_item.baseName or "Diamond"
@@ -1059,14 +1208,17 @@ function M.generate_query(params)
 			if unique_target then
 				budget = budget - 4
 			end
+			local misc = {}
 			if params.include_mirrored ~= true then
 				budget = budget - 3
-				filters.misc_filters = {
-					disabled = false,
-					filters = {
-						mirrored = { option = "false" },
-					},
-				}
+				misc.mirrored = { option = "false" }
+			end
+			if params.include_corrupted == false then
+				budget = budget - 3
+				misc.corrupted = { option = "false" }
+			end
+			if next(misc) then
+				filters.misc_filters = { disabled = false, filters = misc }
 			end
 			-- A chosen currency filters on its own (e.g. only Chaos Orb listings, no limit), with or without a max price.
 			local has_max_price = type(params.max_price) == "number" and params.max_price > 0
@@ -1143,6 +1295,10 @@ function M.generate_query(params)
 			})
 		end
 
+		-- What is left without the type's own mods (runes, the few PoB2 0.28 has) would pass for a complete answer.
+		if incomplete and #and_filters == 0 then
+			error({ code = "TYPE_MODS_FAILED", message = "Could not read the mods of " .. item_category .. " from PoB2: " .. incomplete })
+		end
 		if #weight_filters == 0 and #and_filters == 0 then
 			error({ code = "NO_MODS", message = "Could not generate search, found no positive-weight modifiers for this build/slot." })
 		end
@@ -1400,7 +1556,7 @@ local function trade_entry_to_raw(trade_entry)
 		append_mod_entries(raw_lines, item.craftedMods, "{crafted}")
 	end
 
-	if item.mirrored then t_insert(raw_lines, "Mirrored") end
+	if item.duplicated or item.mirrored then t_insert(raw_lines, "Mirrored") end
 	if item.doubleCorrupted then
 		t_insert(raw_lines, "Twice Corrupted")
 	elseif item.corrupted then
@@ -1598,7 +1754,8 @@ local function build_exact_search_url(entry, parsed_item, last_query, league)
 	-- Built as the whole search body ({ query = ..., sort = ... }); encode_trade_url packs the query into the link path.
 	local body = nil
 	if type(last_query) == "table" then
-		body = copyTable(last_query, true)
+		-- Deep copy: what one listing writes (the name of a unique) must not reach the next.
+		body = copyTable(last_query)
 		if type(body.query) ~= "table" then
 			body = { query = body }
 		end

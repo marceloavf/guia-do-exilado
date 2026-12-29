@@ -4,10 +4,13 @@ import type { PatrimonyItem } from '../../../../ipc/types';
 import { ConfigService } from '../background/config.service';
 import { DataService } from '../background/data.service';
 import { IconsService } from '../background/icons.service';
+import { plainText } from '../background/plain-text';
+import { isPrivateLeague } from '../background/private-league';
 import { I18n, TPipe } from '../i18n/i18n';
 import { IconComponent } from '../ui/icon.component';
 import { ACCOUNT_RE, CHART_H, type TabRow, UNPRICED, activeKind, chartNote, chips, sparkPoints, tabRows, valueDelta, valueHistory, visibleItems } from './patrimony-view';
 import { PatrimonyService } from './patrimony.service';
+import { StashSetupListComponent } from './stash-setup-list.component';
 
 const MAX_ROWS = 400;
 const MINUTE_MS = 60_000;
@@ -15,7 +18,7 @@ const MINUTE_MS = 60_000;
 // Net worth tab: reads the public stash tabs only when the player clicks Update. Browser test: #/patrimonio?demo=1.
 @Component({
   selector: 'app-patrimony',
-  imports: [TPipe, IconComponent, FormsModule],
+  imports: [TPipe, IconComponent, FormsModule, StashSetupListComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './patrimony.component.html',
   styleUrl: './patrimony.component.scss',
@@ -33,6 +36,8 @@ export class PatrimonyComponent {
   protected readonly progress = this.svc.progress;
   protected readonly reading = this.svc.reading;
   protected readonly error = this.svc.error;
+  protected readonly setup = this.svc.setup;
+  protected readonly setupProblem = this.svc.setupProblem;
   protected readonly query = this.svc.query;
   protected readonly showUnpriced = this.svc.showUnpriced;
   protected readonly kind = this.svc.kind;
@@ -72,6 +77,7 @@ export class PatrimonyComponent {
 
   private readonly values = computed(() => valueHistory(this.saved()?.history ?? [], this.off()));
 
+  protected readonly fromPublic = computed(() => isPrivateLeague(this.saved()?.league ?? ''));
   protected readonly delta = computed(() => valueDelta(this.values(), this.saved()?.at ?? 0));
   protected readonly chartNote = chartNote;
 
@@ -84,10 +90,10 @@ export class PatrimonyComponent {
 
   protected readonly MAX_ROWS = MAX_ROWS;
   private readonly found = computed(() => {
-    const q = this.query().trim().toLowerCase();
+    const q = plainText(this.query().trim());
     const tab = this.open()?.name ?? '';
     const all = visibleItems(this.saved()?.items ?? [], this.off(), { tab, kind: this.activeKind(), showUnpriced: this.showUnpriced() });
-    return all.filter((it) => !q || this.label(it).toLowerCase().includes(q) || (!tab && it.tab.toLowerCase().includes(q)));
+    return all.filter((it) => !q || plainText(this.label(it)).includes(q) || (!tab && plainText(it.tab).includes(q)));
   });
   protected readonly foundN = computed(() => this.found().length);
   protected readonly rows = computed(() => this.found().slice(0, MAX_ROWS));
@@ -115,6 +121,10 @@ export class PatrimonyComponent {
       if (!this.reading()) this.svc.clearError();
     });
     void this.svc.load();
+  }
+
+  protected setUp(): void {
+    void this.svc.setUp();
   }
 
   // Wakes exactly when the 'in N min' label changes and when the lock ends, so Update unlocks on time.

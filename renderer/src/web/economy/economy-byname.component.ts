@@ -1,10 +1,12 @@
 import { ChangeDetectionStrategy, Component, OnInit, computed, effect, inject, signal, untracked } from '@angular/core';
 import type { LiveCurrency } from '../../../../ipc/types';
 import { bridge } from '../background/bridge';
+import { ConfigService } from '../background/config.service';
 import { DataService } from '../background/data.service';
 import { tradeSiteUrl } from '../background/trade-site';
 import { I18n, TPipe } from '../i18n/i18n';
 import { PriceDataService } from '../price-check/trade/price-data.service';
+import { hotkeyState } from '../ui/hotkey-state';
 import { IconComponent } from '../ui/icon.component';
 import { ALL_KINDS, EconomyState, Row } from './economy.state';
 import { EconomyAmountComponent } from './economy-amount.component';
@@ -35,6 +37,7 @@ export class EconomyBynameComponent implements OnInit {
   protected readonly eco = inject(EconomyState);
   private game = inject(DataService);
   private i18n = inject(I18n);
+  private cfg = inject(ConfigService);
   private siteData = inject(PriceDataService);
 
   protected readonly text = signal('');
@@ -46,7 +49,9 @@ export class EconomyBynameComponent implements OnInit {
     const { kind, id } = p.row;
     return { ...p, row: this.eco.data()[kind]?.find((r) => r.id === id) ?? p.row };
   });
-  protected readonly loading = signal(true);
+  private readonly fetching = signal(true);
+  // Without internet the league list does not come, and nothing is fetched.
+  protected readonly loading = computed(() => this.fetching() && (!!this.eco.league() || this.eco.busy()));
   private readonly bases = signal<string[]>([]);
 
   protected readonly watchOpen = signal(false);
@@ -68,6 +73,8 @@ export class EconomyBynameComponent implements OnInit {
       { label: 'eco2.byname.top', rows: m.top },
     ];
   });
+
+  protected readonly failed = computed(() => !this.loading() && !this.lists().length);
 
   protected readonly suggestions = computed<Pick[]>(() => {
     const q = fold(this.text());
@@ -98,16 +105,18 @@ export class EconomyBynameComponent implements OnInit {
     void this.siteData.load().catch(() => undefined);
     const r = await fetch('data/item-catalog.json').catch(() => null);
     if (!r?.ok) return;
-    const j = (await r.json().catch(() => ({}))) as { uniques?: Record<string, { base: string }> };
-    this.bases.set([...new Set(Object.values(j.uniques ?? {}).map((u) => u.base))].filter(Boolean).sort());
+    const j = (await r.json().catch(() => ({}))) as { uniques?: Record<string, { base: string }>; uniqueOnlyBases?: string[] };
+    // Bases no white item has are never for sale by themselves.
+    const only = new Set(j.uniqueOnlyBases);
+    this.bases.set([...new Set(Object.values(j.uniques ?? {}).map((u) => u.base))].filter((b) => b && !only.has(b)).sort());
   }
 
   private async loadKinds(): Promise<void> {
-    this.loading.set(true);
+    this.fetching.set(true);
     try {
       await this.eco.loadKinds(ALL_KINDS);
     } finally {
-      this.loading.set(false);
+      this.fetching.set(false);
     }
   }
 
@@ -134,6 +143,11 @@ export class EconomyBynameComponent implements OnInit {
   protected curIcon(c: LiveCurrency): string {
     return this.eco.orbIcon(c === 'exalted' ? 'Exalted Orb' : c === 'divine' ? 'Divine Orb' : 'Chaos Orb');
   }
+
+  protected readonly rollsNote = computed(() => {
+    const { keys, state } = hotkeyState(this.cfg.config(), 'priceCheck');
+    return state === 'on' ? this.i18n.t('eco2.byname.rolls', { key: keys }) : this.i18n.t('eco2.byname.rollsNoKey');
+  });
 
   protected isUnique(p: Pick): boolean {
     return !!p.row?.base;
@@ -177,7 +191,7 @@ export class EconomyBynameComponent implements OnInit {
     this.watchMsg.set(null);
     try {
       const r = await bridge.live.addQuery(this.eco.league(), q, p.name, { amount, currency: this.watchCur() });
-      this.watchMsg.set(r.ok ? { text: this.i18n.t('live.started'), bad: false } : { text: r.error, bad: true });
+      this.watchMsg.set(r.ok ? { text: this.i18n.t(r.data.oneCurrency ? 'live.startedOne' : 'live.started', { cur: this.i18n.t('price.currency.' + this.watchCur()) }), bad: false } : { text: r.error, bad: true });
     } finally {
       this.watchBusy.set(false);
     }

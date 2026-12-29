@@ -10,6 +10,7 @@ registerHooks({
 });
 const { parseItem } = await import('../renderer/src/parser/item-parser.ts');
 const { canSimulate, importCandidates, importItem } = await import('../renderer/src/web/craft/craft-import.ts');
+const { essenceMaterials, modText, tierMap, tierOf } = await import('../renderer/src/web/craft/craft-engine.ts');
 
 const root = path.resolve(import.meta.dirname, '..');
 const dataDir = path.join(root, 'renderer/public/data/craft');
@@ -41,12 +42,29 @@ assert.ok(bow.r.item.mods.some((m) => m.fractured), 'fractured mod kept');
 assert.ok(bow.r.item.mods.some((m) => m.src === 'desecrated'), 'desecrated mod kept');
 console.log('ok (item copiado no simulador)', dagger.r.missed, bow.r.missed);
 
-// A pasted item can't break the game's limits: one fractured, one desecrated, a rare's count per side.
+// The tier shown is the one the game prints, on a modifier from an essence too.
+{
+  const { p, r } = load('behemoth-suit-rune-res.txt');
+  const read = (slug) => JSON.parse(fs.readFileSync(path.join(dataDir, slug + '.json'), 'utf8'));
+  const tm = tierMap(read(r.item.slug));
+  const crafted = r.item.mods.find((m) => m.src === 'essence');
+  assert.equal(modText(crafted, 'en'), '+32% to Lightning Resistance');
+  assert.equal(tierOf(tm, crafted.row), p.mods.find((m) => m.origin === 'crafted').tier, 'tier do modificador de essência');
+  // The rows of the 1.0 shields have no id. A line only the essence gives (Abyss) is a single tier.
+  for (const slug of [r.item.slug, 'Tower_Shields']) {
+    const data = read(slug);
+    const shown = (name) => tierOf(tierMap(data), essenceMaterials(data).find((m) => m.name === name).row);
+    assert.deepEqual(['Lesser Essence of Grounding', 'Essence of Grounding', 'Greater Essence of Grounding', 'Essence of the Abyss'].map(shown), [7, 5, 3, 1], slug);
+  }
+  console.log('ok (tier de essência igual ao do jogo)');
+}
+
+// A pasted item can't break the game's limits: one desecrated, a rare's count per side.
 {
   const p = parseItem(fs.readFileSync(path.join(root, 'scripts/fixtures/items', 'obliterator-bow.txt'), 'utf8'));
   const data = JSON.parse(fs.readFileSync(path.join(dataDir, 'Bows.json'), 'utf8'));
   const allFrac = importItem({ ...p, mods: p.mods.map((m) => ({ ...m, origin: 'fractured' })) }, data);
-  assert.equal(allFrac.item.mods.filter((m) => m.fractured).length, 1);
+  assert.ok(allFrac.item.mods.every((m) => m.fractured), 'reforged items have several fractured modifiers');
   const allDes = importItem({ ...p, mods: p.mods.map((m) => ({ ...m, origin: 'desecrated' })) }, data);
   assert.equal(allDes.item.mods.filter((m) => m.src === 'desecrated').length, 1);
   const pre = p.mods.filter((m) => m.kind === 'prefix');
@@ -60,7 +78,7 @@ console.log('ok (item copiado no simulador)', dagger.r.missed, bow.r.missed);
   const fams = new Map(ring.mods.filter((r) => r.gen === 1 && r.w > 0).map((r) => [r.fam, r]));
   const rows = [...fams.values()].slice(0, 6);
   const line = (r) => ({ kind: 'prefix', lines: r.en.split('\n').map((text) => [{ text: text.replace(/\(([+-]?\d+(?:\.\d+)?)[—–-][^)]*\)/g, '$1') }]) });
-  const wideItem = importItem({ itemClass: 'Rings', rarity: 'Rare', name: 'x', base: wide.name, itemLevel: 82, mods: rows.map(line), properties: [] }, ring);
+  const wideItem = importItem({ itemClass: 'Rings', rarity: 'Rare', name: 'x', base: wide.name, itemLevel: 82, mods: rows.map(line), properties: [], attrs: [] }, ring);
   assert.ok(wideItem.item.mods.length > 3, `${wide.name}: ${wideItem.item.mods.length} prefixos`);
   console.log('ok (limites do jogo na importação)');
 }
@@ -82,4 +100,78 @@ console.log('ok (item copiado no simulador)', dagger.r.missed, bow.r.missed);
     assert.deepEqual([r.item.mods.length, r.missed], [total, 0]);
   }
   console.log('ok (modificador profanado ainda escondido)');
+}
+{
+  // PoE2DB writes the three attributes in one line; the item has only its own.
+  const data = JSON.parse(fs.readFileSync(path.join(dataDir, 'Amulets.json'), 'utf8'));
+  for (const attr of ['Strength', 'Dexterity', 'Intelligence']) {
+    const r = importItem(parseItem(`Item Class: Amulets\nRarity: Rare\nTest Thing\nJade Amulet\n--------\nItem Level: 82\n--------\n{ Suffix Modifier "of the Essence" — Attribute }\n9(7-10)% increased ${attr}`), data);
+    assert.deepEqual([r.item.mods.map((m) => m.row.en), r.missed], [[`(7—10)% increased ${attr}`], 0]);
+  }
+  console.log('ok (essência perfeita de infinitude copiada do jogo)');
+}
+
+const read = (slug) => JSON.parse(fs.readFileSync(path.join(dataDir, slug + '.json'), 'utf8'));
+// What a rare item with these lines becomes in the simulator.
+const paste = (slug, lines, { base = read(slug).bases[0].name, extra = '', end = '' } = {}) =>
+  importItem(parseItem(`Item Class: ${read(slug).title.en}\nRarity: Rare\nTest Thing\n${base}\n${extra}--------\nItem Level: 82\n--------\n${lines}${end}`), read(slug));
+{
+  // Corruption enchantments: the basic one and the one the Orbs of Sacrifice raise differ only by the number.
+  const enchants = (slug, line) => paste(slug, `{ Corruption Enhancement }\n${line}`, { end: '\n--------\nCorrupted' }).item.enchants?.map((m) => modText(m, 'en'));
+  for (const [slug, ...lines] of [
+    ['Bows', '7(6-8)% increased Attack Speed', 'Bow Attacks fire 1 additional Arrows', 'Bow Attacks fire 2 additional Arrows'],
+    ['Staves', '+1 to Level of all Cold Spell Skills', '+2 to Level of all Cold Spell Skills'],
+    ['Amulets', 'Leech 3% of Physical Attack Damage as Life', 'Leech 9% of Physical Attack Damage as Life'],
+  ])
+    assert.deepEqual(lines.map((l) => enchants(slug, l)), lines.map((l) => [l.replace(/\(.*?\)/, '')]), slug);
+  console.log('ok (encantamento de corrupção com o valor dele)');
+}
+{
+  // The game prints the tier and the range without the catalyst's bonus: that is what the simulator keeps, with the quality beside it.
+  const life = '{ Prefix Modifier "Virile" (Tier: 3) — Life — 20% Increased }\n+116(100-119) to maximum Life';
+  const quality = (kind) => paste('Amulets', life, { extra: `--------\nQuality (${kind} Modifiers): +20% (augmented)\n` }).item;
+  const amulet = quality('Life');
+  assert.deepEqual([amulet.mods.map((m) => modText(m, 'en')), amulet.mods.map((m) => tierOf(tierMap(read('Amulets')), m.row)), amulet.quality], [['+116 to maximum Life'], [3], { kind: 'life', value: 20 }]);
+  assert.deepEqual([quality('Defence').quality.kind, quality('Attribute').quality.kind], ['defences', 'attribute']);
+  assert.equal('quality' in paste('Amulets', life).item, false);
+  console.log('ok (anel ou amuleto com qualidade de catalisador)');
+}
+{
+  // What is socketed comes along: these boots have a fourth suffix and a modifier only their runes allow.
+  const boots = (runes, sockets = 'S S') =>
+    paste(
+      'Boots_str_dex',
+      [
+        ...(runes.length ? [runes.map((r) => r + ' (rune)').join('\n') + '\n--------'] : []),
+        '{ Suffix Modifier "of Archaeology" }\n16(15-18)% increased Rarity of Items found',
+        '{ Suffix Modifier "of the Magma" }\n+38(36-40)% to Fire Resistance',
+        '{ Suffix Modifier "of the Fox" }\n+20(17-20) to Dexterity',
+        '{ Desecrated Suffix Modifier "of Chronomancy" }\n29(24-30)% increased Cooldown Recovery Rate',
+      ].join('\n'),
+      { extra: `--------\nSockets: ${sockets} \n` },
+    );
+  const seen = ({ item, missed }) => [item.sockets, item.socketed.map((s) => s.name.en), item.mods.length, missed];
+  assert.deepEqual(seen(boots(['+1 Suffix Modifier allowed', 'Can roll Chronomancy modifiers'])), [2, ["Serle's Triumph", "Uhtred's Sidereus"], 4, 0]);
+  assert.deepEqual(seen(boots([])), [2, [], 3, 1]);
+  // Equal runes come in one line, and a line no rune of the class has leaves the socket empty.
+  assert.deepEqual(seen(boots(['+36% to Cold Resistance', '1% to nothing'], 'S S S')), [3, ['Greater Glacial Rune', 'Greater Glacial Rune'], 3, 1]);
+  console.log('ok (runas do item copiado)');
+}
+{
+  // Modifiers no essence and no ordinary roll gives: from an alloy, a Liquid Emotion and the Altered Collarbone.
+  const side = (r) => (r.gen === 1 ? 'Prefix' : 'Suffix');
+  const lines = (r) => r.en.replace(/\(([+-]?[\d.]+)—([+-]?[\d.]+)\)/g, '$2($1-$2)');
+  const sources = { Crafted: (d) => [...(d.alloys ?? []), ...(d.liquids ?? [])], Desecrated: (d) => d.sources.find((s) => s.id === 'otherworldly')?.rows ?? [] };
+  for (const [slug, origin, src] of [['Gloves_str', 'Crafted', 'essence'], ['Ruby', 'Crafted', 'essence'], ['Rings', 'Desecrated', 'desecrated']]) {
+    const rows = sources[origin](read(slug));
+    const got = rows.map((r) => paste(slug, `{ ${origin} ${side(r)} Modifier "x" }\n${lines(r)}`)).map(({ item, missed }) => [item.mods.map((m) => [modText(m, 'en'), m.src]), missed]);
+    assert.ok(rows.length > 6);
+    assert.deepEqual(got, rows.map((r) => [[[lines(r).replace(/\([^)]*\)/g, ''), src]], 0]), slug);
+  }
+  // "+1 Suffix Modifier allowed" makes room for the third suffix, wherever it is on the list.
+  const ruby = read('Ruby');
+  const suffixes = [...new Map(ruby.mods.filter((r) => r.gen === 2 && r.w > 0).map((r) => [r.fam, r])).values()].slice(0, 3).map((r) => `{ Suffix Modifier "x" }\n${lines(r)}`);
+  const room = '{ Crafted Prefix Modifier "x" }\n+1 Suffix Modifier allowed';
+  assert.deepEqual([[room, ...suffixes], [...suffixes, room], suffixes].map((l) => paste('Ruby', l.join('\n'))).map((r) => [r.item.mods.length, r.missed]), [[4, 0], [4, 0], [2, 1]]);
+  console.log('ok (ligas, emoções líquidas e Altered Collarbone na importação)');
 }
