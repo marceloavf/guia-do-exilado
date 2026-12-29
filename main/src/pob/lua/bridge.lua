@@ -14,8 +14,6 @@ local STATE = {
 	active_item_set_id = nil,
 	-- Skill the player picked for this loaded build: { wanted, id }, id nil when it is not in use.
 	choice = nil,
-	-- Transaction with a deferred restore; M.dispatch drains it before any other request.
-	pending = nil,
 }
 
 local METRIC_FIELDS = {
@@ -247,26 +245,6 @@ end
 -- A PoB frame may change the auto character level without setting buildFlag; recalc until stable.
 local SETTLE_MAX_FRAMES = 4
 
--- Opt-in stage timing (params.perf), off by default.
-local PERF = { on = false, marks = nil, frames = 0 }
-
-local function perf_begin()
-	PERF.marks = {}
-	PERF.frames = 0
-	PERF.frame_ms = nil
-	PERF.frame_why = nil
-	PERF.native_calls = nil
-end
-
-local function perf_now()
-	return os.clock() * 1000
-end
-
-local function perf_add(name, started)
-	if not PERF.on or not PERF.marks then return end
-	PERF.marks[name] = (PERF.marks[name] or 0) + (perf_now() - started)
-end
-
 -- PoB catches a calculation error, shows it in a pop-up and keeps the numbers of the previous build or item set.
 local function take_pob_error()
 	local message = __mainObject__.promptMsg
@@ -280,16 +258,7 @@ local function settle_frames()
 		-- PoB's automatic level can cross a step of the context.
 		if STATE.context_level ~= nil and level ~= STATE.context_level then set_context_inputs() end
 		build.buildFlag = true
-		local t_frame = PERF.on and perf_now() or 0
-		if PERF.on then PERF.frames = PERF.frames + 1 end
 		frame()
-		if PERF.on then
-			PERF.frame_ms = PERF.frame_ms or {}
-			PERF.frame_ms[#PERF.frame_ms + 1] = perf_now() - t_frame
-			PERF.frame_why = PERF.frame_why or {}
-			PERF.frame_why[#PERF.frame_why + 1] =
-				(build.characterLevel ~= level and "level_changed") or (build.buildFlag and "build_flag_set") or "settled"
-		end
 		if build.characterLevel == level and not build.buildFlag then
 			return
 		end
@@ -1265,7 +1234,7 @@ local function group_identity(index, group, override_env, override_skill, overri
 			local redirect = EFFECT_REDIRECTS[group]
 			return redirect and redirect.to_selector == selector and redirect or nil
 		end)(),
-		-- Flags are only a hint (Djinn summon stat sets have empty baseFlags); skill_report must confirm.
+		-- Flags are only a hint (Djinn summon stat sets have empty baseFlags).
 		native_damage_candidate = ((flags and (flags.hit or flags.dot or flags.minion))
 			or (src and (src.skillMinionCalcs or src.skillMinion))) and true or false,
 		label = group.label or "",
@@ -1372,27 +1341,6 @@ local function attach_damage_owner(identity)
 	return identity
 end
 
--- A recalc caches every active skill's env in GlobalCache.cachedData.MAIN, so a group can often be read without
--- switching mainSocketGroup. It is undocumented PoB state: anything unproven falls back to switch-and-recalc.
-
-local function to_index_set(indices)
-	if type(indices) ~= "table" then return nil end
-	local set = {}
-	for _, index in ipairs(indices) do
-		set[tonumber(index)] = true
-	end
-	return set
-end
-
--- Test-only opts; nil for every production call.
-local function skill_report_opts_from_params(params)
-	return {
-		force_cache_miss_indices = to_index_set(params.force_cache_miss_indices),
-		force_native_cache_unavailable = params.force_native_cache_unavailable and true or nil,
-		corrupt_cache_indices = to_index_set(params.corrupt_cache_indices),
-	}
-end
-
 -- Display-list rows aren't the calc-time tables; match through the stable gem/item source instance.
 local function resolve_effect_active_skill(group, env, display_skill)
 	if not (env and env.player and env.player.activeSkillList) then
@@ -1440,56 +1388,11 @@ group_totem_limit = function()
 	return best
 end
 
-local function resolve_group_active_skill(group, env)
-	local skill = group.displaySkillList and group.displaySkillList[group.mainActiveSkill or 1]
-	return resolve_effect_active_skill(group, env, skill)
-end
-
--- One skill_report row from GlobalCache with zero frames; nil when anything can't be proven.
-local function cached_group_report(index, group, opts)
-	opts = opts or {}
-	if opts.force_native_cache_unavailable then
-		return nil
-	end
-	if opts.force_cache_miss_indices and opts.force_cache_miss_indices[index] then
-		return nil
-	end
-	local main_env = build.calcsTab.mainEnv
-	local matched = resolve_group_active_skill(group, main_env)
-	if not matched then
-		return nil
-	end
-	local cached = GlobalCache and GlobalCache.cachedData and GlobalCache.cachedData.MAIN
-	if not cached then
-		return nil
-	end
-	local ok, uuid = pcall(cacheSkillUUID, matched, main_env)
-	if not ok or not uuid then
-		return nil
-	end
-	if opts.corrupt_cache_indices and opts.corrupt_cache_indices[index] then
-		-- Test-only: malformed entry to exercise the defensive checks.
-		cached[uuid] = { Name = "corrupted-for-test" }
-	end
-	local entry = cached[uuid]
-	if type(entry) ~= "table" or type(entry.Env) ~= "table"
-		or type(entry.Env.player) ~= "table" or type(entry.Env.player.output) ~= "table" then
-		return nil
-	end
-	local env = entry.Env
-	local row = group_identity(index, group, env)
-	row.output = offense_output(env.player.output)
-	row.show_average = row.show_average or per_hit_combined_signature(env.player.output)
-	row.damage_owner = row.output.Minion and "MINION" or "PLAYER"
-	row.output_table = row.output.Minion and "mainOutput.Minion" or "mainOutput"
-	row.semantic_id = effect_semantic_key(row)
-	return row
-end
-
 local MAX_CALCULABLE_EFFECTS = 8
 
-local function cached_effect_report(index, group, display_skill, selector, opts)
-	opts = opts or {}
+-- A recalc caches every active skill's env in GlobalCache.cachedData.MAIN, so an effect can be read without switching
+-- to it. It is undocumented PoB state: anything unproven is reported as unavailable.
+local function cached_effect_report(index, group, display_skill, selector)
 	local main_env = build.calcsTab.mainEnv
 	local matched = resolve_effect_active_skill(group, main_env, display_skill)
 	if not matched then return nil, "CACHE_IDENTITY_MISS" end
@@ -1497,8 +1400,6 @@ local function cached_effect_report(index, group, display_skill, selector, opts)
 	if not cached then return nil, "CACHE_UNAVAILABLE" end
 	local ok, uuid = pcall(cacheSkillUUID, matched, main_env)
 	if not ok or not uuid then return nil, "CACHE_KEY_UNAVAILABLE" end
-	if opts.force_cache_miss then return nil, "CACHE_MISS" end
-	if opts.malformed_cache then return nil, "MALFORMED_EFFECT_CACHE" end
 	local entry = cached[uuid]
 	if entry == nil then return nil, "CACHE_MISS" end
 	if type(entry) ~= "table" or type(entry.Env) ~= "table"
@@ -1534,7 +1435,7 @@ local function cached_effect_report(index, group, display_skill, selector, opts)
 	}, "HIT"
 end
 
-local function effect_catalog(indices, requested_max, opts)
+local function effect_catalog(indices, requested_max)
 	local maximum = math.max(1, math.min(tonumber(requested_max) or MAX_CALCULABLE_EFFECTS, MAX_CALCULABLE_EFFECTS))
 	local selected = nil
 	if type(indices) == "table" then
@@ -1547,7 +1448,7 @@ local function effect_catalog(indices, requested_max, opts)
 			for selector, display_skill in ipairs(group.displaySkillList or {}) do
 				total = total + 1
 				if #effects < maximum then
-					local row, cache_status = cached_effect_report(group_index, group, display_skill, selector, opts)
+					local row, cache_status = cached_effect_report(group_index, group, display_skill, selector)
 					if row then
 						hits = hits + 1
 						effects[#effects + 1] = row
@@ -1578,94 +1479,6 @@ local function effect_catalog(indices, requested_max, opts)
 		max_effects = maximum,
 		truncated = total > maximum,
 		cache_stats = { hits = hits, misses = misses, malformed = malformed },
-	}
-end
-
--- Make each requested group main in turn, recalc, capture, then restore mainSocketGroup.
--- defer_restore_frame skips the trailing recalc; only safe when the caller recalcs before reading outputs again.
-local function skill_report(indices, defer_restore_frame, opts)
-	local t_report = PERF.on and perf_now() or 0
-	local frames_before = PERF.frames
-	local original = build.mainSocketGroup
-	local groups = {}
-	local selected = nil
-	local requested = 0
-	local cache_hits, cache_misses = 0, 0
-	if type(indices) == "table" then
-		selected = {}
-		for _, index in ipairs(indices) do
-			selected[tonumber(index)] = true
-			requested = requested + 1
-		end
-	end
-	local ok, err = pcall(function()
-		for index, group in ipairs(build.skillsTab.socketGroupList) do
-			local applicable = (not selected or selected[index]) and group.enabled and group.slotEnabled ~= false
-				and group.displaySkillList and #group.displaySkillList > 0
-			local row
-			if applicable then
-				-- Zero-frame GlobalCache path first; nil falls back to switch-and-recalc.
-				row = cached_group_report(index, group, opts)
-				if row then
-					cache_hits = cache_hits + 1
-				else
-					cache_misses = cache_misses + 1
-					row = group_identity(index, group)
-					build.mainSocketGroup = index
-					recalc()
-					row.output = offense_output()
-					-- displaySkillList is rebuilt by the recalc; refresh identity from it.
-					local refreshed = group_identity(index, group)
-					row.skill_name, row.skill_id, row.skill_level = refreshed.skill_name, refreshed.skill_id, refreshed.skill_level
-					for _, field in ipairs({ "stat_set", "stat_set_index", "stat_set_count", "stat_set_key", "stat_set_resolved",
-						"part_index", "part_name", "part_key", "part_resolved", "part_count", "stage_count",
-						"stage_explicit", "calculation_mode", "stat_set_no_hit_damage" }) do
-						row[field] = refreshed[field]
-					end
-					row.show_average = refreshed.show_average or per_hit_combined_signature(build.calcsTab.mainOutput or {})
-					row.damage_owner = row.output.Minion and "MINION" or "PLAYER"
-					row.output_table = row.output.Minion and "mainOutput.Minion" or "mainOutput"
-					row.semantic_id = effect_semantic_key(row)
-				end
-			else
-				row = group_identity(index, group)
-			end
-			row.is_main = index == original
-			groups[#groups + 1] = row
-		end
-	end)
-	build.mainSocketGroup = original
-	if not defer_restore_frame then
-		recalc()
-	end
-	if PERF.on then
-		PERF.marks.native_discovery_ms = (PERF.marks.native_discovery_ms or 0) + (perf_now() - t_report)
-		PERF.marks.native_discovery_calls = (PERF.marks.native_discovery_calls or 0) + 1
-		PERF.marks.native_discovery_frames = (PERF.marks.native_discovery_frames or 0) + (PERF.frames - frames_before)
-		PERF.marks.native_cache_hits = (PERF.marks.native_cache_hits or 0) + cache_hits
-		PERF.marks.native_cache_misses = (PERF.marks.native_cache_misses or 0) + cache_misses
-		PERF.native_calls = PERF.native_calls or {}
-		PERF.native_calls[#PERF.native_calls + 1] = {
-			requested_groups = requested,
-			frames = PERF.frames - frames_before,
-			ms = perf_now() - t_report,
-			cache_hits = cache_hits,
-			cache_misses = cache_misses,
-		}
-	end
-	if not ok then
-		error({ code = "CALC_FAILED", message = "skill report failed: " .. tostring(err) })
-	end
-	-- With a deferred restore mainOutput belongs to the last group read: no metrics rather than wrong ones.
-	local report_metrics = nil
-	if not defer_restore_frame then
-		report_metrics = collect_metrics()
-	end
-	return {
-		main_socket_group = original,
-		groups = groups,
-		metrics = report_metrics,
-		cache_stats = { hits = cache_hits, misses = cache_misses },
 	}
 end
 
@@ -2521,55 +2334,37 @@ local function discard_item(item_id)
 	end
 end
 
-local function component_indices_for_keys(keys)
-	local indices = {}
-	for _, key in ipairs(keys) do
-		local matches = {}
-		for index, group in ipairs(build.skillsTab.socketGroupList) do
-			if group.enabled and group.slotEnabled ~= false and skill_key(group_identity(index, group)) == key then
-				matches[#matches + 1] = index
-			end
-		end
-		-- An ambiguous or removed group is not substituted with another one.
-		if #matches == 1 then indices[#indices + 1] = matches[1] end
-	end
-	return indices
-end
+-- How far a number may be after the restore.
+local RESTORE_TOLERANCE = 0.5
 
 -- A transaction may cover several slots: reverts between slots are frame-free (structural check only), and
--- with params.defer_restore the final restore waits in STATE.pending until M.dispatch drains it.
-
--- baseline_overrides replace equipped items for the baseline measurement only; tx_finish always restores and
--- verifies against the true, un-overridden state.
-local function tx_begin(params)
+-- the final restore recalculates and verifies.
+local function tx_begin()
 	local it = build.itemsTab
 	-- Settle before trusting the current output as the baseline.
 	recalc()
 	local ctx = {
-		tolerance = params.tolerance or 0.5,
-		test_fault = params.test_fault,
 		created = {},
-		baseline_created = {},
-		true_baseline_fp = M.fingerprint_components(),
-		true_baseline_metrics = collect_metrics(),
-		true_baseline_semantic = semantic_state(),
+		baseline_fp = M.fingerprint_components(),
+		baseline_metrics = collect_metrics(),
+		baseline_semantic = semantic_state(),
 	}
 	-- Raw node references: jewels that replace node data or masteries need the actual prior value restored.
-	ctx.true_alloc_snapshot = {}
-	ctx.true_granted_snapshot = {}
-	ctx.true_alloc_modes = {}
+	ctx.alloc_snapshot = {}
+	ctx.granted_snapshot = {}
+	ctx.alloc_modes = {}
 	for id, node in pairs(build.spec.allocNodes or {}) do
-		ctx.true_alloc_snapshot[id] = node
-		ctx.true_alloc_modes[id] = node.allocMode
-		ctx.true_granted_snapshot[id] = node.isGrantedPassive
+		ctx.alloc_snapshot[id] = node
+		ctx.alloc_modes[id] = node.allocMode
+		ctx.granted_snapshot[id] = node.isGrantedPassive
 	end
-	ctx.true_hash_overrides_snapshot = {}
+	ctx.hash_overrides_snapshot = {}
 	for id, node in pairs(build.spec.hashOverrides or {}) do
-		ctx.true_hash_overrides_snapshot[id] = node
+		ctx.hash_overrides_snapshot[id] = node
 	end
-	ctx.true_mastery_snapshot = {}
+	ctx.mastery_snapshot = {}
 	for id, effect in pairs(build.spec.masterySelections or {}) do
-		ctx.true_mastery_snapshot[id] = effect
+		ctx.mastery_snapshot[id] = effect
 	end
 	ctx.candidate_item_cache = {}
 	ctx.snap = snapshot_skill_state()
@@ -2581,60 +2376,6 @@ local function tx_begin(params)
 	for slot_name, slot in pairs(it.slots) do
 		ctx.original_selection[slot_name] = slot.selItemId or 0
 	end
-	ctx.working_selection = {}
-	for slot_name, item_id in pairs(ctx.original_selection) do
-		ctx.working_selection[slot_name] = item_id
-	end
-
-	local overrides = params.baseline_overrides
-	if type(overrides) == "table" and next(overrides) ~= nil then
-		-- Overrides mutate the build; on failure roll back to the true selection before re-raising.
-		local override_ok, override_err = pcall(function()
-			for slot_name, raw in pairs(overrides) do
-				if not it.slots[slot_name] then
-					error({ code = "SLOT_INVALID", message = "unknown slot: " .. tostring(slot_name), details = { slot = slot_name } })
-				end
-				local item_id = set_item(slot_name, raw)
-				if item_id then
-					ctx.baseline_created[#ctx.baseline_created + 1] = item_id
-					-- Key by the physical slot set_item wrote to; the logical name would corrupt the primary slot's restore.
-					ctx.working_selection[active_weapon_slot(slot_name)] = item_id
-				end
-			end
-		end)
-		if not override_ok then
-			hold_weapon_sets(false)
-			hold_level(false)
-			local cleanup_ok = pcall(function()
-				for slot_name, item_id in pairs(ctx.original_selection) do
-					local slot = it.slots[slot_name]
-					if slot.selItemId ~= item_id then
-						slot:SetSelItemId(item_id)
-					end
-				end
-				for _, item_id in ipairs(ctx.baseline_created) do
-					discard_item(item_id)
-				end
-				ctx.baseline_created = {}
-				it:PopulateSlots()
-			end)
-			if not cleanup_ok then
-				STATE.healthy = false
-			end
-			if type(override_err) == "table" and override_err.code then error(override_err) end
-			error({ code = "ITEM_INCOMPATIBLE", message = tostring(override_err), details = { slots = overrides } })
-		end
-		recalc()
-		ctx.baseline_fp = M.fingerprint_components()
-		ctx.baseline_metrics = collect_metrics()
-		ctx.baseline_semantic = semantic_state()
-		ctx.baseline_overridden = true
-	else
-		ctx.baseline_fp = ctx.true_baseline_fp
-		ctx.baseline_metrics = ctx.true_baseline_metrics
-		ctx.baseline_semantic = ctx.true_baseline_semantic
-		ctx.baseline_overridden = false
-	end
 	return ctx
 end
 
@@ -2645,12 +2386,11 @@ local function tx_baseline_block(ctx)
 		equipment = ctx.baseline_fp.equipment,
 		primary_skill = ctx.snap.main_identity,
 		semantic = semantic_summary(ctx.baseline_semantic),
-		overridden = ctx.baseline_overridden or false,
 	}
 end
 
 -- SetSelItemId doesn't reallocate the passives an Intuitive-Leap-like jewel made reachable when it is put back,
--- so allocation, node overrides and masteries are repaired to the true baseline snapshot (DeleteItem in reverse).
+-- so allocation, node overrides and masteries are repaired to the baseline snapshot (DeleteItem in reverse).
 local function repair_id_table(current, wanted_snapshot, on_add, on_remove)
 	local changed = false
 	for id, value in pairs(wanted_snapshot) do
@@ -2679,12 +2419,12 @@ local function repair_tree_allocation(ctx)
 	local changed = false
 	if repair_id_table(
 		spec.allocNodes or {},
-		ctx.true_alloc_snapshot or {},
+		ctx.alloc_snapshot or {},
 		function(id)
 			local node = spec.nodes[id]
 			if not node then return end
 			node.alloc = true
-			if ctx.true_granted_snapshot[id] then mark_granted(node, true) end
+			if ctx.granted_snapshot[id] then mark_granted(node, true) end
 			spec.allocNodes[id] = node
 		end,
 		function(id)
@@ -2695,7 +2435,7 @@ local function repair_tree_allocation(ctx)
 		end
 	) then changed = true end
 	-- PoB forgets the weapon set of a passive it takes out: back without it, the passive would count in both sets.
-	for id, mode in pairs(ctx.true_alloc_modes or {}) do
+	for id, mode in pairs(ctx.alloc_modes or {}) do
 		local node = spec.nodes[id]
 		if node and node.allocMode ~= mode then
 			node.allocMode = mode
@@ -2705,7 +2445,7 @@ local function repair_tree_allocation(ctx)
 	-- Removing the jewel doesn't undo ReplaceNode; re-apply it as PoB's load path does.
 	if repair_id_table(
 		spec.hashOverrides or {},
-		ctx.true_hash_overrides_snapshot or {},
+		ctx.hash_overrides_snapshot or {},
 		function(id, node)
 			spec.hashOverrides[id] = node
 			if spec.nodes[id] and spec.ReplaceNode then spec:ReplaceNode(spec.nodes[id], node) end
@@ -2714,7 +2454,7 @@ local function repair_tree_allocation(ctx)
 	) then changed = true end
 	if repair_id_table(
 		spec.masterySelections or {},
-		ctx.true_mastery_snapshot or {},
+		ctx.mastery_snapshot or {},
 		function(id, effect) spec.masterySelections[id] = effect end,
 		function(id) spec.masterySelections[id] = nil end
 	) then changed = true end
@@ -2722,11 +2462,11 @@ local function repair_tree_allocation(ctx)
 	return changed
 end
 
--- Revert to the working selection (override items kept) without recalculating; used between slots.
+-- Back to the original items without recalculating: between slots and at the end.
 local function tx_revert(ctx)
 	local it = build.itemsTab
 	it.activeItemSet.charmLimit = ctx.charms.limit
-	for slot_name, item_id in pairs(ctx.working_selection) do
+	for slot_name, item_id in pairs(ctx.original_selection) do
 		local slot = it.slots[slot_name]
 		if slot.selItemId ~= item_id then
 			slot:SetSelItemId(item_id)
@@ -2737,30 +2477,6 @@ local function tx_revert(ctx)
 		discard_item(item_id)
 	end
 	ctx.created = {}
-	it:PopulateSlots()
-	restore_charm_state(ctx.charms)
-	restore_skill_state(ctx.snap)
-	repair_tree_allocation(ctx)
-end
-
--- Final revert: always the true items, discarding candidate and override items.
-local function tx_revert_final(ctx)
-	local it = build.itemsTab
-	it.activeItemSet.charmLimit = ctx.charms.limit
-	for slot_name, item_id in pairs(ctx.original_selection) do
-		local slot = it.slots[slot_name]
-		if slot.selItemId ~= item_id then
-			slot:SetSelItemId(item_id)
-		end
-	end
-	for _, item_id in ipairs(ctx.created) do
-		discard_item(item_id)
-	end
-	for _, item_id in ipairs(ctx.baseline_created) do
-		discard_item(item_id)
-	end
-	ctx.created = {}
-	ctx.baseline_created = {}
 	it:PopulateSlots()
 	restore_charm_state(ctx.charms)
 	restore_skill_state(ctx.snap)
@@ -2799,7 +2515,7 @@ local function tx_assert_reverted_full(ctx, next_slot)
 	if not reason then
 		local metric_ok
 		-- a=restored, b=baseline.
-		metric_ok, bad_metric, bad_a, bad_b = metrics_equal(collect_metrics(), ctx.baseline_metrics, ctx.tolerance)
+		metric_ok, bad_metric, bad_a, bad_b = metrics_equal(collect_metrics(), ctx.baseline_metrics, RESTORE_TOLERANCE)
 		if not metric_ok then
 			reason = "RESTORE_METRICS_MISMATCH"
 		end
@@ -2829,69 +2545,31 @@ local function tx_assert_reverted_jewel_batch(ctx, next_slot)
 	tx_assert_reverted_full(ctx, next_slot)
 end
 
--- Measure the baseline with `changes` applied (one recalc). in_batch lets native discovery skip its restore recalc.
-local function tx_measure(ctx, changes, params, in_batch)
+-- Measure the baseline with the item in one slot (one recalc).
+local function tx_measure(ctx, slot_name, item_raw)
 	local candidate = {}
-	local t = perf_now()
-	for _, change in ipairs(changes) do
-		local item_id, was_cached = set_item(change.slot, change.raw, ctx.candidate_item_cache)
-		if item_id and not was_cached then
-			ctx.created[#ctx.created + 1] = item_id
-		end
-		if item_id then carry_granted_groups(active_weapon_slot(change.slot), build.itemsTab.items[item_id]) end
+	local item_id, was_cached = set_item(slot_name, item_raw, ctx.candidate_item_cache)
+	if item_id and not was_cached then
+		ctx.created[#ctx.created + 1] = item_id
 	end
-	perf_add("candidate_set_item_ms", t)
-	t = perf_now()
+	if item_id then carry_granted_groups(active_weapon_slot(slot_name), build.itemsTab.items[item_id]) end
 	recalc()
-	perf_add("candidate_recalc_ms", t)
-	t = perf_now()
 	local skill, repinned, changed = pin_main_skill(ctx.snap.main_identity)
-	perf_add("candidate_pin_skill_ms", t)
-	t = perf_now()
 	candidate.primary_skill = skill
 	candidate.primary_skill_repinned = repinned
 	candidate.primary_skill_changed = changed
 	candidate.metrics = collect_metrics()
 	candidate.fingerprint = M.fingerprint_components()
 	candidate.semantic = semantic_summary(semantic_state())
-	perf_add("candidate_read_ms", t)
-	if type(params.component_keys) == "table" and #params.component_keys > 0 then
-		-- Native discovery runs after the candidate was captured, so it can't change this slot's result. In a batch its
-		-- trailing recalc is skipped: the next step never reads stale calc-derived state.
-		local cache_opts = skill_report_opts_from_params(params)
-		if in_batch then
-			candidate.component_report = skill_report(component_indices_for_keys(params.component_keys), true, cache_opts)
-			if PERF.on and PERF.native_calls then
-				PERF.native_calls[#PERF.native_calls].slot = changes[1] and changes[1].slot or nil
-			end
-		else
-			candidate.component_report = skill_report(component_indices_for_keys(params.component_keys), false, cache_opts)
-			if PERF.on and PERF.native_calls then
-				PERF.native_calls[#PERF.native_calls].slot = changes[1] and changes[1].slot or nil
-			end
-			local unchanged = metrics_equal(collect_metrics(), candidate.metrics, ctx.tolerance)
-			if not unchanged then
-				error({ code = "CALC_FAILED", message = "component report changed selected candidate output" })
-			end
-		end
-	end
 	return candidate
 end
 
--- Restore the true baseline and verify equipment, semantic state and metrics; RESTORE_FAILED otherwise.
+-- Restore the baseline and verify equipment, semantic state and metrics; RESTORE_FAILED otherwise.
 local function tx_finish(ctx)
-	local t_restore = perf_now()
 	local restore_ok, restore_err = pcall(function()
-		tx_revert_final(ctx)
+		tx_revert(ctx)
 		hold_weapon_sets(false)
-		if ctx.test_fault == "corrupt_restore" then
-			-- Test hook: simulate a restore that lands on another skill.
-			build.mainSocketGroup = (ctx.snap.main_index % #ctx.snap.list) + 1
-		end
-		perf_add("restore_apply_ms", t_restore)
-		local t = perf_now()
 		recalc()
-		perf_add("restore_recalc_ms", t)
 	end)
 	hold_level(false)
 	if not restore_ok then
@@ -2899,20 +2577,19 @@ local function tx_finish(ctx)
 		error({ code = "RESTORE_FAILED", message = tostring(restore_err), details = { reason = "RESTORE_EXCEPTION" } })
 	end
 
-	local t_verify = perf_now()
 	local restored_metrics = collect_metrics()
 	local restored_fp = M.fingerprint_components()
 	local restored_semantic = semantic_state()
 	local reason, bad_metric, bad_a, bad_b
-	local eq_ok, bad_slot = equipment_equal(restored_fp.equipment, ctx.true_baseline_fp.equipment)
+	local eq_ok, bad_slot = equipment_equal(restored_fp.equipment, ctx.baseline_fp.equipment)
 	if not eq_ok then
 		reason = "RESTORE_EQUIPMENT_MISMATCH"
 	else
-		reason = compare_semantic(ctx.true_baseline_semantic, restored_semantic)
+		reason = compare_semantic(ctx.baseline_semantic, restored_semantic)
 	end
 	if not reason then
 		local metric_ok
-		metric_ok, bad_metric, bad_a, bad_b = metrics_equal(restored_metrics, ctx.true_baseline_metrics, ctx.tolerance)
+		metric_ok, bad_metric, bad_a, bad_b = metrics_equal(restored_metrics, ctx.baseline_metrics, RESTORE_TOLERANCE)
 		if not metric_ok then
 			reason = "RESTORE_METRICS_MISMATCH"
 		end
@@ -2930,12 +2607,11 @@ local function tx_finish(ctx)
 				-- metrics_equal returns a=restored, b=baseline.
 				baseline_value = bad_b,
 				restored_value = bad_a,
-				baseline = semantic_summary(ctx.true_baseline_semantic),
+				baseline = semantic_summary(ctx.baseline_semantic),
 				restored = semantic_summary(restored_semantic),
 			},
 		})
 	end
-	perf_add("verify_ms", t_verify)
 	return {
 		fingerprint = restored_fp,
 		metrics = restored_metrics,
@@ -2946,25 +2622,8 @@ local function tx_finish(ctx)
 	}
 end
 
-local function perf_payload_now(t_perf)
-	if not PERF.on then return nil end
-	PERF.marks.total_ms = perf_now() - t_perf
-	PERF.marks.recalc_frames = PERF.frames
-	PERF.marks.frame_ms = PERF.frame_ms
-	PERF.marks.frame_why = PERF.frame_why
-	PERF.marks.native_calls = PERF.native_calls
-	local payload = PERF.marks
-	PERF.on = false
-	PERF.native_calls = nil
-	return payload
-end
-
 -- Every compatible slot in one transaction: one baseline, N candidate frames, one restore.
-local function run_item_slot_evaluation(slots, item_raw, params)
-	params = params or {}
-	PERF.on = params.perf and true or false
-	if PERF.on then perf_begin() end
-	local t_perf = perf_now()
+local function run_item_slot_evaluation(slots, item_raw)
 	local it = build.itemsTab
 	if type(slots) ~= "table" or #slots == 0 then
 		error({ code = "SLOT_INVALID", message = "at least one slot is required" })
@@ -2990,8 +2649,7 @@ local function run_item_slot_evaluation(slots, item_raw, params)
 		end
 	end
 
-	local ctx = tx_begin(params)
-	perf_add("baseline_read_ms", t_perf)
+	local ctx = tx_begin()
 
 	local measured = {}
 	for index, slot in ipairs(slots) do
@@ -3011,8 +2669,7 @@ local function run_item_slot_evaluation(slots, item_raw, params)
 				tx_assert_reverted_structural(ctx, slot)
 			end
 		end
-		-- Native discovery skips its trailing recalc for every slot (jewel batches too: their fallback check recalcs first).
-		local ok, result = pcall(tx_measure, ctx, { { slot = slot, raw = item_raw } }, params, true)
+		local ok, result = pcall(tx_measure, ctx, slot, item_raw)
 		if ok then
 			local candidate = result
 			candidate.equipment = candidate.fingerprint.equipment
@@ -3033,24 +2690,10 @@ local function run_item_slot_evaluation(slots, item_raw, params)
 		end
 	end
 
-	if params.defer_restore then
-		STATE.pending = ctx
-		return {
-			perf = perf_payload_now(t_perf),
-			context = STATE.context,
-			baseline = tx_baseline_block(ctx),
-			true_baseline = { fingerprint = ctx.true_baseline_fp, metrics = ctx.true_baseline_metrics },
-			slots = measured,
-			restore = { status = "DEFERRED" },
-		}
-	end
-
 	local restored = tx_finish(ctx)
 	return {
-		perf = perf_payload_now(t_perf),
 		context = STATE.context,
 		baseline = tx_baseline_block(ctx),
-		true_baseline = { fingerprint = ctx.true_baseline_fp, metrics = ctx.true_baseline_metrics },
 		slots = measured,
 		restored = restored,
 		restore = { status = "OK" },
@@ -3058,38 +2701,14 @@ local function run_item_slot_evaluation(slots, item_raw, params)
 end
 
 -- Item text goes through PoB's own paste filter: it only reads "— 20% Increased" (quality, magnitudes) with a plain hyphen.
-local function clean_item_texts(params)
+local function clean_item_text(params)
 	if type(params.item_raw) == "string" then params.item_raw = sanitiseText(params.item_raw) end
-	if type(params.item_raws) == "table" then
-		for i, raw in ipairs(params.item_raws) do params.item_raws[i] = sanitiseText(raw) end
-	end
-	for _, list in ipairs({ params.equipment or false, params.replacements or false }) do
-		for _, entry in ipairs(list or {}) do
-			if type(entry) == "table" and type(entry.item_raw) == "string" then entry.item_raw = sanitiseText(entry.item_raw) end
-		end
-	end
 end
 
 function M.dispatch(req)
 	local method = req.method
 	local params = req.params or {}
-	clean_item_texts(params)
-	-- Timing off per request, so a failed transaction can't keep collecting.
-	PERF.on = false
-
-	-- Drain a deferred restore before anything reads or mutates the build. load_build only reverts the items
-	-- (frame-free) and clears STATE.revision to force a re-parse.
-	if STATE.pending and method ~= "shutdown" then
-		local ctx = STATE.pending
-		STATE.pending = nil
-		if method == "load_build" then
-			pcall(tx_revert_final, ctx)
-			STATE.revision = nil
-		else
-			tx_finish(ctx)
-		end
-	end
-
+	clean_item_text(params)
 	if method == "ping" then
 		return { pong = true, healthy = STATE.healthy, loaded = STATE.loaded }
 	end
@@ -3110,7 +2729,6 @@ function M.dispatch(req)
 	end
 
 	if method == "unload_build" then
-		STATE.pending = nil
 		STATE.loaded = false
 		STATE.build_path = nil
 		STATE.revision = nil
@@ -3295,7 +2913,7 @@ function M.dispatch(req)
 			apply_context()
 		end
 		if not params.item_raw then error({ code = "ITEM_PARSE_FAILED", message = "item_raw is required" }) end
-		return run_item_slot_evaluation(params.slots, params.item_raw, params)
+		return run_item_slot_evaluation(params.slots, params.item_raw)
 	end
 
 	error({ code = "CALC_FAILED", message = "unknown method: " .. tostring(method) })
