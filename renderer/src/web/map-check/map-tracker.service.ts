@@ -21,6 +21,15 @@ export interface MapRun {
   deaths: number;
 }
 
+// "NewPatchMap" -> "New Patch Map".
+function nameOfId(id: string): string {
+  return id
+    .replaceAll('_', ' ')
+    .replace(/([a-z])(?=[A-Z\d])/g, '$1 ')
+    .replace(/(^| )[a-z]/g, (c) => c.toUpperCase())
+    .trim();
+}
+
 const KEY = 'gde.maptracker.v1';
 // The visit in progress, on its own: closing the app inside a map must not lose it.
 const TRIP_KEY = 'gde.maptracker.trip.v1';
@@ -34,6 +43,8 @@ export class MapTrackerService {
   private log = inject(LogWatcherService);
 
   readonly maps = signal<AtlasMap[]>([]);
+  // Campsites, merchants and other areas whose id says map but are not a run: how these ids begin.
+  private notRuns: readonly string[] = [];
   private readonly byId = computed(() => new Map(this.maps().flatMap((m) => [m.id, ...(m.aliases ?? [])].map((id) => [id, m] as const))));
 
   readonly runs = signal<MapRun[]>(this.withSavedTrip(this.load()));
@@ -49,10 +60,11 @@ export class MapTrackerService {
   constructor() {
     void fetch('data/atlas-maps.json')
       .then((r) => r.json())
-      .then((d: { maps: AtlasMap[] }) => {
+      .then((d: { maps: AtlasMap[]; notRuns: string[] }) => {
+        this.notRuns = d.notRuns;
         this.maps.set(d.maps);
-        // Runs saved under an id that is now another name of the same map.
-        this.runs.update((l) => l.map((r) => ({ ...r, mapId: this.byId().get(r.mapId)?.id ?? r.mapId })));
+        // Runs saved under an id that is now another name of the same map, or before the app knew the map.
+        this.runs.update((l) => l.map((r) => ({ ...r, mapId: this.byId().get(r.mapId.toLowerCase())?.id ?? r.mapId })));
       })
       .catch(() => undefined);
 
@@ -73,8 +85,13 @@ export class MapTrackerService {
     });
   }
 
+  // A map newer than the app's list is a run too: it keeps the id as the game writes it, which also gives it a readable name.
+  // Undefined = not a run, or the list is still loading.
   find(mapId: string): AtlasMap | undefined {
-    return this.byId().get(mapId);
+    const id = mapId.toLowerCase();
+    const known = this.byId().get(id);
+    if (known || !this.maps().length || this.notRuns.some((start) => id.startsWith(start))) return known;
+    return { id: mapId, name: nameOfId(mapId), boss: null };
   }
 
   private load(): MapRun[] {
@@ -124,16 +141,14 @@ export class MapTrackerService {
   private mapKey(areaId: string): string | null {
     const special = runWithoutMapId(areaId);
     if (special) return special;
-    const id = areaId.toLowerCase();
-    if (!id.startsWith('map') || id.startsWith('maphideout')) return null;
-    return id.slice(3).replace(/_noboss$/, '');
+    return /^map/i.test(areaId) ? areaId.slice(3).replace(/_noboss$/i, '') : null;
   }
 
   private onArea(areaId: string, level: number, seed: string | null): void {
     if (this.open && isInsideMap(areaId)) return;
     this.closeOpen();
     const key = this.mapKey(areaId);
-    const map = key ? this.byId().get(key) : undefined;
+    const map = key ? this.find(key) : undefined;
     this.current.set(map ?? null);
     if (!map) return;
     const now = Date.now();
