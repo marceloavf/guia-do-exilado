@@ -22,11 +22,13 @@ const test = (name, fn) => {
 };
 
 // One app session: saved step (or what another session saved), then the history area the log sends when it opens (if any).
-function open({ step = null, finished = false, after, initial, config, guide, areas } = {}) {
+// `missed`: the player got there with the app closed.
+function open({ step = null, finished = false, after, initial, missed = false, config, guide, areas } = {}) {
   clock.now += 60_000;
   const app = createApp({ config, guide, areas, saved: after?.state.get() ?? { guide: { stepId: step, finished }, timer: { run: null, currentAct: 1, manualPause: false }, history: [] } });
   const e = app.engine();
   e.init();
+  localStorage.setItem('gde.lastAreaAt', missed ? '' : String(clock.now));
   if (initial) app.area(initial, true);
   const go = (...ids) => {
     for (const id of ids) {
@@ -455,6 +457,55 @@ test('Act 4 in another order after closing the app: a finished island stays fini
   walk(s, ['g4_town', 'a4-01'], ['g4_3_1', 'a4-01'], ['g4_town', 'a4-01'], ['g4_5_1', 'a4-11']);
   // Saved before the guide knew the order: what comes before the step is done.
   walk(open({ step: 'a4-10', initial: 'g4_town' }), ['g4_3_1', 'a4-10'], ['g4_town', 'a4-10'], ['g4_1_1', 'a4-10'], ['g4_7', 'a4-14']);
+});
+
+test('trips done with the app closed: the guide does not ask for them again', () => {
+  // Kedge Bay done before the app opened, then the other islands.
+  walk(open({ step: 'a4-04', initial: 'g4_town', missed: true }), ['g4_3_1', 'a4-08'], ['g4_3_2', 'a4-09'], ['g4_town', 'a4-10'], ['g4_7', 'a4-14'], ['g4_town', 'a4-15']);
+  // Keth done before the app opened.
+  walk(open({ step: 'a2-09', initial: 'g2_town', missed: true }), ['g2_5_1', 'a2-14'], ['g2_5_2', 'a2-15'], ['g2_town', 'a2-16'], ['g2_6', 'a2-17'], ['g2_7', 'a2-18'], ['g2_town', 'a2-19']);
+  // The app installed halfway through the act.
+  const fresh = open({ initial: 'g4_town', missed: true });
+  walk(fresh, ['g4_town', 'a4-01'], ['g4_3_1', 'a4-08'], ['g4_3_2', 'a4-09'], ['g4_town', 'a4-10']);
+  assert.ok(fresh.e.done().has('a4-03'));
+  // The last trip skipped with the app open is still asked for.
+  const s = open({ step: 'a4-01', initial: 'g4_town' });
+  s.go('g4_2_1', 'g4_2_2', 'g4_town');
+  walk(open({ after: s.app, initial: 'g4_3_1', missed: true }), ['g4_3_2', 'a4-09'], ['g4_town', 'a4-01']);
+});
+
+test('the log tells whether the player went on with the app closed', () => {
+  const s = open({ step: 'a4-04', initial: 'g4_town' });
+  s.go('g4_2_1');
+  const last = String(clock.now);
+  const history = (time) => {
+    const { log } = createApp({ saved: s.app.state.get() });
+    log.handle({ type: 'area', areaId: 'g4_2_1', areaLevel: 46, seed: null, time, initial: true });
+    return log.missedAreas;
+  };
+  assert.deepEqual([history(last), history(last), history(last + '9'), history(null)], [false, false, true, true]);
+});
+
+test('an island left for later: login before another island, or after the trips are over', () => {
+  const s = open({ step: 'a4-01', initial: 'g4_town' });
+  s.go('g4_2_1', 'g4_2_2', 'g4_town');
+  s.app.login();
+  walk(s, ['g4_3_1', 'a4-08'], ['g4_3_2', 'a4-09'], ['g4_town', 'a4-01']);
+  // On to Arastas without Isle of Kin: the towns after that are for the main route.
+  s.go('g4_4_1', 'g4_4_2', 'g4_town', 'g4_5_1', 'g4_5_2', 'g4_town', 'g4_7', 'g4_town');
+  assert.equal(s.id(), 'a4-01');
+  walk(s, ['g4_8b', 'a4-19'], ['g4_town', 'a4-19'], ['g4_10', 'a4-20'], ['g4_town', 'a4-20']);
+  assert.equal(s.e.done().has('a4-03'), false);
+  walk(s, ['g4_1_1', 'a4-02']);
+});
+
+test('the arrows leave alone a trip that was already done', () => {
+  const s = open({ step: 'a4-01', initial: 'g4_town' });
+  s.go('g4_2_1', 'g4_2_2', 'g4_town');
+  for (let i = 0; i < 6; i++) s.e.next();
+  for (let i = 0; i < 6; i++) s.e.prev();
+  assert.deepEqual([s.id(), ...['a4-02', 'a4-03', 'a4-04', 'a4-05', 'a4-06', 'a4-07'].filter((x) => s.e.done().has(x))], ['a4-01', 'a4-04', 'a4-05', 'a4-06']);
+  walk(s, ['g4_1_1', 'a4-02'], ['g4_1_2', 'a4-03'], ['g4_town', 'a4-07']);
 });
 
 test('areas done in another order: only what was done counts in the progress and in the permanent bonuses', () => {

@@ -8,6 +8,7 @@ import { shownLogStatus, type LogStatus } from './log-status';
 import type { EnvInfo, LogAreaEvent, LogEvent, LogLevelEvent } from './models';
 
 const LEVEL_KEY = 'gde.lastLevel';
+const AREA_KEY = 'gde.lastAreaAt';
 
 interface SavedLevel {
   character: string;
@@ -40,6 +41,9 @@ export class LogWatcherService {
   readonly status = signal<LogStatus>('waiting');
   readonly env = signal<EnvInfo>({ focusDetection: false, poeFocused: true, appFocused: true, idleSec: 0 });
   readonly shownStatus = computed(() => shownLogStatus(this.status(), this.env().gameMissing));
+
+  // The last area of the log is not the last one seen here: the player went on with the app closed.
+  missedAreas = false;
 
   // Live only (excludes the initial history read).
   readonly areaEntered$ = new Subject<LogAreaEvent>();
@@ -95,6 +99,7 @@ export class LogWatcherService {
         this.areaLevel.set(ev.areaLevel);
         if (/^g_endgame_town/i.test(ev.areaId)) this.endgameTown = true;
         this.areaSeed.set(ev.seed);
+        this.noteArea(ev);
         this.area$.next(ev);
         if (!ev.initial) this.areaEntered$.next(ev);
         break;
@@ -122,6 +127,15 @@ export class LogWatcherService {
         this.newSession(false);
         this.login$.next();
         break;
+    }
+  }
+
+  private noteArea(ev: LogAreaEvent): void {
+    try {
+      if (ev.initial) this.missedAreas = !ev.time || localStorage.getItem(AREA_KEY) !== ev.time;
+      localStorage.setItem(AREA_KEY, ev.time ?? '');
+    } catch {
+      this.missedAreas = ev.initial;
     }
   }
 

@@ -28,6 +28,8 @@ const lastSaved = () => bridgeCalls.stateSets.at(-1);
 function open({ saved, config, seed = null, history = [] } = {}) {
   clock.now += 3_600_000;
   localStorage.removeItem('gde.lastLevel');
+  // Nothing played with the app closed.
+  localStorage.setItem('gde.lastAreaAt', String(clock.now));
   if (seed) localStorage.setItem('gde.lastLevel', JSON.stringify({ character: seed, className: 'Monk', level: 30 }));
   const app = createApp({ saved, config });
   app.log.env.set({ ...ENV });

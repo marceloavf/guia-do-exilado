@@ -153,7 +153,7 @@ export function createApp({ config = defaultConfig(), areas = realAreas, guide =
     withFakeIntervals,
     // Feeds an event exactly as main sends it over IPC.
     emit: (ev) => log.handle(ev),
-    area: (areaId, initial = false) => log.handle({ type: 'area', areaId, areaLevel: /^map|endgame/.test(areaId) ? 79 : ((/_town$/.test(areaId) ? TOWN_LEVEL[data.actOf(areaId)] : data.area(areaId)?.levelMin) ?? 1), seed: null, time: null, initial }),
+    area: (areaId, initial = false) => log.handle({ type: 'area', areaId, areaLevel: /^map|endgame/.test(areaId) ? 79 : ((/_town$/.test(areaId) ? TOWN_LEVEL[data.actOf(areaId)] : data.area(areaId)?.levelMin) ?? 1), seed: null, time: String(clock.now), initial }),
     level: (character, level, initial = false) => log.handle({ type: 'level', character, className: 'Monk', level, time: null, initial }),
     death: (character, initial = false) => log.handle({ type: 'death', character, time: null, initial }),
     login: (initial = false) => log.handle({ type: 'login', time: null, initial }),
