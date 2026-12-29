@@ -9,7 +9,7 @@ import { classArt } from '../ui/class-art';
 import { startsDrag } from '../ui/hold-drag';
 import { IconComponent } from '../ui/icon.component';
 import { keyLabel } from '../ui/key-label';
-import { ascendancyOf, baseSpec, classOf, diffSpecs, startIndex, stepIndex } from './tree-diff';
+import { ascendancyOf, baseSpec, classOf, diffSpecs, otherVersion, startIndex, stepIndex } from './tree-diff';
 import { ascendancyInNodes, ascendancyStartOf, buildScene, type Scene } from './tree-scene';
 import { paintScene, type Viewport } from './tree-paint';
 import { TREE_OPACITY_DEFAULT, TREE_OPACITY_MIN } from './tree-settings';
@@ -180,6 +180,8 @@ export class TreeOverlayComponent implements AfterViewInit, OnDestroy {
     if (this.loading()) return this.i18n.t('treeov.loading');
     const sc = this.scene();
     if (this.ascView() && !sc?.nodes.some((n) => n.kind !== 'start')) return this.i18n.t('treeov.noAsc', { name: this.ascLabel() });
+    const t = this.tree();
+    if (t && otherVersion(t, this.spec()?.nodes ?? [])) return this.i18n.t('treeov.otherVersion');
     if (sc && sc.nodes.length <= 1) return this.i18n.t('treeov.empty');
     return '';
   });

@@ -18,6 +18,9 @@ export function diffSpecs(current: readonly number[], previous: readonly number[
   return { added, kept, removed };
 }
 
+// A point the tree does not have: the build was made for another version of it.
+export const otherVersion = (tree: { nodes: Readonly<Record<string, unknown>>; quest?: readonly number[] }, nodes: readonly number[]): boolean => nodes.some((id) => !tree.nodes[id] && !tree.quest?.includes(id));
+
 export function stateMap(diff: TreeDiff): Map<number, NodeState> {
   const m = new Map<number, NodeState>();
   for (const id of diff.kept) m.set(id, 'kept');

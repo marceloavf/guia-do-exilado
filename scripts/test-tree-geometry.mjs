@@ -48,6 +48,7 @@ const near = (a, b, msg, eps = 1e-6) => ok(Math.abs(a - b) <= eps, `${msg}: ${a}
       2: { skill: 2, group: 1, orbit: 0, orbitIndex: 0, ...life, isSwitchable: true, options: { Lich: { name: 'Só outro nome' } } },
       3: { skill: 3, group: 1, orbit: 0, orbitIndex: 0, ...life, options: [{ name: 'Escolha', stats: ['nada'] }] },
       4: { skill: 4, group: 1, orbit: 0, orbitIndex: 0, ...life, isSwitchable: true, options: { Ranger: { ...life }, Witch: {} } },
+      5: { skill: 5, name: 'Recompensa', isQuestReward: true },
     },
     constants: { orbitRadii: [0], skillsPerOrbit: [1] },
   };
@@ -56,6 +57,7 @@ const near = (a, b, msg, eps = 1e-6) => ok(Math.abs(a - b) <= eps, `${msg}: ${a}
   fs.rmSync(dir, { recursive: true, force: true });
   ok(res.ok, `pasta do PoB2 lida: ${JSON.stringify(res).slice(0, 300)}`);
   const t = res.data;
+  same([t?.nodes['5'], t?.quest], [undefined, [5]], 'recompensa de missão fica fora do desenho, mas é conhecida');
   const at = (id, ...cls) => {
     const n = nodeFor(t, id, ...cls);
     return [n?.name, n?.stats?.[0]];

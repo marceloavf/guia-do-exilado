@@ -3288,6 +3288,7 @@ export const EN: Record<string, string> = {
   'treeov.noTrees': 'Your build has no passive tree.',
   'treeov.noAsc': 'This tree has no {name} points yet.',
   'treeov.empty': 'This tree is empty.',
+  'treeov.otherVersion': 'This build and your Path of Building 2 use different versions of the tree: some points are missing or out of place. If the build is new, open PoB2 once so it updates.',
   'set.tree.show': 'Open the tree with the key',
   'set.tree.pos.d': 'Puts the drawing back in the middle of the game and the zoom at 100%.',
   'set.tree.follow.d': 'When you drag the tree in the game with the left button, the drawing moves along. The game\'s mouse-wheel zoom is not followed.',

@@ -323,6 +323,8 @@ export interface Pob2Tree {
   classes: { id: number; name: string; startNode: number | null; ascendancies: { id: string; name: string }[] }[];
   groups: Record<string, { x: number; y: number }>;
   nodes: Record<string, Pob2TreeNode>;
+  // Quest rewards that PoB2 lists among the points of a build; not drawn.
+  quest?: number[];
 }
 
 export interface AnointRecipe {

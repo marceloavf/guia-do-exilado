@@ -3282,6 +3282,7 @@ export const PT_BR: Record<string, string> = {
   'treeov.noTrees': 'A sua build não tem árvore de passivas.',
   'treeov.noAsc': 'Esta árvore ainda não tem pontos de {name}.',
   'treeov.empty': 'Esta árvore está vazia.',
+  'treeov.otherVersion': 'Esta build e o seu Path of Building 2 usam versões diferentes da árvore: alguns pontos não aparecem ou ficam fora do lugar. Se a build é nova, abra o PoB2 uma vez para ele se atualizar.',
   'set.tree.show': 'Abrir a árvore com a tecla',
   'set.tree.pos.d': 'Volta o desenho para o meio do jogo e o zoom para 100%.',
   'set.tree.follow.d': 'Quando você arrasta a árvore no jogo com o botão esquerdo, o desenho vai junto. O zoom da rodinha do jogo não é acompanhado.',

@@ -86,6 +86,7 @@ const TREE = {
     11: node(11, 100, { notable: true, name: 'Mana', stats: ['10% de mana'], byClass: { Lich: { name: 'Mana do Lich' } } }),
     12: node(12, 200, { notable: true, name: 'Força', stats: ['+10 de Força'] }),
   },
+  quest: [77],
 };
 const pob = { pob2Tree: async () => ({ ok: true, data: TREE }), buildData: async () => ({ ok: false }) };
 provide(PobService, pob);
@@ -115,7 +116,7 @@ const web = '../renderer/src/web/';
     };
     const setOf = (id) => (tip(id), c.tipInfo()?.set);
     // Of the two class starts, only the build's own is drawn.
-    return { tips: [10, 11, 12].map(tip), start: [-1000, 1000].filter((x) => drawn.has(x)), ascendancy: c.ascLabel(), sets: [10, 11, 12].map(setOf) };
+    return { other: c.otherTree(), tips: [10, 11, 12].map(tip), start: [-1000, 1000].filter((x) => drawn.has(x)), ascendancy: c.ascLabel(), sets: [10, 11, 12].map(setOf) };
   };
   const lich = [['Lacaios', '10% de dano de lacaio'], ['Mana do Lich', '10% de mana'], ['Força', '+10 de Força']];
   const common = [['Vida', '10% de vida'], ['Mana', '10% de mana'], ['Força', '+10 de Força']];
@@ -132,6 +133,7 @@ const web = '../renderer/src/web/';
   t.same([ranger.tips, ranger.start, ranger.ascendancy], [common, [1000], 'Deadeye'], 'outra classe: textos comuns e o começo dela');
   const unknown = await open({});
   t.same([unknown.tips, unknown.start, unknown.ascendancy], [common, [], ''], 'build sem classe: textos comuns, sem marcar começo nenhum');
+  t.same([unknown.other, (await open({ nodes: [10, 13] })).other, (await open({ nodes: [10, 77] })).other], [false, true, false], 'build com um ponto que a árvore do PoB2 não tem: avisa; recompensa de missão não conta');
 }
 
 // ---------- My character: what is missing in the tree ----------
@@ -159,8 +161,8 @@ const web = '../renderer/src/web/';
   pending = [];
   const c = new TreeOverlayComponent();
   // Alt+T with the player at the stage `at` of the build.
-  const open = async (at, profileId = 'a') => {
-    const treeSpecs = ['Ato 1', 'Ato 2', 'Ato 3', 'Endgame'].map((title, i) => ({ id: i + 1, title, active: i === at, treeVersion: '9_9', classId: 1, ascendClassId: 0, nodes: [10] }));
+  const open = async (at, profileId = 'a', nodes = [10]) => {
+    const treeSpecs = ['Ato 1', 'Ato 2', 'Ato 3', 'Endgame'].map((title, i) => ({ id: i + 1, title, active: i === at, treeVersion: '9_9', classId: 1, ascendClassId: 0, nodes }));
     pob.buildData = async () => ({ ok: true, data: { profileId, treeSpecs } });
     overlay.show({ zoom: 1, gameHeight: 1080 });
     await new Promise((r) => setImmediate(r));
@@ -174,6 +176,8 @@ const web = '../renderer/src/web/';
   overlay.key('prev');
   t.same(await open(2), 'Ato 2', 'Alt+T: na etapa nova, a escolha na mão volta a valer');
   t.same(await open(0, 'b'), 'Ato 1', 'Alt+T: outra build abre na etapa do personagem');
+  const said = async (...nodes) => (await open(0, 'b', nodes), c.message());
+  t.same([await said(10, 77), await said(10, 13), await said(13)], ['', 'treeov.otherVersion', 'treeov.otherVersion'], 'Alt+T: build de outra versão da árvore avisa em vez de só faltar ponto');
 }
 
 t.done();

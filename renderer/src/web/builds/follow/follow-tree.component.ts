@@ -8,7 +8,7 @@ import { demoTree } from '../../passive-tree/tree-demo';
 import { attrLabels, attrMap } from '../../passive-tree/tree-attr';
 import { DataService } from '../../background/data.service';
 import { nodeFor } from '../../passive-tree/node-for';
-import { ascendancyOf, classIds, diffSpecs, stateMap, type NodeState } from '../../passive-tree/tree-diff';
+import { ascendancyOf, classIds, diffSpecs, otherVersion, stateMap, type NodeState } from '../../passive-tree/tree-diff';
 import { ascendancyInNodes, ascendancyStartOf } from '../../passive-tree/tree-scene';
 import { nodeAt, paintStageTree, stagePoints, type TreeFrame, type TreeView } from './follow-tree-paint';
 
@@ -132,6 +132,9 @@ const DEMO_VERSION = 'demo';
     @if (ascView() && ascLabel() && !asc()) {
       <p class="hint">{{ 'treeov.noAsc' | t: { name: ascLabel() } }}</p>
     }
+    @if (otherTree()) {
+      <p class="hint">{{ 'treeov.otherVersion' | t }}</p>
+    }
     @if (state().kind === 'loading') {
       <p class="hint">{{ 'follow.tree.loading' | t }}</p>
     } @else if (state().kind === 'none') {
@@ -183,6 +186,10 @@ export class FollowTreeComponent {
   private readonly loaded = computed(() => {
     const s = this.state();
     return s.kind === 'ready' ? s.tree : null;
+  });
+  protected readonly otherTree = computed(() => {
+    const t = this.loaded();
+    return !!t && otherVersion(t, this.tree().nodes);
   });
   // With the tree file the class start and ascendancy points are left out of the count.
   private readonly points = computed(() => {
