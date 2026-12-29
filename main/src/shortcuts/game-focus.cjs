@@ -237,11 +237,15 @@ function notifyGameFocused() {
   }
 }
 
+// Not shared.lastFg: copying an item updates it between two checks, and the return to the game would go unnoticed.
+let inGame = false;
+
 function pollEnv() {
   if (shared.quitting) return;
   setExtraTitle(shared.config?.window?.gameTitle);
   const fg = stableForeground();
-  const gained = fg.available && fg.poeFocused && !shared.lastFg?.poeFocused;
+  const gained = fg.available && fg.poeFocused && !inGame;
+  inGame = !!fg.poeFocused;
   shared.lastFg = fg;
   if (gained) notifyGameFocused();
   // Not during the 700 ms grace: the window in front then is already another one.

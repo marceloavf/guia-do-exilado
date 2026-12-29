@@ -135,7 +135,7 @@ const pass = async (ms) => {
   }
 };
 
-const { pollEnv } = load('shortcuts/game-focus.cjs');
+const { pollEnv, syncHotkeys } = load('shortcuts/game-focus.cjs');
 const { startClipboardWatch, copyWaitEnded } = load('shortcuts/clipboard-watch.cjs');
 const { registerHotkeys } = load('shortcuts/hotkeys.cjs');
 const { sendChatCommand, giveBackNow } = load('shortcuts/chat.cjs');
@@ -235,6 +235,22 @@ const tapCtrlC = async (text) => {
   pc.wakeUps = 0;
   await pass(1000);
   ok(pc.wakeUps < 20, 'de volta ao navegador: o app deixa de acompanhar a tecla Ctrl e quase não trabalha');
+}
+
+// ---------- Back to the game and an item copied at once ----------
+for (const ms of [25, 400, 800]) {
+  let told = 0;
+  const tell = () => told++;
+  await goTo('browser');
+  shared.onGameFocused.push(tell);
+  // The app hears at once that the game is in front, before its next full check.
+  pc.front = 'game';
+  syncHotkeys();
+  await pass(ms);
+  await tapCtrlC(item(`Anel ${ms}`));
+  await pass(1500);
+  shared.onGameFocused.splice(shared.onGameFocused.indexOf(tell), 1);
+  same(told, 1, `volta ao jogo com um item copiado ${ms} ms depois: ligas e filtro são conferidos do mesmo jeito`);
 }
 
 // ---------- Omnikey ----------
