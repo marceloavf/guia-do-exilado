@@ -1,12 +1,12 @@
 'use strict';
-// Reads a reply as text and stops as soon as it passes the cap, so a huge one never sits whole in memory.
-async function readCapped(res, max, tooBig) {
+// Reads a reply and stops as soon as it passes the cap, so a huge one never sits whole in memory.
+async function readBytesCapped(res, max, tooBig) {
   if (Number(res.headers?.get?.('content-length')) > max) throw tooBig();
   const reader = res.body?.getReader?.();
   if (!reader) {
-    const text = await res.text();
-    if (Buffer.byteLength(text) > max) throw tooBig();
-    return text;
+    const bytes = Buffer.from(await res.text());
+    if (bytes.length > max) throw tooBig();
+    return bytes;
   }
   const chunks = [];
   let size = 0;
@@ -20,7 +20,9 @@ async function readCapped(res, max, tooBig) {
     }
     chunks.push(Buffer.from(value));
   }
-  return Buffer.concat(chunks).toString('utf8');
+  return Buffer.concat(chunks);
 }
 
-module.exports = { readCapped };
+const readCapped = async (...args) => (await readBytesCapped(...args)).toString('utf8');
+
+module.exports = { readBytesCapped, readCapped };

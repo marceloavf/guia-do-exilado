@@ -1,5 +1,5 @@
 // Usage: npm run test:read-capped
-// The one reader of replies from the internet with a size limit (castles, services, economy history, build import).
+// The one reader of replies from the internet with a size limit (castles, services, guides of creators, economy history, build import).
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 
