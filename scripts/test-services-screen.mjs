@@ -303,6 +303,15 @@ function typeIn(run, label, text, source = page) {
   same([win.leagueWarning?.()?.league, ...[PT_BR, EN].flatMap((text) => [GONE, OTHER].map((key) => !!text[key]?.includes('{league}')))], [OLD.league, true, true, true, true], 'criar anúncio: o aviso diz qual é a liga');
   same(show([OLD, HARDCORE], 'Standard'), [7, GONE], 'criar anúncio: sem personagem na liga da tela, também avisa');
   same([show([HARDCORE], 'Standard'), show([HARDCORE], 'Standard', [])], [[8, OTHER], [8, OTHER]], 'criar anúncio: sem a lista de ligas, não diz que a liga acabou');
+  const again = (character) => {
+    state.creatingFrom.set({ id: 1, kind: 'service', type: 'boss', title: 'Carrego Arbiter', character });
+    const from = new ServicesCreateComponent();
+    state.creatingFrom.set(null);
+    return from.linkId();
+  };
+  show([OLD, HARDCORE, NOW], 'Standard');
+  same([again('AnaHC'), again('AnaVelha')], [8, 9], 'publicar de novo: com o mesmo personagem, menos quando a liga dele já acabou');
+  show([HARDCORE], 'Standard', []);
   win.title.set('Carrego Arbiter');
   await win.publish();
   same(server.published.map((d) => d.linkId), [8], 'criar anúncio: o aviso não impede de publicar');

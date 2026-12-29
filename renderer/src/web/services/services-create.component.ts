@@ -79,16 +79,15 @@ export class ServicesCreateComponent {
   protected readonly links = computed(() => this.state.verifiedLinks());
   private readonly link = computed(() => {
     const links = this.links();
-    return links.find((l) => l.id === this.pickedLink()) ?? links.find((l) => l.character === this.from0?.character) ?? links.find((l) => sameLeague(l.league, this.state.league())) ?? links[0];
+    return links.find((l) => l.id === this.pickedLink()) ?? links.find((l) => l.character === this.from0?.character && !this.leagueEnded(l.league)) ?? links.find((l) => sameLeague(l.league, this.state.league())) ?? links[0];
   });
   protected readonly linkId = computed(() => this.link()?.id ?? 0);
   // The listing goes to the character's league, which may have ended.
   protected readonly leagueWarning = computed(() => {
     const league = this.link()?.league;
     const shown = this.state.league();
-    const leagues = this.state.leagues();
     if (!league || !shown || sameLeague(league, shown)) return null;
-    return { key: leagues.length && !leagues.some((o) => sameLeague(String(o.value), league)) ? 'svc.new.league.gone' : 'svc.new.league.other', league };
+    return { key: this.leagueEnded(league) ? 'svc.new.league.gone' : 'svc.new.league.other', league };
   });
   protected readonly typeOptions = computed<SelectOption[]>(() => typesOf(this.kind()).map((t) => ({ value: t, label: this.i18n.t(typeKey(this.kind(), t)) })));
   protected readonly linkOptions = computed<SelectOption[]>(() => this.links().map((l) => ({ value: l.id, label: `${l.character} · ${l.league}` })));
@@ -108,6 +107,11 @@ export class ServicesCreateComponent {
     if (toMin(this.from()) < 0 || toMin(this.to()) < 0) return 'svc.new.err.hours';
     return '';
   });
+
+  private leagueEnded(league: string): boolean {
+    const leagues = this.state.leagues();
+    return leagues.length > 0 && !leagues.some((o) => sameLeague(String(o.value), league));
+  }
 
   constructor() {
     // Tab goes on inside the dialog, not in the page behind it.

@@ -777,6 +777,16 @@ await test('botão Sair sem servidor: o primeiro clique avisa, o segundo sai nes
 
 const listed = (id, character, o = {}) => ({ ...svc({ title: 'Carrego Arbiter', ...o }), id, character, owner: { id: String(id), name: character }, expiresAt: Date.now() + 60 * 60 * 1000 });
 
+await test('relógio do PC adiantado: os seus anúncios acabam na hora certa, como na lista', async () => {
+  const skew = -3 * 60 * 60 * 1000;
+  const ad = { ...listed(1, 'AnaBoss'), expiresAt: Date.now() + skew + 2 * 60 * 60 * 1000 };
+  const server = async (_method, p) => (p === '/v1/me' ? { loggedIn: true, user: { id: '1', name: 'Ana' }, links: [], services: [ad] } : { services: [ad] });
+  const handlers = openServices(fs.mkdtempSync(path.join(userData, 'conta-')), { token: 'T', skew }, server);
+  const list = (await handlers['services:list']({}, 'Standard', 'service', false)).data;
+  const mine = (await handlers['services:me']({})).data;
+  assert.deepEqual([list, mine].map((r) => Math.round((r.services[0].expiresAt - Date.now()) / 60_000)), [120, 120]);
+});
+
 await test('publicar não deu certo: os anúncios que estão na tela continuam respondendo', async () => {
   let refusal;
   let read = 0;
