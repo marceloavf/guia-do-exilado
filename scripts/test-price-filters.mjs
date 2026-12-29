@@ -1042,7 +1042,7 @@ if (!trade) {
   });
 
   test('unção em item que não muda mais entra ligada, como o EE2', () => {
-    const base = byName('items/breach-ring.txt').replace('--------\n{ Implicit', '--------\nAllocates Grit (enchant)\n--------\n{ Implicit');
+    const base = byName('items/breach-ring.txt').replace('--------\n{ Implicit', '--------\nAllocates Acceleration (enchant)\n--------\n{ Implicit');
     for (const [label, on] of [['Corrupted', true], ['Mirrored', true], ['', false]]) {
       const s = buildPlan(parseItem(base + (label ? '\n--------\n' + label : '')), data, BROAD).stats.find((x) => /^Allocates/.test(x.text));
       assert.equal(s.enabled, on, label || 'ainda muda');
