@@ -13,6 +13,7 @@
     "check:js": "node scripts/check-js.mjs",
     "check:unused": "npm run content && knip",
     "check:data": "node dataParser/check-data-age.mjs",
+    "check:temple": "node dataParser/check-temple-engine.mjs",
     "test:craft": "node --no-warnings scripts/test-craft-engine.mjs",
     "test:craft-icons": "node --no-warnings scripts/test-craft-icons.mjs",
     "test:craft-classes": "node --no-warnings scripts/test-craft-classes.mjs",
