@@ -20,7 +20,7 @@ const userData = fs.mkdtempSync(path.join(os.tmpdir(), 'gde-inicio-'));
 process.on('exit', () => fs.rmSync(userData, { recursive: true, force: true, maxRetries: 5 }));
 const desk = fakeDesktop({ monitors: [BIG], userData });
 const windowing = (name) => `windowing/${name}.cjs`;
-const app = ['shared', 'constants', 'ipc', 'security', 'permissions', 'debug-log'].map((name) => `app/${name}.cjs`);
+const app = ['shared', 'constants', 'ipc', 'security', 'permissions', 'debug-log', 'support-log'].map((name) => `app/${name}.cjs`);
 const windows = ['main-window', 'hud-window', 'widgets', 'tree-window', 'macro-menu', 'regex-menu', 'requests-window', 'castles-window'].map(windowing);
 const helpers = ['refit', 'crash-reload', 'overlays', 'overlay-card', 'overlay-show', 'zoom', 'widget-place', 'game-place', 'ultrawide', 'overlay-resize', 'overlay-drag'].map(windowing);
 // The HUD was left on a second monitor that is no longer there.
@@ -50,6 +50,7 @@ const shared = require('../main/src/app/shared.cjs');
 await desk.wait(300);
 const page = (win) => win?.webContents;
 
+ok(logged()[0].startsWith('inicio {') && logged()[0].includes('"screens":["2560x1440 100% (0, 0)"]'), 'início: a primeira linha do log diz quais são as telas');
 ok(page(shared.mainWin).state === 'ready' && shared.mainWin.isVisible(), 'início: a janela principal abre');
 ok(page(shared.hudWin)?.state === 'ready' && isInside(shared.hudWin.getBounds(), BIG), 'início: o HUD deixado num monitor que não existe mais abre dentro da tela');
 

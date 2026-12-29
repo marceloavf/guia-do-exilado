@@ -89,11 +89,12 @@ export function fakeDesktop({ monitors, userData = '' }) {
 
   let displays = [];
   const setDisplays = (list) => {
-    displays = list.map((bounds, i) => ({ id: i + 1, bounds, workArea: i ? bounds : { ...bounds, height: bounds.height - TASKBAR_PX } }));
+    displays = list.map((bounds, i) => ({ id: i + 1, scaleFactor: 1, bounds, workArea: i ? bounds : { ...bounds, height: bounds.height - TASKBAR_PX } }));
   };
   setDisplays(monitors);
   const screen = Object.assign(new EventEmitter(), {
     getPrimaryDisplay: () => displays[0],
+    getAllDisplays: () => displays,
     getDisplayNearestPoint: (p) => best(displays, (d) => -distance(p, d.bounds)),
     getDisplayMatching: (r) => best(displays, (d) => overlap(r, d.bounds)),
     getCursorScreenPoint: () => ({ ...desk.cursor }),

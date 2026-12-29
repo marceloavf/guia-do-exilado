@@ -18,6 +18,7 @@ const { tr } = require('./app/lang.cjs');
 const { ChannelWatcher } = require('./app/channel.cjs');
 const shared = require('./app/shared.cjs');
 const { dlog, logUrl } = require('./app/debug-log.cjs');
+const { computerInfo } = require('./app/support-log.cjs');
 const security = require('./app/security.cjs');
 const { installQuitGuard } = require('./app/quit-guard.cjs');
 const { limitPermissions } = require('./app/permissions.cjs');
@@ -303,7 +304,7 @@ app.whenReady().then(() => {
   shared.config = security.sanitizeStoredConfig(openConfig(shared.configStore));
   trayMenu.applyLang();
   storeProblem.ready();
-  dlog('inicio', { version: app.getVersion(), focus: foregroundInfo().available });
+  dlog('inicio', { version: app.getVersion(), focus: foregroundInfo().available, ...computerInfo(shared.config) });
   let leaving = false;
   safeStep('pendingUpdate', () => (leaving = installPendingUpdate()));
   if (leaving) return;

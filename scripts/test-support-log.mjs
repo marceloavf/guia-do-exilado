@@ -8,10 +8,19 @@ import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gde-support-log-'));
 const shown = [];
+// The second monitor is to the left of the main one, with letters at 125%.
+const displays = [
+  { bounds: { x: 0, y: 0, width: 2560, height: 1440 }, scaleFactor: 1 },
+  { bounds: { x: -1536, y: 120, width: 1536, height: 864 }, scaleFactor: 1.25 },
+];
 require.cache[require.resolve('electron')] = {
-  exports: { app: { getPath: () => dir }, shell: { showItemInFolder: (f) => shown.push(['item', f]), openPath: async (f) => (shown.push(['folder', f]), '') } },
+  exports: {
+    app: { getPath: () => dir },
+    screen: { getAllDisplays: () => displays },
+    shell: { showItemInFolder: (f) => shown.push(['item', f]), openPath: async (f) => (shown.push(['folder', f]), '') },
+  },
 };
-const { supportInfo, revealDebugLog } = require('../main/src/app/support-log.cjs');
+const { computerInfo, supportInfo, revealDebugLog } = require('../main/src/app/support-log.cjs');
 const { debugLogFile } = require('../main/src/app/debug-log.cjs');
 
 const shared = {
@@ -22,11 +31,19 @@ const shared = {
   hotkeyConflicts: new Set(['Ctrl+D']),
 };
 
+const computer = { windows: os.release(), screens: ['2560x1440 100% (0, 0)', '1536x864 125% (-1536, 120)'], ultrawide: 'auto', appScale: 1, gpu: true, hud: true };
+
 try {
-  assert.deepEqual(supportInfo(shared, true), { version: '0.12.2', kind: 'portable', lang: 'en', gameNames: 'pt', game: 'not found', log: true, refused: ['Ctrl+D'] });
+  assert.deepEqual(computerInfo(undefined), computer, 'nothing loaded yet: the defaults');
+  assert.deepEqual(
+    computerInfo({ display: { ultrawide: 'on' }, ui: { appScale: 1.2 }, window: { disableGpu: true }, hud: { enabled: false } }),
+    { ...computer, ultrawide: 'on', appScale: 1.2, gpu: false, hud: false },
+    'what the player changed',
+  );
+  assert.deepEqual(supportInfo(shared, true), { version: '0.12.2', kind: 'portable', lang: 'en', gameNames: 'pt', game: 'not found', log: true, refused: ['Ctrl+D'], ...computer });
   assert.equal(supportInfo({ ...shared, gameElevated: true }, false).game, 'administrator', 'administrator wins over not found');
   assert.equal(supportInfo({ ...shared, gameMissing: false }, false).game, 'ok');
-  assert.deepEqual(supportInfo({}, false), { version: '?', kind: '?', lang: '?', gameNames: '?', game: 'ok', log: false, refused: [] }, 'nothing loaded yet');
+  assert.deepEqual(supportInfo({}, false), { version: '?', kind: '?', lang: '?', gameNames: '?', game: 'ok', log: false, refused: [], ...computer }, 'nothing loaded yet');
 
   assert.equal(revealDebugLog(shared, true), true);
   const text = fs.readFileSync(debugLogFile(), 'utf8');
