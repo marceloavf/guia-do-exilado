@@ -19,7 +19,11 @@ const REGEX = 'renderer/public/data/regex';
 const LANGS = { en: 'pattern', pt: 'patternPt' };
 const itemTexts = (files, lang) => files.map((f) => json(`${REGEX}/${f}`)).flatMap((d) => [...d.bases.map((b) => b[lang]), ...d.mods.flatMap((m) => m[lang] ?? []), ...(d.extra?.[lang] ?? [])]);
 const CLASSES = { en: ['Item Class: Rings', 'Item Class: Amulets'], pt: ['Classe do Item: Anéis', 'Classe do Item: Amuletos', 'Classe do Item: Bestas'] };
-const DROP = { en: 'Waystone Drop Chance: +#%', pt: 'Chance de Obtenção de Pedra-guia: +#%' };
+// What a waystone says above its mods.
+const TOP = {
+  en: ['Waystone Drop Chance: +#%', 'Item Rarity: +#%', 'Pack Size: +#%', 'Monster Rarity: +#%'],
+  pt: ['Chance de Obtenção de Pedra-guia: +#%', 'Raridade de Itens: +#%', 'Tamanho de Grupos de Monstros: +#%', 'Raridade de Monstros: +#%'],
+};
 const files = fs.readdirSync(path.join(ROOT, REGEX));
 const { mods } = json('renderer/public/data/map-mods.json');
 const texts = Object.fromEntries(
@@ -27,12 +31,14 @@ const texts = Object.fromEntries(
     lang,
     {
       tablet: itemTexts(['tablet.json'], lang),
-      waystone: [...mods.flatMap((m) => (lang === 'en' ? m.patterns : (m.ptPatterns ?? [])).flat()), DROP[lang]],
+      waystone: [...mods.flatMap((m) => (lang === 'en' ? m.patterns : (m.ptPatterns ?? [])).flat()), ...TOP[lang]],
       gear: [...itemTexts(files.filter((f) => f !== 'tablet.json'), lang), ...CLASSES[lang]],
     },
   ]),
 );
-const withNumber = (line) => ['12', '112'].map((n) => line.replace(/#/g, n));
+// Searches such as "2[5-9]" only find some of the numbers.
+const NUMBERS = ['3', '12', '26', '55', '112'];
+const withNumber = (line) => NUMBERS.map((n) => line.replace(/#/g, n));
 
 // ---------- Searches ----------
 let searches = 0;
