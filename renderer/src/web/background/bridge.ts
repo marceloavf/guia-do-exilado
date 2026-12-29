@@ -20,6 +20,7 @@ import { demoEvaluate, demoImport, demoLoad, demoMeta, demoSearch, demoSkills } 
 import { demoTree } from '../passive-tree/tree-demo';
 
 const upgraderDemo = (): boolean => /^#\/upgrader\?.*demo=1/.test(location.hash);
+const economyDemo = (): boolean => /^#\/economia\?.*demo=1/.test(location.hash);
 
 export type * from '../../../../ipc/types';
 
@@ -570,7 +571,8 @@ function browserFallback(): ExiladoBridge {
       tipSize: () => {},
       focus: () => {},
       blur: () => {},
-      leagues: async () => ({ ok: false, error: appOnly() }),
+      // The sample economy (history, below) needs a league.
+      leagues: async () => (economyDemo() ? { ok: true, data: { list: [{ id: 'Standard', text: 'Standard' }], suggested: 'Standard' } } : { ok: false, error: appOnly() }),
       data: async () => ({ ok: false, error: appOnly() }),
       statsPt: async () => ({ ok: false, error: appOnly() }),
       openCheck: () => {},
@@ -580,7 +582,7 @@ function browserFallback(): ExiladoBridge {
       exchange: async () => ({ ok: false, error: appOnly() }),
       ninja: async () => ({ ok: false, error: appOnly() }),
       // Browser test: #/economia?demo=1 uses sample history (economy-demo.ts).
-      history: async (league) => ({ ok: true, data: /[?&]demo=1/.test(location.hash) ? demoEconomyHistory(league) : null }),
+      history: async (league) => ({ ok: true, data: economyDemo() ? demoEconomyHistory(league) : null }),
       authStatus: async () => ({ ok: true, data: { loggedIn: false, account: '' } }),
       login: async () => ({ ok: false, error: appOnly() }),
       logout: async () => ({ ok: false, error: appOnly() }),
