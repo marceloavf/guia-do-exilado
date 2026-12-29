@@ -394,6 +394,19 @@ for (const sym of ["Alt+'", 'Ctrl+;', 'Alt+[', 'Alt++']) {
   ok(r.keys.includes('F7'), 'main: as outras continuam');
 }
 {
+  // The Guide in front: the warning stays, and goes as soon as the player changes the refused key.
+  taken.add('f5');
+  const other = (hotkeys) => run({ ...base, hotkeys: { ...DEFAULT_HOTKEYS, ...hotkeys } }, { active: false }).conflicts;
+  same([run(base).conflicts, other({}), other({ hideout: 'F10' })], [['F5'], ['F5'], []], 'main: aviso de tecla recusada some quando ela é trocada, sem esperar o jogo');
+  taken.clear();
+  taken.add('f8');
+  const old = { ...DEFAULT_HOTKEYS };
+  delete old.liveSearch;
+  run({ ...base, hotkeys: old });
+  same(run({ ...base, hotkeys: old }, { active: false }).conflicts, ['F8'], 'main: a tecla padrão de um atalho novo continua no aviso');
+  taken.clear();
+}
+{
   const before = shared.hotkeyConflicts;
   run(base, { active: true });
   const again = run(base);

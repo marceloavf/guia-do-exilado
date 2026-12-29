@@ -44,6 +44,9 @@ const whiteboardWindow = require('../windowing/whiteboard-window.cjs');
 const rewardsScan = require('../rewards-scan/rewards-scan.cjs');
 const rewardsWindow = require('../rewards-scan/rewards-window.cjs');
 
+// Keys of a config saved before these actions existed.
+const DEFAULTS = { omnikey: 'Capslock', followBuild: 'Alt+B', liveSearch: 'F8' };
+
 // Windows repeats a held hotkey: each one runs once per press (ESC has its own hold logic).
 const pressGuard = createPressGuard({ isKeyDown, vkOf, repeatDelayMs: keyRepeatDelayMs });
 
@@ -111,9 +114,14 @@ function registerHotkeys() {
 
   globalShortcut.unregisterAll();
   pressGuard.reset();
-  if (!shared.hotkeysActive) return;
-  shared.hotkeyConflicts = new Set(); // only rebuilt on a real registration: the warning stays visible when the player opens the Guide
   const hk = shared.config?.hotkeys || {};
+  if (!shared.hotkeysActive) {
+    // Only rebuilt on a real registration: the warning stays visible when the player opens the Guide, until they change that key.
+    const used = new Set([...Object.values({ ...DEFAULTS, ...hk }), guideHoldKey(), openGuideKey()].map((k) => String(k || '').toLowerCase()));
+    shared.hotkeyConflicts = new Set([...shared.hotkeyConflicts].filter((k) => used.has(k.toLowerCase())));
+    return;
+  }
+  shared.hotkeyConflicts = new Set();
   const bindFn = (accel, fn, opts) => (accel ? tryRegister(accel, pressGuard.oncePerPress(accel, fn, opts)) : false);
   const bindHeld = (accel, onDown, onUp) => (accel ? tryRegister(accel, pressGuard.whileHeld(accel, onDown, onUp)) : false);
   bindFn(hk.hideout, () => chat.sendChatCommand('/hideout').catch((err) => dlog('hideout: erro', { msg: err.message })));
@@ -152,10 +160,10 @@ function registerHotkeys() {
   if (shared.config?.runes?.enabled !== false) bindFn(hk.runeshape, () => runesWindow.toggleRunes());
 
   // --- slot: follow ---
-  if (shared.config?.follow?.enabled !== false) bindFn(hk.followBuild ?? 'Alt+B', () => followWindow.toggleFollow());
+  if (shared.config?.follow?.enabled !== false) bindFn(hk.followBuild ?? DEFAULTS.followBuild, () => followWindow.toggleFollow());
 
   // --- slot: live ---
-  bindFn(hk.liveSearch ?? 'F8', () => liveWindow.toggleLivePanel());
+  bindFn(hk.liveSearch ?? DEFAULTS.liveSearch, () => liveWindow.toggleLivePanel());
 
   // --- slot: whiteboard ---
   if (shared.config?.whiteboard?.enabled === false) whiteboardWindow.closeWhiteboard();
@@ -184,7 +192,7 @@ function registerHotkeys() {
   bind(hk.prev, { type: 'prev' });
   bind(hk.next, { type: 'next' });
   bind(hk.pause, { type: 'pause' });
-  const omnikey = hk.omnikey ?? 'Capslock';
+  const omnikey = hk.omnikey ?? DEFAULTS.omnikey;
   if (omnikey && shared.config?.itemInfo?.omnikey !== false) {
     const ok = bindFn(omnikey, () => {
       // One player key = one Ctrl+C, only with PoE2 in front.
