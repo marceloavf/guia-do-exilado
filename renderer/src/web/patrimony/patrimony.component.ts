@@ -228,7 +228,7 @@ export class PatrimonyComponent {
   }
 
   protected int(v: number): string {
-    return Math.round(v).toLocaleString(this.i18n.locale());
+    return numberText(Math.round(v), this.i18n.locale());
   }
 
   // Under 1 Divine the unit price reads better in Exalted.

@@ -2,6 +2,7 @@
 // Campaign timer (TimerService) driven by log events and a fake clock: pauses, act splits, end of campaign,
 // new character, saved state round trip and CSV. The restart rules alone are in test-timer-reset.mjs.
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import { createApp, clock, bridgeCalls, defaultConfig, formatSeconds, TIMER_ACTS } from './leveling-harness.mjs';
 
 let checked = 0;
@@ -526,6 +527,11 @@ await test('opacidade do painel: muda enquanto o controle anda, e só grava ao s
   sync.setOpacity('0.5', false);
   app.setConfig((c) => (c.hud.opacity = 1));
   assert.deepEqual([saved.length, shown()], [1, 1]);
+  // On the screen: moving only shows, letting go saves.
+  const page = fs.readFileSync(new URL(web + 'settings/settings-overlays.component.html', import.meta.url), 'utf8');
+  const [slider] = page.match(/<input[^>]*settings\.hudOpacity.*?\/>/) ?? [''];
+  assert.match(slider, /\(input\)="hudSync\.setOpacity\([^"]*, false\)"/);
+  assert.match(slider, /\(change\)="hudSync\.setOpacity\([^"]*, true\)"/);
 });
 
 await test('progresso gravado em formato errado: a campanha abre sem a parte estragada', async () => {

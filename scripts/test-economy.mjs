@@ -507,14 +507,14 @@ test('número das listas: igual ao do sistema, sem montar um formatador por linh
     built++;
     return new NumberFormat(...args);
   };
-  const ways = [{ minimumFractionDigits: 1, maximumFractionDigits: 1 }, { maximumFractionDigits: 0 }, { maximumFractionDigits: 2, notation: 'compact' }];
+  const ways = [undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 }, { maximumFractionDigits: 0 }, { maximumFractionDigits: 2, notation: 'compact' }];
   try {
     for (const n of [0, -0.05, 0.123, 9.96, 1234.5, 1e6]) for (const locale of ['pt-BR', 'en']) for (const way of ways) assert.equal(numberText(n, locale, way), n.toLocaleString(locale, way));
   } finally {
     Intl.NumberFormat = NumberFormat;
   }
   // None built here would mean the numbers go through toLocaleString again, which builds its own each time.
-  assert.ok(built > 0 && built <= 6, `${built} formatadores`);
+  assert.ok(built > 0 && built <= ways.length * 2, `${built} formatadores`);
 });
 
 test('hora dos dados: com data quando não é de hoje e aviso de dado velho', () => {
