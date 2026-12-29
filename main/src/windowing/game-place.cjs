@@ -1,5 +1,6 @@
 'use strict';
-// Fractions of the game window's inside (fx/fy 0..1), so it lands next to the game's panels at any resolution.
+// Fractions of the game window's inside (fx/fy 0..1). The game sizes its panels by the height: `perHeight` counts fx in
+// heights, so a card beside a panel stays there on any width.
 const { screen } = require('electron');
 const { gameClientRect } = require('../app/win32.cjs');
 const shared = require('../app/shared.cjs');
@@ -21,11 +22,12 @@ const ANCHORS = {
 function placementRect(game, size, opts, area) {
   const [ax, ay] = ANCHORS[opts.anchor] || ANCHORS['top-left'];
   const fx = Number.isFinite(opts.fx) ? opts.fx : 0;
+  const across = opts.perHeight ? game.height : game.width;
   const fy = Number.isFinite(opts.fy) ? opts.fy : 0;
   const width = Math.round(size.width);
   // Taller than the screen: the overlay scrolls inside instead of running off the bottom.
   const height = Math.min(Math.round(size.height), area.height);
-  const x0 = game.x + game.width * fx - width * ax;
+  const x0 = game.x + across * fx - width * ax;
   const y0 = game.y + game.height * fy - height * ay;
   const x = Math.round(Math.max(area.x, Math.min(x0, area.x + area.width - width)));
   const y = Math.round(Math.max(area.y, Math.min(y0, area.y + area.height - height)));
@@ -43,12 +45,12 @@ function gameBounds() {
   }
 }
 
-// Where the game draws its panels: the centred 16:9 area on an ultrawide screen (Settings > Overlays).
+// Where the game draws: without the black bars of a screen wider than 21:9 (Settings > Overlays).
 function uiArea(rect) {
   return uiRect(rect, ultrawideMode(shared.config));
 }
 
-// The same 16:9 area inside the display's work area (no taskbar).
+// The same area inside the display's work area (no taskbar).
 function uiWorkArea(display) {
   return uiRectIn(display.bounds, display.workArea, ultrawideMode(shared.config));
 }

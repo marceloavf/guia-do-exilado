@@ -181,7 +181,7 @@ test('Busca começa em qualquer moeda: a moeda da checagem de preço é só para
   const site = { asked: [], opened: [], answer: { ok: true, data: { success: true } } };
   const bridge = {
     clipboard: { write: async (text) => (clipboard.works ? ((clipboard.text = text), true) : Promise.reject(new Error('clipboard busy'))) },
-    files: { openExternal: async (url) => site.opened.push(url) },
+    files: { openExternal: async (url) => void site.opened.push(url) },
     price: { travel: (...sent) => (site.asked.push(sent[0]), (site.sent = sent), Promise.resolve(site.answer)) },
   };
   const services = names('DataService', 'I18n', 'TPipe', 'PobUpgradeStore', 'UpgradeSearchService', 'WaystoneTradeService', 'UpgraderGearService');
@@ -191,6 +191,8 @@ test('Busca começa em qualquer moeda: a moeda da checagem de preço é só para
     virtual: {
       '../background/bridge': { bridge },
       '../background/data.service': services,
+      './bridge': { bridge },
+      './data.service': services,
       '../i18n/i18n': services,
       '../map-check/waystone-trade.service': services,
       './pob-upgrade.store': services,
@@ -200,7 +202,9 @@ test('Busca começa em qualquer moeda: a moeda da checagem de preço é só para
     },
   });
   const { signal } = useAngularSignals();
-  provide(services.DataService, { namesMode: () => 'en' });
+  const game = { lang: 'en' };
+  const PT_NAMES = { bases: { 'Siege Crossbow': 'Besta de Cerco' }, uniques: { Greentusk: 'Presa Verde', 'Palm of the Dreamer': 'Palma do Sonhador' } };
+  provide(services.DataService, { namesMode: () => game.lang, ptName: (en, kind) => PT_NAMES[kind]?.[en] });
   provide(services.I18n, { t: (k, p) => (EN[k] ?? k).replace(/\{(\w+)\}/g, (_, name) => p[name]), locale: () => 'en-US' });
   const result = signal(null);
   const store = { sold: signal(new Set()), sortMode: signal('dps'), selectedId: signal(''), result };
@@ -208,6 +212,8 @@ test('Busca começa em qualquer moeda: a moeda da checagem de preço é só para
   provide(services.UpgradeSearchService, { result, itemName: (n) => n });
   provide(services.WaystoneTradeService, {});
   provide(services.UpgraderGearService, {});
+  const { TradeSiteService } = await import('../renderer/src/web/background/trade-site.service.ts');
+  provide(TradeSiteService, new TradeSiteService());
   const { ListingActionsService } = await import(web + 'listing-actions.service.ts');
   provide(ListingActionsService, new ListingActionsService());
   const { ListingPanelComponent } = await import(web + 'listing-panel.component.ts');
@@ -326,6 +332,46 @@ test('Busca começa em qualquer moeda: a moeda da checagem de preço é só para
     travel(tab, rows[2]);
     await new Promise((r) => setTimeout(r));
     assert.deepEqual([site.asked, tab.active().id], [['token-r3'], 'r3']);
+  });
+
+  // Regression: a weapon, or any search without login, goes with the base in English, which the Portuguese site refuses.
+  await test('abrir no trade com os nomes em português: a base vai em português; sem tradução, abre o site em inglês', async () => {
+    const { tradeLinkQuery, tradeSearchUrl } = await import('../renderer/src/web/background/trade-link.ts');
+    const tab = new SearchTabComponent();
+    const open = async (query) => {
+      const url = tradeSearchUrl('Dawn', { query });
+      site.opened.length = 0;
+      await tab.actions.open({ id: 'x', exact_search_url: url });
+      return { url, got: site.opened[0], query: await tradeLinkQuery(site.opened[0]) };
+    };
+    const base = { type: 'Siege Crossbow', status: { option: 'securable' } };
+    const en = await open(base);
+    assert.equal(en.got, en.url);
+    game.lang = 'pt';
+    const pt = await open(base);
+    assert.match(pt.got, /^https:\/\/pathofexile2\.com\/br\/trade\/search\/poe2\/Dawn\//);
+    assert.deepEqual(pt.query, { ...base, type: 'Besta de Cerco' });
+    const unknown = await open({ type: 'Brand New Crossbow' });
+    assert.equal(unknown.got, unknown.url);
+    const byStats = await open({ stats: [] });
+    assert.equal(byStats.got, byStats.url.replace('.com/', '.com/br/'));
+    site.opened.length = 0;
+    await tab.openSite(tradeSearchUrl('Dawn', { query: { name: 'Greentusk' } }));
+    assert.deepEqual(await tradeLinkQuery(site.opened[0]), { name: 'Presa Verde' }, 'o link da busca inteira também');
+    const realFetch = globalThis.fetch;
+    globalThis.fetch = async (url) => ({ json: async () => JSON.parse(fs.readFileSync(path.join(root, 'renderer/public', url), 'utf8')) });
+    assert.deepEqual((await open({ type: 'Ancestral Cry' })).query, { type: 'Clamor Ancestral' }, 'gema');
+    assert.deepEqual((await open({ type: 'Inferno' })).query, { type: 'Inferno' }, 'gema com o nome antigo no site');
+    globalThis.fetch = realFetch;
+    const odd = await open({ name: 'Palm of the Dreamer', type: 'Siege Crossbow' });
+    assert.equal(odd.got, odd.url, 'único que o site em português põe em outra base');
+    const league = 'https://pathofexile2.com/trade/search/poe2/Dawn';
+    for (const [url, want] of [[league + '/AbC123', league + '/AbC123'], [league + '?q=%7B%7D', league + '?q=%7B%7D'], [league, league.replace('.com/', '.com/br/')]]) {
+      site.opened.length = 0;
+      await tab.openSite(url);
+      assert.equal(site.opened[0], want, 'busca que não dá para ler fica no site em inglês');
+    }
+    game.lang = 'en';
   });
 }
 

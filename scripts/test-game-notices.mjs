@@ -98,7 +98,7 @@ let castles = [];
   const mine = (extra) => row(5, 'Eu#1234', { adjacent_castle_indices: [6], ...extra });
   const [near, friend] = [row(6, 'Outro#1234'), row(7, 'Amigo#1234')];
   shared.config = { castles: { account: 'Eu#1234', league: 'Conquerors of Wraeclast', follow: ['Amigo#1234'] } };
-  const war = load('castles/castles-ipc.cjs', ['castles/castles.cjs', 'castles/castles-history.cjs']);
+  const war = load('castles/castles-ipc.cjs', ['castles/castles.cjs', 'castles/castles-history.cjs', 'castles/castle-names.cjs', 'castles/castles-report.cjs']);
   war.registerCastlesIpc();
   const read = async (...rows) => {
     castles = rows;
@@ -108,17 +108,19 @@ let castles = [];
   };
   same(texts(await read(mine(), near, friend)), [], 'castelos: a primeira leitura não avisa nada');
   const attacked = await read(mine({ flags: ['under_attack'] }), near, friend);
-  same(texts(attacked), [['Seu castelo está sob ataque', 'Castelo 5 (Ezomyte).']], 'castelos: castelo atacado avisa');
+  same(texts(attacked), [['Seu castelo está sob ataque', 'Greatwolf Hold (Ezomyte).']], 'castelos: castelo atacado avisa');
   same(texts(await read(mine({ flags: ['under_attack'] }), near, friend)), [], 'castelos: o mesmo ataque não avisa de novo');
   const close = await read(mine(), { ...near, ...taken }, { ...friend, ...taken });
   same(
     texts(close),
-    [['A guerra chegou perto', 'O Castelo 6, vizinho do seu, agora é dos Karui.'], ['Amigo#1234 perdeu um castelo', 'O Castelo 7 agora é dos Karui.']],
+    [['A guerra chegou perto', 'Khatal Bastion, vizinho do seu, agora é dos Karui.'], ['Amigo#1234 perdeu um castelo', 'Khatal Keep agora é dos Karui.']],
     'castelos: vizinho tomado e castelo de amigo perdido avisam',
   );
   const lost = await read(mine(taken), { ...near, ...taken }, { ...friend, ...taken });
-  same(texts(lost), [['Você perdeu um castelo', 'O Castelo 5 agora é dos Karui.']], 'castelos: castelo perdido avisa');
+  same(texts(lost), [['Você perdeu um castelo', 'Greatwolf Hold agora é dos Karui.']], 'castelos: castelo perdido avisa');
   for (const n of [...attacked, ...close, ...lost]) same(await opens(n), ['app', '#/castelos'], `castelos: clicar em "${n.title}" abre a aba Castelos`);
+  await read(mine({ captured: '2026-12-24T10:30:00Z' }));
+  same(texts(await read(mine({ flags: { Destroyed: true } }))), [['Seu castelo foi destruído', 'Greatwolf Hold saiu da guerra.']], 'castelos: castelo destruído avisa');
   Object.assign(shared.config.castles, { notifyLost: false });
   await read(mine({ captured: '2026-12-24T11:00:00Z' }));
   same(texts(await read(mine({ ...taken, captured: '2026-12-24T12:00:00Z' }))), [], 'castelos: aviso desligado não aparece');

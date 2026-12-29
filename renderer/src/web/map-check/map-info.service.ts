@@ -4,6 +4,7 @@ import { DataService } from '../background/data.service';
 import { I18n } from '../i18n/i18n';
 import type { ParsedItem } from '../../parser/item-parser';
 import type { MapInfo } from '../../parser/map-parser';
+import type { RegexPrice } from '../stash-search/price-note';
 import { MAP_MOD_DEFAULT_RANKS, MAP_MOD_LABELS } from './map-mods-pt';
 import { MAP_PROPS, MapSearch, buildMapTokens } from './map-regex';
 import { AVOID_RANK, DEFAULT_SEARCH_PREFS, MapMark, MapProfile, MapSearchPrefs, WANT_STARS, inSearch, markOf, rateMap, searchFor } from './map-verdict';
@@ -207,8 +208,9 @@ export class MapInfoService {
     };
   }
 
-  searchBy(o: MapSearchPrefs): MapSearch {
-    return searchFor(this.data.mapMods(), this.profileNow(), o, this.tokens(), this.data.namesMode());
+  // The price is only for the text to copy: the Waystone card judges without it.
+  searchBy(o: MapSearchPrefs, price: RegexPrice | null = null): MapSearch {
+    return searchFor(this.data.mapMods(), this.profileNow(), o, this.tokens(), this.data.namesMode(), price);
   }
 
   // Kept in the config because the Waystone card is another window and must judge the same way.

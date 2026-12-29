@@ -310,7 +310,7 @@ const hotkeys = requireMain('shortcuts/hotkeys.cjs', {
   stubs: {
     'app/win32.cjs': { foregroundInfo: () => fg, sendItemCopy: () => copies++, copyItemAfterRelease: (...args) => afterRelease.push(args), modifiersOf: (k) => k.toLowerCase().split('+').slice(0, -1), isKeyDown: () => false, keyRepeatDelayMs: () => 250, vkOf: (k) => (k ? 0x41 : 0) },
     'shortcuts/chat.cjs': { sendChatCommand: async () => undefined },
-    'windowing/stash-window.cjs': { showStash: async () => undefined },
+    'windowing/stash-window.cjs': { toggleStash: async () => undefined },
   },
   calls,
 });

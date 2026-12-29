@@ -14,7 +14,7 @@ const { createCardResize } = require('./overlay-resize.cjs');
 const KIND = 'tradeRequests';
 const SIZE_KIND = 'treq';
 const READY_SELECTOR = '.treq-card';
-// Top centre of the game's panel area (the 16:9 part on an ultrawide screen).
+// Top centre of the game's panel area (without the black bars of a very wide screen).
 const PLACE_FX = 0.5;
 const PLACE_FY = 0.02;
 const MIN_SIZE = 80;
@@ -190,4 +190,4 @@ function registerRequestsWindowIpc({ onClose }) {
   });
 }
 
-Object.assign(exports, { updateRequestsCard, syncRequestsCard, setRequestsGameFocus, isRequestsOpen, resizeRequestsWindow, registerRequestsWindowIpc });
+Object.assign(exports, { updateRequestsCard, syncRequestsCard, setRequestsGameFocus, isRequestsOpen, isRequestsVisible: () => cardState.visible, resizeRequestsWindow, registerRequestsWindowIpc });

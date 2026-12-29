@@ -1,0 +1,94 @@
+<section class="card-over" [class.shut]="open() === 'mine'">
+  @if (open() === 'mine') {
+    <button type="button" class="h fold" aria-expanded="false" (click)="open.set('')">
+      {{ 'castles.target' | t }} <small>{{ best() ? svc.name(best()!.castle.index) : '' }}</small>
+    </button>
+  } @else {
+    <div class="h">
+      {{ 'castles.target' | t }}
+      <app-select [compact]="true" [sort]="false" [label]="'castles.side.faction' | t" [options]="factions" [value]="svc.myFaction()" (valueChange)="pickFaction($event)" />
+    </div>
+    @if (best(); as b) {
+      <button type="button" class="best" (click)="svc.show(b.castle.index)">
+        <svg class="md big" [cwMedal]="b.castle.faction" [strength]="b.castle.strength"></svg>
+        <span>
+          <b class="nm">{{ svc.name(b.castle.index) }}</b>
+          <small class="fc" [class]="b.castle.faction">{{ b.castle.faction }}</small>
+        </span>
+      </button>
+      <div class="pills">
+        <span class="pill hot">{{ power(b.castle) }}</span>
+        <span class="pill">{{ routes(b) }}</span>
+        @for (g of gains(b); track g) {
+          <span class="pill good">{{ g }}</span>
+        }
+      </div>
+      @if (open() === 'target') {
+        <div class="ops">
+          @for (o of others(); track o.castle.index) {
+            <button [cwRow]="o.castle" [sub]="o.castle.faction + ' · ' + routes(o)" [tone]="o.castle.faction" [value]="pct(o.castle)"></button>
+          }
+        </div>
+      }
+      @if (others().length) {
+        <button type="button" class="more" [attr.aria-expanded]="open() === 'target'" (click)="open.set(open() === 'target' ? '' : 'target')">
+          {{ (open() === 'target' ? 'castles.less' : 'castles.target.others') | t }}
+          <svg viewBox="0 0 12 12" [class.flip]="open() === 'target'" aria-hidden="true"><path d="M2 4l4 4 4-4" /></svg>
+        </button>
+      }
+    } @else {
+      <p class="empty">{{ 'castles.target.none' | t }}</p>
+    }
+  }
+</section>
+
+<section class="card-over" [class.shut]="open() === 'target'">
+  @if (open() === 'target') {
+    <button type="button" class="h fold" aria-expanded="false" (click)="open.set('')">
+      {{ 'castles.side.mine' | t }} <small>{{ svc.mine().length }}</small>
+    </button>
+  } @else {
+    <div class="h">
+      {{ 'castles.side.mine' | t }}
+      @if (svc.account() && !editing()) {
+        <small [title]="svc.account()">{{ svc.mine().length }} · <button type="button" class="link-btn" (click)="edit()">{{ 'castles.mine.changeShort' | t }}</button></small>
+      }
+    </div>
+    @if (!svc.account() || editing()) {
+      <p class="ask">{{ 'castles.mine.askD' | t }}</p>
+      <form (submit)="$event.preventDefault(); save()">
+        <input
+          type="text"
+          [value]="draft()"
+          (input)="draft.set($any($event.target).value)"
+          placeholder="Exile#1234"
+          spellcheck="false"
+          autocomplete="off"
+          [attr.aria-label]="'castles.account' | t"
+          [attr.aria-invalid]="bad()"
+        />
+        <button class="btn small primary" type="submit" [disabled]="bad()">{{ 'castles.mine.save' | t }}</button>
+        @if (editing()) {
+          <button class="x" type="button" (click)="editing.set(false)" [title]="'castles.mine.cancel' | t" [attr.aria-label]="'castles.mine.cancel' | t">✕</button>
+        }
+      </form>
+      @if (bad()) {
+        <p class="err">{{ 'castles.account.bad' | t }}</p>
+      }
+    } @else {
+      <div class="ops">
+        @for (r of mineShown(); track r.c.index) {
+          <button [cwRow]="r.c" [sub]="r.sub" [tone]="r.tone" [note]="r.power"></button>
+        } @empty {
+          <p class="empty">{{ 'castles.mine.noneD' | t: { account: svc.account() } }}</p>
+        }
+      </div>
+      @if (mineMore()) {
+        <button type="button" class="more" [attr.aria-expanded]="open() === 'mine'" (click)="open.set(open() === 'mine' ? '' : 'mine')">
+          {{ open() === 'mine' ? ('castles.less' | t) : ('castles.mine.all' | t: { n: svc.mine().length }) }}
+          <svg viewBox="0 0 12 12" [class.flip]="open() === 'mine'" aria-hidden="true"><path d="M2 4l4 4 4-4" /></svg>
+        </button>
+      }
+    }
+  }
+</section>

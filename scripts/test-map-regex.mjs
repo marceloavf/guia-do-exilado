@@ -11,6 +11,7 @@ registerHooks({
 const { buildMapTokens, buildMapSearch, atLeastNum, MAP_PROPS, SEARCH_LIMIT } = await import('../renderer/src/web/map-check/map-regex.ts');
 const { CURRENT_WAYSTONE_MODS, MAP_MOD_DEFAULT_RANKS, MAP_PROP_MODS } = await import('../renderer/src/web/map-check/map-mods-pt.ts');
 const { DEFAULT_SEARCH_PREFS, mapVerdict, markOf, rateMap, searchFor, statTiles } = await import('../renderer/src/web/map-check/map-verdict.ts');
+const { priceTerm } = await import('../renderer/src/web/stash-search/price-note.ts');
 const { parseItem } = await import('../renderer/src/parser/item-parser.ts');
 const { NAME_FIRST, NAME_SECOND, NAME_PT, AFFIX_PREFIX_EN, AFFIX_SUFFIX_EN, AFFIX_PT } = await import('../renderer/src/web/map-check/waystone-names.ts');
 
@@ -257,6 +258,23 @@ for (const round of [false, true])
   };
   const D = DEFAULT_SEARCH_PREFS;
   const none = profile({});
+
+  // The price of a waystone for sale goes along with the marks, is never cut and never alone.
+  for (const lang of ['en', 'pt']) {
+    const words = buildMapTokens(appDefs, lang);
+    const price = { max: 8, currency: 'chaos' };
+    const marks = profile({ ranks: { '048': 4 }, interest: { 'p-rarity': 2 } });
+    const plain = searchFor(appDefs, marks, D, words, lang);
+    const priced = searchFor(appDefs, marks, D, words, lang, price);
+    check(plain.text && priced.text === `"${priceTerm(price)}" ${plain.text}`, `${lang}: o preço entra na frente da busca (${priced.text})`);
+    check(searchFor(appDefs, profile({ ranks: Object.fromEntries(defs.map((d) => [d.id, 0])) }), D, words, lang, price).text === '', `${lang}: só com o preço não há busca`);
+    const all = profile({ ranks: Object.fromEntries(current.map((d) => [d.id, 4])) });
+    const full = searchFor(appDefs, all, D, words, lang, price);
+    check(full.cut.length > 0 && full.text.length <= SEARCH_LIMIT && full.text.includes(priceTerm(price)), `${lang}: busca cheia mantém o preço (${full.text})`);
+    const wants = searchFor(appDefs, profile({ ranks: {}, interest: { 'p-rarity': 2 } }), D, words, lang, price).text;
+    const stone = (n, cur) => [lang === 'pt' ? 'Raridade de Itens: +20%' : 'Item Rarity: +20%', `${lang === 'pt' ? 'Nota' : 'Note'}: ~b/o ${n} ${cur}`];
+    check(gameShows(wants, stone(8, 'chaos')) && !gameShows(wants, stone(9, 'chaos')) && !gameShows(wants, stone(1, 'exalted')), `${lang}: acende só até 8 chaos (${wants})`);
+  }
 
   for (const raw of copied) {
     const { mp } = card(raw, none, D);

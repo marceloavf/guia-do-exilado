@@ -1,122 +1,269 @@
-// What Map history and Sessions add to the Stash Tracker's sheet.
+// What Maps and sessions adds to the Stash Tracker's sheet.
 
-// These rows have no eye button, so the value goes up to the edge.
-.tb .pick:only-child {
-  margin-right: 8px;
+.tb .pick {
+  grid-template-columns: minmax(0, 1fr) auto;
+  padding: 7px 12px;
+  &:only-child {
+    margin-right: 0;
+  }
 }
-
-.here,
-.tb .sub.here {
+.nm,
+.sub {
+  white-space: nowrap;
+}
+.tb .sub.now {
   color: var(--blue);
 }
-
-.search {
-  width: 100%;
-  margin-bottom: 8px;
-}
-
-.tools input[type='text'] {
-  min-width: 12rem;
-}
-
-.bx-h.mid {
-  align-items: center;
-  .m {
-    flex: 1;
-  }
-}
-
-.del {
-  flex: none;
-  display: grid;
-  place-items: center;
-  width: 28px;
-  height: 28px;
-  border: 1px solid var(--glass-line);
-  border-radius: 8px;
-  background: rgba(255, 240, 220, 0.03);
-  color: var(--text-2);
-  cursor: pointer;
-  &:hover {
-    color: var(--danger);
-  }
-  &:focus-visible {
-    outline: 2px solid var(--copper);
-    outline-offset: 2px;
-  }
-}
-
-.follow {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  margin-top: 10px;
-  padding-top: 10px;
-  border-top: 1px solid var(--line);
-  color: var(--text-2);
-  font-size: var(--fs-xs);
-  cursor: pointer;
-}
-
-// Same height with and without the boss icon, so nothing moves when a map opens.
-.hero .bx-h {
-  align-items: center;
-  min-height: 22px;
-}
-.boss {
+.gn {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  color: var(--copper-2);
+  gap: 5px;
+  color: var(--muted);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  img {
+    width: 17px;
+    height: 17px;
+    object-fit: contain;
+  }
 }
 .ok {
   color: var(--ok);
 }
-.bad,
-.kinds b.bad,
-.kinds .pic.bad {
+.bad {
   color: var(--danger);
-}
-.hint {
-  margin: 0;
-  color: var(--muted);
-  font-size: var(--fs-sm);
 }
 
-td b {
-  color: var(--title);
-}
-tbody tr:nth-child(even) td {
-  background: var(--zebra);
-}
-tbody tr:hover td {
-  background: rgba(255, 255, 255, 0.06);
-}
-tbody tr.go-map {
-  cursor: pointer;
-  &:hover td {
-    background: rgba(201, 138, 82, 0.12);
+.head {
+  // The menu opens over the list below.
+  position: relative;
+  z-index: 2;
+  .bx-h {
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 12px;
   }
 }
-.open-map {
-  padding: 0;
-  border: 0;
+.menu-at {
+  position: relative;
+}
+.more {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
   background: none;
-  color: inherit;
-  font: inherit;
-  text-align: left;
+  color: var(--text);
   cursor: pointer;
+  &:hover {
+    border-color: var(--copper-dim);
+    color: var(--title);
+  }
+}
+.menu {
+  position: absolute;
+  top: 40px;
+  right: 0;
+  display: grid;
+  gap: 2px;
+  width: 280px;
+  padding: 6px;
+  border: 1px solid var(--copper-dim);
+  border-radius: 11px;
+  background: #1f1b17;
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.6);
+  label,
+  button,
+  .ask,
+  .told {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    padding: 9px 10px;
+    border: 0;
+    border-radius: 8px;
+    background: none;
+    color: var(--text);
+    font: inherit;
+    font-size: var(--fs-sm);
+    text-align: left;
+  }
+  label,
+  button:enabled {
+    cursor: pointer;
+    &:hover {
+      background: rgba(255, 255, 255, 0.05);
+    }
+  }
+  label {
+    justify-content: space-between;
+  }
+  button:disabled {
+    opacity: 0.5;
+  }
+  .renew {
+    color: var(--blue);
+  }
+  .danger {
+    color: var(--danger);
+  }
+  .told {
+    padding-top: 0;
+    color: var(--muted);
+    font-size: var(--fs-xs);
+    &.bad {
+      color: var(--danger);
+    }
+  }
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  margin: 0;
+  > div {
+    padding: 2px 20px;
+    border-left: 1px solid var(--line);
+    &:first-child {
+      padding-left: 0;
+      border: 0;
+    }
+  }
+  dt {
+    margin-bottom: 5px;
+    color: var(--muted);
+    font-size: var(--fs-xs);
+  }
+  dd {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    margin: 0;
+    color: var(--title);
+    font: 700 var(--fs-xl) / 1.1 var(--font-body);
+    font-variant-numeric: tabular-nums;
+    &.ok {
+      color: var(--ok);
+    }
+    &.bad {
+      color: var(--danger);
+    }
+    img {
+      width: 23px;
+      height: 23px;
+      object-fit: contain;
+    }
+  }
+}
+
+.lst {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  overflow: hidden;
+}
+.seg-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px 12px 14px;
+}
+.seg {
+  flex: none;
+  display: inline-flex;
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.25);
+  button {
+    padding: 6px 13px;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    background: none;
+    color: var(--text-2);
+    font: 600 var(--fs-sm) var(--font-body);
+    white-space: nowrap;
+    cursor: pointer;
+    &:hover {
+      color: var(--title);
+    }
+    &.on {
+      border-color: var(--copper-dim);
+      background: rgba(201, 138, 82, 0.2);
+      color: var(--title);
+    }
+  }
+}
+.sc {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+.pad {
+  display: block;
+  margin: 0;
+  padding: 4px 16px 16px;
+  font-size: var(--fs-sm);
+}
+.rw {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 90px 130px;
+  align-items: center;
+  min-height: 46px;
+  padding: 0 16px;
+  font-size: var(--fs-sm);
+  &:nth-child(odd) {
+    background: rgba(255, 240, 220, 0.032);
+  }
+  &.here {
+    box-shadow: inset 3px 0 0 var(--blue);
+  }
+  > :not(:first-child) {
+    display: inline-flex;
+    align-items: center;
+    justify-self: end;
+    gap: 5px;
+    font-variant-numeric: tabular-nums;
+  }
+  b {
+    color: var(--title);
+    img {
+      width: 17px;
+      height: 17px;
+      object-fit: contain;
+    }
+  }
+  small {
+    color: var(--muted);
+    font-size: var(--fs-xs);
+    font-weight: 400;
+  }
+}
+.what {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  img,
+  .noimg {
+    flex: none;
+    width: 26px;
+    height: 26px;
+    object-fit: contain;
+  }
+}
+
+.more,
+.seg button,
+.menu button {
   &:focus-visible {
     outline: 2px solid var(--copper);
-    outline-offset: 3px;
+    outline-offset: -2px;
   }
-}
-.dead {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  height: 1em;
-  color: var(--danger);
-  vertical-align: -2px;
 }

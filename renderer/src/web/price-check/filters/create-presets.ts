@@ -30,8 +30,8 @@ export function applyPreset(item: ParsedItem, plan: PricePlan, stats: StatFilter
   plan.preset = baseMode ? 'base' : 'pseudo';
   // Magic item priced by its base (see createItemPlan): its own mods are the search, not pseudo totals.
   const magicByBase = !baseMode && rarity === 'Magic' && plan.filters.byBase && !item.unidentified && !isWaystone && !isFlask && !/^(Charms|Relics|Tablets)$/.test(item.itemClass);
-  // Waystones only use the properties; the base sums nothing.
-  const pseudo = isUnique ? uniqueTotals(item, stats, range) : isWaystone || baseMode || magicByBase || isFlask || item.itemClass === 'Tablets' ? [] : pseudoFilters(stats, range);
+  // Waystones only use the properties; the base sums nothing. The site finds no relic by a pseudo total.
+  const pseudo = isUnique ? uniqueTotals(item, stats, range) : isWaystone || baseMode || magicByBase || isFlask || /^(Tablets|Relics)$/.test(item.itemClass) ? [] : pseudoFilters(stats, range);
   const props = isWaystone ? [...mapFilters(item, range), ...mapModCountFilter(item, data)] : baseMode ? [] : isUnique ? uniqueProps(item, stats, range) : propertyFilters(item, range);
   plan.stats = [...tabletUses(item, stats, data), ...unrevealedMods(item, data), ...pseudo, ...props, ...stats];
   const empty = emptyModifierFilter(item, stats, isWaystone, baseMode);
@@ -81,8 +81,8 @@ export function applyPreset(item: ParsedItem, plan: PricePlan, stats: StatFilter
   }
   plan.unmatched = unmatched;
   plan.fixedRange = item.itemClass === 'Tablets';
-  // Like EE2: relic mods exact; base preset and flasks at most 2%; uniques by the roll spread (see applyRange).
-  plan.maxRange = item.itemClass === 'Relics' && !isUnique ? 0 : baseMode || (isFlask && !isUnique) ? EXACT_PRESET_RANGE : undefined;
+  // Like EE2: relic mods exact; base preset, flasks and coins at most 2%; uniques by the roll spread (see applyRange).
+  plan.maxRange = item.itemClass === 'Relics' && !isUnique ? 0 : baseMode || ((isFlask || /^Coins?$/.test(item.itemClass)) && !isUnique) ? EXACT_PRESET_RANGE : undefined;
   if (plan.maxRange !== undefined || isUnique) plan = applyRange(plan, range);
   // Defense and physical damage compared at quality 20: a 0% item is searched as if 20%, unless it can no longer change (like EE2).
   const takesQuality = (AUG_CLASSES.has(item.itemClass) || item.itemClass === 'Traps') && !item.corrupted && !item.mirrored && !item.sanctified;

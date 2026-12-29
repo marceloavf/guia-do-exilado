@@ -52,6 +52,9 @@ const castlesWindow = require('../windowing/castles-window.cjs');
 // --- slot: treq ---
 const requestsWindow = require('../windowing/requests-window.cjs');
 
+// --- slot: patrimony ---
+const setupWindow = require('../windowing/stash-setup-window.cjs');
+
 // --- slot: whiteboard ---
 const whiteboardWindow = require('../windowing/whiteboard-window.cjs');
 
@@ -317,6 +320,9 @@ function pollEnv() {
 
   // --- slot: treq ---
   if (!process.env.GDE_SNAPSHOT_DIR) requestsWindow.setRequestsGameFocus(!!fg.poeFocused);
+
+  // --- slot: patrimony ---
+  if (!process.env.GDE_SNAPSHOT_DIR) setupWindow.setSetupGameFocus(!!fg.poeFocused);
 
   // --- slot: whiteboard ---
   if (!process.env.GDE_SNAPSHOT_DIR) whiteboardWindow.setWhiteboardGameFocus(!!fg.poeFocused && !shared.overGame);

@@ -559,6 +559,10 @@ await test('avaliar não tira da mão os anúncios que estão na tela', async ()
   await handlers['services:list'](null, 'Standard', 'service', false);
   assert.equal(asked, 2, 'a próxima lista vem do servidor, com a nota nova');
 
+  await handlers['services:create'](null, { linkId: 1, kind: 'service', type: 'boss', title: 'Carrego Arbiter', amount: 1, currency: 'divine', eta: '30m', needs: '', days: 1, fromMin: 0, toMin: 60, tz: 0, details: '' });
+  copied.length = 0;
+  assert.deepEqual([(await handlers['services:request'](null, 1, 'copy')).ok, copied], [true, ['@Ana oi']], 'anunciar não apaga os anúncios que estão na tela');
+
   token = 'x';
   const buy = () => handlers['services:request'](null, 1, 'copy');
   await buy();

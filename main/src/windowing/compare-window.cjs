@@ -237,7 +237,7 @@ function startCompareDrag() {
   const t0 = Date.now();
   compareDragTimer = setInterval(() => {
     if (!shared.compareWin || shared.compareWin.isDestroyed() || !compareState.visible) return endCompareDrag();
-    if (Date.now() - t0 > 250 && !isKeyDown(0x01)) return endCompareDrag();
+    if (Date.now() - t0 > 250 && !isKeyDown(0x01) && !isKeyDown(0x02)) return endCompareDrag();
     const p = screen.getCursorScreenPoint();
     const x = p.x - off.x;
     const y = p.y - off.y;

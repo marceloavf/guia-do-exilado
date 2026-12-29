@@ -1,10 +1,10 @@
 import type { Action, ApplyResult, CraftBase, CraftClassData, CraftItem, CraftMod, CraftRow, Material, Omen, Rarity } from './craft-types';
 import { ASTRID_FAM, INFLUENCE_RUNES, addRandom, aboveMinimum, clone, count, eligibleRows, essenceMax, fail, famsOf, fitsBase, fitsItem, genericText, hasSrc, held, isBound, keptOut, makeMod, modText, newUid, pickWeighted, poolOf, rangesOf, rareCap, removable, removeOne, rescale, roll, rollValues, SERLE_FAM, sideBonus, sideFull, sideMax, slotOpen, sourceRows, totalMax, unrevealedMod, variantKey, variantOf } from './craft-core';
 import { VAAL, architect, sacrifice, sacrificeMaterial, vaal } from './craft-corrupt';
-import { applyMark, markMaterials, markRows, markTargets, reforge } from './craft-league';
+import { applyMark, markMaterials, markTargets, reforge } from './craft-league';
 import { addQuality, catalysedWeight, catalystMaterials, maxQuality } from './craft-quality';
 
-export { ASTRID_FAM, SERLE_FAM, catalystMaterials, essenceMax, genericText, isBound, markMaterials, markRows, markTargets, maxQuality, modText, newUid, poolOf, rareCap, reforge, sacrificeMaterial, sideBonus, sideMax, totalMax, unrevealedMod, variantOf };
+export { ASTRID_FAM, SERLE_FAM, catalystMaterials, essenceMax, genericText, isBound, markMaterials, markTargets, maxQuality, modText, newUid, poolOf, rareCap, reforge, sacrificeMaterial, sideBonus, sideMax, totalMax, unrevealedMod, variantOf };
 
 // PoE2 craft rules (patch 1.0). Pure functions.
 
@@ -262,6 +262,7 @@ const ABYSS_MARK_LEVEL = 0.4;
 // How often 1, 2 or 3 of the revealed options are Abyss-only: one for sure on a side that has them, 8% for each of the others.
 export const ABYSS_SHARE = [0.8464, 0.1472, 0.0064];
 const REVEAL_OPTIONS = 3;
+export const waitsReveal = (o: Omen): boolean => o.actions.includes('reveal');
 export const isLord = (o: Omen): boolean => ['kurgal', 'amanamu', 'ulaman'].includes(o.effect);
 
 export function whyNot(item: CraftItem, data: CraftClassData, mat: Material, omen: Omen[]): { key: string; params?: Record<string, string | number> } | null {
@@ -391,11 +392,10 @@ function use(src: CraftItem, data: CraftClassData, mat: Material, omens: Omen[],
       if (src.rarity === 'normal') return fail('craft.err.needMagicOrRare');
       const n = has('greater') ? 2 : 1;
       for (let i = 0; i < n; i++) {
-        const out = removeOne(item, rnd, side, false, has('light'));
+        const out = removeOne(item, rnd, side, false, has('light') ? 'desecrated' : undefined);
         if (!out) return fail(has('light') ? 'craft.err.noDesecrated' : side ? 'craft.err.noSideMods' : 'craft.err.noRemovable');
         removed.push(out);
       }
-      if (item.rarity === 'magic' && !item.mods.length) item.rarity = 'normal';
       break;
     }
     case 'divine': {
@@ -536,7 +536,9 @@ function use(src: CraftItem, data: CraftClassData, mat: Material, omens: Omen[],
       if (perfect) {
         // If the side of the guaranteed modifier is full, the removal comes from that side (otherwise it would not fit).
         const from = side ?? (slotOpen(item, row.gen) ? undefined : row.gen);
-        const out = removeOne(item, rnd, from);
+        const full = hasSrc(item, 'essence') >= essenceMax(item);
+        const out = removeOne(item, rnd, from, false, full ? 'essence' : undefined);
+        if (!out && full) return fail(essenceMax(item) > 1 ? 'craft.err.essenceLimitMax' : 'craft.err.essenceLimit');
         if (!out) return fail(side ? 'craft.err.noSideMods' : 'craft.err.noRemovable');
         removed.push(out);
       } else item.rarity = 'rare';

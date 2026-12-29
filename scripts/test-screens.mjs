@@ -118,7 +118,7 @@ same(
 // ---------- Search of the build library (builds/builds.component.ts) ----------
 {
   const modules = globalThis.__harnessModules;
-  const stand = { '@angular/router': ['Router'], '../background/bridge': ['bridge'], '../background/data.service': ['DataService'], '../i18n/i18n': ['I18n', 'TPipe'], '../ui/icon.component': ['IconComponent'], '../ui/select.component': ['SelectComponent'], './builds.service': ['BuildsService'], './follow/follow.service': ['FollowService'], './follow/follow-import.store': ['FollowImportStore'] };
+  const stand = { '@angular/router': ['Router'], '../background/bridge': ['bridge'], '../background/data.service': ['DataService'], '../i18n/i18n': ['I18n', 'TPipe'], '../submissions/content-shell.component': ['ContentShellComponent'], '../ui/icon.component': ['IconComponent'], '../ui/select.component': ['SelectComponent'], './builds.service': ['BuildsService'], './follow/follow.service': ['FollowService'], './follow/follow-import.store': ['FollowImportStore'] };
   for (const [from, names] of Object.entries(stand)) modules[from] = { ...Object.fromEntries(names.map((n) => [n, class {}])), ...modules[from] };
   const give = (from, name, value) => provide(modules[from][name], value);
   const pt = { Ranger: 'Patrulheira', Deadeye: 'Atiradora', Druid: 'Druida', Oracle: 'Oráculo' };

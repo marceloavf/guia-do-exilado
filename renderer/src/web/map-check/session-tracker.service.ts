@@ -1,4 +1,5 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
+import { Subject } from 'rxjs';
 import { bridge } from '../background/bridge';
 import { ConfigService } from '../background/config.service';
 import { DataService } from '../background/data.service';
@@ -23,6 +24,7 @@ import {
   summarize,
   tick,
 } from './session-core';
+import { gainRates } from './session-gain';
 
 const KEY = 'gde.sessions.v1';
 const TICK_MS = 1000;
@@ -48,9 +50,9 @@ export class SessionTrackerService {
   readonly current = signal<MapSession | null>(null);
   // End-of-session card in the main window.
   readonly recap = signal<MapSession | null>(null);
-  // "See details": the Sessions screen opens on this session.
-  readonly openRequest = signal<string | null>(null);
-  readonly lastCsv = signal<string | null>(null);
+  // "See details": the screen opens on this session.
+  readonly openRequest = signal('');
+  readonly opened$ = new Subject<void>();
   readonly csvFailed = signal(false);
 
   readonly currentMaps = computed<SessionMap[]>(() => {
@@ -107,7 +109,7 @@ export class SessionTrackerService {
   }
 
   mapName(mapId: string): string {
-    const m = this.maps.maps().find((x) => x.id === mapId || x.aliases?.includes(mapId));
+    const m = this.maps.find(mapId);
     return m ? this.data.gameName(m.name, 'areas') : mapId;
   }
 
@@ -120,6 +122,19 @@ export class SessionTrackerService {
     this.recap.set(null);
   }
 
+  // The gain comes from the site a while later, also for a session that just ended.
+  patchSessions(list: readonly (Pick<MapSession, 'id'> & Partial<Pick<MapSession, 'gain'>>)[]): void {
+    const byId = new Map(list.map((p) => [p.id, p]));
+    const apply = (s: MapSession): MapSession => (byId.has(s.id) ? { ...s, ...byId.get(s.id) } : s);
+    if (this.state.open && byId.has(this.state.open.id)) {
+      this.state = { ...this.state, open: apply(this.state.open) };
+      this.current.set(this.state.open);
+    }
+    this.sessions.update((l) => l.map(apply));
+    this.recap.update((s) => s && apply(s));
+    this.save();
+  }
+
   clear(): void {
     this.sessions.set([]);
     this.save();
@@ -127,19 +142,19 @@ export class SessionTrackerService {
 
   async exportCsv(): Promise<string> {
     const t = (k: string): string => this.i18n.t(k);
-    const header = [t('sess.csv.date'), t('sess.csv.start'), t('sess.csv.end'), t('sess.csv.character'), t('sess.played'), t('sess.time.map'), t('sess.time.hideout'), t('sess.time.town'), t('sess.time.loading'), t('sess.time.other'), t('sess.maps'), t('sess.perHour'), t('sess.avg'), t('sess.deaths'), t('sess.levels')];
+    const header = [t('sess.csv.date'), t('sess.csv.start'), t('sess.csv.end'), t('sess.csv.character'), t('sess.played'), t('sess.time.map'), t('sess.time.hideout'), t('sess.time.town'), t('sess.time.loading'), t('sess.time.other'), t('sess.maps'), t('sess.perHour'), t('sess.avg'), t('sess.deaths'), t('sess.levels'), t('sess.csv.gain'), t('sess.csv.gainHour')];
     const locale = this.i18n.locale();
     const cur = this.current();
     const all = cur ? [cur, ...this.sessions()] : this.sessions();
     const rows = all.map((s) => {
       const sum = this.summaryOf(s);
+      const div = (n?: number | null): string => n?.toLocaleString(locale, { maximumFractionDigits: 2 }) ?? '';
       const time = (ms: number): string => new Date(ms).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' });
-      return [new Date(s.start).toLocaleDateString(locale), time(s.start), time(s.end), s.character, formatDuration(sum.played), formatDuration(s.time.map), formatDuration(s.time.hideout), formatDuration(s.time.town), formatDuration(s.time.loading), formatDuration(s.time.other), sum.maps, sum.perHour.toLocaleString(locale), formatDuration(sum.avgSecs), s.deaths, s.levels];
+      return [new Date(s.start).toLocaleDateString(locale), time(s.start), time(s.end), s.character, formatDuration(sum.played), formatDuration(s.time.map), formatDuration(s.time.hideout), formatDuration(s.time.town), formatDuration(s.time.loading), formatDuration(s.time.other), sum.maps, sum.perHour.toLocaleString(locale), formatDuration(sum.avgSecs), s.deaths, s.levels, div(s.gain?.total), div(s.gain && gainRates(s.gain).perHour)];
     });
     const csv = [header, ...rows].map(csvLine).join('\r\n');
     try {
       const file = await bridge.files.saveExport(t('sess.csv.file'), csv);
-      this.lastCsv.set(file);
       this.csvFailed.set(false);
       return file;
     } catch (err) {
@@ -162,6 +177,7 @@ export class SessionTrackerService {
     this.state = { open: s, lastTick: now, loadingSince, lastLogAt: now };
     this.current.set(s);
     this.save();
+    this.opened$.next();
   }
 
   private patchOpen(fn: (s: MapSession) => MapSession): void {

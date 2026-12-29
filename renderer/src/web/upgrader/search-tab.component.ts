@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject, linkedSignal, output, signal } from '@angular/core';
-import { tradeSiteUrl } from '../background/trade-site';
+import { TradeSiteService } from '../background/trade-site.service';
 import { bridge, type PobTraderResultItem } from '../background/bridge';
 import { DataService } from '../background/data.service';
 import { I18n, TPipe } from '../i18n/i18n';
@@ -33,6 +33,7 @@ export class SearchTabComponent {
   private readonly trade = inject(WaystoneTradeService);
   private readonly data = inject(DataService);
   private readonly i18n = inject(I18n);
+  private readonly site = inject(TradeSiteService);
   readonly testItem = output<string>();
 
   protected readonly cannotWear = cannotWear;
@@ -79,8 +80,8 @@ export class SearchTabComponent {
     return { amount: this.search.fmtNum(it.price_amount), img: cur ? this.trade.currencyImage(cur) : '', name: cur ? this.data.gameName(cur.text) : it.price_currency };
   }
 
-  protected openSite(url: string): void {
-    void bridge.files.openExternal(tradeSiteUrl(url, this.data.namesMode()));
+  protected openSite(url: string): Promise<void> {
+    return this.site.open(url);
   }
 
   protected async copyLink(url: string): Promise<void> {

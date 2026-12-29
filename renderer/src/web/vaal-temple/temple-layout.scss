@@ -50,6 +50,7 @@
 @container temple (min-width: 1240px) {
   .rooms {
     max-height: none;
+    --room: 5.4rem;
   }
   .grid {
     grid-template: 'rooms board info' var(--board) 'totals totals totals' auto / 20rem minmax(0, 1fr) 20rem;

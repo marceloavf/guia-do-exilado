@@ -29,9 +29,9 @@ export class SettingsVersionComponent {
   // The portable EXE cannot replace itself, and an install for all users asks for the administrator: there "by itself" only warns.
   protected readonly modeText = computed(() => {
     const mode = this.cfg.config().updates.mode;
-    const up = this.updates.status();
-    if (mode === 'auto' && up?.kind === 'portable') return 'set.upd.mode.portable.d';
-    return mode === 'auto' && up?.allUsers ? 'set.upd.mode.allUsers.d' : `set.upd.mode.${mode}.d`;
+    const status = this.updates.status();
+    if (mode === 'auto' && status?.kind === 'portable') return 'set.upd.mode.portable.d';
+    return mode === 'auto' && status?.byHand ? 'set.upd.mode.byHand.d' : `set.upd.mode.${mode}.d`;
   });
 
   // An install that fails every time can still be downloaded by hand.

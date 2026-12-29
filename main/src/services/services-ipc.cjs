@@ -87,11 +87,6 @@ async function me() {
 // For what already worked: null when the account cannot be read right after, which must not look like a failure and be done twice.
 const meAfter = () => me().catch(() => null);
 
-// Out of date, not gone: the screen still shows these ads and asks for them by id.
-function listsOld() {
-  for (const list of listCache.values()) list.at = 0;
-}
-
 // Nobody answers for an ad that expired with the list open.
 function findService(id) {
   for (const { data } of listCache.values()) {
@@ -126,7 +121,7 @@ async function request(serviceId, mode, qty) {
   const whisper = m.whisperFor(service, getLang(), dealQty);
   if (!whisper) throw new m.ServiceError('bad_input');
   if (mode === 'copy') {
-    clipboard.writeText(whisper);
+    await clipboard.writeText(whisper);
     return { sent: false, copied: true, recorded: await recordRequest(service, dealQty) };
   }
   if (gameWindowExists() === false) throw new m.ServiceError('focus');
@@ -157,7 +152,12 @@ async function vouch(requestId, stars, text) {
   updateReminders((s, now) => reminders.finish(s, body.requestId, '', now));
   // Rated, a request is closed: buying again from the same ad is another one.
   recorded.clear();
-  listsOld();
+  expireLists();
+}
+
+// Out of date, not gone: the screen still shows these ads and asks for them by id.
+function expireLists() {
+  for (const list of listCache.values()) list.at = 0;
 }
 
 // Each answer: { ok, data } or { ok: false, code, error } with the text already in the interface language.
@@ -199,7 +199,7 @@ function registerServicesIpc() {
   }));
   ipcMain.handle('services:create', call(async (input) => {
     // Also when the answer got lost: the ad may be on the air.
-    await client.call('POST', '/v1/services', { body: m.validateService(input), auth: true }).finally(listsOld);
+    await client.call('POST', '/v1/services', { body: m.validateService(input), auth: true }).finally(expireLists);
     return meAfter();
   }));
   ipcMain.handle('services:remove', call(async (id) => {

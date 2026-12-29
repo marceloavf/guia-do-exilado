@@ -142,7 +142,6 @@ class Updater {
 
   async check() {
     if (this.busy) return this.status;
-    this.isAuto(); // Settings needs its answer even with nothing new to install.
     this.set({ state: 'checking', error: undefined, installError: undefined });
     try {
       const res = await fetch(`https://api.github.com/repos/${REPO}/releases/latest`, { headers: HEADERS, signal: AbortSignal.timeout(CHECK_TIMEOUT_MS) });
@@ -174,16 +173,13 @@ class Updater {
 
   isAuto() {
     if (this.mode() !== 'auto' || this.kind !== 'installed' || !this.publicKey) return false;
-    if (this.isPerUser === undefined) {
-      this.isPerUser = this.perUser();
-      // Settings then stops promising that the update comes by itself.
-      if (!this.isPerUser) this.set({ allUsers: true });
-    }
+    this.isPerUser ??= this.perUser();
     return this.isPerUser;
   }
 
   // What is already downloaded, against what GitHub just said.
   settle(answered) {
+    if (this.mode() === 'auto' && this.kind === 'installed' && !this.isAuto()) this.set({ byHand: true });
     const note = this.pending.read();
     if (!note) return this.status;
     // Release taken down, or installer removed by the antivirus.
@@ -201,12 +197,12 @@ class Updater {
 
   async modeChanged() {
     if (this.busy || this.installing) return;
-    const auto = this.isAuto();
-    if (this.status.state === 'ready' && !auto) this.set({ state: 'available' });
+    if (this.status.state === 'ready' && !this.isAuto()) this.set({ state: 'available' });
     else if (this.status.state === 'available') {
       this.settle(false);
       await this.downloadAhead();
     } else if (this.status.state === 'idle') await this.tick();
+    else this.settle(false);
   }
 
   // Any failure here leaves the button of always; the next check tries again.

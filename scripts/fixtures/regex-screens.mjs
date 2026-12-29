@@ -72,7 +72,17 @@ export const setRegex = (p) => config.set({ ...config(), regex: { ...config().re
 provide(ConfigService, { config, loaded: () => true, update: async (fn) => config.set(JSON.parse(JSON.stringify(fn(config())))) });
 provide(DataService, { mapMods: () => [] });
 provide(I18n, { t: (k, p) => (p ? `${k} ${Object.values(p)}` : k), lang: () => 'pt-BR', locale: () => 'pt-BR' });
-provide(ModTradeService, { load: async () => {}, noTrade: () => new Set(), errorText: (e) => `erro ${e}`, open: () => trade.answer() });
+export const price = signal(null);
+provide(ModTradeService, {
+  load: async () => {},
+  noTrade: () => new Set(),
+  errorText: (e) => `erro ${e}`,
+  open: () => trade.answer(),
+  regexPrice: price,
+  setPrice: (p) => p.max === 0 && price.set(null),
+  openPrice: (p) => price.set(p ?? null),
+  currencyName: (id) => id,
+});
 provide(core.DestroyRef, { onDestroy() {} });
 provide(core.Injector, {});
 provide(core.ElementRef, { nativeElement: { querySelector: () => null } });

@@ -58,7 +58,7 @@ const heldFor = (times, fn) => (...args) => {
   const aside = fs.readdirSync(dir).filter((f) => /^config\.corrupt-\d+\.json$/.test(f));
   ok(aside.length === 1, 'store: guarda o arquivo danificado ao lado');
   ok(aside.length === 1 && fs.readFileSync(path.join(dir, aside[0]), 'utf8') === '{"v": 3, "hud": {"ena', 'store: o arquivo guardado tem o texto danificado');
-  ok(!fs.existsSync(store.file), 'store: o danificado sai do lugar (a próxima gravação recria)');
+  same(onDisk(store.file), { v: 1 }, 'store: a cópia boa fica no lugar do danificado');
   ok(store.write({ v: 4 }) && store.read().v === 4, 'store: grava de novo depois do problema');
 }
 for (const [label, text] of [
@@ -204,6 +204,38 @@ for (const [code, saves] of [['EINVAL', true], ['EPERM', true], ['EIO', false]])
   same([await store.save({ v: 3 }), onDisk(store.file).v], [saves, saves ? 3 : 1], `store: disco que recusa o flush (${code}), save`);
   [fs.fsyncSync, Handle.sync] = real;
   same(problems.length, saves ? 0 : 2, `store: disco que recusa o flush (${code}), avisos`);
+}
+
+// The copy used in place of a damaged file must still be there the next time the app opens, even when nothing was saved in between.
+for (const [why, harm] of [['vazio', (f) => fs.writeFileSync(f, '')], ['que sumiu', (f) => fs.rmSync(f)]]) {
+  const { store, dir } = newStore('lootfilter');
+  store.write({ v: 1 });
+  store.write({ v: 2 });
+  harm(store.file);
+  const problems = [];
+  const reopened = () => new JsonStore(dir, 'lootfilter', (p) => problems.push(p));
+  same([reopened().read(), reopened().read(), reopened().read()], [{ v: 1 }, { v: 1 }, { v: 1 }], `store: arquivo ${why} volta da cópia em toda abertura`);
+  same(problems.map((p) => [p.kind, p.restored]), [[why === 'vazio' ? 'corrupt' : 'missing', true]], `store: arquivo ${why} avisa uma vez`);
+  same(onDisk(store.backup), { v: 1 }, `store: arquivo ${why} não estraga a cópia`);
+}
+{
+  // A damaged file that cannot be put aside must not take the place of the good copy.
+  const { store } = newStore('lootfilter');
+  store.write({ v: 1 });
+  store.write({ v: 2 });
+  fs.writeFileSync(store.file, '');
+  const real = fs.renameSync;
+  fs.renameSync = heldFor(Infinity, real);
+  same(store.read(), { v: 1 }, 'store: arquivo ruim preso ainda abre pela cópia');
+  store.write({ v: 3 });
+  await store.save({ v: 4 });
+  same(onDisk(store.backup), { v: 1 }, 'store: gravar com o arquivo ruim preso não estraga a cópia');
+  fs.renameSync = real;
+  same([store.read(), store.write({ v: 5 }), store.write({ v: 6 }), onDisk(store.file), onDisk(store.backup)], [{ v: 4 }, true, true, { v: 6 }, { v: 5 }], 'store: solto o arquivo, tudo volta ao normal');
+}
+{
+  const { store, problems } = newStore('novo');
+  same([store.read(), problems], [null, []], 'store: primeira abertura não avisa nada');
 }
 
 // ---------- JsonStore.save: the campaign progress, written without holding the main thread ----------

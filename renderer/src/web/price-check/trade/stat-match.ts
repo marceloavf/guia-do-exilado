@@ -16,8 +16,8 @@ const MAX_FIXED_NUMBERS = 4;
 
 // The site only lists "increased"/"more"; the game writes "reduced"/"less" with the value turned positive.
 const NEGATED: [RegExp, string][] = [
-  [/\breduced\b/i, 'increased'],
-  [/\bless\b/i, 'more'],
+  [/\breduced\b/gi, 'increased'],
+  [/\bless\b/gi, 'more'],
 ];
 
 // Key of a trade site stat text ("+#% to Fire Resistance" -> "#% to fire resistance").
@@ -57,7 +57,10 @@ export function findStat(index: StatIndex, key: string, types: string[]): { id: 
 
 function wordings(text: string): { text: string; negate: boolean }[] {
   const out = [{ text, negate: false }];
-  for (const [from, to] of NEGATED) if (from.test(text)) out.push({ text: text.replace(from, to), negate: true });
+  for (const [from, to] of NEGATED) {
+    const swapped = text.replace(from, to);
+    if (swapped !== text) out.push({ text: swapped, negate: true });
+  }
   // "Bow Attacks fire an additional Arrow" is "Bow Attacks fire # additional Arrows" with 1.
   const one = /\ban additional (\w+)/i;
   if (one.test(text)) {

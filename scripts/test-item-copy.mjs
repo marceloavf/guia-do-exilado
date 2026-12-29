@@ -5,7 +5,7 @@ import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
 // `seen`: each key as the game reads it, with the modifiers down at that instant.
-const kb = { down: new Set(), sent: [], seen: [] };
+const kb = { down: new Set(), sent: [], seen: [], swapped: false };
 const NAMES = { 0x0d: 'Enter', 0x43: 'C', 0x46: 'F', 0x56: 'V' };
 const chord = (vk) => [[0x11, 'Ctrl'], [0x12, 'Alt'], [0x10, 'Shift']].filter(([mod]) => kb.down.has(mod)).map(([, name]) => name + '+').join('') + NAMES[vk];
 const fakeKoffi = {
@@ -13,6 +13,7 @@ const fakeKoffi = {
     func(sig) {
       const name = /\s(\w+)\(/.exec(sig)[1];
       if (name === 'GetAsyncKeyState') return (vk) => (kb.down.has(vk) ? -32768 : 0);
+      if (name === 'GetSystemMetrics') return (i) => (i === 23 && kb.swapped ? 1 : 0);
       if (name === 'keybd_event')
         return (vk, _scan, flags) => {
           const up = (flags & 2) !== 0;
@@ -230,6 +231,16 @@ await test('omnikey: one Ctrl+C, no Alt, Ctrl let go after', async () => {
   await sleep(30);
   assert.ok(!kb.down.has(CTRL));
   assert.ok(!kb.sent.includes(`+${ALT}`));
+});
+
+await test('left-handed mouse: the main button is the right one', async () => {
+  const [LEFT, RIGHT] = [0x01, 0x02];
+  const pressed = () => [win32.isKeyDown(LEFT), win32.isKeyDown(RIGHT)];
+  kb.down.add(RIGHT);
+  assert.deepEqual(pressed(), [false, true]);
+  kb.swapped = true;
+  assert.deepEqual(pressed(), [true, false]);
+  kb.swapped = false;
 });
 
 console.log(`\n${passed} testes ok`);

@@ -7,7 +7,7 @@
   flex-direction: column;
   gap: 8px;
   min-width: 0;
-  min-height: 0;
+  height: var(--tall);
 }
 
 .item-col > :not(app-craft-card) {
@@ -20,7 +20,8 @@
   justify-content: space-between;
   gap: 10px;
   padding: 4px 12px;
-  min-height: 2.4rem;
+  // Room for two lines, so the picture does not jump when the message changes.
+  min-height: 3.4rem;
   border: 1px solid var(--line-2);
   border-radius: 10px;
   background: var(--bg-2);
@@ -64,7 +65,7 @@
 }
 
 .rep input {
-  width: 3.6rem;
+  width: 4rem;
   height: 2.2rem;
   padding: 0 8px;
   background: var(--bg-2);
@@ -76,7 +77,7 @@
 
 .acts {
   display: flex;
-  gap: 6px;
+  gap: 5px;
   flex-wrap: wrap;
 }
 
@@ -86,7 +87,8 @@
   white-space: nowrap;
   justify-content: center;
   height: 2.2rem;
-  padding: 0 10px;
+  padding: 0 6px;
+  gap: 5px;
 }
 
 .acts .btn:disabled {

@@ -1,0 +1,166 @@
+<div class="page">
+  <aside class="left">
+    <section class="box side">
+      <div class="bx-h"><h3>{{ 'sess.list' | t }}</h3></div>
+      <div class="tabs">
+        <div class="tb all" [class.sel]="sel() === ALL">
+          <button class="pick" (click)="pick(ALL)" [attr.aria-pressed]="sel() === ALL">
+            <span class="txt">
+              <span class="nm">{{ 'sess.all' | t }}</span>
+              <span class="sub">{{ countText(allCount()) }}</span>
+            </span>
+            @if (allGain(); as g) {
+              <span class="gn" [class]="tone(g.total)">{{ signed(g.total) }}<img src="icons/ninja/currency-divine.png" alt="div" /></span>
+            } @else {
+              <span class="gn">—</span>
+            }
+          </button>
+        </div>
+        @for (s of sessions(); track s.id) {
+          <div class="tb" [class.sel]="sel() === s.id">
+            <button class="pick" (click)="pick(s.id)" [attr.aria-pressed]="sel() === s.id">
+              <span class="txt">
+                <span class="nm">{{ day(s) }}</span>
+                <span class="sub" [class.now]="svc.isOpen(s)">{{ hours(s) }}</span>
+              </span>
+              @if (s.gain; as g) {
+                <span class="gn" [class]="tone(g.total)">{{ signed(g.total) }}<img src="icons/ninja/currency-divine.png" alt="div" /></span>
+              } @else {
+                <span class="gn">—</span>
+              }
+            </button>
+          </div>
+        }
+      </div>
+    </section>
+  </aside>
+
+  <div class="right">
+    <section class="box head">
+      <div class="bx-h">
+        <h3>{{ title() }}</h3>
+        <div class="menu-at" (appClickOutside)="closeMenu(false)" (keydown.escape)="closeMenu()">
+          <button class="more" (click)="toggleMenu()" [title]="'sess.more' | t" [attr.aria-label]="'sess.more' | t" [attr.aria-expanded]="menu()"><app-icon name="dots" [size]="18" [stroke]="3.4" /></button>
+          @if (menu()) {
+            <div class="menu">
+              @if (clearing()) {
+                <span class="ask">{{ 'sess.clear.ask' | t }}</span>
+                <button class="danger" (click)="clear('sessions')">{{ 'sess.clear.sessions' | t }}</button>
+                <button class="danger" (click)="clear('maps')">{{ 'sess.clear.maps' | t }}</button>
+                <button class="danger" (click)="clear('both')">{{ 'sess.clear.both' | t }}</button>
+                <button (click)="askClear(false)">{{ 'sess.clear.cancel' | t }}</button>
+              } @else {
+                <label [title]="'sess.auto.tip' | t">
+                  {{ 'sess.auto' | t }}
+                  <input type="checkbox" class="toggle" [checked]="gains.auto()" (change)="gains.setAuto($any($event.target).checked)" />
+                </label>
+                <label>
+                  {{ 'atlas.follow' | t }}
+                  <input type="checkbox" class="toggle" [checked]="follow()" (change)="setFollow($any($event.target).checked)" />
+                </label>
+                @if (live() && gains.state()?.account) {
+                  <button class="renew" (click)="readNow()" [disabled]="gains.reading() || gains.waitMin() > 0">
+                    <app-icon name="reset" [size]="16" /> {{ (gains.waitMin() ? 'sess.read.wait' : 'sess.read') | t: { n: gains.waitMin() } }}
+                  </button>
+                }
+                <button (click)="exportCsv()" [disabled]="!sessions().length"><app-icon name="download" [size]="16" /> {{ 'sess.csv' | t }}</button>
+                @if (svc.csvFailed()) {
+                  <span class="told bad" role="status">{{ 'sess.csv.fail' | t }}</span>
+                } @else if (csvDone()) {
+                  <span class="told" role="status">{{ 'sess.csv.done' | t }}</span>
+                }
+                <button class="clear" (click)="askClear(true)" [disabled]="!sessions().length && !tracker.runs().length"><app-icon name="trash" [size]="16" /> {{ 'sess.clear' | t }}</button>
+              }
+            </div>
+          }
+        </div>
+      </div>
+      <dl class="facts">
+        <div>
+          <dt>{{ 'sess.fact.gain' | t }}</dt>
+          @if (gain(); as g) {
+            <dd [class]="tone(g.total)">{{ signed(g.total) }}<img src="icons/ninja/currency-divine.png" alt="div" /></dd>
+          } @else {
+            <dd>—</dd>
+          }
+        </div>
+        <div>
+          <dt>{{ 'sess.recap.perHour' | t }}</dt>
+          @if (perHour() !== null) {
+            <dd>{{ signed(perHour()!) }}<img src="icons/ninja/currency-divine.png" alt="div" /></dd>
+          } @else {
+            <dd>—</dd>
+          }
+        </div>
+        <div>
+          <dt>{{ 'sess.maps' | t }}</dt>
+          <dd>{{ mapCount() }}</dd>
+        </div>
+        <div>
+          <dt>{{ 'sess.recap.time' | t }}</dt>
+          <dd>{{ dur(played()) }}</dd>
+        </div>
+      </dl>
+    </section>
+
+    <section class="box lst">
+      <div class="seg-row">
+        <div class="seg">
+          <button [class.on]="tab() === 'gain'" [attr.aria-pressed]="tab() === 'gain'" (click)="setTab('gain')">{{ 'sess.tab.gain' | t }}</button>
+          <button [class.on]="tab() === 'maps'" [attr.aria-pressed]="tab() === 'maps'" (click)="setTab('maps')">{{ 'sess.maps' | t }}</button>
+        </div>
+        @if (tab() === 'gain' && session()?.gain && note()) {
+          <span class="xs muted" role="status">{{ note() }}</span>
+        }
+      </div>
+      <div class="sc">
+        @if (tab() === 'gain') {
+          @for (it of items(); track it.name) {
+            <div class="rw">
+              <span class="what">
+                @if (gains.iconOf(it); as src) {
+                  <img [src]="src" alt="" loading="lazy" />
+                } @else {
+                  <span class="noimg"></span>
+                }
+                {{ itemName(it.name) }}
+              </span>
+              <span [class]="tone(it.qty)">{{ signed(it.qty) }}</span>
+              <b>{{ signed(it.div) }}<img src="icons/ninja/currency-divine.png" alt="div" /></b>
+            </div>
+          } @empty {
+            @if (!gain() && gains.needAccount()) {
+              <app-session-account class="pad" />
+            } @else {
+              <p class="muted pad" role="status">{{ gain() ? ('sess.gain.same' | t) : note() || ('sess.gain.first' | t) }}</p>
+            }
+          }
+        } @else if (session()) {
+          @for (m of sessionMaps(); track m.at) {
+            <div class="rw">
+              <span class="what"><img [src]="icon(m.level)" alt="" loading="lazy" />{{ name(m.mapId) }}</span>
+              <span class="bad">
+                @if (m.deaths) {
+                  <app-icon name="skull" [size]="16" role="img" [title]="'sess.died' | t" [attr.aria-label]="'sess.died' | t" />
+                }
+              </span>
+              <b>{{ clock(m.secs) }}</b>
+            </div>
+          } @empty {
+            <p class="muted pad">{{ 'sess.noMaps' | t }}</p>
+          }
+        } @else {
+          @for (r of maps(); track r.map.id) {
+            <div class="rw" [class.here]="r.map.id === here()">
+              <span class="what"><img [src]="icon(r.topLevel)" alt="" loading="lazy" />{{ name(r.map.id) }}</span>
+              <span class="muted">{{ r.count }}×</span>
+              <b><small>{{ 'sess.avgShort' | t }}</small> {{ clock(r.avg) }}</b>
+            </div>
+          } @empty {
+            <p class="muted pad">{{ 'atlas.first' | t }}</p>
+          }
+        }
+      </div>
+    </section>
+  </div>
+</div>

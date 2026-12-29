@@ -11,6 +11,7 @@ import { TWITCH_PATH, YOUTUBE_PATH } from '../ui/brand-paths';
 import { GuidesState, KEY, KEY2 } from './guides.state';
 import { DataService } from '../background/data.service';
 import { plainText } from '../background/plain-text';
+import { ContentShellComponent } from '../submissions/content-shell.component';
 
 // Line breaks keep the parts apart: a name never runs into the next text.
 function blockText(b: GuideBlock): string {
@@ -31,9 +32,9 @@ function blockText(b: GuideBlock): string {
     case 'code':
       return b.label + '\n' + b.pattern + '\n' + (b.note ?? '');
     case 'image':
-      return b.alt + '\n' + (b.caption ?? '');
+      return (b.alt ?? '') + '\n' + (b.caption ?? '');
     case 'video':
-      return b.title + '\n' + (b.meta ?? '') + '\n' + b.label;
+      return b.title + '\n' + (b.meta ?? '') + '\n' + (b.label ?? '');
     default:
       return '';
   }
@@ -41,7 +42,7 @@ function blockText(b: GuideBlock): string {
 
 @Component({
   selector: 'app-guides',
-  imports: [TPipe, IconComponent, GuideFiltersComponent, GuideCardComponent, GuideTocComponent, GuideChapterComponent],
+  imports: [TPipe, IconComponent, ContentShellComponent, GuideFiltersComponent, GuideCardComponent, GuideTocComponent, GuideChapterComponent],
   providers: [GuidesState],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './guides.component.html',

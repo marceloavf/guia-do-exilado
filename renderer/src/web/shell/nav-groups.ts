@@ -65,8 +65,7 @@ export const NAV_GROUPS: readonly NavGroup[] = [
     id: 'general',
     label: 'nav.group.general',
     links: [
-      { path: '/historico-mapas', icon: 'compass', label: 'nav.mapHistory' },
-      { path: '/sessoes', icon: 'clock', label: 'nav.sessions' },
+      { path: '/mapas-e-sessoes', icon: 'compass', label: 'nav.mapsSessions' },
     ],
   },
   {

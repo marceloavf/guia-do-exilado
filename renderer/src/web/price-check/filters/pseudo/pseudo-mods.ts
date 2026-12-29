@@ -89,7 +89,8 @@ export function pseudoFilters(stats: StatFilter[], range: number, unique = false
     if (enabled) for (const x of from) x.hidden = true; // an unchecked pseudo does not hide the original mods
   };
   const spread = (k: keyof typeof sum) => ({ lo: low[k], hi: high[k] });
-  if (sum.ele > 0) push(PSEUDO.ele, `+${sum.ele}% total Elemental Resistance`, sum.ele, true, src.ele, spread('ele'));
+  // Ventor's Gamble rolls below zero, and the site takes a negative total.
+  if (sum.ele > 0 || (unique && sum.ele < 0)) push(PSEUDO.ele, `${sum.ele > 0 ? '+' : ''}${sum.ele}% total Elemental Resistance`, sum.ele, true, src.ele, spread('ele'));
   const chaosFromRune = src.chaos.length === 1 && src.chaos[0].tag === 'rune';
   if (sum.chaos > 0) push(PSEUDO.chaos, `+${sum.chaos}% total to Chaos Resistance`, sum.chaos, !chaosFromRune, src.chaos, spread('chaos'), chaosFromRune || undefined);
   if (lifeTotal > 0) push(PSEUDO.life, `+${lifeTotal} total maximum Life`, lifeTotal, true, [...src.life, ...src.str], { lo: low.life + low.str * 2, hi: high.life + high.str * 2 });

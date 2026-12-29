@@ -47,7 +47,6 @@ export class CraftComponent implements OnInit {
         item,
         history: this.state.history(),
         used: this.state.used(),
-        rolled: this.state.rolled,
         omens: this.state.omens(),
         keepOmens: this.state.keepOmens(),
         repeat: this.state.repeat(),
@@ -74,7 +73,6 @@ export class CraftComponent implements OnInit {
         this.state.item.set(s.item);
         this.state.history.set(s.history);
         this.state.used.set(s.used);
-        this.state.rolled = s.rolled;
         this.state.omens.set(s.omens);
         this.state.keepOmens.set(s.keepOmens);
         this.state.repeat.set(s.repeat);

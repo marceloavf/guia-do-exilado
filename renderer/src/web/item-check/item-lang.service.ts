@@ -1,6 +1,6 @@
 import { Injectable, signal } from '@angular/core';
 import { bridge } from '../background/bridge';
-import { buildDicts, buildNameMap, buildStatMap, buildStatTexts, isPtItemText, statNamesakes, translateItemText, type PtDicts, type StatName } from '../../parser/item-lang';
+import { buildDicts, buildNameMap, buildStatMap, buildStatTexts, isPtItemText, statNamesakes, translateItemText, withGemNames, type PtDicts, type StatName } from '../../parser/item-lang';
 import { buildGameDicts, type GameDicts } from '../../parser/item-lang-game';
 
 // The dictionaries load only the first time a Portuguese item shows up.
@@ -20,10 +20,13 @@ export class ItemLangService {
   }
 
   private async doLoad(): Promise<string | null> {
-    const [en, pt, names] = await Promise.all([
+    const [en, pt, names, gems] = await Promise.all([
       bridge.price.data(),
       bridge.price.statsPt(),
       fetch('data/names-pt.json')
+        .then((r) => (r.ok ? r.json() : null))
+        .catch(() => null),
+      fetch('data/gem-names-pt.json')
         .then((r) => (r.ok ? r.json() : null))
         .catch(() => null),
     ]);
@@ -32,7 +35,8 @@ export class ItemLangService {
     if (!pt.ok) return pt.error;
     // The names ship with the app: if missing, item and base names would silently stay untranslated.
     if (!names || typeof names !== 'object') return 'names-pt.json';
-    const tradeNames = buildNameMap(en.data.items as never, pt.data.items as never, en.data.static as never, pt.data.static as never);
+    if (!gems?.gems) return 'gem-names-pt.json';
+    const tradeNames = withGemNames(buildNameMap(en.data.items as never, pt.data.items as never, en.data.static as never, pt.data.static as never), en.data.items as never, gems.gems);
     this.dicts = { ...buildDicts(names, buildStatMap(pt.data.stats as never, en.data.stats as never), tradeNames), byId: buildStatTexts(pt.data.stats as never, en.data.stats as never) };
     this.ready.set(true);
     return null;

@@ -2,8 +2,7 @@ import { Injectable, inject, signal } from '@angular/core';
 import { bridge } from '../background/bridge';
 import { IconsService } from '../background/icons.service';
 import { ConfigService } from '../background/config.service';
-import type { CraftClassData, CraftIndex, CraftItem, Omen } from './craft-types';
-import type { Reveal } from './craft.state';
+import type { CraftClassData, CraftIndex, CraftItem, CraftRow, Omen } from './craft-types';
 import { MaterialInfo, readPrices, withoutPrices } from './craft-prices';
 import { ninjaImage } from '../ui/ninja-image';
 
@@ -12,6 +11,13 @@ const MAX_RETRY_S = 15;
 // PoE2DB ends some augments with the name of a hidden stat: "+1 Suffix Modifier allowed, local maximum mods allowed + [1]".
 const HIDDEN_STAT = /, (?:local|display) [^,]*\[\d+\]$/;
 
+// Options rolled for one item (`for`), rerolled at most once by Abyssal Echoes.
+export interface Reveal {
+  opts: CraftRow[];
+  rerolled: boolean;
+  for: CraftItem;
+}
+
 // Kept here to survive tab switches (the component is recreated on each visit).
 export interface CraftSession {
   slug: string;
@@ -19,7 +25,6 @@ export interface CraftSession {
   item: CraftItem | null;
   history: { item: CraftItem; used: Record<string, number>; omens: Omen[]; label: string }[];
   used: Record<string, number>;
-  rolled: Map<string, Reveal>;
   omens: Omen[];
   keepOmens: boolean;
   repeat: number;
@@ -33,6 +38,8 @@ export class CraftDataService {
   readonly info = signal<Record<string, MaterialInfo>>({});
   readonly pricesReady = signal(false);
   session: CraftSession | null = null;
+  // Rolled once per hidden modifier, as in the game: closing, undoing, changing the sockets or the tab shows the same options.
+  readonly reveals = new Map<string, Reveal>();
   // Item text sent by the CapsLock menu, taken by the simulator once it is open.
   readonly pendingImport = signal<string | null>(null);
   // Bumped when the local icon map arrives so the screen rereads the icons.

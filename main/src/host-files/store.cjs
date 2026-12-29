@@ -61,6 +61,8 @@ class JsonStore {
     this.onProblem = onProblem || (() => {});
     // What the file holds, as far as this store knows.
     this.saved = null;
+    // The file is damaged and could not be replaced yet: it must not become the copy.
+    this.damaged = false;
     // The last text write() was asked for.
     this.wanted = null;
     // save(): the text waiting its turn, the one being written and the loop that writes them.
@@ -77,7 +79,7 @@ class JsonStore {
     try {
       text = retryLocked(() => fs.readFileSync(this.file, 'utf8'), READ_WAIT_MS);
     } catch (err) {
-      if (err && err.code === 'ENOENT') return null; // first launch
+      if (err?.code === 'ENOENT') return fs.existsSync(this.backup) ? this.recover('missing') : null; // no copy: first launch
       this.onProblem({ kind: 'write', file: this.file, error: String((err && err.code) || err) });
       return this.readBackup();
     }
@@ -93,10 +95,25 @@ class JsonStore {
       } catch {
         /* the copy aside is a courtesy: the backup below still protects the data */
       }
-      const restored = this.readBackup();
-      this.onProblem({ kind: 'corrupt', file: this.file, restored: restored !== null });
-      return restored;
+      return this.recover('corrupt');
     }
+  }
+
+  // The last good copy takes the place of the file at once: the next launch may come before any save.
+  recover(kind) {
+    this.damaged = true;
+    const data = this.readBackup();
+    this.onProblem({ kind, file: this.file, restored: data !== null });
+    if (data === null) return null;
+    try {
+      const text = JSON.stringify(data, null, 2);
+      replaceOnDisk(this.file, this.file + '.tmp', text);
+      this.saved = text;
+      this.damaged = false;
+    } catch {
+      /* the copy is still there for the next launch */
+    }
+    return data;
   }
 
   readBackup() {
@@ -116,10 +133,6 @@ class JsonStore {
 
   asideName() {
     return this.file.replace(/\.json$/, `.corrupt-${Date.now()}.json`);
-  }
-
-  isMissing() {
-    return !fs.existsSync(this.file);
   }
 
   // Copies the file as it is to the side; false when that failed.
@@ -157,11 +170,12 @@ class JsonStore {
       retryLocked(() => writeOnDisk(tmp, text), WRITE_WAIT_MS);
       // The previous version becomes the backup; it is only replaced by a file that was written completely.
       try {
-        if (fs.existsSync(this.file)) fs.copyFileSync(this.file, this.backup);
+        if (!this.damaged && fs.existsSync(this.file)) fs.copyFileSync(this.file, this.backup);
       } catch {
         // Best effort: a backup locked for a moment (antivirus) keeps the older copy and must not cost the save itself.
       }
       retryLocked(() => fs.renameSync(tmp, this.file), WRITE_WAIT_MS);
+      this.damaged = false;
       this.saved = text;
       return true;
     } catch (err) {
@@ -203,9 +217,10 @@ class JsonStore {
     try {
       await retryLockedLater(() => fs.promises.writeFile(tmp, ...onDisk(text)).catch(flushRefused), WRITE_WAIT_MS);
       if (flushed()) return true;
-      await fs.promises.copyFile(this.file, this.backup).catch(() => undefined);
+      if (!this.damaged) await fs.promises.copyFile(this.file, this.backup).catch(() => undefined);
       if (flushed()) return true;
       await retryLockedLater(() => (flushed() ? undefined : fs.promises.rename(tmp, this.file)), WRITE_WAIT_MS);
+      this.damaged = false;
       // A rename the system had already queued can land after write(): the newer data goes back on top.
       if (!flushed()) this.saved = text;
       else if (this.wanted !== text) {

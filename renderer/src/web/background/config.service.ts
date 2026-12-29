@@ -49,7 +49,7 @@ const DEFAULT_CONFIG: AppConfig = {
   // --- slot: treq ---
   tradeRequests: { card: true, notify: true, sound: true, waitText: '', thanksText: '', pos: null, pinned: false },
   // --- slot: sessions ---
-  sessions: { summary: true, idleMin: 30 },
+  sessions: { summary: true, idleMin: 30, stash: true, follow: true },
   // --- slot: display ---
   display: { ultrawide: 'auto' },
 

@@ -1,4 +1,4 @@
-<div class="castles-card" [class.alert]="attacked().list" [class.dragging]="dragging()" [title]="tip().key | t: { n: tip().n }" (mousedown)="down($event)">
+<div class="castles-card" [class.alert]="attacked().n" [class.dragging]="dragging()" [title]="tip().key | t: { n: tip().n }" (mousedown)="down($event)">
   @if (state(); as s) {
     @if (s.status === 'no-war') {
       <span class="tail text">{{ 'castles.noWar.short' | t }}</span>
@@ -11,9 +11,9 @@
       <i class="sep"></i>
       @if (!s.account) {
         <button class="tail link" (click)="openTab()">{{ 'castles.card.noAccount' | t }}</button>
-      } @else if (attacked().list) {
+      } @else if (attacked().n) {
         <span class="tail bad">
-          <app-castles-mark kind="danger" [size]="17" />{{ (attacked().one ? 'castles.card.attacked' : 'castles.card.attackedN') | t: { n: attacked().list } }}
+          <app-castles-mark kind="danger" [size]="17" />{{ attacked().key | t: { n: attacked().n } }}
         </span>
       } @else {
         <span class="tail">

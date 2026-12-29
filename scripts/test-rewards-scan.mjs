@@ -78,38 +78,35 @@ same([classifyScreen(fire, 1080).kind, classifyScreen(fire, 1080).lines.length],
 const single = L('1x Orb of Annulment', 366, 164, 169, 16);
 const kindOf = (...ls) => classifyScreen(ls, 1080).kind;
 same([kindOf(single), kindOf({ ...single, x: 200 }), kindOf(L('1x Divine Orb please', 200, 690, 150, 15))], ['remnant', 'none', 'none'], 'Remnant sem título: uma recompensa só, no alinhamento da lista');
-same(classifyScreen([{ ...single, x: single.x + 320 }], 1080, 320).kind, 'remnant', 'Remnant sem título: uma recompensa só no ultrawide');
+same(classifyScreen([{ ...single, x: single.x + 320 }], 1080, { left: 320, mid: 640 }).kind, 'remnant', 'Remnant sem título: uma recompensa só no ultrawide');
 same([kindOf(L('Runeshape Combinations', 230, 122, 210, 20), L('Uncut Spirit Gem', 388, 164, 147, 18)), kindOf(L('Runeshape Combinations', 230, 122, 210, 20))], ['remnant', 'none'], 'Remnant com título: só gemas também é a janela dele');
+// Real list (27/12/2026) with a single "1x" and the rest gems; the title was not read.
+const gems = ['IX Thaumaturgic Flux (Level 19)', "' Skill Level 20$ Verisium Manifestations", 'Skill Level 20: Grim Pillars', 'Verisium Pile', 'Support: Scouring Flame', 'Skill: Powered by Verisium'].map((t, i) => L(t, 330, 160 + i * 47, 200, 18));
+same([classifyScreen(gems, 1080).kind, classifyScreen(gems, 1080).lines.length], ['remnant', 6], 'Remnant: lista quase só de gemas');
+const gemsPt = ['Habilidade Nível 20: Pilares Funestos', 'Reforço: Chama do Expurgo'].map((t, i) => L(t, 330, 160 + i * 47, 200, 18));
+same(classifyScreen(gemsPt, 1080).kind, 'remnant', 'Remnant: gemas em português');
+same(classifyScreen([L('Support me please', 330, 160, 200, 18), L('Skill issue: lol', 330, 207, 200, 18)], 1080).kind, 'none', 'conversa não é gema');
 const nr = namesRegion(1920, 1080);
 ok(fire.every((l) => l.x > nr.x && l.x + l.w < nr.x + nr.width && l.y > nr.y && l.y + l.h < nr.y + nr.height), 'Remnant: a segunda leitura cobre todos os nomes');
 same(namesRegion(5120, 2160, 640).x - 640, namesRegion(3840, 2160).x, 'Remnant: ultrawide');
+// 5120x2160: the Ritual and Well windows move right with the screen, the Remnant's list stays at the edge.
 const wide = (l) => ({ ...l, x: l.x + 640 });
-same([classifyScreen(ritLines.map(wide), 2160, 640).kind, classifyScreen([...list, ...chat].map(wide), 2160, 640).lines.length], ['ritual', 3], 'ultrawide: painéis a partir da área 16:9');
-same([panelRegion(5120, 2160, 640).x, Math.round(ritualGrid(null, 5120, 2160, null, 640).x - 640)], [640, 617], 'ultrawide: área e grade deslocadas');
+const WIDE = { left: 0, mid: 640 };
+same([classifyScreen(ritLines.map(wide), 2160, WIDE).kind, classifyScreen([corner, ...wellTexts].map(wide), 2160, WIDE).kind], ['ritual', 'well'], 'ultrawide: Ritual e Well no meio');
+same([classifyScreen([...list, ...chat], 2160, WIDE).lines.length, classifyScreen(list.map(wide), 2160, WIDE).kind], [3, 'none'], 'ultrawide: Remnant na borda');
+same(classifyScreen(list.map(wide), 2160, { left: 640, mid: 1280 }).lines.length, 3, 'mais largo que 21:9: Remnant depois da barra preta');
+same([panelRegion(5120, 2160, WIDE).x, panelRegion(5120, 2160, WIDE).width, Math.round(ritualGrid(5120, 2160, null, 640).x - 640)], [0, 640 + 2592, 617], 'ultrawide: a área lida vai da borda até as janelas do meio');
+const tall = (l) => ({ ...l, x: l.x - 192 });
+same([classifyScreen(ritLines.map(tall), 2160, { mid: -192 }).kind, panelRegion(3456, 2160, { mid: -192 }).x], ['ritual', 0], '16:10: Ritual mais à esquerda');
 same(classifyScreen(null, 2160).kind, 'none', 'sem texto: nenhuma');
 const panel = panelRegion(...UHD);
 ok(panel.x === 0 && panel.y === 216 && panel.width === 2592 && panel.y + panel.height < 2160, 'área lida: começa abaixo da pílula');
 ok(panelRegion(1024, 768).width <= 1024, 'área lida dentro de uma janela estreita');
-const grid = ritualGrid(rit.header, ...UHD, null);
+// Never from the title: the background behind it drags its box by up to 0.2 cells in real captures, and the icons bear 0.05.
+const grid = ritualGrid(...UHD, null);
 ok(Math.abs(grid.x - 617) < 4 && Math.abs(grid.y - 534) < 4 && Math.abs(grid.cell - 105.4) < 0.5, `grade medida na foto: ${JSON.stringify(grid)}`);
-const loose = ritualGrid(null, ...UHD, null);
-ok(Math.abs(loose.x - grid.x) < 6 && Math.abs(loose.y - grid.y) < 6, 'grade sem título: mesmo lugar');
-same(ritualGrid(rit.header, 1000, 1000, { cellFrac: 0.05, top: 0.2, left: 0.1 }), { x: 100, y: 200, cell: 50, cols: 12, rows: 10 }, 'grade calibrada');
-// Background behind the title drags its box: real captures move up to 0.2 cells, busy ones more than 1.
-const near = (a, b) => Math.abs(a.x - b.x) < 0.02 * b.cell && Math.abs(a.y - b.y) < 0.02 * b.cell;
-for (const [dx, dy] of [[22, 0], [0, -22], [135, 40], [-60, 0]]) ok(near(ritualGrid({ ...rit.header, x: rit.header.x + dx, y: rit.header.y + dy }, ...UHD, null), loose), `título lido fora do lugar (${dx}, ${dy}): a grade fica no lugar fixo`);
-const wideHeader = { ...rit.header, x: rit.header.x + 640 + 120 };
-ok(near(ritualGrid(wideHeader, 5120, 2160, null, 640), { ...loose, x: loose.x + 640 }), 'título fora do lugar no ultrawide: lugar fixo depois da faixa');
-same(ritualGrid(wideHeader, 5120, 2160, { left: 0.2 }, 640).x, 1024, 'título fora do lugar: a grade calibrada continua valendo');
-// A window a little wider than 16:9 (hidden taskbar) counts as 16:9: only the title tells that the panels are in the middle.
-{
-  const [w, h] = [1920, 1049];
-  const usual = 0.2856 * h;
-  const at = (x) => ({ t: 'FAVOURS', x: usual + 0.2928 * h + x - 60, y: (0.2472 - 0.1056) * h - 10, w: 120, h: 20 });
-  const band = (w - (h * 16) / 9) / 2;
-  same([0, band, band / 2, 300].map((x) => Math.round(ritualGrid(at(x), w, h, null).x - usual)), [0, Math.round(band), 0, 0], 'janela um pouco mais larga que 16:9: a grade segue o título quando ele está no meio');
-  same(Math.round(ritualGrid(at(band), w, h, { left: 0.2 }).x), 384, 'nela a grade calibrada continua valendo');
-}
+same(ritualGrid(1000, 1000, { cellFrac: 0.05, top: 0.2, left: 0.1 }), { x: 100, y: 200, cell: 50, cols: 12, rows: 10 }, 'grade calibrada');
+same(ritualGrid(5120, 2160, { left: 0.2 }, 640).x, 1024, 'ultrawide: a grade calibrada continua valendo');
 const slot = wellSlot(well.header, ...UHD);
 ok(slot.x < 1138 && slot.x + slot.width > 1370 && slot.y < 515 && slot.y + slot.height > 940, `lugar do item no Well: ${JSON.stringify(slot)}`);
 same(wellSlot(L('x', 0, 0, 10, 10), 200, 200), null, 'lugar do item fora da foto');
@@ -119,7 +116,7 @@ const mid = { x: slot.x + slot.width / 2, y: slot.y + slot.height / 2 };
 same([overWellSlot(mid, ...UHD), overWellSlot({ x: slot.x - 20, y: mid.y }, ...UHD), overWellSlot({ x: mid.x, y: slot.y + slot.height + 20 }, ...UHD)], [true, false, false], 'mouse no quadradinho do item');
 same([overWellSlot({ x: mid.x / 2, y: mid.y / 2 }, 1920, 1080), overWellSlot({ x: mid.x + 640, y: mid.y }, 5120, 2160, 640), overWellSlot(mid, 5120, 2160, 640)], [true, true, false], 'mouse no item: 1080p e ultrawide');
 const tip = [L('+61 TO MAXIMUM ENERGY SHIELD', 1000, 700, 510, 31), L('KAMASAN TIARA', 1150, 240, 210, 31)];
-const hidden = classifyScreen([...wellTexts.slice(1), ...tip, ...chat], 2160, 0, true);
+const hidden = classifyScreen([...wellTexts.slice(1), ...tip, ...chat], 2160, {}, true);
 same([hidden.kind, hidden.lines.map((l) => l.t)], ['well', wellTexts.slice(1, 4).map((l) => l.t)], 'item copiado e título tapado: só as três opções');
 same(classifyScreen([...wellTexts.slice(1), ...chat], 2160).kind, 'none', 'sem título e sem item copiado: nenhuma janela');
 const file = (n) => fs.readFileSync(path.join(root, 'scripts/fixtures/items', n), 'utf8');
@@ -249,12 +246,6 @@ const real = ninja.flatMap(([name, rel]) => {
 const shot = decodePng(fs.readFileSync(path.join(root, 'scripts/fixtures/rewards/ritual-4k.png')));
 const found = findInGrid(shot.bgra, shot.w, shot.h, { x: 10, y: 10, cell: 105.4, cols: 2, rows: 5 }, real);
 same(found.map((h) => h.name), ['omen of dextral crystallisation', 'omen of sinistral crystallisation', 'omen of gambling'], 'foto real: os três Omens e nada nos únicos apagados');
-// A title read a few pixels off its place: the icons do not bear a grid that follows it.
-for (const [dx, dy] of [[8, 0], [10, 0], [-10, 0], [0, 10], [-7, 7]]) {
-  const moved = ritualGrid({ ...rit.header, x: rit.header.x + dx, y: rit.header.y + dy }, ...UHD, null);
-  same(findInGrid(shot.bgra, shot.w, shot.h, { x: 10 + moved.x - loose.x, y: 10 + moved.y - loose.y, cell: 105.4, cols: 2, rows: 5 }, real).map((h) => h.name), found.map((h) => h.name), `foto real, título lido fora do lugar (${dx}, ${dy}): os mesmos três Omens`);
-}
-
 // The same capture at 1080p, with the cells starting at each half pixel.
 for (const [ox, oy] of [[0, 0], [1, 0], [0, 1], [1, 1]]) {
   const [w, h] = [(shot.w >> 1) - 1, (shot.h >> 1) - 1];

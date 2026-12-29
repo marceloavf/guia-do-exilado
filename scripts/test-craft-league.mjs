@@ -494,6 +494,15 @@ test('Omen of Corruption: sempre muda, mesmo sem modificador no item', () => {
   }
 });
 
+test('joia Perdida no Tempo: o osso mostra modificador do Abismo', () => {
+  for (const S of ['Time-Lost_Ruby', 'Time-Lost_Emerald', 'Time-Lost_Sapphire', 'Time-Lost_Diamond']) {
+    const d = load(S);
+    const it = ok(use(rare(S), E.boneMaterials(d)[0]));
+    const sideHasAbyss = d.desecrated.some((r) => r.gen === E.firstUnrevealed(it).row.gen);
+    for (let i = 0; i < 20; i++) assert.equal(E.revealOptions(it, d, rnd).some((r) => d.desecrated.includes(r)), sideHasAbyss, S);
+  }
+});
+
 if (failed.length) {
   console.log(failed.join('\n'));
   console.log(`craft da liga: ${failed.length} de ${passed + failed.length} falharam`);

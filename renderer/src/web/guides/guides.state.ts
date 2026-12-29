@@ -1,8 +1,10 @@
-import { Injectable, computed, inject, signal } from '@angular/core';
+import { Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
 import { bridge } from '../background/bridge';
 import { DataService } from '../background/data.service';
 import { BuildsService, type BuildCreator } from '../builds/builds.service';
 import { I18n } from '../i18n/i18n';
+import { ContentFeedService } from '../submissions/content-feed.service';
+import { guideOf, merged } from '../submissions/content-blocks';
 import { type Guide, type GuideCategory, type GuideLevel } from './guide-types';
 import { guidesFor } from './guides-index';
 
@@ -30,7 +32,21 @@ export class GuidesState {
   private i18n = inject(I18n);
   private builds = inject(BuildsService);
 
-  readonly all = computed(() => guidesFor(this.i18n.lang()));
+  private feed = inject(ContentFeedService);
+
+  readonly all = computed<Guide[]>(() => {
+    const lang = this.i18n.lang();
+    const inside = guidesFor(lang);
+    const byId = new Map(inside.map((g) => [g.id, g]));
+    const { bodies, images, bodyErrors } = this.feed;
+    const sent = this.feed.guides().map((g) => {
+      const copy = byId.get(g.id);
+      // The text did not come: the copy inside the app is better than an error.
+      const item = copy && bodyErrors()[g.hash] ? copy : guideOf(g, bodies()[g.hash], images(), lang, copy);
+      return { item, order: g.order, foreign: !g.other && g.lang !== lang };
+    });
+    return merged(inside, sent, this.feed.gone());
+  });
 
   readonly openId = signal<string | null>(null);
 
@@ -46,7 +62,27 @@ export class GuidesState {
   readonly progress = signal<Record<string, number>>(this.loadProgress());
   readonly saved = signal<Saved>(this.loadSaved());
   readonly copiedPattern = signal('');
+  // Preview and approval: also what a reader only gets in the other game language or through a screen reader.
+  readonly showAll = signal(false);
   readonly guide = computed<Guide | null>(() => this.all().find((g) => g.id === this.openId()) ?? null);
+
+  private readonly openHash = computed(() => this.guide()?.hash);
+  // Also when the open guide gets a new version from a refreshed list.
+  private readonly loadOpen = effect(() => {
+    if (this.openHash()) untracked(() => this.loadBody());
+  });
+
+  // A new version of the open guide may have fewer chapters.
+  private readonly inside = effect(() => {
+    const last = (this.guide()?.chapters.length ?? Infinity) - 1;
+    if (this.chapter() > last) this.chapter.set(last);
+  });
+
+  // '' = the text is here; 'loading'; else what went wrong.
+  readonly bodyState = computed(() => {
+    const hash = this.guide()?.hash;
+    return !hash || this.feed.bodies()[hash] ? '' : this.feed.bodyErrors()[hash] || 'loading';
+  });
 
   readonly isAbout = computed(() => this.chapter() < 0);
 
@@ -80,6 +116,11 @@ export class GuidesState {
   stoppedAt(g: Guide): number {
     const at = this.progress()[g.id] ?? 0;
     return at > 0 && !this.isDone(g.id) ? Math.min(at, g.chapters.length - 1) : -1;
+  }
+
+  loadBody(): void {
+    const hash = this.guide()?.hash;
+    if (hash) void this.feed.loadBody(hash);
   }
 
   open(g: Guide): void {

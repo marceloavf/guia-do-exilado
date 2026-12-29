@@ -43,13 +43,13 @@ export function rangesOf(text: string): [number, number][] {
   return [...text.matchAll(RANGE)].map((m) => [Number(m[1]), Number(m[2])]);
 }
 
-const decimals = (a: number, b: number): number => Math.max(...[a, b].map((n) => String(n).split('.')[1]?.length ?? 0));
+const decimalsOf = (...values: number[]): number => Math.max(...values.map((v) => String(v).split('.')[1]?.length ?? 0));
 
 // Some texts write the range from high to low ("(5—3)% less").
 export const roll = (a: number, b: number, rnd: () => number): number => {
   const min = Math.min(a, b);
   const max = Math.max(a, b);
-  const dec = decimals(min, max);
+  const dec = decimalsOf(min, max);
   if (dec) return Math.round((min + rnd() * (max - min)) * 10 ** dec) / 10 ** dec;
   return Math.floor(min + rnd() * (max - min + 1));
 };
@@ -60,7 +60,7 @@ export const rollValues = (row: CraftRow, rnd: () => number): number[] => ranges
 export function rescale(m: CraftMod, rnd: () => number, round: (n: number) => number): number[] {
   const ranges = rangesOf(m.row.en);
   return m.vals.map((v, i) => {
-    const one = 10 ** decimals(...(ranges[i] ?? [v, v]));
+    const one = 10 ** decimalsOf(...(ranges[i] ?? [v]));
     return round((Math.round(v * one) * (78 + Math.floor(rnd() * 45))) / 100) / one;
   });
 }
@@ -156,8 +156,8 @@ export function addRandom(item: CraftItem, data: CraftClassData, rnd: () => numb
 
 export const removable = (item: CraftItem, side?: 1 | 2): CraftMod[] => item.mods.filter((m) => !m.fractured && (!side || m.row.gen === side));
 
-export function removeOne(item: CraftItem, rnd: () => number, side?: 1 | 2, lowest = false, onlyDesecrated = false): CraftMod | null {
-  const cand = removable(item, side).filter((m) => !onlyDesecrated || held(m).src === 'desecrated');
+export function removeOne(item: CraftItem, rnd: () => number, side?: 1 | 2, lowest = false, onlySrc?: CraftMod['src']): CraftMod | null {
+  const cand = removable(item, side).filter((m) => !onlySrc || held(m).src === onlySrc);
   if (!cand.length) return null;
   const m = lowest ? cand.reduce((a, b) => (b.row.lvl < a.row.lvl ? b : a)) : cand[Math.floor(rnd() * cand.length)];
   item.mods.splice(item.mods.indexOf(m), 1);

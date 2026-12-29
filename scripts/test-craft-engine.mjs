@@ -174,7 +174,22 @@ assert.equal(E.apply({ ...fresh(), sockets: 0 }, data, socks[0], [], rnd).key, '
 }
 {
   const mg = E.apply(fresh(), data, cur('transmute'), [], rnd).item;
-  assert.equal(E.apply(mg, data, cur('annul'), [], rnd).item.rarity, 'normal', 'annul tira o último mod do mágico');
+  // Annul + Perfect Augmentation over and over: the item stays magic, and the new modifier comes on either side.
+  const sides = new Set();
+  let spin = mg;
+  for (let i = 0; i < 60; i++) {
+    const empty = E.apply(spin, data, cur('annul'), [], rnd);
+    assert.ok(empty.ok && empty.item.rarity === 'magic' && !empty.item.mods.length, 'annul no último mod: o item continua mágico, sem modificador');
+    const aug = E.apply(empty.item, data, cur('augment:perfect'), [], rnd);
+    assert.ok(aug.ok && aug.item.rarity === 'magic' && aug.item.mods.length === 1, 'augmentation no mágico vazio');
+    const { row: got } = aug.added[0];
+    const best = Math.max(...data.mods.filter((r) => r.fam === got.fam && r.gen === got.gen && r.w > 0 && r.lvl <= 82).map((r) => r.lvl));
+    assert.ok(got.lvl >= Math.min(70, best), `Perfect Augmentation só dá mod de nível 70 ou mais (veio ${got.lvl})`);
+    sides.add(got.gen);
+    spin = aug.item;
+  }
+  assert.deepEqual([...sides].sort(), [1, 2], 'a roleta dá prefixo e sufixo');
+  assert.equal(E.apply(E.apply(mg, data, cur('annul'), [], rnd).item, data, cur('transmute'), [], rnd).key, 'craft.err.needNormal', 'transmutation não serve no mágico vazio');
   const ring2 = JSON.parse(fs.readFileSync(path.join(root, 'renderer/public/data/craft/Rings.json'), 'utf8'));
   const rw = (fam) => ring2.mods.filter((m) => m.fam === fam && m.gen === 2).sort((a, b) => b.lvl - a.lvl)[0];
   const mk2 = (r, v) => ({ uid: Math.random(), row: r, vals: [v], src: 'explicit', fractured: false });

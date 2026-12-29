@@ -41,6 +41,10 @@ function fakeTrade({ totals = {}, fail } = {}) {
   };
   return {
     calls,
+    async exchange(league, q, opts) {
+      calls.push({ kind: 'exchange', q, opts });
+      return { total: 0, result: [] };
+    },
     async search(league, q, opts) {
       calls.push({ kind: 'search', q, opts });
       if (fail && fail.at === calls.length) throw fail.err;
@@ -61,6 +65,11 @@ function siteWith(stash, free = Infinity) {
   const matches = (it, f) => (f?.category ? `${it.cat}.`.startsWith(`${f.category.option}.`) : f?.rarity ? it.cat === 'unique' : true);
   return {
     calls,
+    // No tab set up for the app.
+    async exchange() {
+      calls.push('exchange');
+      return { total: 0, result: [] };
+    },
     async search(_league, q) {
       if (calls.filter((c) => c === 'search').length >= free) throw Object.assign(new Error('Aguarde 20 s'), { retry: 20 });
       calls.push('search');
@@ -190,14 +199,14 @@ await test('gemas brutas à venda no meio de centenas de raros: todas são lidas
   assert.equal(r.count('gem'), 10);
   assert.equal(r.unread, 310 - r.listings.length);
   const small = await readFrom([...many(40, 'armour', 'Glacier Coil'), ...many(10, 'gem', 'Uncut Skill Gem (Level 20)')]);
-  assert.deepEqual([small.requests, small.unread], [4 + 5, 0], 'baú que cabe nas buscas de sempre: nenhuma busca a mais');
+  assert.deepEqual([small.requests, small.unread], [1 + 4 + 5, 0], 'baú que cabe nas buscas de sempre: nenhuma busca a mais');
   const busy = await readFrom([...rares(300), ...many(20, 'currency', 'Divine Orb')], 5);
   assert.deepEqual([busy.partial, busy.count('currency'), busy.saved.history.length], [false, 20, 1], 'sem vaga para a busca a mais: a leitura segue sem ela');
 });
 
 await test('uma busca a mais que falha não joga fora o resto da leitura, menos quando o jogador precisa agir', async () => {
   const totals = { currency: 40, 'map.fragment': 0, unique: 0, all: 900 };
-  const failing = (extra) => p.readStash({ trade: fakeTrade({ totals, fail: { at: 6, err: Object.assign(new Error('site'), extra) } }), league: 'Standard', account: 'Exilado#1234' });
+  const failing = (extra) => p.readStash({ trade: fakeTrade({ totals, fail: { at: 7, err: Object.assign(new Error('site'), extra) } }), league: 'Standard', account: 'Exilado#1234' });
   for (const extra of [{ status: 500 }, { status: 400 }, { status: 429, retry: 30 }, { network: true }]) {
     const r = await failing(extra);
     assert.deepEqual([r.partial, r.listings.length], [false, 240], JSON.stringify(extra));
@@ -263,10 +272,10 @@ await test('erro do site (429) antes de ler itens: para, não repete e nada é d
 
 await test('erro do site no meio dos anúncios: devolve o que leu, marcado parcial, e não repete', async () => {
   const err = Object.assign(new Error('limit'), { status: 429, retry: 30 });
-  // 4 searches (none passes 100) + 2 pages read, the 3rd page fails.
-  const t = fakeTrade({ totals: { currency: 0, 'map.fragment': 0, unique: 0, all: 60 }, fail: { at: 7, err } });
+  // The exchange, 4 searches (none passes 100) and 2 pages read; the 3rd page fails.
+  const t = fakeTrade({ totals: { currency: 0, 'map.fragment': 0, unique: 0, all: 60 }, fail: { at: 8, err } });
   const r = await p.readStash({ trade: t, league: 'Standard', account: 'Exilado#1234' });
-  assert.equal(t.calls.length, 7, 'nenhum pedido depois do erro');
+  assert.equal(t.calls.length, 8, 'nenhum pedido depois do erro');
   assert.equal(r.partial, true);
   assert.equal(r.error, err);
   assert.equal(r.listings.length, 20);
@@ -303,7 +312,7 @@ await test('cancelar: para antes do próximo pedido', async () => {
     return r;
   };
   await assert.rejects(p.readStash({ trade: t, league: 'Standard', account: 'Exilado#1234', signal: ctl.signal }), (e) => e.code === 'cancelled');
-  assert.equal(t.calls.length, 1);
+  assert.deepEqual(t.calls.map((c) => c.kind), ['exchange', 'search']);
 });
 
 await test('conta inválida: nenhum pedido', async () => {

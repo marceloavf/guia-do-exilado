@@ -201,6 +201,7 @@ for (const [name, opts, state, downloads] of [
   await up.tick();
   up.installOnQuit();
   same([up.status.state, asked.filter((u) => u.endsWith('.exe')).length, spawned.length], [state, downloads, 0], `${name}: nada é baixado nem instalado sozinho`);
+  same(!!up.status.byHand, opts.perUser === false || opts.key === '', `${name}: a tela sabe se é preciso clicar`);
 }
 // Who installed for all users would get the administrator's prompt at every quit.
 for (const [found, state] of [[['HKCU'], 'ready'], [['HKLM'], 'available'], [['HKCU', 'HKLM'], 'available'], [[], 'available']]) {
@@ -220,7 +221,7 @@ for (const [found, state] of [[['HKCU'], 'ready'], [['HKLM'], 'available'], [['H
     await up.tick();
     if (change) set.mode = change;
     await up.modeChanged();
-    return [up.status.state, !!up.status.allUsers];
+    return [up.status.state, !!up.status.byHand];
   };
   same([await told({ perUser: false }), await told({})], [['none', true], ['none', false]], 'instalado para todos os usuários: o app diz que ali a atualização não é sozinha');
   same(await told({ perUser: false, mode: 'check' }, 'auto'), ['none', true], 'instalado para todos os usuários: diz também quando o jogador escolhe automático depois');
@@ -311,6 +312,16 @@ for (const [name, sig] of [
 }
 
 cp.spawn = realSpawn;
+
+// Without this the installer deletes and recreates the desktop shortcut, and Windows puts it somewhere else.
+{
+  const own = path.join(ROOT, 'build/installer.nsh');
+  const nsis = path.join(ROOT, 'node_modules/app-builder-lib/templates/nsis');
+  const at = (text) => fs.readFileSync(path.join(nsis, 'installer.nsi'), 'utf8').indexOf(text);
+  ok(fs.existsSync(own) && /!macro customHeader[\s\S]*!undef allowToChangeInstallationDirectory/.test(fs.readFileSync(own, 'utf8')), 'instalador: o atalho fica no lugar em qualquer atualização');
+  ok(at('assistedInstaller.nsh') < at('!insertmacro customHeader') && at('!insertmacro customHeader') < at('installUtil.nsh'), 'instalador: a ordem do electron-builder em que isso funciona não mudou');
+  ok(/!ifdef allowToChangeInstallationDirectory/.test(fs.readFileSync(path.join(nsis, 'include/installUtil.nsh'), 'utf8')), 'instalador: a condição do electron-builder ainda existe');
+}
 
 // The signing script, in a copy of the project with its own key.
 {

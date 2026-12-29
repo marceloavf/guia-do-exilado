@@ -60,8 +60,9 @@ export async function ptTranslator(trade) {
   if (!trade?.pt) return null;
   const lang = await import('../renderer/src/parser/item-lang.ts');
   const names = JSON.parse(read('renderer', 'public', 'data', 'names-pt.json'));
+  const gems = JSON.parse(read('renderer', 'public', 'data', 'gem-names-pt.json')).gems;
   const dicts = {
-    ...lang.buildDicts(names, lang.buildStatMap(trade.pt.stats, trade.en.stats), lang.buildNameMap(trade.en.items, trade.pt.items, trade.en.static, trade.pt.static)),
+    ...lang.buildDicts(names, lang.buildStatMap(trade.pt.stats, trade.en.stats), lang.withGemNames(lang.buildNameMap(trade.en.items, trade.pt.items, trade.en.static, trade.pt.static), trade.en.items, gems)),
     byId: lang.buildStatTexts(trade.pt.stats, trade.en.stats),
   };
   return (text) => lang.translateItemText(text, dicts);

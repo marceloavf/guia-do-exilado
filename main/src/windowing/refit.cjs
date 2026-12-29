@@ -34,6 +34,9 @@ const castlesWindow = require('./castles-window.cjs');
 // --- slot: treq ---
 const requestsWindow = require('./requests-window.cjs');
 
+// --- slot: patrimony ---
+const setupWindow = require('./stash-setup-window.cjs');
+
 // Every overlay but the HUD's place: the scale setting and a new screen each move the HUD in their own way.
 function refitOverlays() {
   for (const w of overlays.overlayWindows()) applyZoom(w);
@@ -64,6 +67,9 @@ function refitOverlays() {
 
   // --- slot: treq ---
   requestsWindow.resizeRequestsWindow();
+
+  // --- slot: patrimony ---
+  setupWindow.resizeSetupWindow();
 }
 
 // Windows sends several of these in a row while it changes the resolution or docks a laptop.

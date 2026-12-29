@@ -48,7 +48,7 @@ export const HELP_EN: HelpSection[] = [
         items: [
           'The window **X** only hides the app. To quit, use **Quit** on the tray icon, next to the Windows clock.',
           'When a new version is out, the app downloads it and installs it when you use **Quit**. If you just turn the PC off, it installs the next time you open it.',
-          'To choose when to update, go to **Settings → Version** and pick **Only check for updates**. The portable version and an app installed for all users of the PC always work like that: the footer tells you and you click **Update now**.',
+          'To choose when to update, go to **Settings → Version** and pick **Only check for updates**. The portable version, and the one installed for all users of the PC, always work like that: the footer tells you and you click **Update now**.',
           'Settings, saved searches, builds and notes stay after updating.',
         ],
       },
@@ -182,11 +182,22 @@ export const HELP_EN: HelpSection[] = [
         ],
       },
       { t: 'p', text: 'What you mark is kept in profiles. The three dots let you create others, for example one for each build or for each farming strategy.' },
-      { t: 'h', text: 'Map history and Sessions' },
+      { t: 'h', text: 'Maps and sessions' },
       {
         t: 'p',
-        text: 'Both screens are in the side menu, under **General**. Guia do Exilado keeps track of every map you run. In **Map history**, you see the average time, the best time and how many maps had a death. Click a map to see only that one, with its boss and every run you did. In **Sessions**, you see how each time you played went: how many maps you ran, how many per hour and where the time went.',
+        text: 'It is in the side menu, under **General**. Guia do Exilado keeps track of every map you run and every time you play. Pick a session in the list to see how much you made, how many maps you ran and how long you played. **What came in** shows the currency of the session and **Maps** shows its maps. In **Everything**, you see all the sessions together and the average time of each map.',
       },
+      {
+        t: 'p',
+        text: 'The gain comes from your public tabs. Type your account name and the stash is read on the trade site when the game opens, every 30 minutes and when it closes. To read it only when you want, open the three dots, turn off **Read the stash on its own** and use **Read the stash now**.',
+      },
+      { t: 'h', text: 'Set up stashes' },
+      {
+        t: 'p',
+        text: 'In the **Stash Tracker**, click **Set up stashes**. A card opens over the game and shows one stash at a time. Copy the name, paste it as the tab name, tick **Public** and go to the next one. At the end, change area and the app checks the stashes. This way the whole stash counts and you do not need to price each item.',
+      },
+      { t: 'p', text: 'The **Stash Tracker** shows which stash you are on. Your other public tabs still count.' },
+      { t: 'p', text: 'The name puts a fake price on the items, only so the app can find the tab. If someone asks to buy, just ignore it. To sell, use another tab.' },
       { t: 'h', text: 'Waystone panel' },
       {
         t: 'p',
@@ -356,7 +367,7 @@ export const HELP_EN: HelpSection[] = [
         rows: [
           { hk: 'zoneLayouts', text: 'Shows the layouts of the current area. Pick the one that matches your minimap.' },
           { hk: 'passiveTree', text: 'Shows your build tree on top of the game tree. Green is a new point, white stays and red goes away.' },
-          { hk: 'stashPrices', text: 'Hold it with a special stash tab open, such as Currency or Essences, to see the price of each item.' },
+          { hk: 'stashPrices', text: 'Press it with a special stash tab open, such as Currency or Essences, to see the price of each item. Press again to close.' },
           { hk: 'runeshape', text: 'Shows the possible rune rewards, with the price of each one.' },
         ],
       },
@@ -371,7 +382,7 @@ export const HELP_EN: HelpSection[] = [
       },
       {
         t: 'tip',
-        text: '**Tip:** in **Settings → General & interface** you can turn each panel on or off and change its size, position and look.',
+        text: '**Tip:** in **Settings → General & interface** you can turn the panels on or off and, for most of them, change the size, position and look.',
       },
     ],
   },
@@ -440,14 +451,16 @@ export const HELP_EN: HelpSection[] = [
       {
         t: 'list',
         items: [
-          '**Scoreboard**: how many castles each faction holds, its share of the atlas and how much it changed today.',
-          '**Ranking and conquests**: the players with the most castles and the castles that changed hands in the last 24 h.',
-          '**War map**: every castle with its faction emblem. The dashed gold line marks the border between factions.',
+          '**Scoreboard**: how many castles each faction holds, how many it took today and their average power.',
+          '**Map**: the land of each faction and its castles. The ring around a castle is the power it still has, and the dashed orange line links enemy castles. Click a castle to see its owner, its power and how much it gains or loses per hour.',
+          '**Best target**: the easiest enemy castle to take near the faction you pick.',
+          '**Journal, ranking and lists**: what changed in the last 24 h, who holds the most castles, the longest held, the most protected and the weakest.',
+          '**War report**: how the war went in 24 hours, 7 days or the whole league. Press **Replay the war** to watch the map change.',
         ],
       },
       {
         t: 'p',
-        text: 'Type your account (**Name#1234**) to see your castles highlighted: gold glow and a crown on yours, red glow and a danger triangle on the ones under attack.',
+        text: 'Type your account (**Name#1234**) to see your castles on the map: a gold ring on yours and a red ring on the ones under attack.',
       },
       {
         t: 'tip',
@@ -538,7 +551,7 @@ export const HELP_EN: HelpSection[] = [
       },
       {
         t: 'tip',
-        text: '**Tip:** **Interface scale** changes the size of the main window, and **General overlay size** changes every in-game panel at once. To change just one panel, drag its bottom corner; a double click brings back 100%.',
+        text: '**Tip:** **Interface scale** changes the size of the main window, and **General overlay size** changes every in-game panel at once. Most panels can also be changed one by one: drag the bottom corner; a double click brings back 100%.',
       },
       { t: 'goto', label: 'Open Settings', route: '/configuracoes' },
     ],

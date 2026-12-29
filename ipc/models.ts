@@ -36,6 +36,8 @@ export interface SavedModSel {
   avoid?: string[];
   // Mode "atleast": how many of the wanted mods.
   needN?: number;
+  // Highest price in the regex, in one currency (id of the trade site).
+  price?: { max: number; currency: string };
 }
 
 export type MotionLevel = 'full' | 'lite' | 'off';
@@ -221,7 +223,7 @@ export interface TempleRun {
   lost: number[];
 }
 
-export type UltrawideMode = 'auto' | 'always' | 'never';
+export type UltrawideMode = 'auto' | 'never';
 
 export interface AppConfig {
   version?: number;
@@ -340,9 +342,10 @@ export interface AppConfig {
 
   // --- slot: sessions ---
   // summary = end-of-session card in the main window when the game closes; idleMin = minutes still before the session ends.
-  sessions: { summary: boolean; idleMin: number };
+  // stash = reads the public tabs on its own while the game is open; follow = the list of every map scrolls to the one the player is in.
+  sessions: { summary: boolean; idleMin: number; stash: boolean; follow: boolean };
   // --- slot: display ---
-  // ultrawide: overlays open inside the centred 16:9 area ('auto' = when the game window is wider than 16:9).
+  // ultrawide: 'auto' leaves out the black bars the game shows on a window wider than 21:9; 'never' = the game shows none.
   display: { ultrawide: UltrawideMode };
 
   price: { enabled: boolean; league: string; statRange: number; exact: boolean; listing: 'securable' | 'available' | 'online' | 'any'; coreCurrency: 'exalted' | 'chaos'; showSeller: boolean; accountName: string; bestMods: boolean; defaultAll: boolean; restoreClipboard: boolean };

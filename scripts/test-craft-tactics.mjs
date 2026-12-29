@@ -139,8 +139,9 @@ test('falha: essência acima do iLvl; segunda essência no mesmo item', () => {
   it = full(it, S);
   for (let i = 0; i < RUNS; i++) {
     const r = apply(it, S, essence(S, 'Swift Alloy'));
-    if (!r.ok) assert.ok(['craft.err.essenceLimit', 'craft.err.noSuffix'].includes(r.key), r.key);
-    else assert.ok(r.removed.some((x) => x.src === 'essence'), 'duas essências no item');
+    // Refusing by luck let the player click until it worked.
+    assert.ok(r.ok, r.key);
+    assert.ok(r.removed.some((x) => x.src === 'essence'), 'duas essências no item');
   }
 });
 
@@ -530,6 +531,15 @@ test('osso em joia mostra um modificador do Abismo e completa com os normais', (
       assert.ok(own.includes(true) && own.includes(false), `${S}: ${own}`);
     }
   }
+});
+
+test('Abyssal Echoes ligado antes do osso espera a revelação', () => {
+  const S = 'Rings';
+  let it = ok(apply(fresh(S), S, cur('alchemy')), 'alquimia');
+  it = { ...it, mods: it.mods.slice(0, 3) };
+  const r = apply(it, S, E.boneMaterials(load(S))[1], om('om-sin-necro', 'om-echoes'));
+  ok(r, 'osso com Echoes');
+  assert.ok(r.unspent.includes('om-echoes') && !r.unspent.includes('om-sin-necro'), 'só o Echoes fica guardado');
 });
 
 if (failed.length) {

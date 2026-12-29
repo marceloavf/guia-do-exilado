@@ -62,26 +62,6 @@
     }
   </div>
 
-  @if (focus(); as m) {
-    <div class="mcard">
-      <div class="mt">
-        @if (state.matIcon(m)) {
-          <img [src]="state.matIcon(m)" alt="" draggable="false" />
-        }
-        <b>{{ state.shown(m.name) }}</b>
-      </div>
-      <p>{{ state.matDesc(m) }}</p>
-      <div class="ms">
-        @if (state.blocked().get(m.id); as why) {
-          <span class="bad"><app-icon name="minus" [size]="14" /> {{ why }}</span>
-        } @else {
-          <span class="ok"><app-icon name="check" [size]="14" /> {{ 'craft.canApply' | t }}</span>
-        }
-        <span class="price"><app-craft-price [name]="m.name" /></span>
-      </div>
-    </div>
-  }
-
   <div class="omh">
     <span>{{ 'craft.omensActive' | t }}</span>
     <label class="keep"><input type="checkbox" [checked]="state.keepOmens()" (change)="state.keepOmens.set($any($event.target).checked)" /> {{ 'craft.omenKeep' | t }}</label>

@@ -46,6 +46,7 @@ provide(CraftDataService, {
   loadClass: async (slug) => cls(slug),
   pendingImport: signal(null),
   session: null,
+  reveals: new Map(),
 });
 provide(I18n, { t: (k, p) => (p ? k + JSON.stringify(p) : k), locale: () => 'pt-BR' });
 provide(DataService, { gameName: (n) => n, namesMode: () => 'en', term: (k) => k });

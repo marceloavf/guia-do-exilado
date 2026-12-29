@@ -3,7 +3,7 @@
   <div class="chead">
     <div class="cname">{{ v.name }}</div>
     @if (v.rarity === 'magic') {
-      <div class="cbase">{{ v.base }}</div>
+      <div class="cbase" [class.same]="v.name === v.base">{{ v.base }}</div>
     }
     <div class="cmeta">
       {{ rarityName(v.rarity) }} · iLvl {{ v.ilvl }}

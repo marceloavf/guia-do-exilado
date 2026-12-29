@@ -22,6 +22,7 @@ const stubs = {
   '../app/lang.cjs': { tr: (pt) => pt },
   '../app/debug-log.cjs': { dlog: (...args) => fake.dlogs.push(args) },
   '../windowing/overlays.cjs': { send: (_win, ch, ev) => fake.sent.push({ ch, ev }) },
+  '../patrimony/stash-setup-ipc.cjs': { onAreaEntered: () => undefined },
   '../windowing/layout-window.cjs': { onAreaChanged: () => fake.areaChanges++ },
   '../shortcuts/controller-play.cjs': { play: { action: (idle) => fake.played.push(idle), away: () => fake.played.push('away') } },
   './poe-paths.cjs': { findClientLogs: (folders) => realPaths.findClientLogs(folders), gameFolders: () => fake.gameFolders() },
@@ -32,7 +33,6 @@ Module._load = function (request, parent, ...rest) {
   return originalLoad.call(this, request, parent, ...rest);
 };
 const session = require(path.join(hostDir, 'log-session.cjs'));
-Module._load = originalLoad;
 const shared = require('../main/src/app/shared.cjs');
 
 // Timers are captured so the 15 s auto-detect and the 500 ms poll run only when the test says so.

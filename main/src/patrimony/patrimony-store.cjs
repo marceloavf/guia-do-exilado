@@ -129,6 +129,7 @@ function cleanSaved(raw) {
     exPerDiv: num(raw.exPerDiv, 0, MAX_EX_PER_DIV) ?? 0,
     unread: Number.isInteger(raw.unread) && raw.unread >= 0 ? raw.unread : 0,
     capped: raw.capped === true,
+    tracked: raw.tracked === true,
     partial: cleanPartial(raw.partial),
     items,
     off: cleanTabs(raw.off),
@@ -139,7 +140,7 @@ function cleanSaved(raw) {
   };
 }
 
-const blankSaved = () => ({ v: VERSION, league: '', account: '', at: 0, pricesAt: 0, exPerDiv: 0, unread: 0, capped: false, partial: null, items: [], off: [], history: [], others: [], lockAt: 0, noTabs: '' });
+const blankSaved = () => ({ v: VERSION, league: '', account: '', at: 0, pricesAt: 0, exPerDiv: 0, unread: 0, capped: false, tracked: false, partial: null, items: [], off: [], history: [], others: [], lockAt: 0, noTabs: '' });
 
 // A complete reading always counts; one that stopped early only when it read something.
 function countsForCooldown(reading) {
@@ -176,6 +177,7 @@ function nextSaved(prev, reading) {
     exPerDiv: reading.exPerDiv,
     unread: reading.unread,
     capped: reading.capped,
+    tracked: reading.tracked === true,
     partial,
     items,
     off,

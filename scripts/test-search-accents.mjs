@@ -16,11 +16,10 @@ const services = {
   '../tools/tools.service': { ...names('ToolsService'), noteTemplates: () => [] },
   './craft.state': { CraftState: class { static group = (list, keyOf) => [...Map.groupBy(list, keyOf)].map(([key, l]) => ({ key, list: l })); }, MAX_HISTORY: 1 },
   './map-info.service': names('MapInfoService'),
-  './map-tracker.service': { ...names('MapTrackerService'), bossLabel: (b) => b },
+  './map-tracker.service': names('MapTrackerService'),
   './maps.state': names('MapsState'),
   './patrimony.service': names('PatrimonyService'),
   './regex.state': names('RegexState'),
-  './session-tracker.service': names('SessionTrackerService'),
   '../price-check.state': names('PriceCheckState'),
   '../trade/price-data.service': names('PriceDataService'),
 };
@@ -37,7 +36,6 @@ installTsHarness({
     '../../ui/click-outside.directive': names('ClickOutsideDirective'),
     './craft-price.component': names('CraftPriceComponent'),
     './maps-panel.component': names('MapsPanelComponent'),
-    './run-chart.component': names('RunChartComponent'),
     './trimmed-icon.directive': names('TrimmedIconDirective'),
   },
 });
@@ -124,19 +122,6 @@ function check(screen, find, typed, plain, other) {
   const find = (q) => (maps.query.set(q), maps.groups().flatMap((g) => g.rows.map((r) => r.id)));
   check('regex de mapas, nome', find, 'crítico', 'critico', 'fast');
   check('regex de mapas, texto do jogo', find, 'físico', 'fisico', 'fast');
-}
-
-{
-  const PT = { Augury: 'Augúrio', Willow: 'Salgueiro' };
-  const ATLAS = [{ id: 'augury', name: 'Augury', boss: 'gressor-kul' }, { id: 'willow', name: 'Willow', boss: 'connal' }];
-  give('../background/data.service', 'DataService', { gameName: (n) => PT[n] ?? n });
-  give('./map-tracker.service', 'MapTrackerService', { maps: () => ATLAS, runs: () => [], current: () => null });
-  const atlas = new (await load('map-check/atlas.component', 'AtlasComponent'))();
-  check('mapas do Atlas', (q) => (atlas.query.set(q), atlas.shownTodo().map((m) => m.id)), 'augúrio', 'augurio', 'willow');
-  const session = { id: 's', time: {} };
-  give('./session-tracker.service', 'SessionTrackerService', { current: () => null, sessions: () => [session], mapsOf: () => ATLAS.map((m) => ({ mapId: m.name, level: 80, at: 0, secs: 1, deaths: 0 })), mapName: (id) => PT[id], summaryOf: () => ({ perHour: 0 }), openRequest: signal('') });
-  const sessions = new (await load('map-check/sessions.component', 'SessionsComponent'))();
-  check('mapas da sessão', (q) => (sessions.query.set(q), sessions.table().map((m) => m.mapId)), 'augúrio', 'augurio', 'Willow');
 }
 
 {

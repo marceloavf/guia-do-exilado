@@ -1,29 +1,22 @@
 'use strict';
-// On a screen wider than 16:9 the game draws its panels inside the centred 16:9 area.
-const RATIO = 16 / 9;
-// "Automatic" waits for a clearly wider window, so 16:9 with a few pixels of border stays as it is.
-const AUTO_MIN = RATIO * 1.05;
-const MODES = ['auto', 'always', 'never'];
+// Up to 21:9 (12:5) the game fills the window; wider than that it puts a black bar at each side.
+const MAX_RATIO = 12 / 5;
+const WIDE = 16 / 9;
+const MODES = ['auto', 'never'];
 
 function ultrawideMode(cfg) {
   const m = cfg?.display?.ultrawide;
   return MODES.includes(m) ? m : 'auto';
 }
 
-function ultrawideActive(rect, mode) {
-  if (!rect || !(rect.width > 0) || !(rect.height > 0) || mode === 'never') return false;
-  const r = rect.width / rect.height;
-  return mode === 'always' ? r > RATIO : r >= AUTO_MIN;
-}
-
-// The rect itself when the mode is off or the window is not wider than 16:9.
+// The rect itself when there are no bars.
 function uiRect(rect, mode) {
-  if (!ultrawideActive(rect, mode)) return rect;
-  const width = Math.round(rect.height * RATIO);
+  if (!rect || !(rect.height > 0) || mode === 'never' || rect.width <= rect.height * MAX_RATIO) return rect;
+  const width = Math.round(rect.height * MAX_RATIO);
   return { x: rect.x + Math.round((rect.width - width) / 2), y: rect.y, width, height: rect.height };
 }
 
-// Decided by the whole screen (a side taskbar must not make 16:9 look wide), then cut out of the usable area.
+// Decided by the whole screen (a side taskbar must not count as a bar), then cut out of the usable area.
 function uiRectIn(bounds, area, mode) {
   const ui = uiRect(bounds, mode);
   if (!area || ui === bounds) return area;
@@ -32,9 +25,15 @@ function uiRectIn(bounds, area, mode) {
   return { x, y: area.y, width: Math.max(0, right - x), height: area.height };
 }
 
-// Width of the empty band at each side, in the same units as width/height.
+// Width of the black bar, in the same units as width/height. The stash and the other side panels start after it.
 function sideBand(width, height, mode) {
   return uiRect({ x: 0, y: 0, width, height }, mode).x;
 }
 
-module.exports = { ultrawideMode, uiRect, uiRectIn, sideBand };
+// The Ritual and Well windows sit in the middle of what the inventory leaves free, so they follow the screen's width.
+// How far to the right of their 16:9 place (negative on a narrower screen).
+function middleShift(width, height) {
+  return Math.round((width - height * WIDE) / 2);
+}
+
+module.exports = { ultrawideMode, uiRect, uiRectIn, sideBand, middleShift };

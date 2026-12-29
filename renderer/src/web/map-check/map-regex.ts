@@ -1,5 +1,5 @@
 import type { MapModDef } from '../../parser/map-parser';
-import { PRICE_NOTES } from '../stash-search/price-note';
+import { PRICE_NOTES, type RegexPrice, priceTerm } from '../stash-search/price-note';
 import { AFFIX_PREFIX_EN, AFFIX_PT, AFFIX_SUFFIX_EN, NAME_FIRST, NAME_PT, NAME_SECOND } from './waystone-names';
 
 export type MapLang = 'en' | 'pt';
@@ -286,6 +286,7 @@ export interface MapSearchInput {
   mins: Record<string, number>;
   useAvoid: boolean;
   useFind: boolean;
+  price?: RegexPrice | null;
 }
 
 export interface MapSearch {
@@ -302,6 +303,9 @@ export function buildMapSearch(input: MapSearchInput, tokens: Map<string, string
   const res: MapSearch = { text: '', avoidUsed: [], wantUsed: [], noToken: [], cut: [], minsUsed: [] };
   const terms: string[] = [];
   const total = (extra: string[]) => [...terms, ...extra].filter(Boolean).join(' ').length;
+
+  const price = priceTerm(input.price);
+  if (price) terms.push(`"${price}"`);
 
   // Minimums first (they are short and the player chose them one by one).
   if (input.useFind) {
@@ -355,7 +359,8 @@ export function buildMapSearch(input: MapSearchInput, tokens: Map<string, string
   }
   terms.push(...findTerms);
 
-  res.text = terms.join(' ');
+  // The price alone would light up everything for sale, not only waystones.
+  res.text = price && terms.length === 1 ? '' : terms.join(' ');
   return res;
 }
 
