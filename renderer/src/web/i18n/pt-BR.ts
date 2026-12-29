@@ -3676,7 +3676,7 @@ export const PT_BR: Record<string, string> = {
   'castles.set.card': 'Card dos castelos no jogo',
   'castles.set.card.d': 'Placar das facções e os seus castelos por cima do jogo.',
   'castles.set.notifyAttack': 'Avisar quando atacarem um castelo seu',
-  'castles.set.notifyAttack.d': 'Aviso do Windows na hora.',
+  'castles.set.notifyAttack.d': 'Aviso do Windows em poucos minutos: a GGG publica a guerra a cada 5. Avisa também quando um inimigo toma um castelo vizinho.',
   'castles.set.notifyLost': 'Avisar quando perder um castelo',
   'castles.set.notifyLost.d': 'Aviso do Windows quando ele for tomado ou destruído.',
   // --- slot: services ---

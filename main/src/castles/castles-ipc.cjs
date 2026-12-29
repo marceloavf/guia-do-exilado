@@ -11,7 +11,7 @@ const { leagueEnded } = require('../trade/league.cjs');
 const mainWindow = require('../windowing/main-window.cjs');
 const overlays = require('../windowing/overlays.cjs');
 const castlesWindow = require('../windowing/castles-window.cjs');
-const { CastlesWatcher, NotifyOnce, countFactions, pickNotifications, pickAlerts, isMine, cleanAccount, cleanLeague, LEAGUE_RE } = require('./castles.cjs');
+const { CastlesWatcher, NotifyOnce, countFactions, pickNotifications, pickAlerts, isMine, cleanAccount, cleanFollowed, cleanLeague, LEAGUE_RE } = require('./castles.cjs');
 const { CastlesHistory } = require('./castles-history.cjs');
 const { castleName } = require('./castle-names.cjs');
 const { WarReports } = require('./castles-report.cjs');
@@ -39,10 +39,11 @@ function currentLeague() {
   return String(cfg().league || '').trim() || price || DEFAULT_LEAGUE;
 }
 
-// Checks run only while something needs them: the tab, the card or a notification with the account set.
+// Checks run only while something needs them: the tab, the card or a notification about the player's or a friend's castles.
 function wants() {
   const c = cfg();
-  return watching || c.card === true || (!!account() && (c.notifyAttack !== false || c.notifyLost !== false));
+  if (watching || c.card === true) return true;
+  return (!!account() && (c.notifyAttack !== false || c.notifyLost !== false)) || (c.notifyLost !== false && cleanFollowed(c.follow).length > 0);
 }
 
 function errorText(code) {
@@ -216,7 +217,8 @@ function castlesConfigChanged(prev) {
   if (before.card !== true && now.card === true) castlesWindow.resetCastlesDismissed();
   const keys = ['account', 'league', 'card', 'notifyAttack', 'notifyLost'];
   const price = (c) => `${c?.price?.league ?? ''}|${c?.price?.accountName ?? ''}`;
-  if (keys.every((k) => before[k] === now[k]) && price(prev) === price(shared.config)) return;
+  const friends = (c) => cleanFollowed(c.follow).join('|');
+  if (keys.every((k) => before[k] === now[k]) && friends(before) === friends(now) && price(prev) === price(shared.config)) return;
   watcher.update();
   push();
 }

@@ -3682,7 +3682,7 @@ export const EN: Record<string, string> = {
   'castles.set.card': 'Castles card in game',
   'castles.set.card.d': 'Faction scoreboard and your castles over the game.',
   'castles.set.notifyAttack': 'Warn when one of your castles is attacked',
-  'castles.set.notifyAttack.d': 'Windows notification right away.',
+  'castles.set.notifyAttack.d': 'Windows notification in a few minutes: GGG publishes the war every 5. It also warns when an enemy takes a castle next to yours.',
   'castles.set.notifyLost': 'Warn when you lose a castle',
   'castles.set.notifyLost.d': 'Windows notification when it is taken or destroyed.',
   // --- slot: services ---
