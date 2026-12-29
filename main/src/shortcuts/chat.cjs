@@ -71,13 +71,13 @@ function giveBackNow() {
   return clipRestore ? giveBack(clipRestore) : null;
 }
 
-function sendChatCommand(command, heldAccelerator = '') {
-  const next = sending.then(() => sendOne(command, heldAccelerator));
+function sendChatCommand(command) {
+  const next = sending.then(() => sendOne(command));
   sending = next.catch(() => {});
   return next;
 }
 
-async function sendOne(command, heldAccelerator) {
+async function sendOne(command) {
   // One key = one message: only the first line counts (a line break in the text would send more than one message).
   const text = String(command || '').split(/[\r\n\v\f\u0085\u2028\u2029]/)[0].trim().slice(0, 256);
   if (!text || !foregroundInfo().poeFocused) return false;
@@ -95,7 +95,7 @@ async function sendOne(command, heldAccelerator) {
     await restoreClipboard(saved);
     return false;
   }
-  if (!(await sendChatPaste(heldAccelerator, () => foregroundInfo().poeFocused))) {
+  if (!(await sendChatPaste(() => foregroundInfo().poeFocused))) {
     dlog('chat macro cancelada (jogo sem foco)');
     await restoreClipboard(saved);
     return false;

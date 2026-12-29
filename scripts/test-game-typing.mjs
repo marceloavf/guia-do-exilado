@@ -39,8 +39,13 @@ const stubs = {
     clipboardSequence: () => null,
     foregroundInfo: () => ({ poeFocused: pc.front === 'game' }),
     focusGameWindow: () => void (pc.open && (pc.front = 'game')),
-    sendChatPaste: async (_held, canSend) => canSend() && !!pc.game.push(pc.clip),
-    sendCtrlTap: (vk) => (pc.game.push(VK[vk]()), touch()),
+    sendChatPaste: async (canSend) => canSend() && !!pc.game.push(pc.clip),
+    // The first one is slow with a modifier held: it has to go up before.
+    sendCtrlTap: async (vk) => {
+      if (pc.held) await new Promise((r) => setTimeout(r, 100, (pc.held = false)));
+      pc.game.push(VK[vk]());
+      touch();
+    },
   },
   'app/constants.cjs': { RENDERER_DIR: '' },
   'host-files/store.cjs': { JsonStore: class { read = () => null; write = () => true } },
@@ -259,6 +264,9 @@ const act = (action, id = ids()[0], sender = cardPage) => click('treq:act', [id,
   same(await search(), [{ ok: true }, ['Ctrl+F', 'colou: "ire|guilt"']], 'Instill: traz o jogo para a frente, abre a busca e cola o texto');
   const again = handlers['anoints:search']({}, '"paranoia"');
   same([await search(), (await again).ok], [[{ ok: false, reason: 'busy' }, ['Ctrl+F', 'colou: "paranoia"']], true], 'Instill: clique duplo cola uma vez só');
+  await pass(1000);
+  pc.held = true;
+  same((await search())[1], ['Ctrl+F', 'colou: "ire|guilt"'], 'Instill: com Alt segurado, o texto só é colado depois de a busca abrir');
   await pass(1000);
   Object.assign(pc, { front: 'guide', open: false });
   same(await search(), [{ ok: false, reason: 'no-game' }, []], 'Instill: jogo fechado, nenhuma tecla é mandada');

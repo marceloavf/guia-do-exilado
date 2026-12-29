@@ -119,11 +119,11 @@ function onWhisper(ev) {
   push({ ding: cfg().sound !== false && added.isNew });
 }
 
-async function send(command, heldAccelerator = '') {
+async function send(command) {
   if (!command || Date.now() < lockUntil) return 'busy';
   if (!foregroundInfo().poeFocused) return 'no-game';
   lockUntil = Date.now() + CLICK_LOCK_MS;
-  const sent = await chat.sendChatCommand(command, heldAccelerator).catch((err) => {
+  const sent = await chat.sendChatCommand(command).catch((err) => {
     dlog('pedidos de compra: erro', { msg: err.message });
     return false;
   });
@@ -149,10 +149,10 @@ async function cardAction(id, action) {
 }
 
 // Hotkeys: the last buyer (last trade request whisper), so a friend's chat in between does not steal the key.
-function lastWhisperAction(action, heldAccelerator) {
+function lastWhisperAction(action) {
   if (!KEY_ACTIONS.has(action)) return;
   if (!lastWhisper.trade) return dlog('último comprador: nenhum pedido ainda');
-  void send(buildCommand(action, lastWhisper.trade, replyText(action)), heldAccelerator);
+  void send(buildCommand(action, lastWhisper.trade, replyText(action)));
 }
 
 // F3 macros: "{last}" becomes whoever whispered last (any whisper); null = nobody yet, nothing is sent.

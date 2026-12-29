@@ -13,7 +13,7 @@ const MONITOR = rect(0, 0, 2560, 1440);
 const SIDE = rect(2560, 0, 1920, 1080);
 const desk = fakeDesktop({ monitors: [MONITOR, SIDE] });
 desk.gameWindow = MONITOR;
-const VK = { Q: 0x51, E: 0x45, F: 0x46, V: 0x56, Ctrl: 0x11, Mouse: 0x01 };
+const VK = { Q: 0x51, E: 0x45, F: 0x46, V: 0x56, Ctrl: 0x11, Alt: 0x12, Mouse: 0x01 };
 // What the app typed, and where it landed.
 const typed = [];
 let systemIdle = 0;
@@ -28,7 +28,11 @@ const electron = {
 const win32 = {
   ...desk.win32,
   vkOf: (key) => VK[key] ?? 0,
-  sendCtrlTap: (vk) => typed.push([vk === VK.F ? 'Ctrl+F' : 'Ctrl+V', desk.front]),
+  // The first one is slow with Alt held: it has to go up before.
+  sendCtrlTap: async (vk) => {
+    if (desk.keysDown.delete(VK.Alt)) await new Promise((r) => setTimeout(r, 100));
+    typed.push([vk === VK.F ? 'Ctrl+F' : 'Ctrl+V', desk.front]);
+  },
   gameWindowExists: () => true,
 };
 // Loaded by the windows only when they need them.
@@ -105,6 +109,11 @@ const copyGem = async (name = 'Ice Shot') => {
   pick('"Ice Shot"');
   await desk.wait(200, 5);
   same([typed.splice(0), copied.splice(0)], [[['Ctrl+F', 'game'], ['Ctrl+V', 'game']], ['"Ice Shot"']], 'gemas: clicar num grupo cola a busca no jogo, e o clique duplo não cola duas vezes');
+  await desk.wait(800);
+  desk.keysDown.add(VK.Alt);
+  pick('"Ice Shot"');
+  await desk.wait(400, 5);
+  same([typed.splice(0), copied.splice(0)], [[['Ctrl+F', 'game'], ['Ctrl+V', 'game']], ['"Ice Shot"']], 'gemas: com Alt segurado, o texto só é colado depois de a busca do jogo abrir');
   await desk.wait(800);
   for (const text of ['a\r/exit', 'x'.repeat(251), '', null]) pick(text);
   await desk.wait(200, 5);

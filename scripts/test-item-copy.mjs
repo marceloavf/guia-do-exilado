@@ -4,7 +4,10 @@ import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
-const kb = { down: new Set(), sent: [] };
+// `seen`: each key as the game reads it, with the modifiers down at that instant.
+const kb = { down: new Set(), sent: [], seen: [] };
+const NAMES = { 0x0d: 'Enter', 0x43: 'C', 0x46: 'F', 0x56: 'V' };
+const chord = (vk) => [[0x11, 'Ctrl'], [0x12, 'Alt'], [0x10, 'Shift']].filter(([mod]) => kb.down.has(mod)).map(([, name]) => name + '+').join('') + NAMES[vk];
 const fakeKoffi = {
   load: () => ({
     func(sig) {
@@ -16,6 +19,7 @@ const fakeKoffi = {
           kb.sent.push(`${up ? '-' : '+'}${vk}`);
           if (up) kb.down.delete(vk);
           else kb.down.add(vk);
+          if (!up && NAMES[vk]) kb.seen.push(chord(vk));
         };
       return () => 0;
     },
@@ -41,6 +45,7 @@ async function test(name, fn) {
   await sleep(300); // lets the previous copy's busy flag clear
   kb.down.clear();
   kb.sent.length = 0;
+  kb.seen.length = 0;
   await fn();
   passed++;
   console.log('ok -', name);
@@ -110,20 +115,44 @@ await test('compare: game lost focus during the wait after the Shift release, no
 
 await test('chat macro with Alt+F5: Alt lifted (masked), Enter Ctrl+V Enter sent after the wait', async () => {
   kb.down.add(ALT);
-  const done = win32.sendChatPaste('Alt+F5');
+  const done = win32.sendChatPaste();
   assert.deepEqual(kb.sent, [`+${MASK}`, `-${MASK}`, `-${ALT}`]);
   assert.equal(await done, true);
   assert.deepEqual(kb.sent.slice(3), ['+13', '-13', `+${CTRL}`, '+86', '-86', `-${CTRL}`, '+13', '-13']);
 });
 
+await test('chat line or stash search clicked with Alt, Ctrl or Shift held: the game gets the plain keys', async () => {
+  for (const held of [[ALT], [CTRL], [SHIFT], [CTRL, SHIFT, ALT]]) {
+    for (const send of [() => win32.sendChatPaste(), async () => (await win32.sendCtrlTap(0x46), await win32.sendCtrlTap(0x56))]) {
+      kb.seen.length = 0;
+      for (const vk of held) kb.down.add(vk);
+      const done = send();
+      // Windows repeats the last key held: it is down again before the wait ends.
+      await sleep(40);
+      kb.down.add(held.at(-1));
+      await done;
+      kb.down.clear();
+      assert.deepEqual(kb.seen, kb.seen.length === 3 ? ['Enter', 'Ctrl+V', 'Enter'] : ['Ctrl+F', 'Ctrl+V'], `held: ${held}`);
+    }
+  }
+});
+
+await test('stash search with nothing held: typed at once; game lost focus while Alt goes up: nothing typed', async () => {
+  win32.sendCtrlTap(0x46);
+  assert.deepEqual(kb.seen, ['Ctrl+F']);
+  kb.down.add(ALT);
+  assert.equal(await win32.sendCtrlTap(0x56, () => false), false);
+  assert.deepEqual(kb.seen, ['Ctrl+F']);
+});
+
 await test('chat macro: game lost focus during the wait, nothing typed', async () => {
   kb.down.add(ALT);
-  assert.equal(await win32.sendChatPaste('Alt+F5', () => false), false);
+  assert.equal(await win32.sendChatPaste(() => false), false);
   assert.ok(!kb.sent.includes('+13'));
 });
 
 await test('chat macro with F5: no wait, typed at once', async () => {
-  win32.sendChatPaste('F5');
+  win32.sendChatPaste();
   assert.deepEqual(kb.sent, ['+13', '-13', `+${CTRL}`, '+86', '-86', `-${CTRL}`, '+13', '-13']);
 });
 

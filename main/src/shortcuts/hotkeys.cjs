@@ -116,7 +116,7 @@ function registerHotkeys() {
   const hk = shared.config?.hotkeys || {};
   const bindFn = (accel, fn, opts) => (accel ? tryRegister(accel, pressGuard.oncePerPress(accel, fn, opts)) : false);
   const bindHeld = (accel, onDown, onUp) => (accel ? tryRegister(accel, pressGuard.whileHeld(accel, onDown, onUp)) : false);
-  bindFn(hk.hideout, () => chat.sendChatCommand('/hideout', hk.hideout).catch((err) => dlog('hideout: erro', { msg: err.message })));
+  bindFn(hk.hideout, () => chat.sendChatCommand('/hideout').catch((err) => dlog('hideout: erro', { msg: err.message })));
   if (shared.config?.window?.escMenu !== false) {
     // The hold key tells a tap from a hold by itself, so it skips the press guard.
     const holdKey = guideHoldKey();
@@ -161,11 +161,11 @@ function registerHotkeys() {
   if (shared.config?.whiteboard?.enabled === false) whiteboardWindow.closeWhiteboard();
   else bindFn(hk.whiteboard, () => whiteboardWindow.toggleWhiteboard());
 
-  // --- slot: treq --- (empty by default; the held key is passed so the paste is not mixed with it)
-  bindFn(hk.lastWhisperInvite, () => tradeRequestsIpc.lastWhisperAction('invite', hk.lastWhisperInvite));
-  bindFn(hk.lastWhisperTrade, () => tradeRequestsIpc.lastWhisperAction('trade', hk.lastWhisperTrade));
-  bindFn(hk.lastWhisperHideout, () => tradeRequestsIpc.lastWhisperAction('hideout', hk.lastWhisperHideout));
-  bindFn(hk.lastWhisperThanks, () => tradeRequestsIpc.lastWhisperAction('thanks', hk.lastWhisperThanks));
+  // --- slot: treq --- (empty by default)
+  bindFn(hk.lastWhisperInvite, () => tradeRequestsIpc.lastWhisperAction('invite'));
+  bindFn(hk.lastWhisperTrade, () => tradeRequestsIpc.lastWhisperAction('trade'));
+  bindFn(hk.lastWhisperHideout, () => tradeRequestsIpc.lastWhisperAction('hideout'));
+  bindFn(hk.lastWhisperThanks, () => tradeRequestsIpc.lastWhisperAction('thanks'));
 
   // --- slot: rewards --- (off and without a key by default; one press = one capture)
   if (rewardsScan.rewardsScanOn() && hk.rewardsScan) {
