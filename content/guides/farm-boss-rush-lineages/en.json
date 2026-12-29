@@ -1,6 +1,6 @@
 {
   "id": "farm-boss-rush-lineages",
-  "title": "Boss rush and Lineages",
+  "title": "Boss Rush: Delirium and Tablets",
   "category": "farm",
   "level": "intermediario",
   "readMin": 3,
@@ -10,59 +10,161 @@
   "about": [
     {
       "t": "p",
-      "text": "Before you start, complete your Atlas tree."
+      "text": "The focus is to cross the Atlas fast and kill the bosses worth killing. There are two versions, and only the way to them changes:"
     },
     {
       "t": "table",
       "head": [
-        "Node",
-        "Effect"
+        "Version",
+        "What you collect on the way"
       ],
       "rows": [
         [
-          "**Hard-Won Treasures**, **Fit for a King**, **Pathkeepers**",
-          "Bosses drop more items and more Waystones"
+          "**Boss Rush + Delirium**",
+          "Simulacrum Splinters"
         ],
         [
-          "**Memories of the Karui**, **Memories of the Maraketh**, **Memories of the Vaal**, **Memories of the Ezomytes**",
-          "Each one gives a chance for an extra Lineage from an anomaly map boss"
-        ],
-        [
-          "Forest Lineage node",
-          "Higher Lineage chance in forest maps. Take it if you use the forest Tablet"
+          "**Boss Rush + Tablets**",
+          "Tablets to use or sell"
         ]
       ]
     },
     {
       "t": "p",
-      "text": "**Atlas Master.** Recommended: **Jado** with **In The Wrong Hands**, **Unforeseen Threats**, **Partial Translations** and **Untold Histories**."
+      "text": "Each boss killed with Delirium active can also create a **Grand Mirror** in a nearby map. Save those maps: they bring the area up to **200% Delirious** and help other farms, such as Abyss and Breach."
+    },
+    {
+      "t": "p",
+      "text": "Prices change with the market. Adapt what you invest to your build and your currency."
+    },
+    {
+      "t": "links",
+      "items": [
+        {
+          "label": "See the full tree on Mobalytics",
+          "url": "https://mobalytics.gg/poe-2/profile/zahduk-yrhbbw/atlas-trees/6289da62-19e1-461c-a4f7-f4a31b27b375"
+        }
+      ]
     }
   ],
   "chapters": [
     {
-      "id": "tablets",
-      "title": "Tablets",
-      "intro": "Tablets for Citadels and for Lineages.",
+      "id": "c1",
+      "title": "What to look for",
+      "intro": "The maps worth a detour.",
       "blocks": [
         {
+          "t": "h",
+          "text": "Lineages"
+        },
+        {
+          "t": "table",
+          "head": [
+            "Map",
+            "Lineage"
+          ],
+          "rows": [
+            [
+              "**The Jade Isles**",
+              "Rakiata's Flow"
+            ],
+            [
+              "**Sacred Reservoir**",
+              "Khatal's Rejuvenation"
+            ],
+            [
+              "**Derelict Mansion**",
+              "Rigwald's Ferocity"
+            ],
+            [
+              "**Sealed Vault**",
+              "Atalui's Bloodletting"
+            ]
+          ]
+        },
+        {
           "t": "p",
-          "text": "Use four Tablets of any type with **#% increased Quantity of Waystones found in Map**. The Tablet type doesn't matter, only that mod."
-        },
-        {
-          "t": "code",
-          "label": "Tablets with more Waystones",
-          "pattern": "\"es f\"",
-          "patternPt": "",
-          "note": "Highlights Tablets with the Waystone quantity mod."
-        },
-        {
-          "t": "goto",
-          "label": "Build a search in Regex → Tablets",
-          "route": "/regex?type=tablet"
+          "text": "**Dialla's Desire** can drop in any map."
         },
         {
           "t": "h",
-          "text": "For Lineages (optional)"
+          "text": "Fragments and keys"
+        },
+        {
+          "t": "table",
+          "head": [
+            "Place",
+            "What drops"
+          ],
+          "rows": [
+            [
+              "**Citadels**",
+              "Crisis Fragments"
+            ],
+            [
+              "**Patriarch Halls** and **Matriarch Halls**",
+              "Origin Spark and Origin Cradle"
+            ],
+            [
+              "**Castles**",
+              "Sevira's Signets. Sevira drops Silas' Hunger"
+            ],
+            [
+              "**Breach Strongholds**",
+              "Breachlord Sac. Xesht drops Uul-Netol's Embrace"
+            ],
+            [
+              "**King in the Mists**",
+              "Head of the King"
+            ]
+          ]
+        },
+        {
+          "t": "callout",
+          "kind": "info",
+          "text": "Keep **An Audience with the King** and **Breachstones** in your inventory. Without them, the King in the Mists and the Strongholds don't show up on the Atlas."
+        },
+        {
+          "t": "callout",
+          "kind": "warn",
+          "text": "One death in the four Lineage maps or in the Halls loses the map."
+        }
+      ]
+    },
+    {
+      "id": "c2",
+      "title": "Tablets",
+      "intro": "Tablets for the way and for Lineages.",
+      "blocks": [
+        {
+          "t": "h",
+          "text": "Maps on the way: with Delirium"
+        },
+        {
+          "t": "p",
+          "text": "Use three **Delirium Tablets**. Use an Orb of Alchemy and go."
+        },
+        {
+          "t": "h",
+          "text": "Maps on the way: with Tablets"
+        },
+        {
+          "t": "p",
+          "text": "Use one **Delirium Tablet** and two **Irradiated Tablets** with **#% increased Quantity of Waystones found in Map** and **Monsters have #% increased Effectiveness**."
+        },
+        {
+          "t": "p",
+          "text": "A mechanic's Tablet lowers the drop of that same Tablet. The Irradiated one adds a random mechanic without that cut."
+        },
+        {
+          "t": "code",
+          "label": "Tablets with Waystones or Effectiveness",
+          "pattern": "\"es f|eness$\"",
+          "note": "Highlights Tablets with one of the two mods."
+        },
+        {
+          "t": "h",
+          "text": "Lineage maps"
         },
         {
           "t": "table",
@@ -72,31 +174,48 @@
           ],
           "rows": [
             [
-              "**Mastered Domain** (forest Irradiated Tablet)",
-              "The map counts as a forest"
+              "**Mastered Domain** (Forest)",
+              "The map counts as Forest"
             ],
             [
               "**Visions of Paradise**",
               "Lets you run the map one more time"
+            ],
+            [
+              "**Irradiated Tablet** with **Map has 1 additional random Modifier**",
+              "One more mod on the map"
             ]
           ]
+        },
+        {
+          "t": "callout",
+          "kind": "info",
+          "text": "**Visions of Paradise** is expensive. It only pays off if you run many of these maps, and it doesn't work on a map that is already irradiated on the Atlas."
+        },
+        {
+          "t": "goto",
+          "label": "Build a search in Regex → Tablets",
+          "route": "/regex?type=tablet"
         }
       ]
     },
     {
-      "id": "waystones",
+      "id": "c3",
       "title": "Waystones",
       "intro": "The mod that matters on the Waystone.",
       "blocks": [
         {
           "t": "p",
-          "text": "Use **high tier** Waystones with 100% or more **Waystone Drop Chance**. That mod also helps **Rakiata's Flow** and **Garukhan's Resolve** drop."
+          "text": "**Bosses and Lineages:** use **Waystone Drop Chance** of 100% or more. Only what is on the Waystone counts. The Waystone bonus from Tablets doesn't increase the fragments."
+        },
+        {
+          "t": "p",
+          "text": "**On the way:** any one you can run fast."
         },
         {
           "t": "code",
-          "label": "Waystones with 100% or more Waystone chance",
+          "label": "Waystones with 100% or more Waystone Drop Chance",
           "pattern": "\"p c.*[1-9]..%\"",
-          "patternPt": "",
           "note": "Highlights Waystones with 100% or more Waystone Drop Chance."
         },
         {
@@ -107,89 +226,120 @@
       ]
     },
     {
-      "id": "como-rodar",
-      "title": "How to run",
-      "intro": "What to do in each map and what to look for on the Atlas.",
+      "id": "c4",
+      "title": "Tree and master",
+      "intro": "What changes in each version.",
       "blocks": [
         {
-          "t": "p",
-          "text": "Run straight to the boss, kill it and leave. Skip the other mechanics. The goal is to open as much of the Atlas as you can and find the maps worth running."
-        },
-        {
           "t": "h",
-          "text": "What to look for"
+          "text": "In both versions"
         },
         {
           "t": "table",
           "head": [
-            "Anomaly map",
-            "Boss",
-            "Some Lineages it drops"
+            "Point",
+            "Choice"
           ],
           "rows": [
             [
-              "The Jade Isles",
-              "Manoki, the Chosen",
-              "Kaom's Madness, Rakiata's Flow, Tasalio's Rhythm"
-            ],
-            [
-              "Sacred Reservoir",
-              "Zahmir, the Blade Sovereign",
-              "Garukhan's Resolve, Varashta's Blessing, Khatal's Rejuvenation"
-            ],
-            [
-              "Sealed Vault",
-              "Ytzara and Maztli",
-              "Atalui's Bloodletting, Tacati's Ire, Paquate's Pact"
-            ],
-            [
-              "Derelict Mansion",
-              "Varloch and Avelyne",
-              "Rigwald's Ferocity, Ailith's Chimes"
+              "**Forest Mastery**",
+              "Option 2: more chance to find Lineage Supports"
             ]
           ]
         },
         {
           "t": "p",
-          "text": "The main ones are **The Jade Isles**, for **Rakiata's Flow**, and **Sacred Reservoir**, for **Garukhan's Resolve**. To open an anomaly map, do the task in the map next to it."
+          "text": "It only works in **Forest** maps. That is why you use **Mastered Domain** in the Lineage maps."
+        },
+        {
+          "t": "h",
+          "text": "With Delirium"
+        },
+        {
+          "t": "table",
+          "head": [
+            "Point",
+            "Choice"
+          ],
+          "rows": [
+            [
+              "**Recurring Nightmares**",
+              "The fog reaches +4 maps"
+            ]
+          ]
+        },
+        {
+          "t": "h",
+          "text": "With Tablets"
+        },
+        {
+          "t": "table",
+          "head": [
+            "Point",
+            "Choice"
+          ],
+          "rows": [
+            [
+              "**Mountain Mastery**",
+              "Option 1: more Tablets"
+            ],
+            [
+              "**Cultivate the Sea**",
+              "Mountain. Ocean maps start to count as Mountain"
+            ]
+          ]
+        },
+        {
+          "t": "h",
+          "text": "Atlas Master"
+        },
+        {
+          "t": "table",
+          "head": [
+            "Master",
+            "Points"
+          ],
+          "rows": [
+            [
+              "**Jado** (main)",
+              "**In The Wrong Hands**, **Unforeseen Threats**, **Partial Translations** and **Untold Histories**"
+            ],
+            [
+              "**Doryani** (also works)",
+              "**Hidden Patterns**, **Head of the Snake**, **Stitch the Flesh** and **Improved Calibration**"
+            ]
+          ]
         },
         {
           "t": "p",
-          "text": "Also look for **Patriarch Halls** and **Matriarch Halls**: they lead to the **Arbiter of Divinity**."
-        },
-        {
-          "t": "p",
-          "text": "In **Citadels**, run with the Waystone quantity Tablets: an extra **Crisis Fragment** can drop. Selling all three (Ancient, Faded and Weathered) is quick profit, without fighting the Arbiter."
-        },
-        {
-          "t": "p",
-          "text": "**Breach Strongholds** are optional. They give Breach Lineages, but they take long and break the pace. Recommended: skip them."
+          "text": "**Doryani** is better for opening the Atlas and finding Citadels. **Jado** is better for Lineages."
         }
       ]
     },
     {
-      "id": "erros-comuns",
-      "title": "Common mistakes",
+      "id": "c5",
+      "title": "How to run",
+      "intro": "The way through the Atlas.",
       "blocks": [
         {
-          "t": "callout",
-          "kind": "bad",
-          "text": "**Doing the other map mechanics.** It breaks the pace. Go straight to the boss."
+          "t": "p",
+          "text": "**1.** Pick a direction and stick to it."
         },
         {
-          "t": "callout",
-          "kind": "bad",
-          "text": "**Waystones without Waystone Drop Chance.** You run out of maps and get fewer Lineages."
+          "t": "p",
+          "text": "**2.** In the maps on the way **with Delirium**, run to the boss, kill it and only then end the Delirium. **With Tablets**, do the mechanics you find on the way to the boss: Tablets drop from their monsters."
         },
         {
-          "t": "callout",
-          "kind": "bad",
-          "text": "**Incomplete tree.** The \"Memories of...\" nodes and the boss nodes make a difference. Check that they are allocated before you start."
+          "t": "p",
+          "text": "**3.** Run the **Precursor Towers** on the way. They reveal more of the Atlas."
         },
         {
-          "t": "callout",
-          "kind": "bad",
-          "text": "**Modifiers your build can't handle.** If the boss doesn't die, there's no loot. Use Regex to hide the dangerous modifiers."
+          "t": "p",
+          "text": "**4.** Only detour for the maps listed in What to look for."
+        },
+        {
+          "t": "p",
+          "text": "**5.** Collect the fragments and sell them at the end."
         }
       ]
     }
