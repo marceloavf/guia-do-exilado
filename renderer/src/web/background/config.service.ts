@@ -338,7 +338,12 @@ export class ConfigService {
     if (JSON.stringify(stored ?? {}) !== JSON.stringify(cfg)) await bridge.config.set(cfg);
     this.config.set(cfg);
     this.loaded.set(true);
-    bridge.config.onChanged((c) => this.config.set(withDefaults(c)));
+    bridge.config.onChanged((c) => {
+      const names = this.config().ui.gameNames;
+      this.config.set(withDefaults(c));
+      // The main process saw the game in Portuguese: the ready-made searches follow the names.
+      if (this.config().ui.gameNames !== names) void this.update(seedsFollowGame);
+    });
   }
 
   private async waitConverted(): Promise<void> {

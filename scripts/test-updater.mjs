@@ -5,7 +5,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { ROOT, collector, requireMain } from './fixtures/test-harness.mjs';
+import { ROOT, collector, installTsHarness, requireMain } from './fixtures/test-harness.mjs';
 
 const { ok, same, throwsNot, done } = collector('atualização');
 
@@ -238,6 +238,34 @@ for (const tag of ['', null, undefined, 'latest', 'nightly', 'abc.def.ghi', 'v',
   await blocked.check();
   same([blocked.status.state, screens(blocked)], ['available', [false, false]], 'verificar de novo limpa o aviso');
   fs.rmSync(dir, { recursive: true, force: true });
+}
+
+// Regression: after updating by itself nothing on the screen led to what changed.
+{
+  const opened = [];
+  let status = { state: 'idle', current: '0.14.0', kind: 'installed' };
+  const bridge = { update: { onStatus: () => undefined, get: async () => status }, files: { openExternal: async (url) => void opened.push(url) } };
+  const saved = new Map();
+  globalThis.localStorage = { getItem: (k) => saved.get(k) ?? null, setItem: (k, v) => void saved.set(k, String(v)) };
+  installTsHarness({ virtual: { './bridge': { bridge } }, only: { './bridge': ['background/update.service.ts', 'background/channel.service.ts'] } });
+  const { UpdateService } = await import('../renderer/src/web/background/update.service.ts');
+  const open = async (current, kind = 'installed') => {
+    status = { state: 'idle', current, kind };
+    const svc = new UpdateService();
+    svc.start();
+    await new Promise((resolve) => setImmediate(resolve));
+    return svc;
+  };
+  same((await open('0.14.0')).justUpdated(), '', 'primeira vez que abre: nada a avisar');
+  same((await open('0.14.0')).justUpdated(), '', 'mesma versão: nada a avisar');
+  same((await open('0.15.0', 'dev')).justUpdated(), '', 'versão de desenvolvimento: nada a avisar');
+  same((await open('0.15.0')).justUpdated(), '0.15.0', 'versão nova: avisa');
+  const svc = await open('0.15.0');
+  same(svc.justUpdated(), '0.15.0', 'continua avisando até o jogador ver');
+  svc.openNotes('0.15.0');
+  same([opened, svc.justUpdated()], [['https://github.com/zahduk/guia-do-exilado/releases/tag/v0.15.0'], ''], 'Novidades abre a página da versão e tira o aviso');
+  same((await open('0.15.0')).justUpdated(), '', 'depois de visto, não volta');
+  delete globalThis.localStorage;
 }
 
 done();

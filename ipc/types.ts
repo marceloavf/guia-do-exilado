@@ -847,7 +847,8 @@ export interface ExiladoBridge {
     status(): Promise<{ file: string | null }>;
     restart(): Promise<{ file: string | null }>;
     candidates(): Promise<{ file: string; mtime: number; size: number }[]>;
-    pick(): Promise<string | null>;
+    // `problem`: why that file cannot be the game's log ('' = it can).
+    pick(): Promise<{ file: string; problem: '' | 'name' | 'network' } | null>;
   };
   // keyCapture: a hotkey field waits for a key, so ESC goes to it instead of closing the Guide.
   env: { onUpdate(cb: (env: EnvInfo) => void): Unsub; keyCapture(on: boolean): void };
