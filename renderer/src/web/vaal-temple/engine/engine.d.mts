@@ -31,6 +31,7 @@ export function atlasRules(options?: { atlasReady?: boolean; smithies?: boolean;
 export function exposedRewards(board: Board): number[];
 export function royalAtRisk(board: Board): boolean;
 export function displayedTotals(board: Board, active: Set<number>, rules: AtlasRules): Partial<Record<StatId, number>>;
+export function oneGains(board: Board, from: number, id: RoomId): boolean;
 export function eligible(board: Board, i: number, card: Cell, near: readonly number[], active: Set<number>): boolean;
 export function place(board: Board, i: number, card: Cell, cap?: number): Board;
 export function adjustTiers(before: Board, layout: Board, cap?: number): Board;

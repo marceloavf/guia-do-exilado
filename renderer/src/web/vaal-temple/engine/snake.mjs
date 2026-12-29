@@ -251,7 +251,6 @@ function forgeFit(p, b, i, card, join) {
   if (card.id === 'path' && !supportsGenerator(p.plan, card)) return -Infinity
   if (join) return 170
   if (innerRoad.includes(i) && !p.retire) return -Infinity
-  if ((i === at.C1 && !b[at.A1]) || (i === at.G1 && !b[at.I1])) return -Infinity
   if (i === at.I8 && b.some((c) => c?.id === 'spymaster')) return -Infinity
   if (i === at.D3 && !b[at.D2]) return -Infinity
   if (i === at.F8) return 140
@@ -286,7 +285,7 @@ export function snakeFit(p, b, active, card, i, end, near, join) {
       ? Math.max(0, 25 - 4 * gap)
       : 0
   if (!adaptive) {
-    const { at, route, road, landing, corner, bridge, inner, military, forges } = p.plan
+    const { at, route, road, landing, bridge, inner, military, forges } = p.plan
     const desired = route.get(i),
       correct = desired === id
     if (forges) {
@@ -303,8 +302,6 @@ export function snakeFit(p, b, active, card, i, end, near, join) {
       const n = military.indexOf(i)
       if (n > 0 && !active.has(military[n - 1]) && !join && !b[military[n - 1]]) return -Infinity
       if (bridge.includes(i) && !active.has(at.G8) && !p.partial && !join) return -Infinity
-      if (!b[at.A9] && corner.includes(i) && corner.every((j) => j === i || matches(p.plan, b, j)))
-        return -Infinity
       if (bridge.includes(i) && bank && !ready && !p.partial && !join) return -Infinity
       if (i === at.D1 && b.some((c) => c?.id === 'spymaster') && !join) return -Infinity
       const previous = inner[inner.indexOf(i) - 1] ?? at.H2

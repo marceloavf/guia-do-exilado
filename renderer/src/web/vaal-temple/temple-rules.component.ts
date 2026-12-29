@@ -12,7 +12,7 @@ interface Example {
   readonly ok: boolean;
 }
 const RULES: readonly { readonly key: string; readonly examples: readonly Example[] }[] = [
-  { key: 'chain', examples: [{ rooms: ['smithy', 'golem', 'smithy'], ok: true }, { rooms: ['smithy', 'golem', 'smithy', 'golem'], ok: false }] },
+  { key: 'chain', examples: [{ rooms: ['smithy', 'golem', 'smithy'], ok: true }, { rooms: ['golem', 'smithy', 'golem'], ok: false }] },
   { key: 'pair', examples: [{ rooms: ['alchemy', 'armoury'], ok: true }, { rooms: ['alchemy', 'armoury', 'alchemy'], ok: false }] },
   { key: 'change', examples: [{ rooms: ['garrison', 'spymaster'], ok: true }, { rooms: ['commander', 'garrison', 'spymaster'], ok: false }] },
 ];
