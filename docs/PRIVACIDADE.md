@@ -20,11 +20,10 @@ Só acontece se você usar a aba Serviços. Ela fala com um servidor do projeto 
 
 - **Entrar com o Discord:** a página de login é do próprio Discord, aberta numa janela do app. Pedimos só o nome e a identificação da sua conta (permissão "identify"). O app não vê sua senha do Discord, e o servidor descarta o token do Discord logo depois de entrar.
 - **O que vai para o servidor:** seu nome e identificação do Discord; os personagens e a conta do jogo (`Nome#1234`) que você declarar; seus anúncios, pedidos e avaliações. Quem só olha a lista não envia nada além da liga.
-- **O que aparece para os outros:** seus anúncios (com o personagem e seu nome do Discord) e as avaliações que você faz, com o comentário, ficam na lista do app e também em canais do nosso Discord.
 - **Por quê:** mostrar a lista, ligar os anúncios à sua conta, anotar os pedidos e evitar avaliações falsas.
-- **O que fica guardado:** esses dados e uma versão embaralhada (hash) da chave de acesso do app, que vale 30 dias. A chave em si fica só no seu computador, num cookie criptografado do app. Ao entrar, uma versão embaralhada do endereço da sua internet (IP) fica guardada por dois dias, só para limitar tentativas em massa. O app também guarda no seu computador uma cópia dos seus últimos anúncios, para você publicar de novo.
+- **O que fica guardado:** esses dados e uma versão embaralhada (hash) da chave de acesso do app, que vale 30 dias. A chave em si fica só no seu computador, num cookie criptografado do app.
 - **O que nunca sai do seu PC:** dados da sua conta do Path of Exile (senha, POESESSID, cookies do site de trade), o log do jogo e arquivos do jogo.
-- **Como apagar:** no servidor do Discord, use `/desligar` (apaga personagens, anúncios, pedidos, as avaliações que você fez e o login). As avaliações que outras pessoas deram para você ficam guardadas, para que sair e voltar não apague o histórico. As mensagens de avaliação que já saíram no canal do Discord continuam lá: peça à equipe para tirar. Para sair no app, use Sair em Meus anúncios, na aba Serviços (isso apaga a chave do seu computador e tira seus anúncios do ar).
+- **Como apagar:** no servidor do Discord, use `/desligar` (apaga personagens, anúncios, pedidos, as avaliações que você fez e o login). As avaliações que outras pessoas deram para você ficam guardadas, para que sair e voltar não apague o histórico. Para sair no app, use Sair em Meu perfil, na aba Serviços (isso apaga a chave do seu computador e tira seus anúncios do ar).
 
 ## Enviar guias e builds (opcional)
 
@@ -55,11 +54,10 @@ This only happens if you use the Services tab. It talks to a server run by the p
 
 - **Signing in with Discord:** the login page is Discord's own, opened in an app window. We only ask for your account name and ID (the "identify" permission). The app never sees your Discord password, and the server discards the Discord token right after sign-in.
 - **What goes to the server:** your Discord name and ID; the game characters and game account (`Name#1234`) you declare; your listings, requests and ratings. Someone who only looks at the list sends nothing beyond the league.
-- **What others see:** your listings (with the character and your Discord name) and the ratings you give, with the comment, show in the app's list and also in channels of our Discord.
 - **Why:** to show the list, to link listings to your account, to record requests and to prevent fake ratings.
-- **What is stored:** that data, and a scrambled version (hash) of the app's access key, valid for 30 days. The key itself stays only on your computer, in an encrypted app cookie. At sign-in, a scrambled version of your internet address (IP) is kept for two days, only to limit mass attempts. The app also keeps a copy of your latest listings on your computer, so you can post them again.
+- **What is stored:** that data, and a scrambled version (hash) of the app's access key, valid for 30 days. The key itself stays only on your computer, in an encrypted app cookie.
 - **What never leaves your PC:** your Path of Exile account data (password, POESESSID, trade site cookies), the game log and game files.
-- **How to delete:** on the Discord server, use `/desligar` (deletes your characters, listings, requests, the ratings you gave and your login). Ratings other people gave you are kept, so leaving and coming back does not erase your history. Rating messages already posted in the Discord channel stay there: ask the team to remove them. To sign out in the app, use Sign out under My listings, in the Services tab (this deletes the key from your computer and takes your listings down).
+- **How to delete:** on the Discord server, use `/desligar` (deletes your characters, listings, requests, the ratings you gave and your login). Ratings other people gave you are kept, so leaving and coming back does not erase your history. To sign out in the app, use Sign out under My profile, in the Services tab (this deletes the key from your computer and takes your listings down).
 
 ## Sending guides and builds (optional)
 
