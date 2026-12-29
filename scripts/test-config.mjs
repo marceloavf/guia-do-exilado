@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { createRequire } from 'node:module';
-import { collector, installTsHarness, requireMain } from './fixtures/test-harness.mjs';
+import { ROOT, collector, installTsHarness, requireMain } from './fixtures/test-harness.mjs';
 
 const { ok, same, fail, throwsNot, done } = collector('config');
 const require = createRequire(import.meta.url);
@@ -517,6 +517,17 @@ function wellFormed(cfg, label) {
 
 same(Object.keys(DEFAULTS.hotkeys).length > 20, true, 'defaults: lista de atalhos carregada');
 ok(DEFAULTS.hotkeys.omnikey === 'Capslock', 'defaults: omnikey no Caps Lock');
+{
+  // A setting that no other file names does nothing: whoever changes it would think that it works.
+  const codeIn = (dir) =>
+    fs
+      .readdirSync(path.join(ROOT, dir), { recursive: true })
+      .filter((f) => /\.(ts|html|cjs)$/.test(f) && !/config\.service\.ts$|i18n/.test(f))
+      .map((f) => fs.readFileSync(path.join(ROOT, dir, f), 'utf8'));
+  const words = new Set([...codeIn('renderer/src/web'), ...codeIn('main/src')].join('\n').match(/[\w-]+/g));
+  const keysOf = (v) => (isObj(v) ? Object.entries(v).flatMap(([k, inner]) => [k, ...keysOf(inner)]) : []);
+  same(keysOf(DEFAULTS).filter((k) => !words.has(k)), [], 'defaults: toda configuração é usada por alguma parte do app');
+}
 
 // Same key twice inside the global group would make one of them never work.
 const globalDupes = (hk) => {
@@ -729,7 +740,7 @@ for (const [label, patch, pick, want] of [
   ['macros.items número', { macros: { items: 3 } }, (c) => typeOf(c.macros.items), 'array'],
   ['pob.profiles texto', { pob: { profiles: 'x' } }, (c) => typeOf(c.pob.profiles), 'array'],
   ['hud.opacity texto', { hud: { opacity: '0.5' } }, (c) => typeOf(c.hud.opacity), 'number'],
-  ['price.statRange texto', { price: { statRange: 'dez' } }, (c) => typeOf(c.price.statRange), 'number'],
+  ['sessions.idleMin texto', { sessions: { idleMin: 'dez' } }, (c) => typeOf(c.sessions.idleMin), 'number'],
   ['obs.port texto', { obs: { port: 'abc' } }, (c) => c.obs.port, 47631],
   ['timer.enabled texto', { timer: { enabled: 'sim' } }, (c) => typeOf(c.timer.enabled), 'boolean'],
   ['hotkeys.hideout número', { hotkeys: { hideout: 5 } }, (c) => typeOf(c.hotkeys.hideout), 'string'],

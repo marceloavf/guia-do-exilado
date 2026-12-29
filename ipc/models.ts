@@ -345,7 +345,7 @@ export interface AppConfig {
   // ultrawide: 'auto' leaves out the black bars the game shows on a window wider than 21:9; 'never' = the game shows none.
   display: { ultrawide: UltrawideMode };
 
-  price: { enabled: boolean; league: string; statRange: number; exact: boolean; listing: 'securable' | 'available' | 'online' | 'any'; coreCurrency: 'exalted' | 'chaos'; showSeller: boolean; accountName: string; bestMods: boolean; defaultAll: boolean; restoreClipboard: boolean };
+  price: { enabled: boolean; league: string; exact: boolean; listing: 'securable' | 'available' | 'online' | 'any'; coreCurrency: 'exalted' | 'chaos'; showSeller: boolean; accountName: string; bestMods: boolean; defaultAll: boolean; restoreClipboard: boolean };
   pob: PobConfig;
   // Set: Upgrader and the comparator use this character instead of the followed build.
   character?: CharacterConfig;
