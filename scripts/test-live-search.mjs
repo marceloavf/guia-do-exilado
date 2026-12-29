@@ -316,6 +316,33 @@ await test('a internet volta: todas as buscas religam sozinhas em seguida', asyn
   assert.equal(at.length, MAX_SEARCHES + 3);
 });
 
+await test('uma busca que o site sempre recusa não impede as outras de religar', async () => {
+  for (const at of [3, 20, 60, 115, 200, 400]) {
+    const { live, clock, sockets, stopped } = setup();
+    const open = live.openSocket;
+    live.openSocket = async (url) => {
+      const s = await open(url);
+      setImmediate(() => (url.endsWith('Refused') ? s.onclose({ code: 1006 }) : s.onopen()));
+      return s;
+    };
+    const ids = [];
+    for (const searchId of ['Good1', 'Good2', 'Refused']) ids.push(await live.add({ league: 'Standard', searchId }));
+    const pass = async (ms) => {
+      for (let t = 0; t < ms; t += 500) {
+        await flush();
+        await clock.advance(500);
+        await flush();
+      }
+    };
+    await pass(at * 1000);
+    sockets[0].onclose({ code: 1006 });
+    await pass(90 * 1000);
+    assert.equal(live.get(ids[0]).status, 'live', `caiu aos ${at} s`);
+    await pass(20 * 60 * 1000);
+    assert.deepEqual([live.list().map((s) => s.status), stopped], [['live', 'live', 'paused'], [[ids[2], 'failed']]]);
+  }
+});
+
 await test('uma conexão que nunca responde não prende as outras buscas', async () => {
   const { live, pass } = await tenDropped(1006, (s, n) => n > 1 && s.onopen());
   await pass(90 * 1000);

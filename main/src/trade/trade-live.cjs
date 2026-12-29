@@ -207,7 +207,7 @@ class LiveSearches {
 
   entry({ league, searchId, name = '', maxPrice = null, savedAt, lastUsedAt }) {
     const id = `s${++this.seq}`;
-    const s = { id, league: String(league), searchId: String(searchId), name: String(name).trim().slice(0, NAME_MAX), maxPrice, savedAt, lastUsedAt, status: 'paused', reason: 'saved', expiresAt: 0, found: 0, socket: null, retryTimer: null, endTimer: null, warnTimer: null, retries: 0, openedAt: 0, seen: new Set(), inflight: new Set(), fails: 0, gen: 0 };
+    const s = { id, league: String(league), searchId: String(searchId), name: String(name).trim().slice(0, NAME_MAX), maxPrice, savedAt, lastUsedAt, status: 'paused', reason: 'saved', expiresAt: 0, found: 0, socket: null, retryTimer: null, endTimer: null, warnTimer: null, retries: 0, refused: 0, dueAt: 0, triedAt: 0, openedAt: 0, seen: new Set(), inflight: new Set(), fails: 0, gen: 0 };
     this.searches.set(id, s);
     return s;
   }
@@ -289,6 +289,7 @@ class LiveSearches {
     if (![...this.searches.values()].some((x) => x.status === 'retrying')) this.refusals = 0;
     s.status = 'connecting';
     s.reason = '';
+    s.refused = 0;
     const gen = s.gen;
     const signed = await this.signedIn();
     // Paused, removed or started again while waiting.
@@ -337,6 +338,7 @@ class LiveSearches {
     socket.onopen = () => {
       if (s.socket !== socket) return;
       s.status = 'live';
+      s.refused = 0;
       s.openedAt = this.now();
       this.refusals = 0;
       this.holdUntil = 0;
@@ -368,23 +370,26 @@ class LiveSearches {
   }
 
   // The connection never opened (a site that limits the account looks the same as no network here).
-  // What refuses one refuses them all, so the searches share the tries.
+  // What refuses one mostly refuses them all, so the searches share the tries.
   refused(s) {
     if (!this.searches.has(s.id) || s.status === 'paused') return;
+    if (++s.refused > MAX_RETRIES) return this.stopped(s, 'failed');
     // Refused together, they count once.
     if (this.turn === s || this.now() >= this.holdUntil) {
       if (this.turn === s) this.turn = null;
-      if (++this.refusals > MAX_RETRIES) return this.giveUp(s, 'failed');
+      if (++this.refusals > MAX_RETRIES) return this.giveUp(s, 'failed', (x) => x.refused > 0 || x.dueAt <= this.now());
       this.holdUntil = this.now() + this.retryWait(this.refusals - 1);
     }
     this.wait(s, this.holdUntil - this.now());
   }
 
-  // Nobody else waiting to reconnect tries again. The connected ones stay.
-  giveUp(s, reason) {
-    this.refusals = 0;
-    this.holdUntil = 0;
-    for (const x of [...this.searches.values()]) if (x === s || x.status === 'retrying') this.stopped(x, reason);
+  // Those waiting to reconnect stop too: all of them, or the ones in `which` (not one that dropped just now). The connected ones stay.
+  giveUp(s, reason, which = () => true) {
+    for (const x of [...this.searches.values()]) if (x === s || (x.status === 'retrying' && which(x))) this.stopped(x, reason);
+    // Whoever is left has one try, after the same wait.
+    const left = [...this.searches.values()].some((x) => x.status === 'retrying');
+    this.refusals = left ? MAX_RETRIES : 0;
+    this.holdUntil = left ? this.now() + this.retryWait(MAX_RETRIES) : 0;
   }
 
   // Up to 20% more, so several searches do not reconnect at the same moment.
@@ -392,7 +397,8 @@ class LiveSearches {
     return Math.round(Math.max(atLeast, RETRY_MS[Math.min(n, RETRY_MS.length - 1)]) * (1 + 0.2 * this.jitter()));
   }
 
-  wait(s, ms) {
+  wait(s, ms, dueAt = this.now() + ms) {
+    s.dueAt = dueAt;
     if (s.status !== 'retrying') {
       s.status = 'retrying';
       this.changed();
@@ -404,8 +410,13 @@ class LiveSearches {
   }
 
   async reconnect(s) {
-    const wait = Math.max(this.holdUntil, this.turn ? this.turnEnds : 0) - this.now();
-    if (wait > 0) return this.wait(s, Math.min(wait, QUEUE_MS));
+    const now = this.now();
+    const wait = Math.max(this.holdUntil, this.turn ? this.turnEnds : 0) - now;
+    if (wait > 0) return this.wait(s, Math.min(wait, QUEUE_MS), s.dueAt);
+    // The one that waits longest since its last try goes first: a search the site always refuses must not hold the others back.
+    const first = [...this.searches.values()].some((x) => x.status === 'retrying' && x.dueAt <= now && x.triedAt < s.triedAt);
+    if (first) return this.wait(s, QUEUE_MS, s.dueAt);
+    s.triedAt = now;
     this.turn = s;
     this.turnEnds = this.now() + TURN_MS;
     const gen = s.gen;
