@@ -10,6 +10,7 @@ const checkWindow = require('./trade-check-window.cjs');
 const site = require('./trade-site.cjs');
 const { tokenExp } = require('./hideout-token.cjs');
 const { pricesInDivine } = require('./ninja-divine.cjs');
+const { takeTurns } = require('./take-turns.cjs');
 
 const API = site.API;
 const { siteDataFull, siteDataLang } = site;
@@ -31,6 +32,11 @@ const LEAGUES_TTL_MS = 60 * 60 * 1000;
 // The site did not read the hideout token (session, limit): it can still be used.
 const TRAVEL_KEEP_STATUS = new Set([401, 403, 408, 429]);
 const NINJA_RETRY_MS = 30 * 1000;
+// A search in Economy asks for every category at once, from each player's computer.
+const NINJA_AT_ONCE = 4;
+// With a site that does not answer, the pages still waiting do not wait as long again.
+const NINJA_SLOW_MS = 5000;
+const ninjaTurn = takeTurns(NINJA_AT_ONCE, (err, ms) => err?.network === true && ms > NINJA_SLOW_MS);
 // Same names as the trade "static" group ids.
 const NINJA_TYPES = new Set(['Currency', 'Fragments', 'Abyss', 'UncutGems', 'LineageSupportGems', 'Essences', 'SoulCores', 'Idols', 'Runes', 'Ritual', 'Expedition', 'Delirium', 'Breach', 'Verisium', 'Forgemarks']);
 // Uniques come from poe.ninja's stash listings, a different page than the currency exchange.
@@ -635,10 +641,14 @@ class TradeClient {
     this.priceTimer.unref?.();
   }
 
+  // Always revalidated: our memory is the cache, so `at` is the real time of the prices.
+  ninjaPage(page, league, type) {
+    return ninjaTurn(() => this.http(`${NINJA}/poe2/api/economy/${page}/overview?league=${encodeURIComponent(league)}&type=${encodeURIComponent(type)}`, { fresh: true }));
+  }
+
   async fetchPrices(league, type) {
     if (NINJA_UNIQUE_TYPES.has(type)) return this.fetchUniquePrices(league, type);
-    // Always revalidated: our memory is the cache, so `at` is the real time of the prices.
-    const j = await this.http(`${NINJA}/poe2/api/economy/exchange/current/overview?league=${encodeURIComponent(league)}&type=${encodeURIComponent(type)}`, { fresh: true });
+    const j = await this.ninjaPage('exchange/current', league, type);
     const names = new Map((j.items || []).map((i) => [i.id, i]));
     const lines = {};
     for (const l of j.lines || []) {
@@ -675,7 +685,7 @@ class TradeClient {
   async fetchUniquePrices(league, type) {
     let j;
     try {
-      j = await this.http(`${NINJA}/poe2/api/economy/stash/current/item/overview?league=${encodeURIComponent(league)}&type=${encodeURIComponent(type)}`, { fresh: true });
+      j = await this.ninjaPage('stash/current/item', league, type);
     } catch (err) {
       // poe.ninja answers 404 for a category with nothing listed in the league yet.
       if (err?.status === 404) return { rates: {}, primary: 'divine', lines: {}, unpriced: {}, at: Date.now() };
