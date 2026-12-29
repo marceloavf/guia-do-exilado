@@ -248,7 +248,9 @@ assert.deepEqual(sc.normalizeSession({ id: '1', start: 1, end: 2, time: {}, maps
   };
   const store = new Map();
   globalThis.localStorage = { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => void store.set(k, v) };
-  globalThis.fetch = async () => ({ json: async () => JSON.parse(fs.readFileSync(path.join(ROOT, 'renderer/public/data/atlas-maps.json'), 'utf8')) });
+  const atlas = JSON.parse(fs.readFileSync(path.join(ROOT, 'renderer/public/data/atlas-maps.json'), 'utf8'));
+  let newMaps = [];
+  globalThis.fetch = async () => ({ json: async () => ({ ...atlas, maps: [...atlas.maps, ...newMaps] }) });
   let onLog;
   let onEnv;
   const bridge = { isElectron: true, log: { onEvent: (f) => (onLog = f), restart: async () => ({ file: 'x' }) }, env: { onUpdate: (f) => (onEnv = f) }, sessions: { reveal() {} } };
@@ -411,6 +413,35 @@ assert.deepEqual(sc.normalizeSession({ id: '1', start: 1, end: 2, time: {}, maps
   const arenas = [['ritualleagueboss', 40], ['breachdomain_01', 50], ['steppe', 100]];
   assert.deepEqual(runs(), arenas, 'chefes do Ritual e da Fenda entram no histórico; o do Abismo soma no mapa; a campanha fica fora');
   assert.deepEqual(open(), arenas, 'a sessão conta os mesmos mapas');
+
+  // A map newer than the app's list. Campsites and merchants stay out, also a new one.
+  await boot();
+  env();
+  for (const [areaId, seed, stay] of [
+    ['MapNewPatchMap', '1', 200],
+    ['hideoutfelled', '9', 5],
+    ['MapNewPatchMap', '1', 100],
+    ['Map_HildaCampsite', '2', 30],
+    ['MapUniqueMerchant07_Tundra', '3', 30],
+    ['MapNewPatchMap_NoBoss', '4', 50],
+    ['mapsteppe', '5', 60],
+    ['hideoutfelled', '9', 0],
+  ]) {
+    enter(areaId, seed);
+    secs(stay);
+  }
+  const newer = [['NewPatchMap', 300], ['NewPatchMap', 50], ['steppe', 60]];
+  assert.deepEqual(runs(), newer, 'mapa que o app ainda não conhece entra no histórico');
+  assert.deepEqual(open(), newer, 'e na conta da sessão');
+  const { finishedRuns, mapRows } = await import(web + 'map-check/history-view.ts');
+  const rows = () => mapRows(finishedRuns(app.maps.runs(), (id) => app.maps.find(id)), (id) => app.maps.find(id)).map((r) => [r.map.id, r.map.name, r.count]);
+  assert.deepEqual(rows(), [['NewPatchMap', 'New Patch Map', 2], ['steppe', 'Steppe', 1]], 'aparece com um nome legível');
+  // The app update that brings the map also gives its name to what was saved.
+  newMaps = [{ id: 'newpatchmap', name: 'The New Map', boss: 'x' }];
+  await boot(true);
+  assert.deepEqual(rows(), [['newpatchmap', 'The New Map', 2], ['steppe', 'Steppe', 1]], 'ganha o nome certo quando a lista chega');
+  assert.equal(app.maps.find('NewPatchMap').name, 'The New Map', 'também nas sessões já fechadas');
+  newMaps = [];
 
   // War battles, a lord's castle and a Simulacrum go to the history under their own name.
   await boot();
