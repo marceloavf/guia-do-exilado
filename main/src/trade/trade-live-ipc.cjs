@@ -142,7 +142,7 @@ function sameWatch(league, query, max) {
     return JSON.stringify(inOrder(search));
   };
   const wanted = key(query);
-  const saved = getLive().list().filter((s) => s.league === league && s.maxPrice?.amount === max.amount && s.maxPrice.currency === max.currency);
+  const saved = [...getLive().searches.values()].filter((s) => s.league === league && s.maxPrice?.amount === max.amount && s.maxPrice.currency === max.currency);
   return saved.find((s) => {
     const q = queryOf(s.searchId);
     return q && key(q) === wanted;
@@ -474,7 +474,7 @@ function registerTradeLiveIpc() {
         searchId = (await newSearch(parsed.league, parsed.query)).id;
       }
       const own = parsed.query ? describeQuery(parsed.query) : null;
-      await getLive().add({ league: parsed.league, searchId, name: String(name ?? '').trim() || own?.name || '', maxPrice: own?.maxPrice ?? null });
+      await getLive().add({ league: parsed.league, searchId, name: String(name ?? '').trim() || own?.name || '' });
       return state();
     }),
   );

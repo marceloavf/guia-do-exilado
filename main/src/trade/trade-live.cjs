@@ -172,7 +172,7 @@ class LiveSearches {
       reason: s.reason,
       expiresAt: s.expiresAt,
       found: s.found,
-      maxPrice: s.maxPrice,
+      maxPrice: s.maxPrice ?? s.linkPrice,
     }));
   }
 
@@ -194,7 +194,7 @@ class LiveSearches {
     return [...this.searches.values()].find((s) => s.searchId === searchId && s.league === league) ?? null;
   }
 
-  // maxPrice: { amount, currency } when the search came from the price check (shown only, the site filters by it).
+  // maxPrice: { amount, currency } when the search came from the price check. Such a search follows the rate of the day; a pasted link never changes.
   async add({ league, searchId, name = '', maxPrice = null }) {
     if (this.closed) throw new LiveError('closed');
     if (!league || !SEARCH_ID_RE.test(String(searchId))) throw new LiveError('invalid');
@@ -225,14 +225,10 @@ class LiveSearches {
 
   entry({ league, searchId, name = '', maxPrice = null, savedAt, lastUsedAt }) {
     const id = `s${++this.seq}`;
-    let title = String(name).trim().slice(0, NAME_MAX);
-    if (!title) {
-      const body = queryOf(String(searchId));
-      const own = body && describeQuery(body);
-      title = own?.name ?? '';
-      maxPrice ??= own?.maxPrice ?? null;
-    }
-    const s = { id, league: String(league), searchId: String(searchId), name: title, maxPrice, savedAt, lastUsedAt, status: 'paused', reason: 'saved', expiresAt: 0, found: 0, socket: null, retryTimer: null, endTimer: null, warnTimer: null, retries: 0, refused: 0, dueAt: 0, triedAt: 0, openedAt: 0, seen: new Set(), inflight: new Set(), fails: 0, gen: 0 };
+    const body = queryOf(String(searchId));
+    const own = body && describeQuery(body);
+    const title = String(name).trim().slice(0, NAME_MAX) || own?.name || '';
+    const s = { id, league: String(league), searchId: String(searchId), name: title, maxPrice, linkPrice: own?.maxPrice ?? null, savedAt, lastUsedAt, status: 'paused', reason: 'saved', expiresAt: 0, found: 0, socket: null, retryTimer: null, endTimer: null, warnTimer: null, retries: 0, refused: 0, dueAt: 0, triedAt: 0, openedAt: 0, seen: new Set(), inflight: new Set(), fails: 0, gen: 0 };
     this.searches.set(id, s);
     return s;
   }

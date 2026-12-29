@@ -152,7 +152,7 @@ await test('busca colada sem nome mostra o que procura e o preço máximo do pr�
   const { live } = setup();
   await live.add({ league: 'Standard', searchId: id, name: '  ' });
   live.restore(readSaved({ searches: [{ league: 'Hardcore', searchId: id }, { league: 'Outra', searchId: id, name: 'Meu amuleto' }, { league: 'Standard', searchId: 'Ab12Cd34Ef' }] }));
-  assert.deepEqual(live.list().map((s) => [s.name, s.maxPrice?.amount ?? null]), [['Stellar Amulet', 2], ['Stellar Amulet', 2], ['Meu amuleto', null], ['', null]], 'as já guardadas sem nome também ganham um');
+  assert.deepEqual(live.list().map((s) => [s.name, s.maxPrice?.amount ?? null]), [['Stellar Amulet', 2], ['Stellar Amulet', 2], ['Meu amuleto', 2], ['', null]], 'as já guardadas sem nome também ganham um');
 });
 
 await test('mensagens do site', () => {

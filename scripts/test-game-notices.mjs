@@ -261,6 +261,22 @@ let castles = [];
   await ask('live:remove', other.data.searches.find((s) => s.id !== belt.id).id);
   asked.length = 0;
 
+  // A pasted link is the player's own search: the app only shows its price.
+  const own = { min: 3, max: 5, option: 'divine' };
+  const body = watched('Sapphire Ring');
+  body.query.filters.trade_filters.filters.price = own;
+  const link = `${SITE}/trade/search/poe2/Standard/${gzipSync(JSON.stringify(body)).toString('base64url')}`;
+  const pasted = (await ask('live:add-link', link, '')).data.searches.find((s) => s.name === 'Sapphire Ring');
+  await settle();
+  perDivine = 700;
+  await ask('live:stop', pasted.id);
+  await ask('live:start', pasted.id);
+  await settle();
+  const same2 = await ask('live:add-link', link, '');
+  same([asked.map((p) => ({ ...p })), pasted.maxPrice.amount, same2.error], [[own, own], 5, 'Essa busca já está na lista.'], 'busca ao vivo: o link colado vai ao site como o jogador fez, com o mínimo e a moeda dele, e não entra duas vezes');
+  await ask('live:remove', pasted.id);
+  asked.length = 0;
+
   perDivine = 0;
   const alone = await watch('Silk Robe');
   same([asked, alone.oneCurrency], [[{ option: 'divine', max: 1 }], true], 'acompanhar sem a cotação das moedas: procura só na moeda escolhida, e a tela diz isso');
