@@ -326,8 +326,8 @@ test('Busca começa em qualquer moeda: a moeda da checagem de preço é só para
     result.set({ items: rows, queryId: 'q3', fullTradeUrl: 'https://site/all' });
     tab.select('r2');
     Object.assign(site, { asked: [], opened: [] });
-    open(tab, rows[2]);
-    open(tab, rows[3]);
+    await open(tab, rows[2]);
+    await open(tab, rows[3]);
     assert.deepEqual(site.opened, ['https://site/r3', 'https://site/all'], 'abre o próprio anúncio; sem o endereço dele, a busca inteira');
     travel(tab, rows[2]);
     await new Promise((r) => setTimeout(r));

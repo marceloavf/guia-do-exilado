@@ -213,8 +213,8 @@ const check = (text) => {
 // --- Exact and broad
 const bar = new ActionBarComponent();
 const settle = () => new Promise((r) => setTimeout(r));
-// 225 of Physical DPS.
-const physBow = item('Bows', 'Dread Nock', 'Crude Bow', 'Quality: +20% (augmented)\nPhysical Damage: 100-200 (augmented)\nAttacks per Second: 1.50', 'Item Level: 60', '{ Prefix Modifier "Hale" (Tier: 9) — Life }\n+12(10-19) to maximum Life');
+// 225 of Physical DPS, that could have been 196.
+const physBow = item('Bows', 'Dread Nock', 'Crude Bow', 'Quality: +20% (augmented)\nPhysical Damage: 100-200 (augmented)\nAttacks per Second: 1.50', 'Item Level: 60', '{ Prefix Modifier "Serrated" (Tier: 7) — Damage, Physical, Attack }\n60(40-64)% increased Physical Damage', '{ Prefix Modifier "Hale" (Tier: 9) — Life }\n+12(10-19) to maximum Life');
 const askedDps = () => searches.map((q) => q.query.filters.equipment_filters?.filters.pdps?.min);
 {
   bar.setExact(true);

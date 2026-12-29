@@ -347,10 +347,9 @@ test('preço: nenhum modificador acende o termo', () => {
   }
 });
 
-test('preço sozinho: vale para tablets, mas não para relíquias (a busca não diria o que é)', () => {
+test('preço sozinho: vale para tablets e relíquias (a busca diz o que é)', () => {
   const only = (kind) => selectionSearch({ kind, sel: sel({}), data: load(kind), tokens: modTokens(load(kind), 'en'), lang: 'en', price: { max: 8, currency: 'chaos' } }).text;
-  assert.equal(terms(only('tablet')).length, 2);
-  assert.equal(only('relic'), '');
+  for (const kind of ['tablet', 'relic']) assert.equal(terms(only(kind)).length, 2, kind);
 });
 
 test('preço: guardado na busca salva, conferido na importação e fora das escolhas da tela', () => {

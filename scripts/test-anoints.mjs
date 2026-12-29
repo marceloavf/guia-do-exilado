@@ -154,7 +154,7 @@ ok(chipsReal.length > 20 && chipsReal[0].count >= chipsReal[chipsReal.length - 1
     { id: 2, name: 'Grit', stats: ['10% increased Fire Damage', 'Something the site does not list'], recipe },
     { id: 3, name: 'Sniper', stats: ['Something the site does not list'], recipe },
   ];
-  globalThis.fetch = async (url) => ({ ok: true, json: async () => (url === 'data/instills.json' ? { version: '1_0', recipes: list } : {}) });
+  globalThis.fetch = async (url) => ({ ok: true, json: async () => (url === 'data/instills.json' ? { version: '1_0', recipes: list } : { gems: {} }) });
   const mode = signal('en');
   provide(ConfigService, { config: () => ({}) });
   provide(DataService, { namesMode: mode, load: async () => undefined });

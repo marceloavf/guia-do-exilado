@@ -31,9 +31,6 @@ const liveWindow = require('./live-window.cjs');
 // --- slot: castles ---
 const castlesWindow = require('./castles-window.cjs');
 
-// --- slot: treq ---
-const requestsWindow = require('./requests-window.cjs');
-
 // Closed after 3 min without the game (frees ~320 MB for people not playing).
 let overlayCoolTimer = null;
 

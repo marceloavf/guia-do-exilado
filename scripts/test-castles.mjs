@@ -594,7 +594,7 @@ await test('aba Castelos aberta com o app escondido: as consultas param e voltam
     write = () => true;
   }
   delete require.cache[require.resolve('../main/src/castles/castles-ipc.cjs')];
-  const real = ['app/shared.cjs', 'castles/castles.cjs', 'castles/castles-history.cjs', 'trade/league.cjs'];
+  const real = ['app/shared.cjs', 'castles/castles.cjs', 'castles/castles-history.cjs', 'castles/castle-names.cjs', 'castles/castles-report.cjs', 'trade/league.cjs'];
   const war = requireMain('castles/castles-ipc.cjs', { electron, real, stubs: { 'host-files/store.cjs': { JsonStore } } });
   const shared = require('../main/src/app/shared.cjs');
   const win = Object.assign(new EventEmitter(), { shown: true, min: false, isDestroyed: () => false, isVisible: () => win.shown, isMinimized: () => win.min });
