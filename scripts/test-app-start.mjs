@@ -67,6 +67,27 @@ ok(page(shared.hudWin)?.state === 'ready' && isInside(shared.hudWin.getBounds(),
   same([early, cleanings], [0, 1], 'início: a limpeza dos instaladores antigos só começa bem depois, e uma vez');
 }
 
+// ---------- Tray icon ----------
+{
+  let click = null;
+  const Tray = class { setToolTip() {} setContextMenu() {} on(ev, fn) { if (ev === 'click') click = fn; } };
+  const image = { isEmpty: () => true };
+  const { createTray } = requireMain('windowing/tray.cjs', { electron: { ...desk.electron, app: { getLocale: () => 'pt-BR' }, Tray, Menu: { buildFromTemplate: (t) => t }, nativeImage: { createFromPath: () => image } }, real: ['app/shared.cjs', 'app/constants.cjs', 'windowing/main-window.cjs'] });
+  createTray();
+  // The click takes the focus from the Guide before the app hears of it.
+  const press = async () => {
+    shared.mainWin.blur();
+    await desk.wait(40);
+    click();
+    return [shared.mainWin.isVisible(), desk.front === shared.mainWin];
+  };
+  shared.mainWin.show();
+  desk.win32.focusGameWindow();
+  await desk.wait(2000);
+  same([await press(), await press(), await press()], [[true, true], [false, false], [true, true]], 'ícone da bandeja: com o Guia atrás do jogo, o clique traz ele para a frente; com ele na frente, esconde');
+  desk.win32.focusGameWindow();
+}
+
 // ---------- Choices about the start ----------
 {
   const { createMainWindow } = require('../main/src/windowing/main-window.cjs');

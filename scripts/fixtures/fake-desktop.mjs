@@ -133,6 +133,11 @@ export function fakeDesktop({ monitors, userData = '' }) {
     getPosition: (w) => [w.at.x, w.at.y],
     setBounds: (w, b) => void Object.assign(w.at, b),
     isVisible: (w) => w.shown,
+    isMinimized: () => false,
+    show(w) {
+      w.shown = true;
+      askFront(w);
+    },
     showInactive: (w) => void (w.shown = true),
     hide(w) {
       w.shown = false;

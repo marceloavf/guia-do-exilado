@@ -42,6 +42,14 @@ function hideMain() {
 }
 
 let overGameAt = 0;
+let blurAt = 0;
+
+// True when the player saw the Guide in front until just now: clicking the tray icon already takes the focus from it.
+const CLICK_BLUR_MS = 300;
+function mainWasInFront() {
+  const win = shared.mainWin;
+  return !!win && win.isVisible() && !win.isMinimized() && (win.isFocused() || Date.now() - blurAt < CLICK_BLUR_MS);
+}
 
 // Height of the app's top bar in CSS px (shell.component.scss .toprow); the window buttons match it at any interface scale.
 const TOPBAR_PX = 52;
@@ -111,6 +119,7 @@ function createMainWindow() {
   shared.mainWin.on('minimize', () => gameFocus.giveBackToGame());
   shared.mainWin.on('focus', () => gameFocus.noteMainFocused());
   shared.mainWin.on('blur', () => {
+    blurAt = Date.now();
     if (!shared.overGame) return;
     // Right after opening (ESC still held) the game may pull focus back: take it again.
     if (shared.escHeld || Date.now() - overGameAt < 800) {
@@ -136,4 +145,4 @@ function createMainWindow() {
   });
 }
 
-Object.assign(exports, { showMainOverGame, showMain, hideMain, createMainWindow, syncTitleBar });
+Object.assign(exports, { showMainOverGame, showMain, hideMain, mainWasInFront, createMainWindow, syncTitleBar });
