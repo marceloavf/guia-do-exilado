@@ -55,6 +55,13 @@ export interface ChatMacro {
   icon?: string;
 }
 
+// A row of the macro menu: `command` is the line it sends. `who` only with "{last}": the player's name, or null before any whisper.
+export interface MacroRow {
+  label: string;
+  command: string;
+  who?: string | null;
+}
+
 export type PobContext = 'MAP' | 'BOSS';
 export type PobSourceKind = 'xml' | 'code' | 'pobbin';
 
@@ -143,6 +150,9 @@ export interface FollowStage {
   groups: FollowGroup[];
   tree: FollowTree | null;
   items: FollowItem[];
+  // Used by the stage and not in items: jewels, and a second weapon set.
+  jewelCount?: number;
+  secondWeapon?: boolean;
   notes: string;
 }
 

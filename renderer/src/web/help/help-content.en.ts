@@ -409,6 +409,26 @@ export const HELP_EN: HelpSection[] = [
       },
       { t: 'tip', text: '**Tip:** the search looks through every category at once.' },
       { t: 'goto', label: 'Open the Economy', route: '/economia' },
+      { t: 'h', text: 'Stash Tracker' },
+      { t: 'p', text: 'Shows what your stash is worth, tab by tab, with poe.ninja prices, and how much it changed since the other updates.' },
+      {
+        t: 'steps',
+        items: [
+          'In the game, right-click the name of the tab and tick **Public**. The items do not need a price. The normal tabs that come with the game cannot be public.',
+          'In the app, open the **Stash Tracker**, type your account (Name#1234) and log in to the trade site if it asks.',
+          'Click **Update**. You can update again after 30 minutes, or after 2 minutes if no item was found.',
+        ],
+      },
+      {
+        t: 'list',
+        items: [
+          '**Tabs that do not show up**: the app only sees what the trade site shows, so tabs that are not public stay out.',
+          '**No price**: items without one fixed price, such as rares, waystones and skill gems. They are not part of the total.',
+          '**Not read**: the site shows at most 200 items per search. Anything past that stays out of the total.',
+          '**Change**: choose Divine or Exalted. When Divine goes up, the same stash is worth less in Divine.',
+        ],
+      },
+      { t: 'goto', label: 'Open the Stash Tracker', route: '/patrimonio' },
     ],
   },
   {
@@ -506,7 +526,7 @@ export const HELP_EN: HelpSection[] = [
       { t: 'h', text: 'Macros' },
       {
         t: 'p',
-        text: 'Macros send chat commands without you having to type. Press [[hk:hideout]] to go straight to your hideout or [[hk:macroMenu]] to open a menu with your commands, such as /exit, /dnd and /played. Pick one with the mouse or with the numbers 1 to 9.',
+        text: 'Macros send chat commands without you having to type. Press [[hk:hideout]] to go straight to your hideout or [[hk:macroMenu]] to open a menu with your commands, such as /exit, /dnd and /played. Pick one with the mouse or with the numbers 1 to 9. The Guide opens the chat with [[k:Enter]]: if you changed that key in the game, the commands are not sent.',
       },
       { t: 'demo', demo: 'macros', caption: 'Macro menu with the saved chat commands.' },
       { t: 'h', text: 'Craft simulator' },
@@ -526,6 +546,11 @@ export const HELP_EN: HelpSection[] = [
           '**Alarms**: create a timer or pick a time. The alert plays a sound and shows up on top of the game.',
           '**Notes**: a notebook with templates and a goal list. You can pin a note on top of the game.',
         ],
+      },
+      { t: 'h', text: 'Whiteboard' },
+      {
+        t: 'p',
+        text: 'Draw on top of the game with a marker, arrows and shapes, and save it as an image. The drawing also shows up in OBS. It comes without a key: pick one in **Settings → General & interface → Whiteboard**.',
       },
       { t: 'goto', label: 'Open Macros', route: '/ferramentas' },
     ],

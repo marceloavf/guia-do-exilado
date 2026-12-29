@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { createApp, clock, defaultConfig, realGuide } from './leveling-harness.mjs';
+import { createApp, clock, defaultConfig, realAreas, realGuide } from './leveling-harness.mjs';
 
 const { guideStyleOf, optionalShown, showsLeague, visibleOptionals } = await import(pathToFileURL(path.resolve('renderer/src/web/leveling/guide-style.ts')).href);
 
@@ -614,14 +614,53 @@ test('guide not loaded yet: no current step and area events do nothing', () => {
   assert.equal(e.current(), null);
 });
 
+// ---------- texts of the real guide ----------
+
+const areaNames = new Map(realAreas.map((a) => [a.id, a.name.replace(/^The /, '')]));
+const enSteps = JSON.parse(fs.readFileSync(path.resolve('renderer/public/data/en/guide.json'), 'utf8'));
+
+test('boss steps say who to fight or what to do, not only the area name', () => {
+  for (const s of realGuide.acts.flatMap((a) => a.steps).filter((x) => x.kind === 'boss')) {
+    for (const title of [s.title, enSteps[s.id].title]) {
+      const rest = title.replace(/^\S+\s+/, '').replace(/^(o|a|os|as|the) /i, '').replace(areaNames.get(s.area), '').trim();
+      assert.ok(rest, `${s.id}: ${title}`);
+    }
+  }
+});
+
+test('steps whose next area is not next door say how to get there', () => {
+  // poe2db "Connections": none of these areas touches its destination.
+  for (const id of ['a2-05', 'a2-19', 'a3-11', 'a3-12', 'a3-15', 'a3-16', 'a3-19', 'a4-20', 'a4-22']) {
+    const s = realGuide.acts.flatMap((a) => a.steps).find((x) => x.id === id);
+    assert.ok(s.notes?.length && enSteps[id].notes?.length === s.notes.length, id);
+  }
+});
+
+test('a quest reward shows on one step only', () => {
+  const seen = new Map();
+  for (const s of realGuide.acts.flatMap((a) => a.steps)) {
+    for (const r of [...(s.rewards ?? []), ...(s.optionals ?? []).map((o) => o.reward).filter(Boolean)]) {
+      if (/Passive Skill Points/.test(r.items)) continue; // The Edge of Oblivion pays twice, in two areas
+      const key = r.quest + '|' + r.items;
+      assert.ok(!seen.has(key), `${key} em ${seen.get(key)} e ${s.id}`);
+      seen.set(key, s.id);
+    }
+  }
+  const at = (quest, items) => [...seen].find(([k]) => k.startsWith(quest + '|') && k.includes(items))?.[1];
+  assert.equal(at('The Trail of Corruption', 'Level 5'), 'a1-21', 'Leitis pays after The Executioner');
+  assert.equal(at('The Trail of Corruption', 'Level 7'), 'a2-09', 'Zarka pays after Halani Gates');
+  assert.equal(at('Dark Mists', 'Level 13'), 'a4-06', "Tujen pays after Journey's End");
+  assert.equal(at('Treasures of Utzaal', 'Level 11'), 'a3-13', 'Oswald pays for the Molten Vault');
+});
+
 // ---------- guide style: which optionals of the real guide show ----------
 
 const realSteps = realGuide.acts.flatMap((a) => a.steps.map((s) => ({ ...s, act: a.act, draft: false })));
 const shownEn = (style) => realSteps.flatMap((s) => visibleOptionals(s, style).map((o) => `${s.id} ${typeof o === 'string' ? o : o.en}`));
 const BASIC = [
   'a1-05 The Devourer (Mud Burrow)', 'a1-05 Mysterious Camp', "a1-06 The Brambleghast (arena)", "a1-06 Witch's Hut", 'a1-11 The Rotten Druid', 'a1-13 Tomb treasure',
-  'a1-15 Forgotten Riches', 'a1-18 Extra ritual', 'a1-20 Crop Circle', 'a2-01 Raided Camp', 'a2-17 Tomb', 'a3-01 Rootdredge (arena)',
-  'a3-17 Treasures of Utzaal (optional quest)', 'a4-09 Whakapanu Island quest', 'a4-12 Abandoned Prison quest', 'a5-10 Gemling Apparatus',
+  'a1-15 Forgotten Riches', 'a1-18 Extra ritual', 'a1-20 Crop Circle', 'a2-01 Raided Camp', 'a2-11 Golden Tomb', 'a3-01 Rootdredge (arena)',
+  'a3-13 Mektul (Molten Vault)', 'a4-09 Whakapanu Island quest', 'a4-12 Abandoned Prison quest', 'a5-10 Gemling Apparatus',
 ];
 const total = realSteps.reduce((n, s) => n + (s.optionals?.length ?? 0), 0);
 const startsWithAny = (list) => (x) => list.some((p) => x.startsWith(p));

@@ -300,6 +300,9 @@ function browserFallback(): ExiladoBridge {
           return { ok: true as const, data: build };
         },
         fromProfile: async () => ({ ok: false as const, code: 'unsupported' as const, error: 'browser' }),
+        siteBuilds: async () => ({ ok: true as const, data: [] }),
+        useSiteBuild: async () => ({ ok: false as const, code: 'unsupported' as const, error: 'browser' }),
+        removeSiteBuild: async () => ({ ok: false as const, code: 'unsupported' as const, error: 'browser' }),
         stop: async () => {
           build = null;
           write(OFF, true);
@@ -532,6 +535,7 @@ function browserFallback(): ExiladoBridge {
       edit: async () => ({ error: 'no-game-folder' as const }),
       undo: async () => ({ error: 'no-game-folder' as const }),
       resetLook: async () => ({ error: 'no-game-folder' as const }),
+      bring: async () => ({ error: 'no-game-folder' as const }),
       reset: async () => ({ error: 'no-game-folder' as const }),
       apply: async () => ({ error: 'no-game-folder' as const }),
       fetchUpdate: async () => ({ error: 'no-game-folder' as const }),

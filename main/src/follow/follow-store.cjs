@@ -3,12 +3,12 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
-const { FOLLOW_FORMAT, MAX_NODES, cleanTitle, treeSets, gameIcon } = require('./follow-model.cjs');
+const { FOLLOW_FORMAT, MAX_NODES, cleanTitle, treeSets, leftOut, gameIcon } = require('./follow-model.cjs');
 const { MAX_STAGES } = require('./follow-payloads.cjs');
 const { replaceOnDisk } = require('../host-files/store.cjs');
 const { OLD_TREE, gemName } = require('../pob/pob-build-data.cjs');
 
-const BUILDS_KEPT = 5;
+const BUILDS_KEPT = 20;
 const MAX_FILE_BYTES = 5 * 1024 * 1024;
 const MAX_LEVEL = 100;
 // Caps so a huge build cannot grow past what loadBuild accepts.
@@ -72,7 +72,7 @@ function cleanTree(t) {
 function cleanItem(i) {
   if (!isObj(i) || !RE_SLOT.test(str(i.slot))) return null;
   const mods = list(i.mods, MAX.mods).filter((m) => typeof m === 'string').map((m) => str(m));
-  if (!str(i.name) && !mods.length) return null;
+  if (!str(i.name) && !str(i.base) && !mods.length) return null;
   const out = {
     slot: i.slot,
     name: str(i.name),
@@ -98,6 +98,7 @@ function cleanStage(s) {
     groups: list(s.groups, MAX.groups).map(cleanGroup).filter(Boolean),
     tree: cleanTree(s.tree),
     items: list(s.items, MAX.items).map(cleanItem).filter(Boolean),
+    ...leftOut(s),
     notes: str(s.notes, MAX.notes),
   };
 }

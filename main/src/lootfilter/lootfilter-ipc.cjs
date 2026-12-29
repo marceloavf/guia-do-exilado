@@ -13,8 +13,9 @@ const paths = require('./filter-paths.cjs');
 const lfStore = require('./filter-store.cjs');
 const { parseFilter, serializeFilter, stripOnlineHeader } = require('./filter-parser.cjs');
 const { applyIntents, validateIntent, cleanTarget } = require('./filter-intents.cjs');
-const { mergeIntents, withoutLook } = require('./filter-changes.cjs');
+const { mergeIntents, bringIntents, withoutLook } = require('./filter-changes.cjs');
 const { buildView } = require('./filter-view.cjs');
+const { landsOn } = require('./filter-landing.cjs');
 const sounds = require('./alert-sounds.cjs');
 const { JsonStore } = require('../host-files/store.cjs');
 const storeProblem = require('../host-files/store-problem.cjs');
@@ -93,7 +94,8 @@ function view() {
   const ctx = activeOnline();
   if (ctx.error) return { error: ctx.error };
   const intents = lfStore.intentsFor(ctx.online.name);
-  const { filter, unresolved } = applyIntents(loadBase(ctx.online), intents);
+  const base = loadBase(ctx.online);
+  const { filter, unresolved } = applyIntents(base, intents);
   return {
     name: ctx.online.name,
     version: ctx.online.version,
@@ -102,7 +104,39 @@ function view() {
     ...buildView(filter),
     intents,
     unresolved: unresolved.map((u) => ({ index: u.index, reason: u.reason })),
+    landed: landedOf(filter, intents, new Set(unresolved.map((u) => u.index))),
+    bring: intents.length ? null : bringFrom(base, ctx.online.name),
   };
+}
+
+// For each item the player took out of a list: the rule that catches it now, when that is certain.
+function landedOf(filter, intents, unresolved) {
+  return intents.flatMap((intent, index) => {
+    if (intent.type !== 'remove-base' || unresolved.has(index)) return [];
+    const from = filter.blocks.find((b) => b.tag && b.tag.type === intent.target.type && b.tag.tier === intent.target.tier);
+    const rule = from ? landsOn(filter.blocks, from, intent.base) : null;
+    return rule ? [{ index, type: rule.tag?.type ?? '', tier: rule.tag?.tier ?? '', hidden: rule.visibility === 'Hide' }] : [];
+  });
+}
+
+// Another filter with changes that fit here, such as another strictness of the same author. Only offered while this one has none.
+function bringFrom(base, name) {
+  const found = Object.entries(lfStore.getData().intents)
+    .filter(([other, list]) => other !== name && list.length)
+    .map(([other, list]) => ({ name: other, changes: bringIntents(base, list).length, total: list.length }))
+    .filter((f) => f.changes > 0 && f.changes * 2 >= f.total)
+    .sort((a, b) => b.changes - a.changes);
+  return found[0] ?? null;
+}
+
+// Copied, never moved: going back to the other filter finds its changes as they were.
+function bring(from) {
+  const ctx = activeOnline();
+  if (ctx.error) return { error: ctx.error };
+  const list = typeof from === 'string' && Object.hasOwn(lfStore.getData().intents, from) ? lfStore.intentsFor(from) : [];
+  if (!list.length || from === ctx.online.name || lfStore.intentsFor(ctx.online.name).length) return { error: 'invalid' };
+  lfStore.setIntents(ctx.online.name, bringIntents(loadBase(ctx.online), list));
+  return view();
 }
 
 function edit(raw) {
@@ -352,6 +386,7 @@ function registerLootfilterIpc() {
   ipcMain.handle('lootfilter:edit', call(edit));
   ipcMain.handle('lootfilter:undo', call(undo));
   ipcMain.handle('lootfilter:reset-look', call(resetLook));
+  ipcMain.handle('lootfilter:bring', call(bring));
   ipcMain.handle(
     'lootfilter:reset',
     call((categories) => {

@@ -409,6 +409,26 @@ export const HELP_PT: HelpSection[] = [
       },
       { t: 'tip', text: '**Dica:** a pesquisa procura em todas as categorias de uma vez.' },
       { t: 'goto', label: 'Abrir a Economia', route: '/economia' },
+      { t: 'h', text: 'Stash Tracker' },
+      { t: 'p', text: 'Mostra quanto vale o seu baú, aba por aba, com os preços do poe.ninja, e quanto ele mudou desde as outras atualizações.' },
+      {
+        t: 'steps',
+        items: [
+          'No jogo, clique com o botão direito no nome da aba e marque **Pública**. Não precisa pôr preço nos itens. As abas comuns, que vêm com o jogo, não podem ficar públicas.',
+          'No app, abra o **Stash Tracker**, escreva a sua conta (Nome#1234) e entre no site de trade, se ele pedir.',
+          'Clique em **Atualizar**. Dá para atualizar de novo depois de 30 minutos, ou de 2 minutos se nenhum item foi achado.',
+        ],
+      },
+      {
+        t: 'list',
+        items: [
+          '**Abas que não aparecem**: o app só vê o que o site de trade mostra, então as abas que não são públicas ficam de fora.',
+          '**Sem preço**: itens que não têm um preço certo, como raros, waystones e gemas de habilidade. Eles não entram no total.',
+          '**Não lidos**: o site mostra no máximo 200 itens por busca. O que passa disso fica fora do total.',
+          '**Mudança**: escolha ver em Divine ou em Exalted. Quando o Divine sobe, o mesmo baú vale menos em Divine.',
+        ],
+      },
+      { t: 'goto', label: 'Abrir o Stash Tracker', route: '/patrimonio' },
     ],
   },
   {
@@ -506,7 +526,7 @@ export const HELP_PT: HelpSection[] = [
       { t: 'h', text: 'Macros' },
       {
         t: 'p',
-        text: 'Os macros enviam comandos de chat sem você precisar digitar. Aperte [[hk:hideout]] para ir direto ao hideout ou [[hk:macroMenu]] para abrir um menu com os seus comandos, como /exit, /dnd e /played. Escolha com o mouse ou com os números de 1 a 9.',
+        text: 'Os macros enviam comandos de chat sem você precisar digitar. Aperte [[hk:hideout]] para ir direto ao hideout ou [[hk:macroMenu]] para abrir um menu com os seus comandos, como /exit, /dnd e /played. Escolha com o mouse ou com os números de 1 a 9. O Guia abre o chat com [[k:Enter]]: se você mudou essa tecla no jogo, os comandos não saem.',
       },
       { t: 'demo', demo: 'macros', caption: 'Menu de macros com os comandos de chat cadastrados.' },
       { t: 'h', text: 'Simulador de Craft' },
@@ -526,6 +546,11 @@ export const HELP_PT: HelpSection[] = [
           '**Alarmes**: crie um temporizador ou escolha um horário. O aviso toca um som e aparece por cima do jogo.',
           '**Notas**: um caderno com modelos e lista de objetivos. Você pode fixar uma nota por cima do jogo.',
         ],
+      },
+      { t: 'h', text: 'Lousa' },
+      {
+        t: 'p',
+        text: 'Desenhe por cima do jogo com marcador, setas e formas, e salve como imagem. O desenho também aparece no OBS. Ela vem sem tecla: escolha uma em **Configurações → Geral e interface → Lousa**.',
       },
       { t: 'goto', label: 'Abrir os Macros', route: '/ferramentas' },
     ],

@@ -105,6 +105,15 @@ const { amountText } = await import(web + 'live-search/live-view.ts');
   t.same(note(second).tasks.length, 0, 'Enter na outra nota não grava nada');
   n.addTask(note(first));
   t.same([note(first).tasks.at(-1).text, n.taskDraft(note(first))], ['meta da primeira', ''], 'grava na nota certa e limpa o campo');
+  // Changing a task's text: the field saves on Enter and on losing focus, once.
+  const [task] = note(first).tasks;
+  tools.toggleTask(first, task.id);
+  const typed = (id, value) => (n.editTask(id), n.saveTask(note(first), id, { target: { value } }));
+  typed(task.id, ' Arma com 60% ');
+  n.saveTask(note(first), task.id, { target: { value: 'de novo' } });
+  t.same(note(first).tasks[0], { ...task, text: 'Arma com 60%', done: true }, 'mudar o texto da tarefa: fica no lugar e continua marcada');
+  typed(task.id, '   ');
+  t.same(note(first).tasks[0].text, 'Arma com 60%', 'mudar o texto da tarefa: vazio não muda nada');
 }
 
 // --- Alarms

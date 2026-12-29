@@ -56,6 +56,9 @@ export class TradeListingComponent {
 
   readonly plan = input.required<PricePlan>();
   readonly extraction = input<Extraction | null>(null);
+  // How much the broad search takes off each number; 0 = nothing left to widen.
+  readonly widenBy = input(0);
+  readonly widen = output<void>();
   readonly currency = output<string>();
   readonly openSite = output<void>();
 

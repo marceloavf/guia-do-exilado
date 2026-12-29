@@ -80,6 +80,12 @@ export function boneMaterials(data: CraftClassData): Material[] {
   ];
 }
 
+// The word that tells one bone from the others: "Ancient Jawbone", but "Mandíbula Antiga".
+export function boneWord(shown: string, name: string): string {
+  const words = shown.split(' ');
+  return shown === name ? words[0] : words[words.length - 1];
+}
+
 // PoE2DB describes the Infinite and Enhancement for every base at once ("+# to Strength, Dexterity or Intelligence"): the item gets the line
 // its own modifiers have. The Perfect one gives a percentage no other modifier has.
 const ONE_ATTRIBUTE: Record<string, [string, string]> = { PercentageStrength: ['Strength', 'Força'], PercentageDexterity: ['Dexterity', 'Destreza'], PercentageIntelligence: ['Intelligence', 'Inteligência'] };
@@ -292,6 +298,8 @@ function use(src: CraftItem, data: CraftClassData, mat: Material, omens: Omen[],
   const removed: CraftMod[] = [];
   const min = mat.minLvl;
   const side = sideOf(omens);
+  // An orb with a minimum level does nothing on an item below it.
+  const noPool = (): ApplyResult => (min > src.ilvl ? fail('craft.err.ilvlLow', { n: min }) : fail('craft.err.noPool'));
   switch (mat.action) {
     case 'mark':
       return applyMark(src, mat, target);
@@ -308,7 +316,7 @@ function use(src: CraftItem, data: CraftClassData, mat: Material, omens: Omen[],
       if (src.rarity !== 'normal') return fail('craft.err.needNormal');
       item.rarity = 'magic';
       const m = addRandom(item, data, rnd, min);
-      if (!m) return fail('craft.err.noPool');
+      if (!m) return noPool();
       added.push(m);
       break;
     }
@@ -316,7 +324,7 @@ function use(src: CraftItem, data: CraftClassData, mat: Material, omens: Omen[],
       if (src.rarity !== 'magic') return fail('craft.err.needMagic');
       if (item.mods.length >= 2) return fail('craft.err.full');
       const m = addRandom(item, data, rnd, min);
-      if (!m) return fail('craft.err.noPool');
+      if (!m) return noPool();
       added.push(m);
       break;
     }
@@ -325,7 +333,7 @@ function use(src: CraftItem, data: CraftClassData, mat: Material, omens: Omen[],
       item.rarity = 'rare';
       if (side && !slotOpen(item, side)) return sideFull(item, side);
       const m = addRandom(item, data, rnd, min, side, has('homogenising'));
-      if (!m) return fail('craft.err.noPool');
+      if (!m) return noPool();
       added.push(m);
       break;
     }
@@ -339,7 +347,7 @@ function use(src: CraftItem, data: CraftClassData, mat: Material, omens: Omen[],
       for (let i = item.mods.length; i < 4; i++) {
         const only = side ? (count(item, side) < most ? side : ((side === 1 ? 2 : 1) as 1 | 2)) : undefined;
         const m = addRandom(item, data, rnd, min, only);
-        if (!m) return fail('craft.err.noPool');
+        if (!m) return noPool();
         added.push(m);
       }
       break;
@@ -350,11 +358,12 @@ function use(src: CraftItem, data: CraftClassData, mat: Material, omens: Omen[],
       if (weight === null) return fail('craft.err.noQuality');
       if (weight) delete item.quality;
       const n = has('greater') ? 2 : 1;
-      if (item.mods.length + n > totalMax(item)) return fail('craft.err.full');
+      const free = totalMax(item) - item.mods.length;
+      if (free < n) return fail(free > 0 ? 'craft.err.twoFree' : 'craft.err.full');
       for (let i = 0; i < n; i++) {
         if (side && !slotOpen(item, side)) return sideFull(item, side);
         const m = addRandom(item, data, rnd, min, side, has('homogenising'), weight);
-        if (!m) return fail('craft.err.noPool');
+        if (!m) return noPool();
         added.push(m);
       }
       break;
@@ -365,7 +374,7 @@ function use(src: CraftItem, data: CraftClassData, mat: Material, omens: Omen[],
       if (!out) return fail(side ? 'craft.err.noSideMods' : 'craft.err.noRemovable');
       removed.push(out);
       const m = addRandom(item, data, rnd, min);
-      if (!m) return fail('craft.err.noPool');
+      if (!m) return noPool();
       added.push(m);
       break;
     }

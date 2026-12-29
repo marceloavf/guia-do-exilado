@@ -37,6 +37,7 @@ export class SearchTabComponent {
   readonly testItem = output<string>();
 
   protected readonly cannotWear = cannotWear;
+  protected readonly round = (n: number | undefined): number => Math.round(n ?? 0);
   protected readonly options = signal(false);
   protected readonly weightsOpen = signal(false);
   protected readonly copied = linkedSignal({ source: this.search.result, computation: () => false });

@@ -127,4 +127,7 @@
   </div>
 } @else if (!svc.error()) {
   <p class="note">{{ 'price.noResults' | t }}</p>
+  @if (widenBy(); as pct) {
+    <button class="more-site" (click)="widen.emit()">{{ 'price.widen' | t: { n: pct } }}</button>
+  }
 }

@@ -118,7 +118,7 @@ export class MyCharacterComponent {
   protected readonly rows = computed((): DiffRow[] => {
     const d = this.diff();
     if (!d) return [];
-    const gems = d.missingSkills.length + d.missingSupports.reduce((n, s) => n + s.supports.length, 0);
+    const gems = d.missingSkills.length + d.missingSupports.reduce((n, s) => n + s.supports.length + s.lower.length, 0);
     const skills = [...d.missingSkills, ...d.missingSupports.map((s) => s.skill)];
     const rows: DiffRow[] = [
       { id: 'gems', label: 'character.diff.gems', count: gems, bad: true, icon: 'gem', img: skills.map((s) => this.gems.icon(s)).find(Boolean), names: this.gemNames(skills) },
@@ -154,6 +154,11 @@ export class MyCharacterComponent {
   protected async remove(): Promise<void> {
     this.confirmRemove.set(false);
     await this.pob.clearCharacter();
+  }
+
+  protected supportNames(s: CharacterDiff['missingSupports'][number]): string {
+    const lower = s.lower.map((x) => this.i18n.t('character.diff.lower', { name: this.gems.name(x.name), have: this.gems.name(x.have) }));
+    return [...s.supports.map((n) => this.gems.name(n)), ...lower].join(', ');
   }
 
   protected gemNames(names: readonly string[]): string {

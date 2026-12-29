@@ -86,16 +86,18 @@ const { ElementRef, inject } = await import('@angular/core');
 
 const names = signal('');
 provide(ElementRef, {});
-provide(ConfigService, { config: () => ({ price: { listing: 'securable', bestMods: false }, itemInfo: {} }) });
+const price = signal({ listing: 'securable', bestMods: false });
+provide(ConfigService, { config: () => ({ price: price(), itemInfo: {} }), patch: (_key, more) => price.update((p) => ({ ...p, ...more })) });
 provide(DataService, { namesMode: names });
 for (const service of [FollowArtService, FollowGemData, IconsService, ItemArtService]) provide(service, { load: async () => undefined });
 provide(MapInfoService, {});
 provide(I18n, { t: (k) => k, locale: () => 'pt-BR' });
 provide(PriceDataService, { ...EMPTY_DATA, augments: async () => [] });
 const none = () => undefined;
+const searches = [];
 provide(PriceService, {
   prepare: async () => null,
-  run: async () => undefined,
+  run: async (plan) => void searches.push(plan),
   reset: none,
   syncLeague: none,
   loadAugmentPrices: async () => new Map(),
@@ -150,6 +152,27 @@ const openItemWindow = async (language) => {
   t.same(chips(), ['ilvl', 'quality', 'sockets'], 'apagar o número para digitar outro também não');
   await state.start(item('breach-ring.txt'));
   t.same(chips(), ['ilvl'], 'o item seguinte mostra só os filtros dele');
+}
+
+// ---------- No listing: the broad search is one click away ----------
+{
+  start('en');
+  price.update((p) => ({ ...p, exact: true }));
+  const state = inject(PriceCheckState);
+  await state.start(item('obliterator-bow.txt'));
+  const dps = () => state.plan().stats.find((s) => s.enabled && s.min !== null).min;
+  const exact = dps();
+  searches.length = 0;
+  t.same(state.canWiden(), true, 'busca exata: dá para ampliar');
+  state.setExact(false);
+  await settle();
+  t.same([searches.length, dps() < exact, state.canWiden()], [1, true, false], 'um clique faz uma busca só, pedindo menos, e não oferece ampliar de novo');
+  state.setExact(true);
+  state.plan.update((p) => ({ ...p, stats: p.stats.map((s) => ({ ...s, min: s.min === null ? null : 1 })) }));
+  t.same(state.canWiden(), false, 'números que o jogador já baixou não sobem de volta');
+  state.plan.update((p) => ({ ...p, stats: p.stats.map((s) => ({ ...s, enabled: false })) }));
+  t.same(state.canWiden(), false, 'sem mod marcado não há o que ampliar');
+  price.update((p) => ({ ...p, exact: false }));
 }
 
 // ---------- Portuguese lists ready before the first item ----------

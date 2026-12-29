@@ -248,9 +248,11 @@ function classifyInput(input) {
   return target || { error: 'unsupported' };
 }
 
-// Only a poe.ninja character changes over time; a saved PoB code link never does.
+// Links whose build changes over time: a poe.ninja character and the guides and planners of the build sites. A PoB code kept on a site never does.
+const LIVE_KINDS = new Set(['ninja', 'maxroll-guide', 'maxroll-planner', 'mobalytics-build', 'mobalytics-profile', 'poevault-guide', 'poevault-planner']);
+
 function canRefresh(build) {
-  return build?.source?.kind === 'ninja' && classifyInput(build.source.url).kind === 'ninja';
+  return LIVE_KINDS.has(classifyInput(build?.source?.url).kind);
 }
 
 Object.assign(exports, { HOSTS, hostAllowed, classifyInput, canRefresh });

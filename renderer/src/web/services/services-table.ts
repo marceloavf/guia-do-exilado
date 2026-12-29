@@ -27,7 +27,7 @@ export function listingsTable(state: ServicesState, choices: ServicesChoices, ki
     return untracked(state.now);
   });
   const now = computed(() => (grouped() ? orderAt() : state.now()));
-  const shown = computed(() => sortItems(filterItems(all(), filter(), now(), state.rates()), sort(), state.rates(), now()));
+  const shown = computed(() => sortItems(filterItems(all(), filter(), now(), state.rates(), state.typeName), sort(), state.rates(), now()));
   // The count is what picking the player will show.
   const players = computed(() => playersNamed(filterItems(all(), { ...filter(), query: '', player: null }, now(), state.rates()), filter().query));
   const patch = (change: Partial<ListFilter>): void => filter.update((f) => ({ ...f, ...change }));
@@ -38,7 +38,7 @@ export function listingsTable(state: ServicesState, choices: ServicesChoices, ki
     sort,
     grouped,
     rows: computed(() => listRows(shown(), now(), grouped())),
-    tiers: computed(() => tierCounts(all(), filter(), now(), state.rates())),
+    tiers: computed(() => tierCounts(all(), filter(), now(), state.rates(), state.typeName)),
     players,
     patch,
     clear: (): void => filter.set(NO_FILTER),

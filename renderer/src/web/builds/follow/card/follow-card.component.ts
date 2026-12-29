@@ -9,6 +9,7 @@ import { keyLabel } from '../../../ui/key-label';
 import { OverlayHeroComponent } from '../../../ui/overlay-hero.component';
 import { GemChainComponent } from '../../../gems/gem-chain.component';
 import { demoFollowCardState } from '../follow-demo';
+import { sharesTree } from '../follow-stage';
 import { levelStageIndex, nextStart, nextSummary, stageChange, stageSteps, type GemColor } from './follow-card-view';
 import { FollowGemData } from './follow-gem-data';
 import { FollowArtService } from '../follow-art.service';
@@ -146,7 +147,9 @@ export class FollowCardComponent implements AfterViewInit, OnDestroy {
 
   protected readonly points = computed(() => {
     const tree = this.stage()?.tree;
-    return tree ? { added: this.change().addedNodes, total: tree.nodes.length, first: this.base() < 0 } : null;
+    if (!tree) return null;
+    const shared = sharesTree(this.stages(), this.index(), this.base(), this.start());
+    return { added: this.change().addedNodes, total: tree.nodes.length, first: shared || this.base() < 0, shared };
   });
 
   protected readonly items = computed(() => (this.stage()?.items ?? []).slice(0, MAX_ITEMS));

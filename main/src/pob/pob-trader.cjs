@@ -1,7 +1,7 @@
 'use strict';
 /** Runs trader_bridge.lua; without login the weighted query becomes a "count" of the 12 most helpful mods. */
 const { PobError } = require('./lua-host.cjs');
-const { spiritShortage, wearWarnings } = require('./pob-verdict.cjs');
+const { capLossWarnings, spiritShortage, wearWarnings } = require('./pob-verdict.cjs');
 
 const ANON_MAX_WEIGHT_FILTERS = 12;
 const MIN_ABS_WEIGHT = 1e-4;
@@ -171,6 +171,7 @@ function handleTraderEvaluateResults(state, params) {
       ...item,
       spirit_short: spiritShortage(current, metrics),
       wear_warnings: wearWarnings(requirements, current, metrics, equipped),
+      cap_warnings: capLossWarnings(current, metrics),
     })),
   };
 }

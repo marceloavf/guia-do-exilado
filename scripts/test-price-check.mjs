@@ -26,7 +26,7 @@ const EN = {
       ['stat_3299347043', '# to maximum Life'],
       ['stat_2954116742|1', 'Allocates Grit'],
       ['stat_2954116742|2', 'Allocates Sniper'],
-      ['stat_2954116742|3', 'Allocates Ruin'],
+      ['stat_2954116742|3', 'Allocates Acceleration'],
       ['stat_2954116742|9609', "Allocates Prospero's Pact"],
       ['stat_2954116742|27417', 'Allocates Explosives Expert'],
       ['stat_2954116742|37742', 'Allocates Shuriken '],
@@ -48,7 +48,7 @@ const PT = {
     siteStats('enchant', [
       ['stat_2954116742|1', 'Atribui Sede de Poder'],
       ['stat_2954116742|2', 'Atribui Sede de Poder'],
-      ['stat_2954116742|3', 'Atribui Ruína'],
+      ['stat_2954116742|3', 'Atribui Aceleração'],
     ]),
   ],
 };
@@ -146,8 +146,8 @@ const check = (text) => {
   const anoint = () => state.plan()?.stats.filter((s) => s.tag === 'enchant').map((s) => [s.text, s.enabled, !!s.hidden]);
   await check(amulet('Sede de Poder'));
   same([anoint(), searched()], [[['Allocates Grit', true, false]], ['enchant.stat_2954116742|1', 'enchant.stat_2954116742|2']], 'unção com o nome de duas passivas: a busca aceita as duas, e a cara conta no preço');
-  await check(amulet('Ruína'));
-  same([anoint(), searched()], [[['Allocates Ruin', false, true]], []], 'unção barata de nome único continua fora da busca');
+  await check(amulet('Aceleração'));
+  same([anoint(), searched()], [[['Allocates Acceleration', false, true]], []], 'unção barata de nome único continua fora da busca');
   await check(item('Amulets', 'Dread Knot', 'Solar Amulet', 'Item Level: 80', '{ Enhancement }\nAllocates Sniper — Unscalable Value'));
   same(searched(), ['enchant.stat_2954116742|2'], 'item em inglês: só a passiva dele');
 

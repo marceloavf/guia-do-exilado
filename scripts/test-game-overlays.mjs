@@ -43,7 +43,7 @@ lazy('windowing/price-tip.cjs', { hideLiveTip: () => undefined });
 const windowing = (name) => `windowing/${name}.cjs`;
 const panels = ['gems-window', 'runes-window', 'live-window', 'follow-window', 'notice-window', 'stash-window'].map(windowing);
 const helpers = ['refit', 'crash-reload', 'click-outside', 'overlay-drag', 'overlay-exclusive', 'overlay-lifecycle', 'overlay-resize', 'overlay-show', 'overlays', 'overlay-card', 'zoom', 'game-place', 'ultrawide'].map(windowing);
-const app = { electron, real: ['app/shared.cjs', 'app/constants.cjs', 'follow/follow-payloads.cjs', 'shortcuts/controller-play.cjs', ...panels, ...helpers], stubs: { 'app/win32.cjs': win32 } };
+const app = { electron, real: ['app/shared.cjs', 'app/constants.cjs', 'follow/follow-payloads.cjs', 'shortcuts/controller-play.cjs', ...panels, ...helpers], stubs: { 'app/win32.cjs': win32 }, calls: [] };
 const { pollEnv, syncHotkeys } = requireMain('shortcuts/game-focus.cjs', app);
 const { watchScreens } = requireMain(windowing('refit'), app);
 const { dropCrashedWindows } = requireMain(windowing('crash-reload'), app);
@@ -304,6 +304,23 @@ const copyGem = async (name = 'Ice Shot') => {
   ok(shared.stashWin.isVisible(), 'baú: de volta ao jogo, o primeiro toque já abre');
   stash.hideStash();
   await altTab('navegador');
+}
+
+// ---------- A HUD the player never moved goes to the screen of the game each time it shows ----------
+{
+  const places = () => app.calls.filter(([file, fn]) => file === windowing('hud-window') && fn === 'refitHud').length;
+  shared.hudWin = new electron.BrowserWindow({ show: false });
+  shared.game.hasArea = shared.game.campaign = true;
+  const before = places();
+  await altTab('navegador');
+  await altTab('game');
+  await desk.wait(1100);
+  ok(shared.hudWin.isVisible() && places() > before, 'HUD que o jogador não moveu: ao aparecer, vai para o monitor do jogo');
+  const shown = places();
+  await desk.wait(3000);
+  same(places(), shown, 'HUD já na tela: não é recolocado a cada segundo');
+  shared.hudWin.destroy();
+  shared.hudWin = null;
 }
 
 // ---------- Only a controller: the main window is told the player is there ----------

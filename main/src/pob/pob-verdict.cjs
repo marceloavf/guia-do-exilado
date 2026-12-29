@@ -519,6 +519,13 @@ function decideVerdict(rawScore, guardrails, partial, conflict) {
   return { verdict: bandOf(final), score: final };
 }
 
+// The listings of a search get the same warning as the comparison. Raising the cap is not losing it.
+function capLossWarnings(rawCur, rawCand) {
+  return Object.values(analyzeResistances(rawCur, rawCand).elements)
+    .filter((r) => r.state === 'CAP_LOST' && r.cand < r.cur)
+    .map((r) => ({ code: 'RES_CAP_LOST', severity: 'critical', metric: `${r.element}_res`, values: { cur: r.cur, cand: r.cand, cap: r.cap } }));
+}
+
 /** 50 = same as equipped; guardrail-only warning codes stay internal. */
 function judgeSlot({ buildInfo, baselineRaw, candidateRaw, item, equipped }) {
   const primary = resolvePrimaryMetric(buildInfo, baselineRaw);
@@ -542,4 +549,4 @@ function judgeSlot({ buildInfo, baselineRaw, candidateRaw, item, equipped }) {
   };
 }
 
-module.exports = { judgeSlot, spiritShortage, wearWarnings, resolvePrimaryMetric, PUBLIC_VERDICT_ORDER };
+module.exports = { judgeSlot, capLossWarnings, spiritShortage, wearWarnings, resolvePrimaryMetric, PUBLIC_VERDICT_ORDER };

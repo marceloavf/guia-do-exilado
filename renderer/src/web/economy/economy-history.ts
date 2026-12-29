@@ -212,6 +212,34 @@ export function loopSteps(l: EcoLoop): LoopStep[] {
   return l.steps.slice(1).map((to, i) => ({ from: l.steps[i], give: l.amounts[i], to, get: l.amounts[i + 1] }));
 }
 
+// The in-game exchange charges gold for each unit received. fee = gold per unit, null when unknown: then the sum is unknown too.
+type GoldFee = (id: string) => number | null;
+
+function goldOf(received: readonly { id: string; n: number }[], fee: GoldFee): number | null {
+  return received.reduce<number | null>((sum, r) => {
+    const f = fee(r.id);
+    return sum === null || f === null ? null : sum + f * r.n;
+  }, 0);
+}
+
+// Buying one unit and selling it.
+export const pairGold = (p: EcoPair, fee: GoldFee): number | null =>
+  goldOf(
+    [
+      { id: p.item, n: 1 },
+      { id: p.cur, n: p.sell },
+    ],
+    fee,
+  );
+
+export const loopGold = (l: EcoLoop, fee: GoldFee): number | null =>
+  goldOf(
+    loopSteps(l).map((s) => ({ id: s.to, n: s.get })),
+    fee,
+  );
+
+export const loopGain = (l: EcoLoop): number => l.amounts[l.amounts.length - 1] - l.amounts[0];
+
 // Below this price or this many listings, one odd sale moves the change by hundreds of percent.
 const MOVER_MIN_DIV = 0.5;
 const MOVER_MIN_LISTINGS = 10;

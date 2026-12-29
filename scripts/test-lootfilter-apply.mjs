@@ -60,7 +60,7 @@ function openApp() {
     clipboard,
     ClipboardItem: class {},
   };
-  const inLootfilter = ['author-filters', 'filter-changes', 'filter-intents', 'filter-overrides', 'filter-parser', 'filter-paths', 'filter-store', 'filter-view'];
+  const inLootfilter = ['author-filters', 'filter-changes', 'filter-intents', 'filter-landing', 'filter-overrides', 'filter-parser', 'filter-paths', 'filter-store', 'filter-view'];
   const real = ['app/shared.cjs', 'shortcuts/chat.cjs', 'shortcuts/clip-content.cjs', 'host-files/store.cjs', ...inLootfilter.map((f) => `lootfilter/${f}.cjs`)];
   const stubs = {
     'app/win32.cjs': {

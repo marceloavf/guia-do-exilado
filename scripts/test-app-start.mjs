@@ -21,7 +21,7 @@ process.on('exit', () => fs.rmSync(userData, { recursive: true, force: true, max
 const desk = fakeDesktop({ monitors: [BIG], userData });
 const windowing = (name) => `windowing/${name}.cjs`;
 const app = ['shared', 'constants', 'ipc', 'security', 'permissions', 'debug-log', 'support-log'].map((name) => `app/${name}.cjs`);
-const windows = ['main-window', 'hud-window', 'widgets', 'tree-window', 'macro-menu', 'regex-menu', 'requests-window', 'castles-window'].map(windowing);
+const windows = ['main-window', 'main-place', 'hud-window', 'widgets', 'tree-window', 'macro-menu', 'regex-menu', 'requests-window', 'castles-window'].map(windowing);
 const helpers = ['refit', 'crash-reload', 'overlays', 'overlay-card', 'overlay-show', 'zoom', 'widget-place', 'game-place', 'ultrawide', 'overlay-resize', 'overlay-drag'].map(windowing);
 // The HUD was left on a second monitor that is no longer there.
 const config = { hud: { enabled: true, pos: { x: 3000, y: 700 }, posV: 3 }, tree: { enabled: true } };
@@ -311,6 +311,30 @@ ok(page(shared.hudWin)?.state === 'ready' && isInside(shared.hudWin.getBounds(),
   same([hud().x, hud().y], [x, y], 'HUD que o jogador moveu: de volta ao tamanho, no mesmo lugar');
 }
 
+// ---------- Never moved, with the game on the second monitor: they open there ----------
+{
+  const inside = (win, area) => isInside(win.getBounds(), area);
+  desk.plugMonitor([BIG, SIDE]);
+  await desk.wait(1000);
+  const running = [{ id: 'a', state: 'running' }];
+  const show = async (list) => {
+    desk.say(shared.mainWin, 'widgets:state', { alarmOverlay: true, alarms: list, notes: list });
+    await desk.wait(1000);
+  };
+  desk.say(shared.mainWin, 'widget:reset-position', 'alarm');
+  desk.say(shared.mainWin, 'hud:reset-position');
+  await show(running);
+  const { alarm, note } = shared.widgetWins;
+  same([alarm, note, shared.hudWin].map((w) => inside(w, BIG)), [true, true, true], 'sem o jogo aberto: alarme, nota e HUD no monitor principal');
+  desk.gameWindow = { ...SIDE };
+  await show([]);
+  await show(running);
+  same([shared.widgetWins.alarm, shared.widgetWins.note].map((w) => inside(w, SIDE)), [true, true], 'jogo no segundo monitor: alarme e nota abrem nele');
+  desk.say(shared.mainWin, 'hud:reset-position');
+  ok(inside(shared.hudWin, SIDE), 'jogo no segundo monitor: o Restaurar do HUD leva para ele');
+  desk.gameWindow = null;
+}
+
 // ---------- Crashed page ----------
 for (const [name, win] of [['janela principal', shared.mainWin], ['HUD', shared.hudWin], ['cápsula do alarme', shared.widgetWins.alarm]]) {
   const url = page(win).getURL();
@@ -349,6 +373,34 @@ for (const [name, win] of [['janela principal', shared.mainWin], ['HUD', shared.
   }
 }
 
+// ---------- Macro menu with "{last}": it shows who gets the command ----------
+{
+  const { openMacroMenu, isMacroOpen } = require('../main/src/windowing/macro-menu.cjs');
+  // The menu loads this one only when it opens, after the stubs above.
+  const { fillLastWhisper } = require('../main/src/trade/whisper-parse.cjs');
+  let lastWhisper = '';
+  const id = require.resolve('../main/src/trade/trade-requests-ipc.cjs');
+  require.cache[id] = { id, filename: id, loaded: true, exports: { withLastWhisper: (command) => fillLastWhisper(command, lastWhisper) } };
+  shared.config.macros = { items: [{ label: 'Sair', command: '/exit' }, { label: 'Convidar', command: '/invite {last}' }] };
+  const sent = () => calls.filter(([file, fn]) => file === 'shortcuts/chat.cjs' && fn === 'sendChatCommand').map(([, , [line]]) => line);
+  const open = async () => {
+    void openMacroMenu();
+    await desk.wait(300);
+    return page(shared.macroWin).heardOn('macros:show').at(-1);
+  };
+  const press = async (key) => (keys.get(key)(), await desk.wait(50));
+  same(await open(), [{ label: 'Sair', command: '/exit' }, { label: 'Convidar', command: '/invite {last}', who: null }], 'menu de macros sem sussurro: a linha diz que não há ninguém');
+  await press('2');
+  same([sent(), isMacroOpen()], [[], true], 'menu de macros sem sussurro: a tecla não envia nada e o menu continua aberto');
+  await press('1');
+  same([sent(), isMacroOpen()], [['/exit'], false], 'menu de macros: as outras linhas funcionam');
+  lastWhisper = 'Comprador';
+  same((await open())[1], { label: 'Convidar', command: '/invite Comprador', who: 'Comprador' }, 'menu de macros: mostra o nome de quem sussurrou por último');
+  lastWhisper = 'Amigo';
+  await press('2');
+  same(sent().at(-1), '/invite Comprador', 'menu de macros: outro sussurro com o menu aberto não troca quem recebe o comando');
+}
+
 // The cards the focus poll shows by itself: a page that always crashes must not open a new window every second.
 {
   const { syncRequestsCard, updateRequestsCard } = require('../main/src/windowing/requests-window.cjs');
@@ -374,6 +426,52 @@ for (const [name, win] of [['janela principal', shared.mainWin], ['HUD', shared.
     await desk.wait(300);
     ok(shared[win]?.isVisible(), `card de ${name} travado: volta depois da espera`);
   }
+}
+
+// ---------- The main window opens where the player left it ----------
+{
+  const main = require('../main/src/windowing/main-window.cjs');
+  const saved = () => JSON.parse(fs.readFileSync(path.join(userData, 'main-window.json'), 'utf8'));
+  const monitors = desk.electron.screen.getAllDisplays().map((d) => d.bounds);
+  const before = shared.mainWin;
+  desk.electron.app.quit = () => {};
+  // What the next start of the app would open. `front`: who has the keyboard.
+  const reopen = async (front) => {
+    if (shared.mainWin !== before) shared.mainWin.destroy();
+    desk.front = front;
+    main.createMainWindow();
+    await desk.wait(100);
+    return shared.mainWin;
+  };
+  const LEFT = rect(BIG.width + 100, 40, 1500, 900);
+  desk.plugMonitor([BIG, SIDE]);
+  before.setBounds(LEFT);
+  before.emit('resize');
+  await desk.wait(600);
+  same(saved(), { bounds: LEFT, maximized: false }, 'janela principal: o lugar e o tamanho ficam gravados');
+  let win = await reopen('taskbar');
+  same([win.getBounds(), win.isMaximized()], [LEFT, false], 'janela principal: abre onde estava, no segundo monitor');
+  win.maximize();
+  main.hideMain();
+  same(saved(), { bounds: LEFT, maximized: true }, 'janela principal: esconder grava que estava maximizada, com o tamanho de antes');
+  ok((await reopen('taskbar')).isMaximized(), 'janela principal: abre maximizada de novo');
+  win = await reopen('game');
+  same([win.isVisible(), win.isMaximized(), desk.front], [true, false, 'game'], 'janela principal: com o jogo na frente, abre atrás dele sem maximizar');
+  win.emit('move');
+  await desk.wait(600);
+  same(saved().maximized, true, 'janela principal: enquanto espera, continua gravada como maximizada');
+  main.showMain();
+  ok(win.isMaximized(), 'janela principal: maximiza quando o jogador abre');
+  desk.unplugMonitor([BIG]);
+  win = await reopen('taskbar');
+  same([win.at.width, win.at.height, isInside(win.getBounds(), BIG)], [1320, 820, true], 'janela principal: sem o segundo monitor, abre do tamanho normal na tela principal');
+  desk.changeResolution([SMALL]);
+  fs.writeFileSync(path.join(userData, 'main-window.json'), JSON.stringify({ bounds: rect(60, 30, 2300, 1300), maximized: false }));
+  win = await reopen('taskbar');
+  same(win.getBounds(), rect(0, 0, 1920, SMALL.height - 40), 'janela principal: resolução menor, encolhe para caber');
+  desk.changeResolution(monitors);
+  win.destroy();
+  shared.mainWin = before;
 }
 
 // ---------- A helper process that dies ----------

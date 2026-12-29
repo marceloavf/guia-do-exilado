@@ -20,16 +20,17 @@
 
 <div class="split">
   <div class="panel">
+    @let divine = h.traded(0);
     @switch (view()) {
       @case ('margin') {
         <table class="t">
           <thead>
             <tr>
               <th>{{ 'eco.item' | t }}</th>
-              <th class="num">{{ 'eco2.flip.buyAt' | t }}</th>
-              <th class="num">{{ 'eco2.flip.sellAt' | t }}</th>
-              <th class="num">{{ 'eco2.flip.gain' | t }}</th>
+              <th class="num" [title]="'eco2.flip.buyAt' | t">{{ 'eco2.flip.lowest' | t }}</th>
+              <th class="num" [title]="'eco2.flip.sellAt' | t">{{ 'eco2.flip.highest' | t }}</th>
               <th class="num">{{ 'eco2.flip.margin' | t }}</th>
+              <th class="num sort" tabindex="0" [title]="'eco2.flip.goldHint' | t" [attr.aria-label]="'eco2.flip.goldHint' | t" [attr.aria-sort]="byGold() ? 'ascending' : null" [class.on]="byGold()" (click)="toggleGold()" (keydown.enter)="toggleGold()" (keydown.space)="$event.preventDefault(); toggleGold()">{{ 'eco2.flip.gold' | t }}<img class="cur" [src]="divine.icon" [alt]="divine.alt" /></th>
               <th class="num">{{ 'eco2.volume' | t }}</th>
               <th>{{ 'eco2.confidence' | t }}</th>
             </tr>
@@ -42,8 +43,8 @@
                 <td class="grow"><app-eco-item [src]="h.itemIcon(p.item)" [name]="h.name(p.item)" /></td>
                 <td class="num"><app-eco-amount [text]="eco.fmt(p.buy)" [src]="src" [name]="cur" /></td>
                 <td class="num"><app-eco-amount [text]="eco.fmt(p.sell)" [src]="src" [name]="cur" /></td>
-                <td class="num up"><app-eco-amount [text]="'+' + eco.fmt(p.sell - p.buy)" [src]="src" [name]="cur" /></td>
                 <td class="num up">{{ h.pct(p.m) }}</td>
+                <td class="num">{{ h.short(h.pairGoldPerDiv(p)) }}</td>
                 <td class="num">{{ h.num(p.vh) }}</td>
                 <td><app-eco-bars [value]="p.conf" /></td>
               </tr>
@@ -62,6 +63,7 @@
               <th>{{ 'eco2.flip.through' | t }}</th>
               <th>{{ 'eco2.flip.trades' | t }}</th>
               <th class="num">{{ 'eco2.flip.gain' | t }}</th>
+              <th class="num sort" tabindex="0" [title]="'eco2.flip.goldHint' | t" [attr.aria-label]="'eco2.flip.goldHint' | t" [attr.aria-sort]="byGold() ? 'ascending' : null" [class.on]="byGold()" (click)="toggleGold()" (keydown.enter)="toggleGold()" (keydown.space)="$event.preventDefault(); toggleGold()">{{ 'eco2.flip.gold' | t }}<img class="cur" [src]="divine.icon" [alt]="divine.alt" /></th>
               <th>{{ 'eco2.confidence' | t }}</th>
             </tr>
           </thead>
@@ -72,11 +74,12 @@
                 <td class="grow"><app-eco-item [src]="h.itemIcon(id)" [name]="h.name(id)" /></td>
                 <td><app-eco-route [loop]="l" /></td>
                 <td class="num up">{{ h.pct(l.gain) }}</td>
+                <td class="num">{{ h.short(h.loopGoldPerDiv(l)) }}</td>
                 <td><app-eco-bars [value]="l.conf" /></td>
               </tr>
             } @empty {
               <tr>
-                <td colspan="4" class="empty">{{ (text().trim() ? 'eco.none' : 'eco2.flip.noLoops') | t }}</td>
+                <td colspan="5" class="empty">{{ (text().trim() ? 'eco.none' : 'eco2.flip.noLoops') | t }}</td>
               </tr>
             }
           </tbody>

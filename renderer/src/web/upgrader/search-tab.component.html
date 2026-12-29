@@ -62,6 +62,9 @@
                   @if (cannotWear(it)) {
                     <span class="neg">{{ 'compare.verdict.NOT_VIABLE' | t }}</span>
                   }
+                  @for (w of it.cap_warnings; track w.metric) {
+                    <span class="neg">{{ 'upg.capLost' | t: { res: ('compare.row.' + w.metric | t), cur: round(w.values?.cur), cand: round(w.values?.cand) } }}</span>
+                  }
                   @if (it.spirit_short; as s) {
                     <span [class]="s.unverified ? 'maybe' : 'neg'">{{ (s.unverified ? 'upg.spirit.maybe' : 'upg.spirit.short') | t: { n: s.missing } }}</span>
                   }

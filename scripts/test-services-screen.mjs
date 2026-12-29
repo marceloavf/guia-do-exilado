@@ -52,7 +52,7 @@ const { flush, signal } = useAngularSignals();
 class ElementRef {}
 Object.assign(globalThis.__harnessModules['@angular/core'], { ElementRef, HostListener: null, Directive: null, Injector: null, afterNextRender: () => undefined, model: () => null });
 provide(ConfigService, { config: () => ({ price: { league: '' } }) });
-provide(I18n, { t: (k) => k });
+provide(I18n, { t: (k) => k, lang: () => 'pt-BR' });
 provide(ElementRef, {});
 const { ServicesState } = await import('../renderer/src/web/services/services.state.ts');
 const { ServicesCreateComponent } = await import('../renderer/src/web/services/services-create.component.ts');

@@ -4,7 +4,7 @@ import { EconomyAmountComponent } from './economy-amount.component';
 import { EconomyBarsComponent } from './economy-bars.component';
 import { EconomyFlipItemComponent } from './economy-flip-item.component';
 import { EconomyFlipLoopComponent } from './economy-flip-loop.component';
-import { EcoLoop, EcoPair, filterItems, filterLoops, filterPairs, loopItem } from './economy-history';
+import { EcoLoop, EcoPair, filterItems, filterLoops, filterPairs, loopItem, sortRows } from './economy-history';
 import { EconomyHistoryState } from './economy-history.state';
 import { EconomyItemComponent } from './economy-item.component';
 import { EconomyRouteComponent } from './economy-route.component';
@@ -38,13 +38,15 @@ export class EconomyFlipComponent {
   protected readonly volumes = MIN_VOLUMES;
   protected readonly minVol = signal<number>(50);
   protected readonly text = signal('');
+  // Off: the order of the file (margin, volume and how often it happened).
+  protected readonly byGold = signal(false);
 
   private readonly pickedPair = signal('');
   private readonly pickedLoop = signal('');
   private readonly pickedItem = signal('');
 
-  protected readonly pairs = computed(() => filterPairs(this.h.summary()?.pairs ?? [], { text: this.text(), minVol: this.minVol() }, this.names).slice(0, MAX_ROWS));
-  protected readonly loops = computed(() => filterLoops(this.h.summary()?.loops ?? [], this.text(), this.names).slice(0, MAX_ROWS));
+  protected readonly pairs = computed(() => this.order(filterPairs(this.h.summary()?.pairs ?? [], { text: this.text(), minVol: this.minVol() }, this.names), (p) => this.h.pairGoldPerDiv(p)));
+  protected readonly loops = computed(() => this.order(filterLoops(this.h.summary()?.loops ?? [], this.text(), this.names), (l) => this.h.loopGoldPerDiv(l)));
   protected readonly trend = computed(() =>
     filterItems(this.h.items(), { cat: '', text: this.text() }, (n) => this.eco.nm(n))
       .filter((i) => i.vh >= this.minVol() && i.conf >= MIN_TREND_CONF)
@@ -61,6 +63,18 @@ export class EconomyFlipComponent {
   protected readonly loopItem = loopItem;
 
   private readonly names = (id: string): string[] => [this.h.byId().get(id)?.n ?? '', this.h.name(id)];
+
+  private order<T>(list: T[], gold: (row: T) => number | null): T[] {
+    if (!this.byGold()) return list.slice(0, MAX_ROWS);
+    const rows = list.map((row) => ({ row, gold: gold(row) }));
+    return sortRows(rows, 'gold', false)
+      .slice(0, MAX_ROWS)
+      .map((r) => r.row);
+  }
+
+  protected toggleGold(): void {
+    this.byGold.update((on) => !on);
+  }
 
   protected pairKey(p: EcoPair): string {
     return `${p.item}|${p.cur}`;

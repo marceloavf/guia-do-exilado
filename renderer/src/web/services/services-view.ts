@@ -240,21 +240,25 @@ export interface ListFilter {
 
 export const NO_FILTER: ListFilter = { type: '', query: '', nowOnly: false, tiers: [], player: null, max: 0, currency: 'divine' };
 
-export function filterItems(items: readonly ServiceItem[], f: ListFilter, now: number, rates: DivRates | null): ServiceItem[] {
-  const q = plainText(f.query.trim());
+// `typeName` gives the category as the screen shows it.
+export function filterItems(items: readonly ServiceItem[], f: ListFilter, now: number, rates: DivRates | null, typeName: (s: ServiceItem) => string = () => ''): ServiceItem[] {
+  const words = plainText(f.query).split(/\s+/).filter(Boolean);
   return items.filter(
     (s) =>
       (!f.type || s.type === f.type) &&
       (!f.player || s.owner.id === f.player.id) &&
       (!f.tiers.length || f.tiers.includes(s.rep.tier)) &&
-      matches(s, q) &&
+      matches(s, words, typeName) &&
       withinPrice(s, f, rates) &&
       (!f.nowOnly || inHours(s.schedule, now)),
   );
 }
 
-function matches(s: ServiceItem, q: string): boolean {
-  return !q || plainText(`${s.title} ${s.character} ${s.owner.name}`).includes(q);
+// Every word, in any order and any part of the ad.
+function matches(s: ServiceItem, words: string[], typeName: (s: ServiceItem) => string): boolean {
+  if (!words.length) return true;
+  const text = plainText([s.title, s.character, s.owner.name, typeName(s), s.details, s.needs].join(' '));
+  return words.every((w) => text.includes(w));
 }
 
 // Without both rates only the same currency can be compared.
@@ -267,8 +271,8 @@ function withinPrice(s: ServiceItem, f: ListFilter, rates: DivRates | null): boo
 }
 
 // How many listings each tier would show with the other filters on.
-export function tierCounts(items: readonly ServiceItem[], f: ListFilter, now: number, rates: DivRates | null): Record<ServiceRepTier, number> {
-  const rest = filterItems(items, { ...f, tiers: [] }, now, rates);
+export function tierCounts(items: readonly ServiceItem[], f: ListFilter, now: number, rates: DivRates | null, typeName?: (s: ServiceItem) => string): Record<ServiceRepTier, number> {
+  const rest = filterItems(items, { ...f, tiers: [] }, now, rates, typeName);
   const count = (tier: ServiceRepTier) => rest.filter((s) => s.rep.tier === tier).length;
   return { platinum: count('platinum'), gold: count('gold'), silver: count('silver'), bronze: count('bronze'), none: count('none') };
 }

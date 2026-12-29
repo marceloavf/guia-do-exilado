@@ -34,7 +34,7 @@ const MAX_SERVICES = 100;
 const MAX_LINKS = 10;
 const MAX_REQUESTS = 200;
 
-const ERROR_CODES = ['bad_input', 'login', 'banned', 'not_found', 'taken', 'limit', 'full_service', 'full_sell', 'too_soon', 'young', 'not_verified', 'self', 'already', 'server', 'offline', 'logout', 'focus', 'busy', 'failed', 'cancelled', 'closed', 'owner', 'changed', 'full_content', 'discord', 'link'];
+const ERROR_CODES = ['bad_input', 'text', 'login', 'banned', 'not_found', 'taken', 'limit', 'full_service', 'full_sell', 'too_soon', 'young', 'not_verified', 'self', 'already', 'server', 'offline', 'logout', 'focus', 'busy', 'failed', 'cancelled', 'closed', 'owner', 'changed', 'full_content', 'discord', 'link'];
 
 class ServiceError extends Error {
   constructor(code) {
@@ -57,7 +57,7 @@ function checkText(v, [min, max]) {
   const s = str(v).replace(CONTROL_RE, ' ').replace(/\s+/g, ' ').trim();
   if (s.length < min || s.length > max) throw new ServiceError('bad_input');
   // Both forms: folding turns ™ into the letters TM, which would hide the end of an address.
-  if (s && (LINK_RE.test(s) || LINK_RE.test(folded(s)) || /^[/@]/.test(s))) throw new ServiceError('bad_input');
+  if (s && (LINK_RE.test(s) || LINK_RE.test(folded(s)) || /^[/@]/.test(s))) throw new ServiceError('text');
   return s;
 }
 
@@ -376,6 +376,9 @@ function errorText(code) {
   switch (code) {
     case 'bad_input':
       return tr('Confira os campos e tente de novo.', 'Check the fields and try again.');
+    // Never comes from the Worker, which answers bad_input: checkText() refuses first.
+    case 'text':
+      return tr('O texto não pode ter link nem menção, nem começar com @ ou /. Deixe um espaço depois do ponto.', 'The text cannot have a link or a mention, or start with @ or /. Leave a space after each full stop.');
     case 'login':
       return tr('Entre com o Discord para fazer isso.', 'Sign in with Discord to do this.');
     case 'banned':

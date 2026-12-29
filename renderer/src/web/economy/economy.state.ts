@@ -44,6 +44,8 @@ export interface Row {
   // Uniques only.
   base?: string;
   listings?: number | null;
+  // Currency Exchange items only: value traded per hour, in Divine.
+  volume?: number | null;
   icon: string;
   div: number;
   ex: number | null;
@@ -210,6 +212,7 @@ export class EconomyState {
       name: l.name,
       base: l.base,
       listings: l.listings,
+      volume: l.volume,
       icon: l.base ? ninjaImage(l.image) : this.icons.get(l.name) || ninjaImage(l.image),
       div: l.value,
       ex: exRate ? l.value * exRate : null,

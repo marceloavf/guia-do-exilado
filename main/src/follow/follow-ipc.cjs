@@ -209,7 +209,7 @@ async function checkOnStart() {
   }
 }
 
-// Update button (poe.ninja character): the same link imported again; changed = the PoB the site gives is different now.
+// Update button: the same link imported again; changed = the PoB the site gives, or the build itself when it has none, is different now.
 async function refreshActive() {
   const before = activeBuild();
   if (!before) fail('not-found');
@@ -220,7 +220,7 @@ async function refreshActive() {
   const oldXml = (before.pob && readPob(before.pob.xmlPath)?.xml) || '';
   const build = await importAndFollow(before.source.url);
   const newXml = (build.pob && readPob(build.pob.xmlPath)?.xml) || '';
-  return { build, changed: !oldXml || oldXml !== newXml };
+  return { build, changed: oldXml && newXml ? oldXml !== newXml : contentOf(store.cleanBuild(build)) !== contentOf(before) };
 }
 
 // Trocar build › Builds salvas: picking a build follows it (the same saved build when it was followed before).
@@ -247,6 +247,24 @@ function followProfile(profileId) {
   // Renamed in the saved builds (its name there is cut at 50).
   const renamed = profile.name && profile.name !== build.name.slice(0, 50);
   return follow(renamed ? { ...build, name: profile.name } : build);
+}
+
+// Builds followed before that came without a PoB (site guides): the saved builds list has no profile for them.
+function siteBuilds() {
+  const listed = new Set(pobProfiles().map((p) => p?.id));
+  return store
+    .listBuilds()
+    .map((b) => store.loadBuild(b.id))
+    .filter((b) => b && !b.pob && !listed.has(b.id))
+    .map(({ id, name, className, ascendancy, source, importedAt }) => ({ id, name, className, ascendancy, kind: source.kind, importedAt }));
+}
+
+const siteBuild = (id) => siteBuilds().find((b) => b.id === String(id || '')) ?? fail('not-found');
+
+function removeSiteBuild(id) {
+  const build = siteBuild(id);
+  if (activeId() === build.id) stop();
+  store.removeBuild(build.id);
 }
 
 const unlink = (build) => {
@@ -392,6 +410,10 @@ function registerFollowIpc() {
   ipcMain.handle('follow:from-profile', (e, profileId) =>
     fromMain(e) ? reply(async () => followProfile(profileId)) : reply(() => fail('invalid')),
   );
+  ipcMain.handle('follow:site-builds', (e) => (fromMain(e) ? reply(async () => siteBuilds()) : reply(() => fail('invalid'))));
+  // The saved copy, not the site: it works offline and keeps the levels typed.
+  ipcMain.handle('follow:site-build', (e, id) => (fromMain(e) ? reply(async () => follow(store.loadBuild(siteBuild(id).id))) : reply(() => fail('invalid'))));
+  ipcMain.handle('follow:remove-site-build', (e, id) => (fromMain(e) ? reply(async () => removeSiteBuild(id)) : reply(() => fail('invalid'))));
   ipcMain.handle('follow:stop', (e) => {
     if (fromMain(e)) stop();
   });

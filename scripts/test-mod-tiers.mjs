@@ -401,6 +401,9 @@ same(logic.failKey('error', 'no-engine'), 'rscan.err.noOcr', 'falha: sem leitor 
 same(logic.failKey('error', 'timeout'), 'rscan.err.ocr', 'falha: leitura do texto');
 same(logic.failKey('error', 'failed'), 'rscan.err.failed', 'falha: erro do app');
 
+// poe.ninja down: the "?" gets a reason.
+same([logic.priceNote(false, new Map()), logic.priceNote(true, new Map()), logic.priceNote(true, new Map([['x', { name: 'X', div: 1, image: '' }]]))], ['', 'rscan.noPrices', 'rscan.somePrices'], 'aviso: preços que não vieram');
+
 // Ritual: prices, highlight and order.
 const prices = new Map([
   ['divine orb', { name: 'Divine Orb', div: 1, image: '' }],

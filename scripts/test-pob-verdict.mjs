@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
-const { judgeSlot, resolvePrimaryMetric } = require('../main/src/pob/pob-verdict.cjs');
+const { judgeSlot, capLossWarnings, resolvePrimaryMetric } = require('../main/src/pob/pob-verdict.cjs');
 
 let errors = 0;
 let checked = 0;
@@ -84,6 +84,16 @@ test('real gain and real loss: an upgrade score becomes a sidegrade', () => {
   const r = judge({ CombinedDPS: 900, TotalDPS: 900, TotalEHP: 11200 });
   assert.equal(r.verdict, 'SIDEGRADE');
   assert.equal(r.score, 50);
+  assert.equal(r.conflict, true);
+  assert.equal(judge({}).conflict, false, 'the same item gains and loses nothing');
+});
+
+test('a listing that takes a resistance below the cap gets the warning of the comparison; one that raises the cap does not', () => {
+  const lost = { FireResist: 53, MissingFireResist: 22 };
+  assert.deepEqual(capLossWarnings(base(), base(lost)), judge(lost).warnings);
+  assert.deepEqual(capLossWarnings(base(), base(lost)).map((w) => [w.metric, w.values]), [['fire_res', { cur: 75, cand: 53, cap: 75 }]]);
+  assert.deepEqual(capLossWarnings(base(), base()), []);
+  assert.deepEqual(capLossWarnings(base({ FireResist: 75, MissingFireResist: 0 }), base({ FireResist: 75, MissingFireResist: 1 })), []);
 });
 
 test('real gain and real loss never soften a downgrade', () => {

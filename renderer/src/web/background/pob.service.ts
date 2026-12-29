@@ -507,6 +507,8 @@ const ERROR_KEYS: Record<string, string> = {
   TRANSLATION_FAILED: 'pob.err.translate',
   ITEM_PARSE_FAILED: 'pob.err.item',
   ITEM_UNSUPPORTED: 'pob.err.slot',
+  ITEM_OFFHAND_TAKEN: 'compare.err.ITEM_OFFHAND_TAKEN.body',
+  ITEM_NO_JEWEL_SOCKET: 'compare.err.ITEM_NO_JEWEL_SOCKET.body',
   ITEM_INCOMPATIBLE: 'pob.err.slot',
   SLOT_INVALID: 'pob.err.slot',
   WEAPON_SWAP_UNSUPPORTED: 'pob.err.weaponSwap',

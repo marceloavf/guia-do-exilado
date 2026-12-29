@@ -16,6 +16,8 @@ const MAX_PRICE_DIV = 1_000_000;
 const MAX_EX_PER_DIV = 100_000;
 // One Update every 30 min, counted from the last reading that read items (also after reopening the app).
 const REFRESH_COOLDOWN_MS = 30 * 60 * 1000;
+// A reading that found nothing costs a handful of requests, and the player has a name or a tab to fix: a short wait is enough.
+const EMPTY_COOLDOWN_MS = 2 * 60 * 1000;
 const PARTIAL_CODES = new Set(['wait', 'login', 'blocked', 'error']);
 const KIND_RE = /^(?:[A-Z][A-Za-z]{1,30}|unique)?$/;
 const LEAGUE_RE = /^[\w .'()-]{1,80}$/;
@@ -67,7 +69,8 @@ function cleanHistory(v) {
     .filter((p) => p && num(p.at, 1) != null && num(p.div) != null)
     .map((p) => {
       const tabs = cleanTabValues(p.tabs);
-      return { at: p.at, div: p.div, ...(tabs ? { tabs } : {}) };
+      const ex = num(p.ex, 0, MAX_EX_PER_DIV);
+      return { at: p.at, div: p.div, ...(tabs ? { tabs } : {}), ...(ex ? { ex } : {}) };
     })
     .sort((a, b) => a.at - b.at)
     .slice(-MAX_HISTORY);
@@ -128,14 +131,19 @@ function nextSaved(prev, reading) {
   const items = reading.items.slice(0, MAX_ITEMS);
   const partial = cleanPartial(reading.partial);
   // The site answers "no items" for a mistyped account too: the last reading stays, whoever it is from.
-  if (!partial && !items.length) return { ...(prev ?? blankSaved()), lockAt: reading.at, noTabs: reading.account };
+  // Its lock is dated back, so it ends sooner; it never shortens the wait of a full reading.
+  if (!partial && !items.length) {
+    const lockAt = Math.max(reading.at - (REFRESH_COOLDOWN_MS - EMPTY_COOLDOWN_MS), prev?.lockAt || 0);
+    return { ...(prev ?? blankSaved()), lockAt, noTabs: reading.account };
+  }
   const complete = !partial && !reading.capped;
   // Another league or account starts a new history.
   const same = !!prev && prev.league === reading.league && prev.account === reading.account;
   // A tab that is empty now keeps its unchecked mark: it may fill up again, and the older points still count it.
   const off = same ? prev.off : [];
   const history = same ? prev.history : [];
-  const point = { at: reading.at, div: Math.round(summarize(items, off).total * 100) / 100, tabs: tabValues(items) };
+  // The rate goes with the point: later it cannot be found out, and without it a dearer Divine looks like a loss.
+  const point = { at: reading.at, div: Math.round(summarize(items, off).total * 100) / 100, tabs: tabValues(items), ...(reading.exPerDiv > 0 ? { ex: reading.exPerDiv } : {}) };
   return {
     v: VERSION,
     league: reading.league,
@@ -163,4 +171,4 @@ function withTabs(saved, off) {
   return { ...saved, v: VERSION, off: cleanTabs([...cleanTabs(off).filter((t) => tabs.has(t)), ...unseen]) };
 }
 
-module.exports = { VERSION, REFRESH_COOLDOWN_MS, readyAt, MAX_ITEMS, MAX_HISTORY, MAX_TAB_VALUES, MAX_TABS, MAX_FILE_BYTES, MAX_PRICE_DIV, cleanSaved, nextSaved, withTabs };
+module.exports = { VERSION, REFRESH_COOLDOWN_MS, EMPTY_COOLDOWN_MS, readyAt, MAX_ITEMS, MAX_HISTORY, MAX_TAB_VALUES, MAX_TABS, MAX_FILE_BYTES, MAX_PRICE_DIV, cleanSaved, nextSaved, withTabs };

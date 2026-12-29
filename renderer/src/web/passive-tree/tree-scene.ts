@@ -44,7 +44,7 @@ export function buildScene(tree: GeoTree, diff: TreeDiff, ascendancy: string | n
   const set2 = new Set(sets.set2 ?? []);
   // A removed point is drawn as removed, whatever set it had.
   const setOf = (id: number): WeaponSet => (states.get(id) === 'removed' ? 0 : set1.has(id) ? 1 : set2.has(id) ? 2 : 0);
-  const attrs = attrMap(sets);
+  const attrs = attrMap(sets, tree.nodes);
   const nodes: SceneNode[] = [];
   for (const [id, state] of states) {
     const n = tree.nodes[String(id)];

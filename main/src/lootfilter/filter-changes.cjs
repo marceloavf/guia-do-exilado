@@ -101,9 +101,20 @@ function mergeIntents(base, current, incoming, original = serializeFilter(base))
   }, current);
 }
 
+// The changes of another filter that mean something in this one (another strictness of the same author keeps the tiers).
+function bringIntents(base, intents) {
+  const lost = new Set(applyIntents(base, intents).unresolved.map((u) => u.index));
+  const text = (chunk) => chunk.lines.map((l) => l.text).join('\n');
+  const changes = (intent) => {
+    const at = findTier(base, intent.target.type, intent.target.tier);
+    return text(applyIntents(base, [intent]).filter.chunks[at]) !== text(base.chunks[at]);
+  };
+  return intents.filter((i, n) => !lost.has(n) && (BASE_TYPES.has(i.type) || changes(i)));
+}
+
 const LOOK_TYPES = new Set(['set-action', 'set-sound']);
 
 const withoutLook = (list, target) =>
   list.filter((i) => !(LOOK_TYPES.has(i.type) && i.target.type === target.type && i.target.tier === target.tier));
 
-Object.assign(exports, { mergeIntents, withoutLook });
+Object.assign(exports, { mergeIntents, bringIntents, withoutLook });

@@ -121,7 +121,7 @@
               <b>{{ s.name || s.league }}</b>
               <small>
                 @if (s.status === 'paused') {
-                  {{ 'live.why.' + (s.reason || 'time') | t }}
+                  {{ (s.ended ? 'live.ended' : 'live.why.' + (s.reason || 'time')) | t }}
                 } @else if (s.status === 'live' && s.expiresAt) {
                   <span class="tl" [title]="'live.left' | t: { t: clock(left(s.expiresAt)) }">{{ clock(left(s.expiresAt)) }}</span>
                 } @else {

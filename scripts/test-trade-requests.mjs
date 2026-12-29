@@ -459,6 +459,28 @@ await test('hover box of the live search list: the same item, with nothing missi
   assert.deepEqual(partsSeen(found[0].item), { box: toTip(SITE_ITEM), extra: [] });
 });
 
+await test('our own Services and Market whispers open the request card too', () => {
+  const m = require('../main/src/services/services-model.cjs');
+  const lines = [
+    [m.buildWhisper('Ana', 'Carry por fora (tudo)', 'pt', 1.5, 'divine'), 'Carry por fora (tudo)', { amount: 1.5, currency: 'Divine' }],
+    [m.buildWhisper('Ana', 'Xesht for you', 'en', 2, 'divine'), 'Xesht for you', { amount: 2, currency: 'Divine' }],
+    [m.buildWhisper('Ana', 'Atlas', 'pt', 0, 'divine'), 'Atlas', null],
+    [m.buildBulkWhisper('Ana', 'sell', 'Waystone (Tier 15)', 20, 2, 'exalted', 'pt'), '20x Waystone (Tier 15)', { amount: 40, currency: 'Exalted' }],
+    [m.buildBulkWhisper('Ana', 'sell', 'T15 for gold', 20, 0.15, 'chaos', 'en'), '20x T15 for gold', { amount: 3, currency: 'Chaos' }],
+    // The Discord bot's button and command (cloudflare/servicos/worker.js).
+    ['@Ana Olá, quero contratar seu serviço "Carry "Arbiter"" por 1.5 Divine (Guia do Exilado).', 'Carry "Arbiter"', { amount: 1.5, currency: 'Divine' }],
+    ['@Ana Olá! Quero o seu serviço "Arbiter" (5 Divine).', 'Arbiter', { amount: 5, currency: 'Divine' }],
+    ['@Ana Hi! I would like your service "Arbiter" (5 Divine).', 'Arbiter', { amount: 5, currency: 'Divine' }],
+  ];
+  for (const [line, item, price] of lines) {
+    const t = parseTradeMessage(line.replace(/^@Ana /, ''));
+    assert.deepEqual([t?.kind, t?.item, t?.price, t?.league], ['bulk', item, price, ''], line);
+  }
+  const more = parseTradeMessage(lines[0][0].replace(/^@Ana /, '') + ' pode agora?');
+  assert.deepEqual([more.item, more.note], ['Carry por fora (tudo)', 'pode agora?']);
+  assert.equal(parseTradeMessage('Olá, quero comprar uma coisa'), null);
+});
+
 await test('cache: one load per request, errors kept, gone requests dropped', async () => {
   let loads = 0;
   const cache = reqItem.createItemCache(async (fail) => {

@@ -435,7 +435,7 @@ export function buildModSearch(input: ModSearchInput, tokens: ModTokens): ModSea
     return t;
   };
   const want = input.picked.map((p) => ({ gen: p.gen, key: p.key, t: tokenOf(p.key, p.min) })).filter((p) => p.t);
-  // Not yet confirmed in game: "!" before a term hides items that match it (one term per avoided mod).
+  // "!" before a term leaves out the items that match it (one term per avoided mod).
   const avoid = (input.avoid ?? []).filter((k) => !input.picked.some((p) => p.key === k)).map((key) => ({ key, t: tokenOf(key) })).filter((a) => a.t);
   const wantTerms = (list: typeof want): string[] => {
     if (input.mode === 'all') return list.map((w) => w.t);

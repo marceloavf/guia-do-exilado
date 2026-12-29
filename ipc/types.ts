@@ -6,6 +6,7 @@ import type {
   HudSnapshot,
   LayoutArea,
   LogEvent,
+  MacroRow,
   PersistedState,
   PobContext,
   WidgetCommand,
@@ -177,6 +178,8 @@ export interface ComparePresentation {
   rows: CompareMetricRow[];
   // 0-100 score: 50 = same as the equipped item.
   score?: number;
+  // 50 because a real gain and a real loss cancel out.
+  trade_off?: boolean;
   resists?: { key: string; cur: number; cand: number; cap: number | null }[];
   pob_lines?: { text: string; tone: 'positive' | 'negative' | 'neutral' }[];
   warnings?: CompareWarning[];
@@ -441,6 +444,8 @@ export interface PobTraderItemCard {
   // Level the character needs to equip it; this is what the "max level" option filters, not the item level.
   req_level?: number | null;
   sockets: number;
+  // Rune sockets the seller left empty.
+  empty_sockets?: number;
   properties: { label: string; value: string; highlight?: boolean }[];
   requirements: string;
   enchant_mods: PobTraderCardMod[];
@@ -480,6 +485,8 @@ export interface PobTraderResultItem {
   spirit_short?: { missing: number; unverified: boolean } | null;
   // Level or attributes the character lacks for it; the same warnings as the comparison.
   wear_warnings?: CompareWarning[];
+  // Resistances it takes below the cap.
+  cap_warnings?: CompareWarning[];
   stat_details: { label: string; stat: string; percent_change: number; weight_mult: number }[];
   compare_lines: PobTraderCompareLine[];
   card: PobTraderItemCard;
@@ -626,7 +633,7 @@ export interface LootfilterStyle {
   minimap?: { size: number; color: string; shape: string };
 }
 
-/** An earlier rule that takes some items of a tier in a situation (campaign area, stack). */
+/** An earlier rule that takes some items of a tier in a situation (campaign area, stack). Empty type and tier: a rule without a tag. */
 export interface LootfilterOverride {
   type: string;
   tier: string;
@@ -661,6 +668,17 @@ export interface LootfilterView {
   untagged: number;
   intents: LootfilterIntent[];
   unresolved: { index: number; reason: string }[];
+  /** Where an item taken out of a list falls now (index in `intents`); empty type and tier: a rule without a tag. */
+  landed: LootfilterLanding[];
+  /** Another filter with changes that fit this one; only while this one has none. */
+  bring: { name: string; changes: number; total: number } | null;
+}
+
+export interface LootfilterLanding {
+  index: number;
+  type: string;
+  tier: string;
+  hidden: boolean;
 }
 
 export type LootfilterReply<T> = T | { error: LootfilterError };
@@ -696,6 +714,8 @@ export interface ExiladoLootfilterApi {
   view(): Promise<LootfilterReply<LootfilterView>>;
   edit(intent: LootfilterIntent | LootfilterIntent[]): Promise<LootfilterReply<LootfilterView>>;
   resetLook(target: LootfilterTarget): Promise<LootfilterReply<LootfilterView>>;
+  /** Copies the changes of another filter; refused when this one already has some. */
+  bring(name: string): Promise<LootfilterReply<LootfilterView>>;
   undo(index: number): Promise<LootfilterReply<LootfilterView>>;
   reset(types?: string[]): Promise<LootfilterReply<LootfilterView>>;
   apply(): Promise<LootfilterReply<{ written: boolean; sent: boolean; unresolved: number; command: string }>>;
@@ -863,7 +883,7 @@ export interface ExiladoBridge {
     onStatus(cb: (s: UpdateStatus) => void): Unsub;
   };
   macros: {
-    onShow(cb: (items: { label: string; command: string; icon?: string }[]) => void): Unsub;
+    onShow(cb: (rows: MacroRow[]) => void): Unsub;
     run(index: number): void;
     close(): void;
     size(height: number): void;
@@ -1118,6 +1138,8 @@ export interface ExiladoStashApi {
 export type FollowErrorCode = 'empty' | 'unsupported' | 'network' | 'blocked' | 'not-found' | 'invalid' | 'cancelled' | 'wait' | 'no-pob';
 export type FollowReply<T> = { ok: true; data: T } | { ok: false; code: FollowErrorCode; error: string };
 
+export type FollowSiteBuild = Pick<FollowBuild, 'id' | 'name' | 'className' | 'ascendancy' | 'importedAt'> & { kind: FollowBuild['source']['kind'] };
+
 // What the main window sends to the Alt+B card: the whole build so Q/E can browse, plus the stage for the current level.
 export interface FollowCardState {
   build: FollowBuild | null;
@@ -1172,13 +1194,17 @@ export interface ExiladoFollowApi {
   // Main window. input = PoB code or a link (pobb.in, poe.ninja, Maxroll, Mobalytics, poe2db, pastebin, rentry); saves it and makes it the followed build.
   import(input: string): Promise<FollowReply<FollowBuild>>;
   active(): Promise<FollowReply<FollowBuild | null>>;
-  // Main window, Update button: a poe.ninja character read again (30 s between clicks). changed = the site had a newer build.
+  // Main window, Update button: the build read again from its link (30 s between clicks). changed = the site had a newer build.
   refresh(): Promise<FollowReply<{ build: FollowBuild; changed: boolean }>>;
   setStageLevel(stageId: string, level: number | null): Promise<FollowReply<FollowBuild>>;
   // Main window: skip a stage (a branch the player does not take) or bring it back.
   setStageSkip(stageId: string, skipped: boolean): Promise<FollowReply<FollowBuild>>;
   // Upgrader › Minhas builds: follows that build (it is the same build in both places).
   fromProfile(profileId: string): Promise<FollowReply<FollowBuild>>;
+  // Main window, saved builds: the ones that came without a PoB (site guides), most recent first.
+  siteBuilds(): Promise<FollowReply<FollowSiteBuild[]>>;
+  useSiteBuild(id: string): Promise<FollowReply<FollowBuild>>;
+  removeSiteBuild(id: string): Promise<FollowReply<void>>;
   stop(): Promise<void>;
   onChanged(cb: (build: FollowBuild | null) => void): Unsub;
   publish(state: FollowCardState): void;
@@ -1300,6 +1326,8 @@ export interface LiveSearchInfo {
   reason: LivePauseReason;
   // 0 while paused.
   expiresAt: number;
+  // Its league is over: "Turn all on" leaves it out.
+  ended?: boolean;
   found: number;
   maxPrice: { amount: number; currency: LiveCurrency; text?: string; image?: string } | null;
 }
@@ -1743,6 +1771,7 @@ export type ServiceEta = '15m' | '30m' | '1h' | 'deal';
 export type ServiceRepTier = 'none' | 'bronze' | 'silver' | 'gold' | 'platinum';
 export type ServicesErrorCode =
   | 'bad_input'
+  | 'text'
   | 'login'
   | 'banned'
   | 'not_found'
@@ -2007,6 +2036,8 @@ export interface PatrimonyPoint {
   div: number;
   // Value of every tab, unchecked ones included; missing in old points.
   tabs?: [string, number][];
+  // Exalted per Divine at that time; missing in old points.
+  ex?: number;
 }
 
 export interface PatrimonySaved {

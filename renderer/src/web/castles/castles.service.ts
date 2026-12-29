@@ -131,7 +131,7 @@ export class CastlesService {
   readonly followed = computed(() => (this.demo ? this.demoFollow() : (this.cfg.config().castles?.follow ?? [])));
   readonly myFaction = computed<CastleFaction>(() => defaultFaction(this.cfg.config().castles?.faction ?? '', this.mine(), this.scores()));
   // Best enemy castles to attack for the chosen faction.
-  readonly targets = computed(() => bestTargets(this.castles(), this.myFaction()));
+  readonly targets = computed(() => bestTargets(this.castles(), this.myFaction(), (c) => this.power(c)));
 
   toggleQuery(text: string): void {
     this.query.update((cur) => (sameAccount(cur, text) ? '' : text));

@@ -4,8 +4,8 @@ import { I18n } from '../i18n/i18n';
 import { parseItem } from '../../parser/item-parser';
 import { CraftDataService, type Reveal } from './craft-data.service';
 import { canImport, importCandidates, importItem } from './craft-import';
-import { CURRENCIES, FLUXES, alloyMaterials, apply, boneMaterials, catalystMaterials, dataFor, defaultSockets, essenceMaterials, essenceType, isNarrow, isSmall, liquidMaterials, markMaterials, modText, rareCap, reforge, rollsRing, sacrificeMaterial, sideMax, socketMaterials, tierMap, tierOf, whyNot, withRingMods } from './craft-engine';
-import type { ApplyResult, CraftClassData, CraftItem, CraftMod, Material, Omen } from './craft-types';
+import { CURRENCIES, FLUXES, alloyMaterials, apply, boneMaterials, boneWord, catalystMaterials, dataFor, defaultSockets, essenceMaterials, essenceType, isNarrow, isSmall, liquidMaterials, markMaterials, modText, rareCap, reforge, rollsRing, sacrificeMaterial, sideMax, socketMaterials, tierMap, tierOf, whyNot, withRingMods } from './craft-engine';
+import type { ApplyResult, CraftClassData, CraftItem, CraftMod, CraftRow, Material, Omen } from './craft-types';
 
 export interface Step {
   item: CraftItem;
@@ -354,7 +354,7 @@ export class CraftState {
   }
 
   tierLabel(m: Material): string {
-    if (m.action === 'desecrate') return this.shown(m.name).split(' ')[0];
+    if (m.action === 'desecrate') return boneWord(this.shown(m.name), m.name);
     return this.i18n.t('craft.tierName.' + m.tier);
   }
 

@@ -93,7 +93,7 @@ export class CraftCardComponent {
     if (last.rerolled) for (const x of cur.mods) ids.add(x.uid);
     this.state.flashUids(ids);
     const stopped = done < n && err ? ' · ' + this.i18n.t('craft.stoppedAt', { n: done, why: this.i18n.t(err.key, err.params) }) : '';
-    this.state.say((done > 1 ? this.i18n.t('craft.appliedN', { name: this.state.shown(m.name), n: done }) + ' · ' : '') + [this.i18n.t('craft.applied', { name: this.state.shown(m.name) }), this.state.resultText(m, last)].filter(Boolean).join(' · ') + stopped, 'ok');
+    this.state.say([this.i18n.t('craft.applied', { name: done > 1 ? this.i18n.t('craft.appliedN', { name: this.state.shown(m.name), n: done }) : this.state.shown(m.name) }), this.state.resultText(m, last)].filter(Boolean).join(' · ') + stopped, 'ok');
     if (!ev.shiftKey) this.state.sel.set(null);
   }
 

@@ -139,6 +139,16 @@ app-hud-medal {
   &.opt {
     color: #cbb8f5;
   }
+  &.note {
+    flex: 0 0 100%;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    overflow: hidden;
+    font-size: 15px;
+    line-height: 19px;
+    color: #e6dccf;
+  }
 }
 .objective {
   .title {

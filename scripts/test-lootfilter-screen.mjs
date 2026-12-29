@@ -49,7 +49,7 @@ const electron = {
   contextBridge: { exposeInMainWorld: (_name, api) => Object.assign(app, api) },
 };
 const shared = { onGameFocused: [], mainWin: { isDestroyed: () => false } };
-const lootfilter = ['ipc', 'store', 'paths', 'parser', 'intents', 'changes', 'view', 'overrides'].map((n) => `lootfilter/${n === 'ipc' ? 'lootfilter' : 'filter'}-${n}.cjs`);
+const lootfilter = ['ipc', 'store', 'paths', 'parser', 'intents', 'changes', 'view', 'overrides', 'landing'].map((n) => `lootfilter/${n === 'ipc' ? 'lootfilter' : 'filter'}-${n}.cjs`);
 requireMain('preload.cjs', { electron });
 requireMain('lootfilter/lootfilter-ipc.cjs', {
   electron,
@@ -229,6 +229,52 @@ same([s.status().active.file, s.view().intents.length], ['ccc', mine + 1], 'o jo
 fs.writeFileSync(path.join(online, 'ccc'), filterText('Filtro Renomeado'));
 await s.refresh();
 same([s.view().name, s.view().intents.length], ['Filtro Renomeado', mine + 1], 'e, com outro nome no site, seguem o arquivo');
+
+// ---------- The changes of one filter in another ----------
+{
+  const kept = s.view().intents;
+  same([s.view().bring, s.offerBring()], [null, false], 'filtro com mudanças: nada a oferecer');
+  await s.select('bbb');
+  same([s.view().bring.name, s.view().bring.total, s.offerBring()], ['Filtro Renomeado', kept.length, true], 'trocar para um filtro sem mudanças oferece as do outro');
+  const refused = await app.lootfilter.bring('Não existe');
+  same([refused, s.view().intents], [{ error: 'invalid' }, []], 'um nome que não existe não traz nada');
+  await s.bring();
+  const brought = s.view().intents;
+  ok(brought.length > 0 && brought.length <= kept.length && !s.unresolved().size, `as mudanças que cabem vêm (${brought.length} de ${kept.length})`);
+  ok(/O outro continua como estava/.test(s.toast()), 'e a tela diz que o outro filtro não mudou: ' + s.toast());
+  same([s.view().bring, await app.lootfilter.bring('Filtro Renomeado')], [null, { error: 'invalid' }], 'depois disso não oferece de novo, nem mistura duas listas');
+  await s.resetAll();
+  await s.select('ccc');
+  same(s.view().intents, kept, 'e o primeiro filtro continua com todas as mudanças dele');
+}
+
+// ---------- Where an item goes when it leaves a tier ----------
+{
+  const ladder = `${filterText('Escada').split('\n').slice(0, 4).join('\n')}
+
+Show # $type->currency $tier->c
+	Class == "Stackable Currency"
+	BaseType == "Exalted Orb" "Divine Orb" "Vaal Orb"
+
+Hide # $type->currency $tier->exhide
+	Class == "Stackable Currency"
+	BaseType == "Exalted Orb"
+
+Show # $type->currency $tier->restex
+	Class == "Stackable Currency"
+`;
+  fs.writeFileSync(path.join(online, 'ddd'), ladder);
+  await s.refresh();
+  await s.select('ddd');
+  s.offerBring.set(false);
+  await s.removeBase(tier(s, 'c'), 'Exalted Orb');
+  same(s.toast(), 'Exalted Orb: agora fica escondido, pela regra "Restante".', 'tirar um item que o filtro esconde mais abaixo: a tela avisa que ele some do jogo');
+  await s.removeBase(tier(s, 'c'), 'Divine Orb');
+  same(s.toast(), 'Orbe Divino: agora usa a regra "Fora da lista".', 'e avisa quando ele passa a usar o visual de item fora da lista');
+  same([0, 1, 9].map((n) => s.landingText(n)), ['agora fica escondido, pela regra "Restante".', 'agora usa a regra "Fora da lista".', ''], 'o mesmo texto fica em "Minhas mudanças"');
+  await s.resetAll();
+  await s.select('ccc');
+}
 answer = false;
 await s.resetAll();
 same(s.view().intents.length, mine + 1, 'Cancelar em "Voltar tudo ao original" não apaga nada');

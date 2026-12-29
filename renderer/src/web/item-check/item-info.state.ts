@@ -76,8 +76,14 @@ export class ItemInfoState {
     return mp ? statTiles(mp, this.maps.profileNow()) : [];
   });
 
+  // The player never marked a mod: "nothing dangerous" would be the app's word, not theirs.
+  readonly unrated = computed(() => {
+    const v = this.verdict();
+    return v.kind === 'good' && v.rest.length > 0 && !Object.keys(this.cfg.config().mapInfo.ranks).length;
+  });
+
   readonly status = computed(() => {
-    const kind = this.verdict().kind;
+    const kind = this.unrated() ? 'new' : this.verdict().kind;
     return { kind, title: this.mapInfo() ? this.i18n.t('map.st.' + kind + 't') : '' };
   });
 

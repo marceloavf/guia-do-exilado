@@ -643,12 +643,13 @@ if (!trade) {
     assert.ok(p.stats.length && p.stats.every((s) => !s.enabled));
   });
 
-  test('anoint no anel (linha sintética no anel real): barato desligado e oculto; Isolation/Ferocity/Contempt ligado; corrompido não muda', () => {
+  test('anoint no anel (linha sintética no anel real): barato desligado e oculto; Suffering/Isolation/Ferocity/Contempt ligado; corrompido não muda', () => {
     const anointed = (name, extra = '') => buildPlan(parseItem(byName('items/breach-ring.txt').replace('--------\n{ Implicit', `--------\nAllocates ${name} (enchant)\n--------\n{ Implicit`) + extra), data, BROAD);
     const a = (p) => p.stats.find((s) => /^Allocates/.test(s.text));
-    assert.deepEqual([a(anointed('Grit')).enabled, a(anointed('Grit')).hidden], [false, true]);
-    assert.deepEqual([a(anointed('Sniper')).enabled, !!a(anointed('Sniper')).hidden], [true, false]);
-    assert.ok(!a(anointed('Grit', '\n--------\nCorrupted')).hidden, 'item que não muda mais: anoint fica visível');
+    assert.deepEqual([a(anointed('Acceleration')).enabled, a(anointed('Acceleration')).hidden], [false, true]);
+    // Grit takes only Suffering, Sniper also Isolation.
+    for (const name of ['Grit', 'Sniper']) assert.deepEqual([a(anointed(name)).enabled, !!a(anointed(name)).hidden], [true, false], name);
+    assert.ok(!a(anointed('Acceleration', '\n--------\nCorrupted')).hidden, 'item que não muda mais: anoint fica visível');
   });
 
   test('item normal e não identificado: nível do item ligado com o teto da classe (EE2); tábua não', () => {

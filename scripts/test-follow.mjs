@@ -525,6 +525,15 @@ same([[1, 13], [13, 28], [59, 60], [59, 59], [60, null]].map(([a, b]) => stage.l
 const a = { ...mk('a'), groups: [{ label: '', enabled: true, gems: [{ name: 'Ice Shot', support: false, level: 1, gameId: '' }, { name: 'Pierce I', support: true, level: 1, gameId: '' }] }], tree: { version: '0_5', nodes: [1, 2] } };
 const b = { ...mk('b'), groups: [{ label: '', enabled: true, gems: [{ name: 'Ice Shot', support: false, level: 1, gameId: '' }, { name: 'Chain', support: true, level: 1, gameId: '' }] }], tree: { version: '0_5', nodes: [1, 2, 3, 4] } };
 same(stage.diffStages(a, b), { addedGems: ['Chain'], removedGems: ['Pierce I'], addedNodes: 2 }, 'o que mudou da etapa anterior');
+{
+  const points = (n, from = 1) => ({ version: '', nodes: Array.from({ length: n }, (_, i) => from + i) });
+  const list = [{ tree: points(93) }, { tree: points(93) }, { tree: points(93) }, { tree: points(120) }];
+  same([stage.sharesTree(list, 0, -1, 1), stage.sharesTree(list, 1, 0, 6), stage.sharesTree(list, 2, 1, 31), stage.sharesTree(list, 3, 2, 60)], [true, true, true, false], 'a mesma árvore em várias etapas, com mais pontos do que o nível dá');
+  same(stage.sharesTree(list, 2, 1, 65), false, 'com nível para todos os pontos eles já podem estar pegos');
+  same([stage.sharesTree(list, 1, 0, null), stage.sharesTree([{ tree: points(93) }, { tree: points(90, 50) }], 0, -1, 1)], [false, false], 'etapa sem nível, ou árvore só desta etapa');
+  const sets = { ...points(80), set1: points(24).nodes, set2: points(24, 25).nodes };
+  same(stage.sharesTree([{ tree: sets }, { tree: sets }], 1, 0, 25), false, 'ponto de conjunto de arma conta uma vez só');
+}
 same(stage.diffStages(null, b), { addedGems: [], removedGems: [], addedNodes: 0 }, 'primeira etapa não tem diferença');
 
 // --- one build for the whole app: followed build = Upgrader build (PoB file), Caps / Alt+T sets ---

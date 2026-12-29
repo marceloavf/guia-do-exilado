@@ -100,6 +100,7 @@ function listing([name, score, dps, ehp, price]: (typeof LISTED)[number], i: num
     ehp_pct: ehp,
     spirit_short: i === 1 ? { missing: 18, unverified: false } : i === 2 ? { missing: 23, unverified: true } : null,
     wear_warnings: i === 3 ? [{ code: 'EQUIP_REQUIREMENT_NOT_MET', metric: 'strength', values: { cand: 82, cap: 121 } }] : [],
+    cap_warnings: i === 2 ? [{ code: 'RES_CAP_LOST', metric: 'fire_res', values: { cur: 75, cand: 53, cap: 75 } }] : [],
     stat_details: [],
     compare_lines: [
       { text: `+${Math.round(DPS * 0.2)} Total DPS (+20.0%)`, tone: 'positive' },
@@ -113,7 +114,8 @@ function listing([name, score, dps, ehp, price]: (typeof LISTED)[number], i: num
       icon: '',
       ilvl: 82,
       req_level: 78,
-      sockets: 0,
+      sockets: i === 0 ? 2 : 0,
+      empty_sockets: i === 0 ? 2 : 0,
       properties: [],
       requirements: '',
       enchant_mods: [],
