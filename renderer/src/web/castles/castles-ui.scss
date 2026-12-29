@@ -1,0 +1,247 @@
+// Shared look of the Castles tab: panels, lists, pills and segmented buttons.
+:host {
+  display: block;
+  min-width: 0;
+}
+
+.Ezomyte {
+  --c: #8bbcf0;
+}
+.Maraketh {
+  --c: #e6b659;
+}
+.Karui {
+  --c: #74d096;
+}
+.fc {
+  color: var(--c);
+}
+
+.pn {
+  min-width: 0;
+  border: 1px solid var(--glass-line);
+  border-radius: 14px;
+  background: var(--glass);
+}
+
+.bx {
+  height: 100%;
+  padding: 11px 12px 9px 14px;
+}
+
+.h {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0 0 7px;
+  color: var(--copper-2);
+  font-family: var(--font-title);
+  font-size: var(--fs-md);
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  small {
+    overflow: hidden;
+    color: var(--muted);
+    font-family: var(--font-body);
+    font-size: var(--fs-xs);
+    font-weight: 400;
+    letter-spacing: 0;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+.seg {
+  display: inline-flex;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--glass-line);
+  border-radius: 11px;
+  background: rgba(12, 10, 8, 0.5);
+  button {
+    padding: 5px 11px;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    background: none;
+    color: var(--text-2);
+    font-family: var(--font-body);
+    font-size: var(--fs-sm);
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
+    &:hover:not(:disabled) {
+      color: #fff3e2;
+    }
+    &.on {
+      border-color: rgba(201, 138, 82, 0.55);
+      background: #3a2817;
+      color: #fff1de;
+    }
+  }
+}
+
+.li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: center;
+  width: 100%;
+  padding: 6px 10px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  background: none;
+  color: var(--text);
+  font-family: var(--font-body);
+  font-size: var(--fs-sm);
+  text-align: left;
+  cursor: pointer;
+  &:nth-child(even) {
+    background: var(--zebra);
+  }
+  &:hover {
+    background: rgba(255, 240, 220, 0.08);
+  }
+  &.on {
+    border-color: rgba(201, 138, 82, 0.55);
+    background: #33241a;
+  }
+  b,
+  small {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  b {
+    font-weight: 600;
+  }
+  small {
+    color: var(--muted);
+    font-size: var(--fs-xs);
+  }
+  small .fc,
+  small.fc {
+    color: var(--c);
+  }
+}
+div.li {
+  cursor: default;
+}
+
+.r {
+  font-weight: 600;
+  text-align: right;
+  white-space: nowrap;
+  small {
+    font-weight: 400;
+  }
+}
+
+.md {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  &.big {
+    width: 46px;
+    height: 46px;
+  }
+}
+
+.pos {
+  width: 22px;
+  color: var(--copper-2);
+  font-weight: 700;
+  text-align: center;
+}
+
+.pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.pill {
+  padding: 2px 9px;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.07);
+  color: var(--text-2);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  white-space: nowrap;
+  &.red {
+    background: rgba(236, 106, 90, 0.2);
+    color: #ff9f92;
+  }
+  &.hot {
+    background: rgba(255, 155, 74, 0.17);
+    color: #ffbd85;
+  }
+  &.good {
+    background: rgba(127, 209, 139, 0.14);
+    color: #a9e3b2;
+  }
+}
+.bad {
+  color: #ff9f92;
+  font-weight: 600;
+}
+.up {
+  color: var(--ok);
+}
+
+.kv {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 3px 0;
+  color: var(--muted);
+  font-size: var(--fs-sm);
+  b {
+    overflow: hidden;
+    color: var(--text);
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+.x {
+  padding: 2px 6px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--muted);
+  font-size: var(--fs-md);
+  line-height: 1.2;
+  cursor: pointer;
+  &:hover {
+    color: var(--text);
+  }
+}
+
+.link-btn {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--copper-2);
+  font-family: var(--font-body);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  cursor: pointer;
+  &:hover {
+    color: #ffe0bd;
+  }
+}
+
+.empty {
+  margin: 0;
+  padding: 6px 4px;
+  color: var(--muted);
+  font-size: var(--fs-sm);
+}
+
+.err {
+  margin: 6px 0 0;
+  color: var(--danger);
+  font-size: var(--fs-xs);
+}

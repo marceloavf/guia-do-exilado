@@ -9,12 +9,14 @@ import { keyLabel } from '../../../ui/key-label';
 import { OverlayHeroComponent } from '../../../ui/overlay-hero.component';
 import { GemChainComponent } from '../../../gems/gem-chain.component';
 import { demoFollowCardState } from '../follow-demo';
+import { sharesTree } from '../follow-stage';
 import { levelStageIndex, nextStart, nextSummary, stageChange, stageSteps, type GemColor } from './follow-card-view';
 import { FollowGemData } from './follow-gem-data';
 import { FollowArtService } from '../follow-art.service';
 import { FollowItemTips } from '../follow-item-tip.service';
 import { ItemBoxComponent } from '../../../price-check/trade/item-box.component';
 import type { TipItem } from '../../../price-check/trade/price-tip';
+import { ResizeGripComponent } from '../../../ui/resize-grip.component';
 
 interface GemView {
   key: string;
@@ -63,7 +65,7 @@ const SLOT_KEYS = new Set(['weapon', 'offhand', 'helmet', 'body', 'gloves', 'boo
 // Nothing is read from the screen; the main window publishes the build and the level. Browser test: #/follow?demo=1.
 @Component({
   selector: 'app-follow-card',
-  imports: [TPipe, IconComponent, OverlayHeroComponent, GemChainComponent, ItemBoxComponent],
+  imports: [TPipe, IconComponent, OverlayHeroComponent, GemChainComponent, ItemBoxComponent, ResizeGripComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './follow-card.component.html',
   styleUrl: './follow-card.component.scss',
@@ -145,7 +147,9 @@ export class FollowCardComponent implements AfterViewInit, OnDestroy {
 
   protected readonly points = computed(() => {
     const tree = this.stage()?.tree;
-    return tree ? { added: this.change().addedNodes, total: tree.nodes.length, first: this.base() < 0 } : null;
+    if (!tree) return null;
+    const shared = sharesTree(this.stages(), this.index(), this.base(), this.start());
+    return { added: this.change().addedNodes, total: tree.nodes.length, first: shared || this.base() < 0, shared };
   });
 
   protected readonly items = computed(() => (this.stage()?.items ?? []).slice(0, MAX_ITEMS));

@@ -2,28 +2,35 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { NAV_GROUPS, findNav, linkKey } from '../renderer/src/web/shell/nav-groups.ts';
+import { NAV_GROUPS, findNav, linkKey, sameScreen } from '../renderer/src/web/shell/nav-groups.ts';
 
 const WEB = path.resolve(import.meta.dirname, '../renderer/src/web');
 const read = (f) => fs.readFileSync(path.join(WEB, f), 'utf8');
 const labels = (id) => NAV_GROUPS.find((g) => g.id === id)?.links.map((l) => l.label);
 
 assert.deepEqual(NAV_GROUPS.map((g) => g.id), ['featured', 'progress', 'items', 'general', 'tools'], 'grupos na ordem combinada');
-assert.deepEqual(labels('featured'), ['nav.help', 'nav.castles', 'nav.upgrader', 'nav.group.services', 'nav.economy', 'nav.patrimony'], 'Em destaque');
+assert.deepEqual(labels('featured'), ['nav.help', 'nav.castles', 'nav.vaalTemple', 'nav.upgrader', 'nav.group.services', 'nav.economy', 'nav.patrimony'], 'Em destaque');
 assert.deepEqual(labels('items'), ['nav.regex', 'nav.lootfilter', 'nav.craft', 'anoints.title'], 'Itens');
-assert.deepEqual(labels('general'), ['nav.mapHistory', 'nav.sessions'], 'Geral');
+assert.deepEqual(labels('general'), ['nav.mapsSessions'], 'Geral');
 assert.deepEqual(labels('tools'), ['live.title', 'tools.tab.macros', 'tools.tab.alarm', 'tools.tab.notes', 'tools.tab.wheel'], 'Ferramentas');
 
 const links = NAV_GROUPS.flatMap((g) => g.links);
 assert.equal(new Set(links.map(linkKey)).size, links.length, 'nenhuma tela repetida');
 assert.ok(NAV_GROUPS[0].links.every((l) => l.tone), 'todo destaque tem cor');
 
-assert.equal(findNav('/historico-mapas', null)?.group.id, 'general');
-assert.equal(findNav('/sessoes', null)?.link.label, 'nav.sessions');
+assert.equal(findNav('/mapas-e-sessoes', null)?.group.id, 'general');
+for (const old of ['historico-mapas', 'sessoes']) assert.ok(read('app.routes.ts').includes(`{ path: '${old}', redirectTo: 'mapas-e-sessoes' }`), `/${old} abre a tela nova`);
 assert.equal(findNav('/economia', null)?.group.id, 'featured');
 assert.equal(findNav('/ferramentas', 'live')?.group.id, 'tools');
 assert.equal(findNav('/ferramentas', null)?.link.label, 'tools.tab.macros', 'sem ?tab= abre Macros');
 assert.equal(findNav('/configuracoes', null), null);
+
+// The page animation is skipped only for a tab inside the same screen.
+const at = (route, path, tab = null) => ({ route, path, tab });
+assert.equal(sameScreen(at('s', '/servicos'), at('s', '/servicos', 'mine')), true, 'abas de Serviços');
+assert.equal(sameScreen(at('r', '/regex', 'vendor'), at('r', '/regex', 'waystone')), true, 'abas do Regex');
+assert.equal(sameScreen(at('t', '/ferramentas', 'alarm'), at('t', '/ferramentas', 'notes')), false, 'telas diferentes do menu na mesma rota');
+assert.equal(sameScreen(at('c', '/campanha'), at('f', '/filtro')), false, 'telas diferentes');
 
 const routes = read('app.routes.ts');
 const icons = read('ui/icon.component.ts');
@@ -35,7 +42,7 @@ for (const l of links) {
 }
 for (const g of NAV_GROUPS) for (const t of texts) assert.ok(t.includes(`'${g.label}':`), `texto ${g.label} nos dois idiomas`);
 
-assert.ok(read('map-check/session-recap.component.ts').includes("navigateByUrl('/sessoes')"), '"Ver detalhes" abre a tela Sessões');
+assert.ok(read('map-check/session-recap.component.ts').includes("navigateByUrl('/mapas-e-sessoes')"), '"Ver detalhes" abre a tela Mapas e sessões');
 
 // Settings links: every section opens, also with Settings already open.
 const { SECTIONS, knownSection } = await import('../renderer/src/web/settings/settings-sections.ts');

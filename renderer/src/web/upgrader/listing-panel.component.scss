@@ -15,13 +15,27 @@
   }
 }
 
+.hint {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--fs-sm);
+}
+
 .btn {
   justify-content: center;
   font-size: var(--fs-sm);
 }
 
-.big {
-  padding: 9px 16px;
+.acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+
+  .btn {
+    flex: 1 1 auto;
+    padding: 9px 10px;
+    white-space: nowrap;
+  }
 
   img {
     width: 20px;
@@ -30,10 +44,19 @@
   }
 }
 
-.acts {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
-  gap: 8px;
+.note {
+  margin: 0;
+  color: var(--ok);
+  font-size: var(--fs-sm);
+
+  &.bad {
+    color: var(--danger);
+  }
+
+  // Cancels the gap of the card while there is nothing to say.
+  &:empty {
+    margin-top: -10px;
+  }
 }
 
 .links {
@@ -41,14 +64,6 @@
   flex-wrap: wrap;
   gap: 4px 14px;
   font-size: var(--fs-sm);
-
-  span {
-    color: var(--ok);
-  }
-
-  .bad {
-    color: var(--danger);
-  }
 }
 
 .all {

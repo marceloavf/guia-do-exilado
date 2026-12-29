@@ -47,6 +47,13 @@ export function stripTier(s: string): string {
   return String(s || '').replace(TIER, '');
 }
 
+const TIERS = ['I', 'II', 'III', 'IV', 'V'];
+
+// 1 to 5; a gem without the number counts as the first tier.
+export function tierOf(s: string): number {
+  return Math.max(1, TIERS.indexOf((TIER.exec(String(s || ''))?.[0] ?? '').trim()) + 1);
+}
+
 // 3 = same name, 2 = same gem in another tier, 1 = copied is "X of Y" and the build has X, 0 = another gem.
 export function matchRank(buildName: string, copied: string): number {
   const a = normName(buildName);

@@ -2,7 +2,7 @@
 // Maxroll planner → followed build. Each profile ("Leveling", "Endgame") splits into its sub-steps (Act1, Act2...) when it has them.
 const model = require('./follow-model.cjs');
 const common = require('./import-common.cjs');
-const { pairStages } = require('./pob-follow.cjs');
+const { pairStages, stagesOfProfiles } = require('./pob-follow.cjs');
 const { HOSTS } = require('./import-input.cjs');
 const { fail } = require('./follow-errors.cjs');
 const { fillRanges } = require('../pob/roll-ranges.cjs');
@@ -66,7 +66,10 @@ function treeOf(variant) {
   }
   const ids = (want) => [...nodes].filter(([n, set]) => Number.isInteger(n) && n > 0 && (want == null || set === want)).map(([n]) => n);
   const list = ids(null);
-  return list.length ? { version: '', nodes: list, ...model.treeSets({ set1: ids(1), set2: ids(2) }) } : null;
+  // Attribute picked on each attribute point (0 = Strength, 1 = Dexterity, 2 = Intelligence). The same map also holds the choices of other
+  // points: the tree view keeps only the attribute points.
+  const picked = (want) => Object.entries(variant?.attributes ?? {}).filter(([n, v]) => v === want && nodes.has(Number(n))).map(([n]) => Number(n));
+  return list.length ? { version: '', nodes: list, ...model.treeSets({ set1: ids(1), set2: ids(2), str: picked(0), dex: picked(1), int: picked(2) }) } : null;
 }
 
 // "(65-74)% increased Spell Damage" + { spell_damage_+%: 70 } → "70% increased Spell Damage"; a range with no rolled value stays.
@@ -101,24 +104,33 @@ function itemOf(it) {
   const explicits = ['fractured', 'explicit', 'crafted'].flatMap((g) => modTexts(it?.mods?.[g]));
   return {
     name,
-    base: unique?.base || '',
+    base: unique?.base || common.baseById(it?.base),
     rarity: String(it?.rarity || ''),
     mods: [...implicits, ...explicits],
     implicitCount: implicits.length,
   };
 }
 
-function itemsOf(variant, items) {
+function itemsOf(variant, items, read) {
   const out = [];
   for (const [rawSlot, itemId] of Object.entries(variant?.items || {})) {
     const slotName = Object.hasOwn(SLOT_NAMES, rawSlot) ? SLOT_NAMES[rawSlot] : rawSlot;
     const slot = slotName ? model.slotOf(slotName) : null;
     const it = items && Object.hasOwn(items, itemId) ? items[itemId] : null;
     if (!slot || !it) continue;
-    const item = itemOf(it);
-    if (item.name || item.mods.length) out.push({ slot, ...item });
+    const item = read(it);
+    if (item.name || item.base || item.mods.length) out.push({ slot, ...item });
   }
   return out;
+}
+
+// Not listed with the gear: jewels put in the tree and the second weapon set.
+function leftOutOf(spec, itemSet, items) {
+  const known = (id) => Boolean(items && Object.hasOwn(items, id));
+  return {
+    jewelCount: Object.values(spec?.jewels ?? {}).filter(known).length,
+    secondWeapon: ['Weapon2', 'Offhand2'].some((slot) => known(itemSet?.items?.[slot])),
+  };
 }
 
 function profileNotes(profile) {
@@ -130,7 +142,7 @@ function profileNotes(profile) {
   ]);
 }
 
-function stagesOfProfile(profile, index, items) {
+function stagesOfProfile(profile, index, items, read) {
   const row = (v) => ({ ...v, title: String(v?.name || ''), level: minLevel(v) });
   const steps = arr(profile?.skills?.steps).map(row);
   const trees = arr(profile?.passives?.variants).map(row);
@@ -138,6 +150,7 @@ function stagesOfProfile(profile, index, items) {
   const pairs =
     steps.length || trees.length || gear.length ? pairStages(steps, trees, gear) : [{ title: '' }];
   const name = String(profile?.name || '');
+  const [groups, tree, equip] = [model.once(groupsOf), model.once(treeOf), model.once((set) => itemsOf(set, items, read))];
   return pairs.map((p, i) => {
     // The profile's level starts its first sub-step; the others use the skill step level, then the equipment's
     // (a gear set shared with the stage before says nothing about this stage).
@@ -148,9 +161,10 @@ function stagesOfProfile(profile, index, items) {
       id: `${index + 1}.${i + 1}`,
       title: sub && name ? `${name}: ${sub}` : name || sub,
       level,
-      groups: groupsOf(p.skills),
-      tree: treeOf(p.spec),
-      items: itemsOf(p.itemSet, items),
+      groups: groups(p.skills),
+      tree: tree(p.spec),
+      items: equip(p.itemSet),
+      ...leftOutOf(p.spec, p.itemSet, items),
       notes: i === 0 ? profileNotes(profile) : '',
     });
   });
@@ -209,7 +223,8 @@ function buildFromMaxrollPlanner(planner, opts = {}) {
   }
   const profiles = arr(data?.profiles);
   if (!profiles.length) fail('invalid');
-  const stages = profiles.flatMap((p, i) => stagesOfProfile(p, i, data.items || {}));
+  const read = model.once(itemOf);
+  const stages = stagesOfProfiles(profiles, (p, i) => stagesOfProfile(p, i, data.items || {}, read));
   return model.makeBuild({
     id: opts.id,
     name: model.cleanTitle(planner?.name) || String(profiles[0]?.name || ''),

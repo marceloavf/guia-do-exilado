@@ -10,6 +10,7 @@ import { FollowGemsComponent } from '../builds/follow/follow-gems.component';
 import { FollowTreeComponent } from '../builds/follow/follow-tree.component';
 import { FollowService } from '../builds/follow/follow.service';
 import { I18n, TPipe } from '../i18n/i18n';
+import { nodeFor } from '../passive-tree/node-for';
 import { classArt } from '../ui/class-art';
 import { IconComponent } from '../ui/icon.component';
 import { characterDiff, type CharacterDiff } from './character-diff';
@@ -93,7 +94,7 @@ export class MyCharacterComponent {
       if (!res.ok) return null;
       const spec = res.data.treeSpecs.find((s) => s.active) ?? res.data.treeSpecs[0];
       const tree = spec && params.stage?.tree ? await this.pob.pob2Tree(spec.treeVersion || undefined).then((r) => (r.ok ? r.data : null), () => null) : null;
-      return characterDiff(res.data, params.stage, params.kind, (id) => tree?.nodes[String(id)] ?? null);
+      return characterDiff(res.data, params.stage, params.kind, (id) => nodeFor(tree, id, spec?.classId, spec?.ascendClassId) ?? null);
     },
   });
   // Items, gems and tree of the pasted character, drawn by the Build do guia panels.
@@ -117,7 +118,7 @@ export class MyCharacterComponent {
   protected readonly rows = computed((): DiffRow[] => {
     const d = this.diff();
     if (!d) return [];
-    const gems = d.missingSkills.length + d.missingSupports.reduce((n, s) => n + s.supports.length, 0);
+    const gems = d.missingSkills.length + d.missingSupports.reduce((n, s) => n + s.supports.length + s.lower.length, 0);
     const skills = [...d.missingSkills, ...d.missingSupports.map((s) => s.skill)];
     const rows: DiffRow[] = [
       { id: 'gems', label: 'character.diff.gems', count: gems, bad: true, icon: 'gem', img: skills.map((s) => this.gems.icon(s)).find(Boolean), names: this.gemNames(skills) },
@@ -153,6 +154,11 @@ export class MyCharacterComponent {
   protected async remove(): Promise<void> {
     this.confirmRemove.set(false);
     await this.pob.clearCharacter();
+  }
+
+  protected supportNames(s: CharacterDiff['missingSupports'][number]): string {
+    const lower = s.lower.map((x) => this.i18n.t('character.diff.lower', { name: this.gems.name(x.name), have: this.gems.name(x.have) }));
+    return [...s.supports.map((n) => this.gems.name(n)), ...lower].join(', ');
   }
 
   protected gemNames(names: readonly string[]): string {

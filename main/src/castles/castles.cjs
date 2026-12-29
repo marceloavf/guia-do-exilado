@@ -5,7 +5,7 @@
 const HOST = 'web.poecdn.com';
 const PATH = '/api/endgame-castles/';
 const FACTIONS = ['Ezomyte', 'Maraketh', 'Karui'];
-const EVENT_KINDS = ['captured', 'lost', 'attacked'];
+const EVENT_KINDS = ['captured', 'lost', 'attacked', 'destroyed'];
 const LEAGUE_RE = /^[\w .'()-]{1,80}$/;
 const WAR_LEAGUE_RE = /Conquerors of Wraeclast/i;
 // The trade site never lists the SSF ones.
@@ -13,6 +13,11 @@ const WAR_LEAGUES = ['Conquerors of Wraeclast', 'HC Conquerors of Wraeclast', 'S
 const AUTO_MIN_MS = 5 * 60 * 1000;
 const MANUAL_MIN_MS = 60 * 1000;
 const NO_WAR_MS = 30 * 60 * 1000;
+// GGG writes a new file every 4.5 to 5 minutes, and it shows up to a minute later. Reading when the next one is due keeps the
+// news under a minute old with the same number of requests; a castle often falls 1 or 2 minutes after the attack shows.
+const FILE_NEXT_MS = 5.5 * 60 * 1000;
+// Older than this it is not one that comes every 5 minutes (HC, SSF), or the PC's clock is wrong: the plain interval.
+const FILE_LATE_MS = 6.5 * 60 * 1000;
 // After errors; never under AUTO_MIN_MS.
 const RETRY_MS = [5, 10, 20, 30].map((m) => m * 60 * 1000);
 const PROBE_MS = 20 * 1000;
@@ -103,6 +108,9 @@ function toCastle(r) {
   };
 }
 
+// GGG's API reference: "a destroyed castle is no longer in play". The file still lists it, with the faction it had.
+const isDestroyed = (c) => c.flags.some((f) => /^destroyed$/i.test(f));
+
 // Bad rows are dropped; a reply whose overall shape is wrong is refused whole (the last good data stays).
 function parseReply(json) {
   if (!isObj(json) || !Array.isArray(json.data) || json.data.length > MAX_CASTLES) throw new CastlesError('shape');
@@ -110,17 +118,22 @@ function parseReply(json) {
   const rows = json.data.map(toCastle).filter(Boolean);
   if (json.data.length && !rows.length) throw new CastlesError('shape');
   const byIndex = new Map();
-  for (const c of rows) if (!byIndex.has(c.index)) byIndex.set(c.index, c);
+  const destroyed = new Map();
+  for (const c of rows) {
+    if (byIndex.has(c.index) || destroyed.has(c.index)) continue;
+    if (isDestroyed(c)) destroyed.set(c.index, { index: c.index, x: c.x, y: c.y });
+    else byIndex.set(c.index, c);
+  }
   // Neighbours are official indexes, not list positions; a neighbour the reply does not have is left out.
   const castles = [...byIndex.values()].map((c) => ({ ...c, adjacent: c.adjacent.filter((i) => i !== c.index && byIndex.has(i)) })).sort((a, b) => a.index - b.index);
-  return { castles, updatedAt: isoOf(json.meta?.last_update) };
+  return { castles, destroyed: [...destroyed.values()], updatedAt: isoOf(json.meta?.last_update) };
 }
 
 function isMine(castleAccount, account) {
   return !!account && !!castleAccount && castleAccount.toLowerCase() === account.toLowerCase();
 }
 
-function diffCastles(prev, next, account, at) {
+function diffCastles(prev, next, account, at, destroyed = []) {
   if (!Array.isArray(prev) || !prev.length) return [];
   const before = new Map(prev.map((c) => [c.index, c]));
   const events = [];
@@ -128,13 +141,21 @@ function diffCastles(prev, next, account, at) {
     const old = before.get(c.index);
     if (!old) continue;
     const base = { at, index: c.index, faction: c.faction, account: c.account };
-    if (old.faction !== c.faction || old.account !== c.account) {
-      // One event per change: the player's own loss replaces the plain capture so lists do not show it twice.
-      const lost = isMine(old.account, account) && !isMine(c.account, account);
-      events.push({ ...base, kind: lost ? 'lost' : 'captured', previousFaction: old.faction, mine: lost || isMine(c.account, account) });
+    // One event per change: the player's own loss replaces the plain capture so lists do not show it twice.
+    const lost = isMine(old.account, account) && !isMine(c.account, account);
+    const won = isMine(c.account, account) && !isMine(old.account, account);
+    // Another account of the same faction (or a renamed one) is not a capture.
+    if (old.faction !== c.faction || lost || won) {
+      // The last reading may be hours old: the reply says when the castle fell.
+      const fell = Date.parse(c.captured);
+      events.push({ ...base, at: fell > Date.parse(old.captured) ? fell : at, kind: lost ? 'lost' : 'captured', previousFaction: old.faction, mine: lost || isMine(c.account, account) });
     } else if (c.underAttack && !old.underAttack) {
       events.push({ ...base, kind: 'attacked', mine: isMine(c.account, account) });
     }
+  }
+  for (const d of destroyed) {
+    const old = before.get(d.index);
+    if (old) events.push({ at, index: d.index, faction: old.faction, account: old.account, kind: 'destroyed', mine: isMine(old.account, account) });
   }
   return events;
 }
@@ -156,26 +177,27 @@ function cleanFollowed(list) {
 
 const ownerChanged = (old, c) => old.faction !== c.faction || old.account !== c.account;
 
-// "The war came close": a neighbour of one of the player's castles changed owner (not to or from the player).
+// "The war came close": a neighbour of one of the player's castles fell to an enemy faction (not to or from the player).
 function nearbyCaptures(prev, next, account) {
   if (!account || !Array.isArray(prev) || !prev.length) return [];
   const before = new Map(prev.map((c) => [c.index, c]));
   const mine = next.filter((c) => isMine(c.account, account));
   const near = new Map();
-  for (const m of mine) for (const i of m.adjacent) if (!near.has(i)) near.set(i, m.index);
+  for (const m of mine) for (const i of m.adjacent) if (!near.has(i)) near.set(i, m);
   const out = [];
   for (const c of next) {
     const old = before.get(c.index);
-    if (!old || !near.has(c.index) || !ownerChanged(old, c)) continue;
-    if (isMine(c.account, account) || isMine(old.account, account)) continue;
-    out.push({ index: c.index, faction: c.faction, previousFaction: old.faction, near: near.get(c.index), captured: c.captured });
+    if (!old || !near.has(c.index) || old.faction === c.faction) continue;
+    const own = near.get(c.index);
+    if (isMine(c.account, account) || isMine(old.account, account) || c.faction === own.faction) continue;
+    out.push({ index: c.index, faction: c.faction, previousFaction: old.faction, near: own.index, captured: c.captured });
   }
   return out;
 }
 
-// A followed account lost a castle (taken by anyone else, the player included).
+// A followed account lost a castle (taken by anyone else, the player included, or destroyed: no faction then).
 // The player's own account is skipped: its loss already has the own-castle "lost" alert.
-function followedLosses(prev, next, followed, account = '') {
+function followedLosses(prev, next, followed, account = '', destroyed = [], at = 0) {
   const others = Array.isArray(followed) ? followed.filter((a) => !isMine(a, account)) : [];
   if (!Array.isArray(prev) || !prev.length || !others.length) return [];
   const before = new Map(prev.map((c) => [c.index, c]));
@@ -185,6 +207,11 @@ function followedLosses(prev, next, followed, account = '') {
     if (!old || !ownerChanged(old, c)) continue;
     const friend = others.find((a) => isMine(old.account, a));
     if (friend && !isMine(c.account, friend)) out.push({ index: c.index, account: friend, faction: c.faction, captured: c.captured });
+  }
+  for (const d of destroyed) {
+    const old = before.get(d.index);
+    const friend = old && others.find((a) => isMine(old.account, a));
+    if (friend) out.push({ index: d.index, account: friend, faction: null, captured: `destroyed:${at}` });
   }
   return out;
 }
@@ -217,7 +244,8 @@ function isCastleEvent(e) {
   );
 }
 
-// One notification per castle and event: the owner's capture time tells a new attack from the same one seen again.
+// One notification per castle and event. A defence that held keeps the capture time, so an attack also counts by when it was seen:
+// diffCastles only reports it when it starts.
 class NotifyOnce {
   constructor(max = NOTIFY_KEYS_MAX) {
     this.max = max;
@@ -236,8 +264,8 @@ function pickNotifications(events, castles, cfg, once) {
   const byIndex = new Map((castles || []).map((c) => [c.index, c]));
   return events.filter((ev) => {
     if (!ev.mine) return false;
-    const on = (ev.kind === 'lost' && cfg.notifyLost !== false) || (ev.kind === 'attacked' && cfg.notifyAttack !== false);
-    return on && once.take(`${ev.kind}:${ev.index}:${byIndex.get(ev.index)?.captured || ''}`);
+    const on = ((ev.kind === 'lost' || ev.kind === 'destroyed') && cfg.notifyLost !== false) || (ev.kind === 'attacked' && cfg.notifyAttack !== false);
+    return on && once.take(`${ev.kind}:${ev.index}:${byIndex.get(ev.index)?.captured || ''}:${ev.at}`);
   });
 }
 
@@ -265,7 +293,7 @@ async function readCapped(res, max) {
   return Buffer.concat(chunks).toString('utf8');
 }
 
-const EMPTY = Object.freeze({ status: 'idle', castles: [], updatedAt: '', fetchedAt: 0, checkedAt: 0, failures: 0, error: '' });
+const EMPTY = Object.freeze({ status: 'idle', castles: [], destroyed: [], updatedAt: '', fetchedAt: 0, checkedAt: 0, failures: 0, error: '' });
 
 class CastlesWatcher {
   constructor({ fetch, now = Date.now, timers, log = () => {}, getLeague, getAccount = () => '', getFollowed = () => [], wants = () => false, onUpdate = () => {}, onChange = () => {} }) {
@@ -298,7 +326,7 @@ class CastlesWatcher {
   view() {
     const s = this.snap();
     const leagues = s.status === 'ok' && this.league && !this.leagues.includes(this.league) ? [...this.leagues, this.league] : this.leagues;
-    return { league: this.league, status: s.status, castles: s.castles, updatedAt: s.updatedAt, fetchedAt: s.fetchedAt, nextAt: this.nextAt, readyAt: s.checkedAt ? s.checkedAt + MANUAL_MIN_MS : 0, error: s.error, leagues };
+    return { league: this.league, status: s.status, castles: s.castles, destroyed: s.destroyed, updatedAt: s.updatedAt, fetchedAt: s.fetchedAt, nextAt: this.nextAt, readyAt: s.checkedAt ? s.checkedAt + MANUAL_MIN_MS : 0, error: s.error, leagues };
   }
 
   // One quiet check a little after start, so the tab button knows whether there is a war.
@@ -333,7 +361,9 @@ class CastlesWatcher {
   interval(s) {
     if (s.status === 'no-war') return NO_WAR_MS;
     if (s.status === 'error') return RETRY_MS[Math.min(Math.max(s.failures - 1, 0), RETRY_MS.length - 1)];
-    return AUTO_MIN_MS;
+    const age = s.checkedAt - Date.parse(s.updatedAt);
+    if (!(age >= 0 && age < FILE_LATE_MS)) return AUTO_MIN_MS;
+    return Math.max(MANUAL_MIN_MS, FILE_NEXT_MS - age);
   }
 
   schedule() {
@@ -384,14 +414,14 @@ class CastlesWatcher {
     try {
       const reply = await this.get(castlesUrl(league));
       if (reply === 'no-war') {
-        this.setSnap(league, { status: 'no-war', castles: [], updatedAt: '', fetchedAt: at, checkedAt: at, failures: 0, error: '' });
+        this.setSnap(league, { status: 'no-war', castles: [], destroyed: [], updatedAt: '', fetchedAt: at, checkedAt: at, failures: 0, error: '' });
         return 'no-war';
       }
       const me = cleanAccount(this.getAccount());
-      const events = diffCastles(prev.castles, reply.castles, me, at);
+      const events = diffCastles(prev.castles, reply.castles, me, at, reply.destroyed);
       const near = nearbyCaptures(prev.castles, reply.castles, me);
-      const friends = followedLosses(prev.castles, reply.castles, cleanFollowed(this.getFollowed()), me);
-      this.setSnap(league, { status: 'ok', castles: reply.castles, updatedAt: reply.updatedAt, fetchedAt: at, checkedAt: at, failures: 0, error: '' });
+      const friends = followedLosses(prev.castles, reply.castles, cleanFollowed(this.getFollowed()), me, reply.destroyed, at);
+      this.setSnap(league, { status: 'ok', castles: reply.castles, destroyed: reply.destroyed, updatedAt: reply.updatedAt, fetchedAt: at, checkedAt: at, failures: 0, error: '' });
       // History or a notification failing must not turn a good reading into a network error.
       try {
         this.onUpdate({ league, castles: reply.castles, events, near, friends, at });
@@ -464,6 +494,7 @@ module.exports = {
   isMine,
   cleanAccount,
   cleanLeague,
+  readCapped,
   FACTIONS,
   LEAGUE_RE,
   AUTO_MIN_MS,

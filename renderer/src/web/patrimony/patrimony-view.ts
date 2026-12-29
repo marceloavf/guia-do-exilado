@@ -96,14 +96,26 @@ function byTotal(a: PatrimonyItem, b: PatrimonyItem): number {
 // Covers the rounding of the saved values.
 const SAME_DIV = 0.02;
 
+export interface ValuePoint {
+  at: number;
+  div: number;
+  // Exalted per Divine at that time, when the point has it.
+  ex?: number;
+}
+
 // Every point counted with the tabs that are in the total now, so leaving a tab out never looks like a loss.
 // Old points only have a total: they stay while it was made with those same tabs.
-export function valueHistory(history: readonly PatrimonyPoint[], off: readonly string[]): { at: number; div: number }[] {
+export function valueHistory(history: readonly PatrimonyPoint[], off: readonly string[]): ValuePoint[] {
   const skip = new Set(off);
-  const all = history.map((p) => ({ at: p.at, div: p.tabs ? p.tabs.reduce((sum, [tab, div]) => (skip.has(tab) ? sum : sum + div), 0) : p.div }));
+  const all = history.map((p) => ({ at: p.at, div: p.tabs ? p.tabs.reduce((sum, [tab, div]) => (skip.has(tab) ? sum : sum + div), 0) : p.div, ...(p.ex ? { ex: p.ex } : {}) }));
   const first = history.findIndex((p) => p.tabs);
   if (first < 0 || Math.abs(all[first].div - history[first].div) <= SAME_DIV) return all;
   return all.slice(first);
+}
+
+// The same points in Exalted, each at the rate of its own day. Points without a rate are left out.
+export function inExalted(values: readonly ValuePoint[]): ValuePoint[] {
+  return values.filter((p) => p.ex).map((p) => ({ at: p.at, div: p.div * (p.ex ?? 0) }));
 }
 
 // Change since the previous update. Null when the reading on screen gave no point (incomplete or over the limit): its total is not the last one here.
@@ -129,6 +141,11 @@ export function sparkPoints(values: readonly number[], w = 400, h = CHART_H, pad
   const min = Math.min(...values);
   const span = Math.max(...values) - min || 1;
   return values.map((v, i) => `${Math.round((i / (values.length - 1)) * w)},${Math.round(h - pad - ((v - min) / span) * (h - 2 * pad))}`).join(' ');
+}
+
+// Which of `count` points is nearest to a horizontal position (0 = left end, 1 = right end).
+export function nearestPoint(count: number, at: number): number {
+  return Math.min(count - 1, Math.max(0, Math.round(at * (count - 1))));
 }
 
 // A type filter whose items all went away (tab unchecked, no unpriced left) falls back to all.

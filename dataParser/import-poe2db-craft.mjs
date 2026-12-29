@@ -87,7 +87,7 @@ async function page(lang, slug) {
   const file = path.join(cacheDir, `${lang}_${slug}.html`);
   if (fs.existsSync(file)) return fs.readFileSync(file, 'utf8');
   await sleep(1500);
-  const res = await fetch(`https://poe2db.tw/${lang}/${slug}`, { headers: { 'User-Agent': UA } });
+  const res = await fetch(`https://poe2db.tw/${lang === 'pt' ? 'br' : lang}/${slug}`, { headers: { 'User-Agent': UA } });
   if (!res.ok) throw new Error(`${lang}/${slug}: HTTP ${res.status}`);
   const html = await res.text();
   fs.writeFileSync(file, html);
@@ -147,6 +147,21 @@ const idOf = (hover) => decodeURIComponent(String(hover ?? '')).replace(/^[?]s=/
 const tagsOf = (row) => (row.mod_no ?? []).map((h) => (/data-tag="([^"]+)"/.exec(h) || [])[1]).filter(Boolean);
 const linkName = (html) => text(/>([^<]+)<\/a>/.exec(String(html))?.[1] ?? html);
 
+// PoE2DB leaves these without text in English: the line as PoB2 and the trade site write it.
+const EN_FIXES = {
+  'Habilidades passivas notáveis ao alcance também concedem Velocidade de recarregamento de besta aumentada em ': 'Notable Passive Skills in Radius also grant {n}% increased Crossbow Reload speed',
+};
+
+function fixedEn(pt) {
+  const m = /^(.*?)(\([\d.]+—[\d.]+\)|[\d.]+)%$/.exec(pt);
+  const en = m && EN_FIXES[m[1]];
+  if (!en) console.warn('modificador sem texto em inglês:', pt || '(nem em português)');
+  return en ? en.replace('{n}', m[2]) : '';
+}
+
+// No site has the weight of the Otherworldly modifiers: a guess, about twice a common one.
+const OTHERWORLDLY_WEIGHT = 2500;
+
 function modRow(r, pt, src) {
   const out = {
     id: r.hover ? idOf(r.hover) : r.Code ?? '',
@@ -158,6 +173,11 @@ function modRow(r, pt, src) {
     en: noInternal(text(r.str)),
     pt: pt ? noInternal(text(pt.str)) : '',
   };
+  if (!out.en) out.en = fixedEn(out.pt);
+  // PoE2DB has no weight for the Abyss modifiers of the Time-Lost jewels; the others all have 1.
+  if (src === 'desecrated' && !(out.w > 0)) out.w = 1;
+  // PoE2DB has one with no family: on its own, not sharing an empty one.
+  if (!out.fam) out.fam = out.en;
   if (src === 'normal') out.name = { en: r.Name, pt: pt?.Name ?? r.Name };
   // PoE2DB writes a bare number 1 (real weights come as strings) when it has no weight for the modifier.
   if (src === 'normal' && r.DropChance === 1) out.unk = true;
@@ -169,11 +189,11 @@ function modRow(r, pt, src) {
   if (src === 'source') {
     out.name = { en: r.Name, pt: pt?.Name ?? r.Name };
   }
-  if (src === 'essence') {
+  if (src === 'essence' || src === 'liquid') {
     out.essence = { en: linkName(r.Name), pt: pt ? linkName(pt.Name) : linkName(r.Name) };
     out.perfect = r.IsPerfect === '1' || r.IsPerfect === 1;
     out.alloy = !!r.IsAlloy;
-    out.removes = !!r.Removes;
+    out.removes = !!r.Removes || src === 'liquid';
     out.req = Number(r.reqlvl ?? 0);
     out.items = r.spawn_no ?? [];
   }
@@ -218,13 +238,16 @@ export function bases(html) {
 
 // PoE2DB shows the drop level of some bases as the required one (Volant Quiver 58; the game and PoB2 say 60).
 let pob = null;
-function pobReqs() {
-  if (pob) return pob;
+function pobData() {
   const found = process.env.POB2_PATH || createRequire(import.meta.url)('../main/src/pob/pob-discovery.cjs').detectCommonPobInstallation?.();
   const dir = typeof found === 'string' ? found : found?.path;
   if (!dir) throw new Error('Path of Building (PoE2) não encontrado: defina POB2_PATH');
+  return path.join(dir, 'Data');
+}
+function pobReqs() {
+  if (pob) return pob;
   pob = new Map();
-  const files = path.join(dir, 'Data', 'Bases');
+  const files = path.join(pobData(), 'Bases');
   for (const f of fs.readdirSync(files)) {
     const lua = fs.readFileSync(path.join(files, f), 'utf8').replace(/\r/g, '');
     for (const [, body] of lua.matchAll(/itemBases\["[^"]+"\] = \{\n([\s\S]*?)\n\}/g)) {
@@ -232,7 +255,8 @@ function pobReqs() {
       const req = /^\treq = (.*),$/m.exec(body)?.[1] ?? '';
       const n = (key) => Number(new RegExp(`\\b${key} = (\\d+)`).exec(req)?.[1] ?? 0);
       const implicit = /^\timplicit = (".*"),$/m.exec(body)?.[1];
-      pob.set(name, [...(pob.get(name) ?? []), { lvl: n('level'), attrs: [n('str'), n('dex'), n('int')].join(), implicit: implicit ? JSON.parse(implicit) : '' }]);
+      const tags = [...(/^\ttags = \{(.*)\},$/m.exec(body)?.[1] ?? '').matchAll(/(\w+) = true/g)].map((m) => m[1]);
+      pob.set(name, [...(pob.get(name) ?? []), { lvl: n('level'), attrs: [n('str'), n('dex'), n('int')].join(), implicit: implicit ? JSON.parse(implicit) : '', tags }]);
     }
   }
   return pob;
@@ -253,6 +277,37 @@ export function withPobLevel(b, reqs = pobReqs()) {
   // "Requires: Level 4, 9 Str" with no level is "Requires: 9 Str"; with nothing left, no line.
   const line = (req) => (lvl ? req.replace(/(Level|Nível) \d+/, `$1 ${lvl}`) : req.replace(/(Level|Nível) \d+(, )?/, '').replace(/^\S+:\s*$/, ''));
   return { ...b, lvl, req: line(b.req), ptReq: line(b.ptReq) };
+}
+
+// A wand or staff that grants a skill of one damage type never rolls the spell modifiers of the others. PoE2DB lists one pool per class;
+// the tags that tell them apart are in PoB2: `no` on the base and on the modifiers those tags keep out. A modifier of one type also gives its
+// item the tags of the others (`adds`), so two types never come together.
+const SKILL_TAG = /^(?:no_\w+_spell_mods|\w+_implicit_skill)$/;
+function pobMods() {
+  const lua = fs.readFileSync(path.join(pobData(), 'ModItem.lua'), 'utf8');
+  const out = [];
+  for (const m of lua.matchAll(/type = "(Prefix|Suffix)", affix = "([^"]*)".*? level = (\d+),.*? weightKey = \{([^}]*)\}, weightVal = \{([^}]*)\}(?:, tags = \{([^}]*)\})?/g)) {
+    const words = (list = '') => [...list.matchAll(/"([^"]+)"/g)].map((k) => k[1]);
+    out.push({ gen: m[1] === 'Prefix' ? 1 : 2, name: m[2], lvl: Number(m[3]), keys: words(m[4]), weights: m[5].split(',').map(Number), tags: words(m[6]) });
+  }
+  return out;
+}
+export function addSkillTags(data, reqs = pobReqs(), mods = pobMods()) {
+  for (const b of data.bases) {
+    const no = [...new Set((reqs.get(b.name) ?? []).flatMap((p) => p.tags ?? []).filter((t) => SKILL_TAG.test(t)))].sort();
+    if (no.length) b.no = no;
+  }
+  // The first key an item has decides the weight: only the ones before the class count.
+  const at = (m) => m.keys.indexOf(data.kind);
+  const own = mods.filter((m) => at(m) >= 0 && m.weights[at(m)] > 0);
+  for (const r of data.mods) {
+    const same = own.filter((m) => m.gen === r.gen && m.lvl === r.lvl && m.name === r.name?.en);
+    if (same.length !== 1) throw new Error(`${data.slug}: ${r.name?.en} (nível ${r.lvl}) aparece ${same.length} vezes no PoB2`);
+    const no = same[0].keys.slice(0, at(same[0])).filter((k, i) => same[0].weights[i] === 0 && SKILL_TAG.test(k));
+    if (no.length) r.no = no;
+    const adds = (same[0].tags ?? []).filter((t) => SKILL_TAG.test(t));
+    if (adds.length) r.adds = adds;
+  }
 }
 
 // The Portuguese pages leave out the skill most shields, bucklers and traps grant.
@@ -306,7 +361,7 @@ const AUGMENT_SLOTS = {
   flail: [...MARTIAL, 'Flails', 'Flail'],
   axe1: [...MARTIAL, 'One Hand Axes', 'One Hand Axe'],
   mace1: [...MARTIAL, 'One Hand Maces', 'One Hand Mace'],
-  sword1: [...MARTIAL, 'One Hand Swords', 'One Hand Sword'],
+  sword1: [...MARTIAL, 'One Hand Swords', 'One Hand Sword', 'Sword'],
   spear: [...MARTIAL, 'Spears', 'Spear'],
   wand: [...CASTER, 'Wand', 'Wands'],
   sceptre: [...CASTER, 'Sceptres', 'Sceptre'],
@@ -318,9 +373,11 @@ const AUGMENT_SLOTS = {
   trap: [...MARTIAL, 'Traps', 'Trap'],
   axe2: [...MARTIAL, 'Two Hand Axes', 'Two Hand Axe'],
   mace2: [...MARTIAL, 'Two Hand Maces', 'Two Hand Mace'],
-  sword2: [...MARTIAL, 'Two Hand Swords', 'Two Hand Sword'],
-  shield: [...ARMOUR, 'Shield', 'Shields'],
-  buckler: [...ARMOUR, 'Buckler', 'Bucklers'],
+  sword2: [...MARTIAL, 'Two Hand Swords', 'Two Hand Sword', 'Sword'],
+  shield: [...ARMOUR, 'Shield', 'Shields', 'Other Shields'],
+  // The only one of the "shield" classes that parries.
+  Targes: [...ARMOUR, 'Shield', 'Shields', 'Parrying Shields'],
+  buckler: [...ARMOUR, 'Buckler', 'Bucklers', 'Shield', 'Shields', 'Parrying Shields'],
   focus: [...ARMOUR, 'Focus', 'Foci'],
   body: [...ARMOUR, 'Body Armour', 'Body Armours'],
   helmet: [...ARMOUR, 'Helmet', 'Helmets'],
@@ -356,8 +413,8 @@ async function augments() {
 const slotsOf = (line) => line.slice(0, line.indexOf(':')).split(/, | or | and /).map((s) => s.trim());
 const effectOf = (line) => line.slice(line.indexOf(':') + 1).trim();
 
-async function missingAugments(kind, have) {
-  const slots = AUGMENT_SLOTS[kind];
+async function missingAugments({ slug, kind }, have) {
+  const slots = AUGMENT_SLOTS[slug] ?? AUGMENT_SLOTS[kind];
   if (!slots) return [];
   const names = new Set(have.map((s) => s.name.en));
   const out = [];
@@ -373,6 +430,21 @@ async function missingAugments(kind, have) {
     });
   }
   return out;
+}
+
+// PoE2DB does not say which augments are "Limited to: 1" or socket-bound; PoB2 does. `limit` is what counts together: every "Legacy of ..."
+// is one, the others count by name.
+const augmentKey = (name) => name.normalize('NFD').replace(/[^A-Za-z]/g, '');
+export function addAugmentRules(data, lua = fs.readFileSync(path.join(pobData(), 'ModRunes.lua'), 'utf8')) {
+  const rules = new Map([...lua.replace(/\r/g, '').matchAll(/^\t\["([^"]+)"\] = \{\n([\s\S]*?)^\t\},/gm)].map(([, name, body]) => [augmentKey(name), { name, body }]));
+  for (const s of data.sockets) {
+    const rule = rules.get(augmentKey(s.name.en));
+    if (!rule) console.warn(`${data.slug}: ${s.name.en} não está no PoB2 (sem limite por item)`);
+    else {
+      if (/\blimit = 1,/.test(rule.body)) s.limit = /\blimitId = "([^"]+)"/.exec(rule.body)?.[1] ?? rule.name;
+      if (/\bisSocketBound = true,/.test(rule.body)) s.bound = true;
+    }
+  }
 }
 
 const SOURCES = [
@@ -401,12 +473,34 @@ function sources(en, pt) {
       rows: rows.map((r, i) => {
         const p = pt[key]?.[i];
         const row = modRow(r, p && p.Level === r.Level ? p : null, 'source');
-        row.gen = Number(r.ModGenerationTypeID);
+        if (id === 'bloodmark') {
+          row.vials = vialsOf(r);
+          // Rows without a family would block each other.
+          row.fam ||= 'Bloodmark:' + row.en;
+        }
         return row;
       }),
     });
   }
   return out;
+}
+
+// The influence runes ("Can roll Marksman modifiers") open these groups; the class page lists them for every attribute, Craft of Exile only the ones that roll.
+const INFLUENCES = ['soul', 'destruction', 'chronomancy', 'marksman', 'decay', 'berserking'];
+// The two sites order the lines of a modifier, and write one or many, each its own way.
+const linesKey = (lines) => [...new Set(lines.map((l) => normText(l).replace(/\ban?\b/g, '#').replace(/s\b/g, '')))].sort().join(' ');
+const weightKey = (r) => `${linesKey(r.en.split('\n'))}|${r.lvl}|${r.gen}`;
+function influenceWeights(data, coeW) {
+  for (const s of data.sources) {
+    if (INFLUENCES.includes(s.id)) for (const r of s.rows) r.w = coeW.get(weightKey(r)) ?? 0;
+    if (s.id === 'otherworldly') for (const r of s.rows) r.w = OTHERWORLDLY_WEIGHT;
+  }
+}
+
+// Which Bloodvial gives each Bloodmark: the warlord tag of the modifier.
+const VIALS = { karui: 'Bloodvial of Komaki', ezomyte: 'Bloodvial of Eldra', maraketh: 'Bloodvial of Rithva', vampire: 'Bloodvial of Sevira' };
+function vialsOf(r) {
+  return (r.fossil_no ?? []).map((t) => VIALS[/^conquerors_(\w+)_mod$/.exec(t)?.[1]]).filter(Boolean);
 }
 
 // Class pages are titled with the slug, so official names come from the app's name list.
@@ -437,8 +531,8 @@ async function localImage(url) {
   return 'icons/bases/' + file;
 }
 
-// Craft of Exile has the 1.0 weights PoE2DB still lacks (it writes 1): only those rows are filled, matched by text, level and side.
-const COE_VERSION = '1.0.0.1';
+// Craft of Exile has the 1.0 weights PoE2DB still lacks (it writes 1): and is newer where they differ: matched by text, level and side.
+const COE_VERSION = '1.0.1.1';
 async function coeFile(name) {
   const file = path.join(cacheDir, `coe_${COE_VERSION}_${name}.json`);
   if (!fs.existsSync(file)) {
@@ -476,9 +570,7 @@ async function coeWeights(cls, title) {
   for (const m of list(d.mods)) {
     const w = weights[m.id];
     if (!(w > 1)) continue;
-    // Two-value stats repeat the same line once per value.
-    const text = [...new Set(m.stats.map((st) => lang[st.label]))].join(' ');
-    const key = `${normText(text)}|${m.minlvl}|${side.get(m.group)}`;
+    const key = `${linesKey(m.stats.flatMap((st) => String(lang[st.label]).split('\n')))}|${m.minlvl}|${side.get(m.group)}`;
     // Two mods with the same line, level and side but other weights: no way to tell them apart, so neither is used.
     out.set(key, out.has(key) && out.get(key) !== w ? null : w);
   }
@@ -512,6 +604,7 @@ async function build(cls) {
     mods: zip(en.normal ?? [], br.normal ?? [], 'normal', (r) => Number(r.DropChance) > 0 && ['1', '2'].includes(String(r.ModGenerationTypeID))),
     essences: [],
     alloys: [],
+    liquids: [],
     desecrated: zip(en.desecrated ?? [], br.desecrated ?? [], 'desecrated'),
     sockets: socketRows(en.socketable ?? [], br.socketable ?? []),
     sources: sources(en, br),
@@ -519,26 +612,29 @@ async function build(cls) {
   const coeW = await coeWeights(cls, data.title.en);
   let filled = 0;
   for (const r of data.mods) {
-    // PoE2DB shows 1 when it has no real weight; no real weight in the data is that low.
-    if (r.w > 1) continue;
-    const w = coeW.get(`${normText(r.en)}|${r.lvl}|${r.gen}`);
+    // Craft of Exile first. PoE2DB shows 1 when it has no real weight; no real weight in the data is that low.
+    const w = coeW.get(weightKey(r));
     if (w) {
+      if (r.w !== w) filled++;
       r.w = w;
       delete r.unk;
-      filled++;
-    } else r.unk = true;
+    } else if (!(r.w > 1)) r.unk = true;
   }
   // A class with no real weight at all rolls every modifier evenly: nothing to flag there.
   if (!data.mods.some((r) => r.w > 1)) for (const r of data.mods) delete r.unk;
+  influenceWeights(data, coeW);
+  data.liquids = zip(en.liquid ?? [], br.liquid ?? [], 'liquid');
   const ess = zip([...(en.essence ?? []), ...(en.perfect_essence ?? [])], [...(br.essence ?? []), ...(br.perfect_essence ?? [])], 'essence');
   data.essences = ess.filter((r) => !r.alloy);
   data.alloys = ess.filter((r) => r.alloy);
-  data.sockets = [...data.sockets, ...(await missingAugments(cls.kind, data.sockets))];
+  data.sockets = [...data.sockets, ...(await missingAugments(cls, data.sockets))];
+  addAugmentRules(data);
+  if (cls.kind === 'wand' || cls.kind === 'staff') addSkillTags(data);
   for (const b of data.bases) b.img = await localImage(b.img);
   checkCraftData(data);
   fs.mkdirSync(outDir, { recursive: true });
   fs.writeFileSync(path.join(outDir, `${cls.slug}.json`), JSON.stringify(data));
-  console.log(`${cls.slug}: ${data.bases.length} bases, ${data.mods.length} tiers (${filled} pesos do Craft of Exile, ${data.mods.filter((r) => r.unk).length} sem peso), ${data.essences.length} essências, ${data.desecrated.length} profanados, ${data.sockets.length} augments`);
+  console.log(`${cls.slug}: ${data.bases.length} bases, ${data.mods.length} tiers (${filled} pesos do Craft of Exile, ${data.mods.filter((r) => r.unk).length} sem peso), ${data.essences.length} essências, ${data.liquids.length} emoções, ${data.desecrated.length} profanados, ${data.sockets.length} augments`);
   return { slug: cls.slug, group: cls.group, kind: cls.kind, attr: cls.attr ?? '', title: data.title, bases: data.bases.length };
 }
 

@@ -23,6 +23,7 @@
       <tbody>
         @for (r of visible(); track r.id) {
           @let pr = h.price(r.p, r.id);
+          @let traded = h.traded(r.vx);
           <tr class="click" tabindex="0" [class.sel]="detail()?.id === r.id" [attr.aria-current]="detail()?.id === r.id || null" (click)="picked.set(r.id)" (keydown.enter)="picked.set(r.id)" (keydown.space)="$event.preventDefault(); picked.set(r.id)">
             <td class="grow"><app-eco-item [src]="h.icon(r.n, r.img)" [name]="eco.nm(r.n)" /></td>
             <td class="num">
@@ -31,7 +32,7 @@
             <td class="num" [class.up]="(r.c24 ?? 0) > 0" [class.down]="(r.c24 ?? 0) < 0">{{ h.pct(r.c24) }}</td>
             <td class="num" [class.up]="(r.c7 ?? 0) > 0" [class.down]="(r.c7 ?? 0) < 0">{{ h.pct(r.c7) }}</td>
             <td class="num" [class.up]="(r.c30 ?? 0) > 0" [class.down]="(r.c30 ?? 0) < 0">{{ h.pct(r.c30) }}</td>
-            <td class="num">{{ h.num(r.vh) }}</td>
+            <td class="num"><app-eco-amount [text]="traded.text" [src]="traded.icon" [name]="traded.alt" /></td>
             <td>
               <svg class="spark" width="80" height="28" viewBox="0 0 110 34" preserveAspectRatio="none" aria-hidden="true">
                 <polyline [attr.points]="spark(r)" fill="none" [attr.stroke]="sparkUp(r) ? 'var(--ok)' : 'var(--danger)'" stroke-width="1.6" />
@@ -83,7 +84,7 @@
       } @else {
         <p class="muted">{{ 'eco2.noChart' | t }}</p>
       }
-      <p class="muted small vol">{{ 'eco2.volumeNote' | t }}</p>
+      <p class="muted small vol">{{ 'eco2.unitsHour' | t }}: {{ h.num(d.vh) }}. {{ 'eco2.changeIn' | t: { cur: pr.alt } }} {{ 'eco2.volumeNote' | t }}</p>
     </aside>
   }
 </div>

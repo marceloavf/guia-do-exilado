@@ -5,18 +5,13 @@ import path from 'node:path';
 const root = path.resolve(import.meta.dirname, '..');
 const outDir = path.join(root, 'renderer', 'public', 'art', 'castles');
 const UA = 'Mozilla/5.0 (compatible; guia-do-exilado-import; +https://github.com/zahduk/guia-do-exilado)';
-const HOSTS = new Set(['web.poecdn.com', 'cdn.poe2db.tw']);
+const HOSTS = new Set(['web.poecdn.com']);
 const MAX_BYTES = 5 * 1024 * 1024;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const CONQ = 'https://web.poecdn.com/protected/image/poe2/announcements/conquerors/';
-const VIAL = 'https://cdn.poe2db.tw/image/Art/2DItems/Currency/ConquerorsofWraeclast/';
 const FILES = [
   ['factions.webp', CONQ + 'Panel16_thumb.webp?key=weQYqv12Lu9LPSDAOZzObA'],
-  ['hero.webp', CONQ + 'Panel18.webp?key=A9EO-vUfs_5MMPYWvnVhFg'],
-  ['vial-ezomyte.webp', VIAL + 'EzomyteBossBloodVial.webp'],
-  ['vial-maraketh.webp', VIAL + 'MarakethBossBloodVial.webp'],
-  ['vial-karui.webp', VIAL + 'KaruiBossBloodVial.webp'],
 ];
 
 fs.mkdirSync(outDir, { recursive: true });

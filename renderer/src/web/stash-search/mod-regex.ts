@@ -1,4 +1,5 @@
 // Data comes from renderer/public/data/regex/*.json; the search tokens are computed here.
+import { PRICE_NOTES } from './price-note';
 import { SEARCH_LIMIT } from './regex';
 
 export type ModLang = 'en' | 'pt';
@@ -313,7 +314,7 @@ function valueSlot(line: string): number {
 export function modTokens(data: RegexModData, lang: ModLang): ModTokens {
   const lines = statLines(data);
   const text = (l: StatLine) => clean(lang === 'pt' ? l.pt : l.en);
-  const extra = [...data.extra[lang], ...COMMON[lang]].map(clean);
+  const extra = [...data.extra[lang], ...COMMON[lang], ...PRICE_NOTES[lang]].map(clean);
   const names = data.bases.map((b) => clean(lang === 'pt' ? b.pt : b.en));
   const forms = (l: StatLine) => [text(l), ...l.alt.map((a) => clean(a[lang]))];
   const all = lines.flatMap(forms);
@@ -434,7 +435,7 @@ export function buildModSearch(input: ModSearchInput, tokens: ModTokens): ModSea
     return t;
   };
   const want = input.picked.map((p) => ({ gen: p.gen, key: p.key, t: tokenOf(p.key, p.min) })).filter((p) => p.t);
-  // Not yet confirmed in game: "!" before a term hides items that match it (one term per avoided mod).
+  // "!" before a term leaves out the items that match it (one term per avoided mod).
   const avoid = (input.avoid ?? []).filter((k) => !input.picked.some((p) => p.key === k)).map((key) => ({ key, t: tokenOf(key) })).filter((a) => a.t);
   const wantTerms = (list: typeof want): string[] => {
     if (input.mode === 'all') return list.map((w) => w.t);

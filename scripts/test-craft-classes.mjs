@@ -3,7 +3,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import assert from 'node:assert/strict';
-import * as E from '../renderer/src/web/craft/craft-engine.ts';
+import { E } from './fixtures/craft-engine.mjs';
 
 const root = path.resolve(import.meta.dirname, '..');
 const RUNS = Number(process.argv[2] ?? 20);
@@ -31,6 +31,21 @@ function check(it, d, where) {
     ranges.forEach(([a, b], i) => assert.ok(m.vals[i] >= Math.min(a, b) && m.vals[i] <= Math.max(a, b), `${ctx}: valor fora da faixa em ${m.row.fam}`));
   }
   assert.ok(it.socketed.length <= it.sockets && it.sockets <= E.maxSockets(d), `${ctx}: soquetes`);
+}
+
+// Runes and idols named by the kind of shield or sword: each class gets its own.
+{
+  const effect = (slug, name) => load(slug).sockets.find((s) => s.name.en === name)?.en ?? '';
+  for (const slug of ['Bucklers', 'Targes']) {
+    assert.match(effect(slug, 'Idol of Greust'), /Deflection/, `${slug}: Idol of Greust`);
+    assert.ok(effect(slug, 'Ancient Rune of Dueling'), `${slug}: Ancient Rune of Dueling`);
+  }
+  for (const slug of ['Tower_Shields', 'Crest_Shields']) {
+    assert.match(effect(slug, 'Idol of Greust'), /Armour/, `${slug}: Idol of Greust`);
+    assert.equal(effect(slug, 'Ancient Rune of Dueling'), '', `${slug}: não apara`);
+  }
+  assert.ok(effect('Bucklers', 'Rune of Vitality') && effect('Bucklers', 'Ox Idol'), 'Bucklers também são escudos');
+  for (const slug of ['One_Hand_Swords', 'Two_Hand_Swords']) assert.ok(effect(slug, 'Ancient Rune of Blades'), `${slug}: Ancient Rune of Blades`);
 }
 
 const stats = {};
@@ -132,6 +147,7 @@ function frequency(d, ilvl, n = 20000) {
 const t0 = Date.now();
 for (const c of index.classes) {
   const d = load(c.slug);
+  for (const r of [...d.mods, ...d.essences, ...(d.alloys ?? []), ...d.desecrated]) assert.ok(r.en && r.pt, `${c.slug}: modificador sem texto (${r.fam})`);
   for (const ilvl of [20, 45, 68, 82, 86]) for (let i = 0; i < RUNS; i++) craftOnce(d, ilvl);
   const worst = frequency(d, 82);
   console.log(`ok ${c.slug.padEnd(26)} ${E.categoryOf(c).padEnd(9)} ${String(d.bases.length).padStart(2)} bases · pior desvio ${worst.toFixed(1)}`);

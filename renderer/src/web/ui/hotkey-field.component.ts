@@ -6,7 +6,7 @@ import type { AppConfig } from '../background/models';
 import { MOVED_NOTE_MS, movedTexts } from './hotkey-moved';
 import { isLayoutKey, keyLabel, singleKeyName } from './key-label';
 import { assignHotkey, swappedActions } from './hotkey-swap';
-import { isOverlayKey } from './overlay-keys';
+import { isGameKey, isOverlayKey } from './overlay-keys';
 
 export type HotkeyName = keyof AppConfig['hotkeys'];
 
@@ -37,6 +37,8 @@ const ELECTRON_KEY = /^([A-Z0-9]|F([1-9]|1\d|2[0-4])|Space|Tab|Capslock|NumLock|
   />
   @if (overlayClash()) {
     <small class="warn" role="note">{{ 'settings.hk.overlay' | t }}</small>
+  } @else if (gameClash()) {
+    <small class="warn" role="note">{{ 'settings.hk.game' | t }}</small>
   }
   @for (m of moved(); track m) {
     <small class="moved" role="status">{{ m }}</small>
@@ -127,6 +129,7 @@ export class HotkeyFieldComponent implements OnDestroy {
   protected readonly short = computed(() => keyLabel(this.value()));
   // Keys inside an open overlay are read by that window, so the graphics card overlay cannot take them.
   protected readonly overlayClash = computed(() => !this.single() && !this.waiting() && isOverlayKey(this.value()));
+  protected readonly gameClash = computed(() => !this.single() && !this.waiting() && isGameKey(this.value()));
 
   protected capture(ev: KeyboardEvent): void {
     if (ev.key === 'Tab') return; // Tab / Shift+Tab move between fields (never captured)
@@ -167,6 +170,8 @@ export class HotkeyFieldComponent implements OnDestroy {
     if (/^Arrow/.test(key)) key = key.replace('Arrow', '');
     if (key === ' ') key = 'Space';
     this.reason.set(key.length === 1 && isLayoutKey(key) ? 'settings.hk.symbol' : '');
+    // The keypad's 5 and - are other keys for Windows: saved as the main ones, they would never fire.
+    if (!this.reason() && key.length === 1 && /^Numpad/.test(ev.code)) this.reason.set('settings.hk.numpad');
     if (this.reason()) return;
     if (!ELECTRON_KEY.test(key)) return;
     const mods = [ev.ctrlKey && 'Ctrl', ev.altKey && 'Alt', ev.shiftKey && 'Shift'].filter(Boolean);

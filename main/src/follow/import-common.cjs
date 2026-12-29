@@ -10,11 +10,13 @@ const CATALOG_FILES = [
   path.join(ROOT, 'renderer', 'public', 'data', 'gem-catalog.json'),
 ];
 const ITEM_CATALOG_FILES = CATALOG_FILES.map((f) => path.join(path.dirname(f), 'item-catalog.json'));
+const BASE_ID_FILES = CATALOG_FILES.map((f) => path.join(path.dirname(f), 'item-base-ids.json'));
 const MAX_NOTES_CHARS = 8000;
 const MAX_NODE_DEPTH = 40;
 
 let catalog = null;
 let itemCatalog = null;
+let baseIds = null;
 
 // Unique names and mod text by game id (Maxroll), generated from Path of Building by npm run items:catalog.
 function loadItemCatalog() {
@@ -37,6 +39,24 @@ function uniqueById(id) {
   return Object.hasOwn(u, String(id || '')) ? u[id] : null;
 }
 
+// Base name by game id ("Metadata/Items/Rings/FourRing4"), from the same npm run items:catalog.
+function baseById(id) {
+  if (!baseIds) {
+    baseIds = { prefix: '', bases: {} };
+    for (const file of BASE_ID_FILES) {
+      try {
+        const data = JSON.parse(fs.readFileSync(file, 'utf8'));
+        baseIds = { prefix: String(data.prefix || ''), bases: data.bases || {} };
+        break;
+      } catch {
+        continue;
+      }
+    }
+  }
+  const key = String(id || '').startsWith(baseIds.prefix) ? String(id).slice(baseIds.prefix.length) : '';
+  return key && Object.hasOwn(baseIds.bases, key) ? baseIds.bases[key] : '';
+}
+
 function modLinesById(id) {
   const m = loadItemCatalog().mods;
   return Object.hasOwn(m, String(id || '')) ? m[id] : null;
@@ -57,11 +77,14 @@ function loadCatalog() {
     for (const [name, g] of Object.entries(gems || {})) {
       const entry = { name, id: String(g.id || ''), support: g.support === true };
       if (g.slug) bySlug.set(String(g.slug), entry);
-      if (entry.id) {
-        byId.set(entry.id, entry);
-        byTail.set(entry.id.split('/').pop(), entry);
+      // "old" = a renamed gem under its previous name; its id is the current gem's. "also" = other ids with this name.
+      for (const id of [entry.id, ...(g.also ?? [])]) {
+        if (!id || (g.old && byId.has(id))) continue;
+        byId.set(id, entry);
+        byTail.set(id.split('/').pop(), entry);
       }
     }
+    for (const [slug, entry] of bySlug) bySlug.set(slug, byId.get(entry.id) ?? entry);
     break;
   }
   catalog = { bySlug, byId, byTail };
@@ -146,7 +169,12 @@ function tidy(text) {
 }
 
 function joinNotes(parts) {
-  const text = parts.filter(Boolean).join('\n\n');
+  let text = '';
+  for (const part of parts.filter(Boolean)) {
+    text += (text && '\n\n') + part;
+    // The rest is cut anyway: a build can repeat one long note hundreds of times.
+    if (text.length > MAX_NOTES_CHARS) break;
+  }
   return text.length > MAX_NOTES_CHARS ? text.slice(0, MAX_NOTES_CHARS - 1).trimEnd() + '…' : text;
 }
 
@@ -155,6 +183,7 @@ Object.assign(exports, {
   gemById,
   uniqueById,
   modLinesById,
+  baseById,
   humanizeSlug,
   humanizeGameId,
   richText,

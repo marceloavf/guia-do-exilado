@@ -82,9 +82,15 @@ try {
   };
   const endgame = await atLevel(90);
   const resist = async (level, penalty) => (await atLevel(level, penalty)).FireResistTotal - endgame.FireResistTotal;
-  assert.deepEqual([await resist(10), await resist(20), await resist(40), await resist(60), await resist(65)], [60, 50, 40, 10, 0], 'penalidade de cada ato');
+  assert.deepEqual([await resist(10), await resist(32), await resist(33), await resist(45), await resist(60), await resist(61), await resist(65)], [60, 50, 40, 40, 20, 10, 0], 'penalidade de cada ato');
   assert.equal(await resist(20, -30), 30, 'a penalidade escolhida no PoB2 vale mais');
   assert.ok((await atLevel(20)).CombinedDPS > 0);
+
+  // PoB goes back to its build list when it refuses a build: the next good one must still open.
+  const refused = path.join(dir, 'refused.xml');
+  fs.writeFileSync(refused, xml.replace(/treeVersion="[^"]*"/g, 'treeVersion="9_9"'));
+  assert.equal((await worker.loadBuild({ ...build, buildPath: refused })).code, 'BUILD_PARSE_FAILED', 'versão de árvore que o PoB não conhece');
+  assert.deepEqual(must(await worker.loadBuild(build)).build.metrics, before, 'a build boa abre depois da recusada');
 
   const belt = must(await worker.traderGenerateQuery({ ...build, slotName: 'Belt', statWeights: [{ stat: 'FullDPS', weight: 1 }, { stat: 'TotalEHP', weight: 1 }] }));
   assert.ok(belt.mod_weights.length > 3 && !belt.mod_weights.some((m) => /^Legacy of/.test(m.text)), 'cinto não procura mods do Mageblood');
@@ -94,6 +100,10 @@ try {
 
   const life = async (itemRaw) => percent(must(await worker.evaluateItem({ ...build, itemRaw })).slots[0], 'ehp');
   assert.equal(await life(QUALITY_COPIED), await life(QUALITY_FINAL), 'mod aumentado pela qualidade vale o número do jogo');
+
+  // The game copies the roll with its range, and writes a "+" in one that crosses zero.
+  const fireWith = async (mod) => must(await worker.evaluateItem({ ...build, itemRaw: text('Rings', 'Gold Ring', '{ Unique Modifier — Elemental, Fire, Resistance }', mod) })).slots[0].presentation.resists.find((r) => r.key === 'fire').cand;
+  assert.equal(await fireWith('+38(-40-+40)% to Fire Resistance'), await fireWith('+38% to Fire Resistance'), 'resistência com a faixa que passa pelo zero');
 
   // The third ring only counts for a character that has the slot, from Unfurled Finger in the Ritualist tree.
   const ring3 = path.join(dir, 'ring3.xml');
@@ -138,6 +148,21 @@ try {
   assert.equal(heavy.wear_warnings[0]?.metric, 'strength');
   assert.deepEqual(heavy.wear_warnings, worn(heavyCopied), 'o anúncio avisa o mesmo que a comparação');
   assert.deepEqual(sold.wear_warnings, worn(copied));
+  // The same with a character at the resistance cap.
+  const cappedPath = path.join(dir, 'capped.xml');
+  fs.writeFileSync(cappedPath, xml.replace(/(<Config[^>]*>\s*(?:<ConfigSet[^>]*>)?)/, '$1<Input name="customMods" string="+70% to all Elemental Resistances"/>'));
+  const capped = { ...build, buildPath: cappedPath };
+  const loose = must(await worker.traderEvaluateResults({ ...capped, slotName: 'Body Armour', listings: [plate], league: 'Standard' })).items[0];
+  const [looseCopied] = must(await worker.evaluateItem({ ...capped, itemRaw: loose.item_raw })).slots;
+  assert.ok(loose.cap_warnings.length > 0, 'a couraça sem resistência tira o personagem do limite');
+  assert.deepEqual(loose.cap_warnings, looseCopied.presentation.warnings.filter((w) => w.code === 'RES_CAP_LOST'), 'o anúncio avisa a resistência que sai do limite, como a comparação');
+  assert.deepEqual(heavy.cap_warnings, [], 'quem não está no limite não o perde');
+  must(await worker.loadBuild(build));
+
+  // Rune sockets the seller left empty; a jewel socket is not one of them.
+  const socketed = { ...listing, item: { ...listing.item, sockets: [{ group: 0, type: 'rune' }, { group: 1, type: 'rune' }, { group: 2, type: 'rune' }, { group: 3, type: 'jewel' }], socketedItems: [{ typeLine: 'Iron Rune' }] } };
+  const cards = must(await worker.traderEvaluateResults({ ...build, slotName: 'Weapon 2', listings: [listing, { ...socketed, id: 'y' }], league: 'Standard' })).items.map((i) => [i.id, i.card.empty_sockets]);
+  assert.deepEqual(cards.sort(), [['x', 0], ['y', 2]], 'soquetes de runa vazios do anúncio');
 
   // With quest rewards on the tree the number is certain, and the item is at most a sidegrade.
   const oneQuest = onNewTree('quests-one', '7753,');

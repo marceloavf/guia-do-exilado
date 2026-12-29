@@ -1,0 +1,247 @@
+// Shared by the editors, "My submissions" and the approval screen.
+:host {
+  display: block;
+  box-sizing: border-box;
+  height: 100%;
+}
+
+.two {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 19rem;
+  gap: 16px;
+  height: 100%;
+  box-sizing: border-box;
+  padding: 14px var(--page-x);
+}
+
+.col {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+}
+
+.box {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px 16px;
+  border: 1px solid var(--glass-line);
+  border-radius: 14px;
+  background: var(--glass);
+  h3 {
+    margin: 0;
+    font: 600 var(--fs-md) / 1.2 var(--font-title);
+    color: var(--copper-2);
+    app-icon {
+      vertical-align: -3px;
+    }
+  }
+}
+
+.hint {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--fs-xs);
+}
+
+.f {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+  > span {
+    color: var(--text-2);
+    font-size: var(--fs-xs);
+    font-weight: 600;
+  }
+}
+
+input:not([type='checkbox']):not([type='file']),
+textarea {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  padding: 9px 12px;
+  border: 1px solid var(--line-2);
+  border-radius: 10px;
+  background: #110e0b;
+  color: var(--text);
+  font: inherit;
+  font-size: var(--fs-sm);
+  line-height: 1.5;
+  resize: vertical;
+  &.big {
+    color: var(--title);
+    font-size: var(--fs-md);
+    font-weight: 600;
+  }
+  &:focus {
+    outline: none;
+    border-color: var(--copper-dim);
+  }
+}
+
+.g2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.row {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  .sp {
+    flex: 1;
+  }
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border: 1px solid var(--line-2);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.02);
+  color: var(--text-2);
+  font: inherit;
+  font-size: var(--fs-xs);
+  cursor: pointer;
+  &:hover {
+    border-color: var(--copper-dim);
+    color: var(--text);
+  }
+  &.on {
+    border-color: var(--copper);
+    background: rgba(201, 138, 82, 0.18);
+    color: var(--title);
+  }
+}
+
+.btn {
+  padding: 8px 15px;
+  font-size: var(--fs-sm);
+  &.sm {
+    padding: 5px 11px;
+    font-size: var(--fs-xs);
+  }
+}
+
+.ib {
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+  &:hover:not(:disabled) {
+    background: rgba(255, 255, 255, 0.06);
+    color: var(--text);
+  }
+  &:disabled {
+    opacity: 0.35;
+  }
+}
+
+.chk {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+  app-icon {
+    color: var(--ok);
+  }
+  &.no {
+    color: var(--warn);
+    app-icon {
+      color: inherit;
+    }
+  }
+}
+
+.st {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  white-space: nowrap;
+  &::before {
+    content: '';
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: currentColor;
+  }
+  &.pending {
+    color: var(--edge);
+  }
+  &.returned {
+    color: var(--warn);
+  }
+  &.live {
+    color: var(--ok);
+  }
+}
+
+.list {
+  flex: none;
+  border: 1px solid var(--glass-line);
+  border-radius: 14px;
+  overflow: hidden;
+}
+
+.ln {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  padding: 11px 16px;
+  &:nth-child(odd) {
+    background: var(--zebra);
+  }
+  > .what {
+    flex: 1 1 16rem;
+    min-width: 0;
+  }
+  h4 {
+    margin: 0;
+    color: var(--title);
+    font: 600 var(--fs-md) / 1.3 var(--font-body);
+    overflow-wrap: anywhere;
+  }
+  p {
+    margin: 2px 0 0;
+    color: var(--muted);
+    font-size: var(--fs-xs);
+    overflow-wrap: anywhere;
+    &.why {
+      color: var(--warn);
+    }
+  }
+}
+
+.empty {
+  margin: 24px 0;
+  text-align: center;
+  color: var(--muted);
+}

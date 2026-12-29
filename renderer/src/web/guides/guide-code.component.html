@@ -1,11 +1,11 @@
 <div class="code">
   <span class="code-label">{{ b.label }}</span>
-  @if (patt(b); as pat) {
+  @for (pat of patts(b); track $index) {
     <div class="code-row">
       <code>{{ pat }}</code>
       <button class="btn small" (click)="copy(pat)"><app-icon [name]="state.copiedPattern() === pat ? 'check' : 'copy'" [size]="16" /> {{ (state.copiedPattern() === pat ? 'guides.copied' : 'guides.copy') | t }}</button>
     </div>
-  } @else {
+  } @empty {
     <small class="warn">{{ 'guides.noPtPattern' | t }}</small>
   }
   @if (b.note) {

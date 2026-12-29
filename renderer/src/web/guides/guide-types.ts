@@ -1,4 +1,6 @@
-type ItemRarity = 'normal' | 'magic' | 'rare';
+import type { UiLang } from '../background/models';
+
+type ItemRarity = 'normal' | 'magic' | 'rare' | 'unique';
 
 // Never game art: only text and rarity colours.
 interface ItemCard {
@@ -22,12 +24,12 @@ export type GuideBlock =
   | { t: 'flow'; before: ItemCard; cur: string; curName: string; after: ItemCard; note: string }
   | { t: 'callout'; kind: 'good' | 'bad' | 'info' | 'warn'; text: string }
   | { t: 'table'; head: string[]; rows: string[][] }
-  | { t: 'image'; src: string; alt: string; caption?: string }
+  | { t: 'image'; src: string; alt?: string; caption?: string }
   | { t: 'code'; label: string; pattern: string; /** '' = does not exist yet. */ patternPt?: string; note?: string }
   | { t: 'tree' }
   | { t: 'goto'; label: string; route: string }
   | { t: 'links'; items: { label: string; url: string }[] }
-  | { t: 'video'; url: string; thumb: string; title: string; meta?: string; label: string };
+  | { t: 'video'; url: string; thumb?: string; title: string; meta?: string; label?: string };
 
 export interface GuideChapter {
   id: string;
@@ -53,4 +55,7 @@ export interface Guide {
   cover?: string;
   about?: GuideBlock[];
   chapters: GuideChapter[];
+  // Only on the published ones. lang: written in a single language; hash: the text is downloaded when it is opened.
+  lang?: UiLang;
+  hash?: string;
 }

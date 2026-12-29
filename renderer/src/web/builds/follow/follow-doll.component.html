@@ -83,7 +83,12 @@
         <ng-container *ngTemplateOutlet="rowTpl; context: { $implicit: r }" />
       }
     </ul>
-    <p class="hint">{{ 'follow.items.hint' | t }}</p>
+    <p class="hint">
+      {{ 'follow.items.hint' | t }}
+      @if (leftOut()) {
+        {{ 'follow.items.leftOut' | t: { list: leftOut() } }}
+      }
+    </p>
   </div>
 </div>
 

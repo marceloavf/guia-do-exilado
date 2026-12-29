@@ -1,0 +1,85 @@
+:host {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 22px;
+}
+app-session-account {
+  flex: 1;
+}
+h3 {
+  margin: 0;
+  font: 600 var(--fs-md) / 1.1 var(--font-title);
+  color: var(--copper-2);
+}
+.num {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 6px;
+  color: var(--title);
+  font: 700 var(--fs-xl) / 1.1 var(--font-body);
+  font-variant-numeric: tabular-nums;
+  img {
+    width: 24px;
+    height: 24px;
+    object-fit: contain;
+  }
+}
+.rate {
+  padding-left: 22px;
+  border-left: 1px solid var(--line);
+  color: var(--muted);
+  font-size: var(--fs-xs);
+  b {
+    color: var(--title);
+    font-size: var(--fs-sm);
+  }
+  img {
+    width: 16px;
+    height: 16px;
+    margin-left: 4px;
+    object-fit: contain;
+    vertical-align: -3px;
+  }
+}
+.num.ok,
+.rate b.ok,
+.ok {
+  color: var(--ok);
+}
+.num.bad,
+.rate b.bad,
+.bad {
+  color: var(--danger);
+}
+.items {
+  flex-basis: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  &:empty {
+    display: none;
+  }
+}
+.git {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 9px;
+  border: 1px solid var(--glass-line);
+  border-radius: 9px;
+  background: rgba(255, 240, 220, 0.03);
+  font: 600 var(--fs-sm) var(--font-body);
+  img {
+    width: 24px;
+    height: 24px;
+    object-fit: contain;
+  }
+}
+.msg {
+  flex: 1 1 12rem;
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--fs-xs);
+}

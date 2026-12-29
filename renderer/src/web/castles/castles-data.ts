@@ -2,29 +2,26 @@ import type { Castle, CastleFaction, CastlesState } from '../../../../ipc/types'
 
 export interface FactionInfo {
   id: CastleFaction;
-  // Painted map: territory colour, light text colour and the dark ink of the castle gate.
+  // Land and borders on the map, and the dark disc behind a castle.
   paint: string;
-  light: string;
   ink: string;
-  // Game name of the faction's castle on the "Choose your faction" screen.
-  keep: string;
-  // Card colour (tab) and medal colour (map, emblems, HUD card).
-  color: string;
+  // Line of the report's chart: the three stay apart for colour-blind players.
+  chart: string;
+  // Emblem of the card over the game.
   medal: string;
-  vial: string;
   // Crop of art/castles/factions.webp (1035x582) that shows this faction's portrait.
   crop: string;
 }
 
 export const FACTIONS: readonly FactionInfo[] = [
-  { id: 'Ezomyte', paint: '#5c9fd9', light: '#b4d6f5', ink: '#1d3a57', keep: 'River Keep', color: '#7ea9e0', medal: '#5fb0ec', vial: 'art/castles/vial-ezomyte.webp', crop: 'inset(136px 253px 174px 603px)' },
-  { id: 'Maraketh', paint: '#d9a03e', light: '#f3d79a', ink: '#5a3d12', keep: 'Desert Rampart', color: '#d9ac52', medal: '#e3a83c', vial: 'art/castles/vial-maraketh.webp', crop: 'inset(136px 51px 174px 805px)' },
-  { id: 'Karui', paint: '#4fb574', light: '#a6e2bb', ink: '#174a2b', keep: 'Island Stronghold', color: '#6cbf7d', medal: '#5cc27a', vial: 'art/castles/vial-karui.webp', crop: 'inset(136px 456px 174px 403px)' },
+  { id: 'Ezomyte', paint: '#5c9fd9', ink: '#24507c', chart: '#5c9fd9', medal: '#5fb0ec', crop: 'inset(136px 253px 174px 603px)' },
+  { id: 'Maraketh', paint: '#d9a03e', ink: '#85560f', chart: '#d9822e', medal: '#e3a83c', crop: 'inset(136px 51px 174px 805px)' },
+  { id: 'Karui', paint: '#4fb574', ink: '#1d6338', chart: '#35a86b', medal: '#5cc27a', crop: 'inset(136px 456px 174px 403px)' },
 ];
 
 export const factionInfo = (f: CastleFaction): FactionInfo => FACTIONS.find((x) => x.id === f) ?? FACTIONS[0];
 
-// Commanders that turn an outpost into a castle and a castle into a fortress on the map.
+// Commanders that make a castle's medal bigger on the map.
 const CASTLE_COMMANDERS = 20;
 const FORTRESS_COMMANDERS = 300;
 
@@ -43,18 +40,19 @@ export const isSafe = (c: Castle): boolean => !c.flags.length;
 export interface FactionScore {
   info: FactionInfo;
   count: number;
-  percent: number;
+  // Average strength of its castles, 0..1.
+  strength: number;
   // null before the first day snapshot.
   today: number | null;
   rank: number;
 }
 
 export function factionScores(s: CastlesState): FactionScore[] {
-  const total = s.castles.length || 1;
   return FACTIONS.map((info) => {
-    const count = s.castles.filter((c) => c.faction === info.id).length;
+    const own = s.castles.filter((c) => c.faction === info.id);
+    const count = own.length;
     const start = s.dayStart?.[info.id];
-    return { info, count, percent: Math.round((count / total) * 100), today: start == null ? null : count - start, rank: 0 };
+    return { info, count, strength: own.reduce((sum, c) => sum + c.strength, 0) / (count || 1), today: start == null ? null : count - start, rank: 0 };
   })
     .sort((a, b) => b.count - a.count)
     .map((f, i) => ({ ...f, rank: i + 1 }));
@@ -142,16 +140,22 @@ export interface BestTarget {
 }
 
 const MAX_ROUTES = 4;
+// Castles outside the biggest group that make joining (or splitting) count in full: one lone castle is worth little.
+const FULL_GROUP = 5;
 const BEST_TARGETS = 4;
 
-// Enemy castles next to the faction, best first: weak, few commanders, many routes in, joins our groups, splits theirs.
-export function bestTargets(castles: readonly Castle[], faction: CastleFaction, n = BEST_TARGETS): BestTarget[] {
+const groupWorth = (sizes: number[] | null): number => (sizes ? Math.min(1, sizes.slice(1).reduce((a, b) => a + b, 0) / FULL_GROUP) : 0);
+
+// Enemy castles next to the faction, best first: least power to beat, few commanders, many routes in, joins our groups, splits theirs.
+// One under attack is left out: the game takes one attacker at a time.
+export function bestTargets(castles: readonly Castle[], faction: CastleFaction, power: (c: Castle) => number = (c) => c.strength, n = BEST_TARGETS): BestTarget[] {
   const byIndex = indexMap(castles);
   const mine = factionGroups(castles, faction, -1, byIndex);
   const mineSizes = groupSizes(mine);
+  const strongest = Math.max(1e-9, ...castles.filter((c) => c.faction !== faction).map(power));
   const out: BestTarget[] = [];
   for (const t of castles) {
-    if (t.faction === faction) continue;
+    if (t.faction === faction || t.underAttack) continue;
     const near = t.adjacent.map((i) => byIndex.get(i)).filter((c): c is Castle => !!c);
     const from = near.filter((c) => c.faction === faction);
     if (!from.length) continue;
@@ -162,30 +166,17 @@ export function bestTargets(castles: readonly Castle[], faction: CastleFaction, 
       theirs,
       groupSizes(theirs),
     );
+    // Commanders do not add to the power an attack has to beat: they only slow its loss.
     const score =
-      0.45 * (1 - t.strength) +
-      0.2 * (1 - Math.min(t.commanders, FORTRESS_COMMANDERS) / FORTRESS_COMMANDERS) +
+      0.55 * (1 - power(t) / strongest) +
+      0.1 * (1 - Math.min(t.commanders, FORTRESS_COMMANDERS) / FORTRESS_COMMANDERS) +
       0.15 * (Math.min(from.length, MAX_ROUTES) / MAX_ROUTES) +
-      0.1 * (join ? 1 : 0) +
-      0.1 * (split ? 1 : 0);
+      0.1 * groupWorth(join) +
+      0.1 * groupWorth(split);
     out.push({ castle: t, from, join, split, score });
   }
   return out.sort((a, b) => b.score - a.score || a.castle.index - b.castle.index).slice(0, n);
 }
-
-// The faction's castles on the front, lowest strength first.
-export function exposed(castles: readonly Castle[], faction: CastleFaction, n = 3): Castle[] {
-  const byIndex = indexMap(castles);
-  return castles
-    .filter((c) => c.faction === faction && enemyNeighbours(c, byIndex).length > 0)
-    .sort((a, b) => a.strength - b.strength || a.index - b.index)
-    .slice(0, n);
-}
-
-export const frontCount = (castles: readonly Castle[], faction: CastleFaction): number => {
-  const byIndex = indexMap(castles);
-  return castles.filter((c) => c.faction === faction && enemyNeighbours(c, byIndex).length > 0).length;
-};
 
 // Castles the faction took in each of the last 24 hours (oldest hour first) and still holds.
 export function captureBuckets(castles: readonly Castle[], faction: CastleFaction, now: number): number[] {
@@ -204,12 +195,12 @@ export const takenWithin = (c: Castle, now: number, ms: number): boolean => {
   return at > 0 && now - at < ms && now >= at;
 };
 
-// "48" finds castle 48; any other text finds owners whose account contains it.
-export function findCastles(castles: readonly Castle[], query: string): Castle[] {
+// "48" finds castle 48; any other text finds castles by name or by owner.
+export function findCastles<T extends Pick<Castle, 'index' | 'name'> & { account?: string }>(castles: readonly T[], query: string): T[] {
   const q = query.trim().toLowerCase().replace(/^#/, '');
   if (!q) return [];
   if (/^\d+$/.test(q)) return castles.filter((c) => c.index === Number(q));
-  return castles.filter((c) => c.account.toLowerCase().includes(q));
+  return castles.filter((c) => c.account?.toLowerCase().includes(q) || c.name.toLowerCase().includes(q));
 }
 
 // The faction picked in the side panel; else the faction of the player's castles; else the leading one.

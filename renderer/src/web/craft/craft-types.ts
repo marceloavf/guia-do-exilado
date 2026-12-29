@@ -1,4 +1,4 @@
-interface CraftBase {
+export interface CraftBase {
   name: string;
   pt: string;
   img: string;
@@ -10,6 +10,8 @@ interface CraftBase {
   lvl: number;
   implicit: string[];
   ptImplicit: string[];
+  /** Game tags that keep some modifiers out of this base (CraftRow.no). */
+  no?: string[];
 }
 
 export interface CraftRow {
@@ -33,6 +35,11 @@ export interface CraftRow {
   items?: string[];
   /** PoE2DB has no weight for this modifier yet (placeholder 1). */
   unk?: boolean;
+  no?: string[];
+  /** Bloodvials that give this Bloodmark. */
+  vials?: string[];
+  /** Tags it gives the item while it is there: they keep the modifiers of the other damage types out. */
+  adds?: string[];
 }
 
 export interface CraftClassData {
@@ -47,8 +54,13 @@ export interface CraftClassData {
   essences: CraftRow[];
   desecrated: CraftRow[];
   alloys: CraftRow[];
+  /** Liquid Emotions (jewels). */
+  liquids?: CraftRow[];
   sockets: CraftSocket[];
   sources: CraftSource[];
+  /** The same class for its bases that "Can roll Ring Modifiers". */
+  ring?: CraftClassData;
+  ringBase?: boolean;
 }
 
 export interface CraftSocket {
@@ -56,6 +68,10 @@ export interface CraftSocket {
   fam: string;
   en: string;
   pt: string;
+  /** "Limited to: 1": an item holds one augment with the same value. */
+  limit?: string;
+  /** Socket-bound: it cannot be taken out. */
+  bound?: boolean;
 }
 
 interface CraftSource {
@@ -84,6 +100,8 @@ export interface CraftMod {
   altered?: boolean;
   minLvl?: number;
   lord?: string;
+  /** A Forgemark or Bloodmark waiting for the Reforging Bench. `from` = the modifier a Sanguar material will raise. */
+  mark?: { name: string; minLvl: number; vial?: string; from?: CraftMod };
 }
 
 export interface CraftItem {
@@ -93,6 +111,15 @@ export interface CraftItem {
   rarity: Rarity;
   mods: CraftMod[];
   corrupted?: boolean;
+  /** Corruption enchantments. */
+  enchants?: CraftMod[];
+  destroyed?: boolean;
+  /** `kind` = the modifiers a catalyst made likelier. */
+  quality?: { kind?: string; value: number };
+  /** Values of the implicit lines once a Divine rolled them. */
+  implicitVals?: number[];
+  /** Hinekora's Lock: the next result is already decided. */
+  lock?: number;
   sanctified?: boolean;
   sockets: number;
   socketed: CraftSocket[];
@@ -100,29 +127,36 @@ export interface CraftItem {
   cap?: number;
 }
 
-export type Action = 'transmute' | 'augment' | 'regal' | 'alchemy' | 'chaos' | 'exalt' | 'annul' | 'divine' | 'fracture' | 'essence' | 'desecrate' | 'flux' | 'socket';
+export type Action = 'transmute' | 'augment' | 'regal' | 'alchemy' | 'chaos' | 'exalt' | 'annul' | 'divine' | 'fracture' | 'essence' | 'desecrate' | 'flux' | 'socket' | 'mark' | 'vaal' | 'architect' | 'sacrifice' | 'catalyst' | 'lock';
 
 export interface Material {
   id: string;
   action: Action;
   name: string;
   minLvl: number;
-  tier: 'lesser' | 'normal' | 'greater' | 'perfect' | 'corrupted' | 'alloy';
+  tier: 'lesser' | 'normal' | 'greater' | 'perfect' | 'corrupted' | 'alloy' | 'liquid';
   row?: CraftRow;
+  // Essence of the Infinite: one of these at random (Strength, Dexterity or Intelligence).
+  rows?: CraftRow[];
   maxIlvl?: number;
   altered?: boolean;
   flux?: { from: string[]; to: string };
   socket?: CraftSocket;
+  /** Bloodvial: the mark becomes one of its Bloodmarks. */
+  vial?: string;
+  /** The mark raises the modifier one tier instead of changing it. */
+  upgrade?: boolean;
+  quality?: string;
 }
 
 export interface Omen {
   id: string;
   name: string;
-  effect: 'sinistral' | 'dextral' | 'whittling' | 'greater' | 'light' | 'homogenising' | 'putrefaction' | 'echoes' | 'kurgal' | 'amanamu' | 'ulaman' | 'sanctify';
+  effect: 'sinistral' | 'dextral' | 'whittling' | 'greater' | 'light' | 'homogenising' | 'putrefaction' | 'echoes' | 'kurgal' | 'amanamu' | 'ulaman' | 'sanctify' | 'catalysing' | 'blessed' | 'corruption';
   // 'reveal' = when revealing desecrated.
   actions: (Action | 'reveal')[];
 }
 
 export type ApplyResult =
-  | { ok: true; item: CraftItem; added: CraftMod[]; removed: CraftMod[]; rerolled: boolean }
+  | { ok: true; item: CraftItem; added: CraftMod[]; removed: CraftMod[]; rerolled: boolean; outcome?: string; unspent?: string[] }
   | { ok: false; key: string; params?: Record<string, string | number> };

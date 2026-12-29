@@ -7,7 +7,8 @@ import { IconComponent } from '../../ui/icon.component';
 import { demoTree } from '../../passive-tree/tree-demo';
 import { attrLabels, attrMap } from '../../passive-tree/tree-attr';
 import { DataService } from '../../background/data.service';
-import { ascendancyOf, diffSpecs, stateMap, type NodeState } from '../../passive-tree/tree-diff';
+import { nodeFor } from '../../passive-tree/node-for';
+import { ascendancyOf, classIds, diffSpecs, stateMap, type NodeState } from '../../passive-tree/tree-diff';
 import { ascendancyInNodes, ascendancyStartOf } from '../../passive-tree/tree-scene';
 import { nodeAt, paintStageTree, stagePoints, type TreeFrame, type TreeView } from './follow-tree-paint';
 
@@ -80,7 +81,9 @@ const DEMO_VERSION = 'demo';
       </div>
     }
     <div class="stats">
-      @if (!own()) {
+      @if (shared()) {
+        <span class="muted">{{ 'follow.tree.shared' | t }}</span>
+      } @else if (!own()) {
         @if (prevTree()) {
           <span class="big"><b>+{{ added() }}</b> {{ (added() === 1 ? 'follow.tree.added.one' : 'follow.tree.added') | t }}</span>
         } @else {
@@ -92,7 +95,7 @@ const DEMO_VERSION = 'demo';
       }
       @if (state().kind === 'ready') {
         <span class="legend">
-          @if (!own()) {
+          @if (!own() && !shared()) {
             <i class="dot kept"></i>{{ 'follow.tree.kept' | t }} <i class="dot new"></i>{{ 'follow.tree.new' | t }}
           }
           @if (set1().size) {
@@ -141,8 +144,13 @@ export class FollowTreeComponent {
   private readonly data = inject(DataService);
   readonly tree = input.required<FollowTree>();
   readonly prevTree = input<FollowTree | null>(null);
+  // Names of the build's class and ascendancy, for the trees that come without the class id.
+  readonly className = input('');
+  readonly ascName = input('');
   // My character's tree: no stage to compare with, every point drawn as taken.
   readonly own = input(false);
+  // The guide gives this same tree to several stages: its points are taken little by little.
+  readonly shared = input(false);
 
   private readonly box = viewChild<ElementRef<HTMLElement>>('box');
   private readonly cv = viewChild<ElementRef<HTMLCanvasElement>>('cv');
@@ -167,7 +175,7 @@ export class FollowTreeComponent {
   protected readonly set2 = computed(() => new Set(this.tree().set2 ?? []));
   private readonly attrs = computed(() => {
     const own = this.nodes();
-    const all = attrMap(this.tree());
+    const all = attrMap(this.tree(), this.loaded()?.nodes ?? {});
     return new Map([...all].filter(([id]) => own.has(id)));
   });
   protected readonly attr = computed(() => attrLabels((k) => this.data.term(k)));
@@ -182,12 +190,13 @@ export class FollowTreeComponent {
   });
   protected readonly total = computed(() => this.points().main);
   protected readonly asc = computed(() => this.points().ascendancy);
+  private readonly cls = computed(() => classIds(this.loaded()?.classes ?? [], this.tree(), this.className(), this.ascName()));
   // Same choice as the Alt+T overlay: the ascendancy with the most points, else the class one.
   private readonly ascendancy = computed(() => {
     const t = this.loaded();
     const tr = this.tree();
     if (!t) return null;
-    const fromClass = ascendancyOf(t.classes, tr.classId ?? -1, tr.ascendClassId ?? 0);
+    const fromClass = ascendancyOf(t.classes, this.cls().classId ?? -1, this.cls().ascendClassId ?? 0);
     return ascendancyInNodes(t, [...tr.nodes, ...(this.prevTree()?.nodes ?? [])], fromClass);
   });
   protected readonly ascLabel = computed(() => {
@@ -198,9 +207,9 @@ export class FollowTreeComponent {
   private readonly states = computed(() => stateMap(diffSpecs(this.tree().nodes, this.prevTree()?.nodes ?? [])));
   protected readonly tipInfo = computed(() => {
     const id = this.hover()?.id;
-    const n = id != null ? this.loaded()?.nodes[String(id)] : undefined;
+    const n = id != null ? nodeFor(this.loaded(), id, this.cls().classId, this.cls().ascendClassId) : undefined;
     if (id == null || !n || (!n.name && !n.stats?.length)) return null;
-    const state = this.own() ? null : (this.states().get(id) ?? null);
+    const state = this.own() || this.shared() ? null : (this.states().get(id) ?? null);
     const set = state === 'removed' ? 0 : this.set1().has(id) ? 1 : this.set2().has(id) ? 2 : 0;
     return { name: n.name, stats: n.stats ?? [], state, set, attr: state === 'removed' ? undefined : this.attrs().get(id) };
   });
@@ -232,9 +241,9 @@ export class FollowTreeComponent {
       ro.disconnect();
       ro.observe(box);
       const w = this.width() || box.clientWidth;
-      const t = this.tree();
+      const classId = this.cls().classId;
       const asc = this.shownAsc();
-      const startNode = asc ? ascendancyStartOf(tree, asc) : (tree.classes.find((c) => c.id === t.classId)?.startNode ?? null);
+      const startNode = asc ? ascendancyStartOf(tree, asc) : (tree.classes.find((c) => c.id === classId)?.startNode ?? null);
       const bar = this.bar()?.nativeElement;
       const inset = bar ? bar.offsetTop + bar.offsetHeight + BAR_GAP : 0;
       const paint = { tree, nodes: this.nodes(), before: this.before(), startNode, set1: this.set1(), set2: this.set2(), attrs: this.attrs(), ascendancy: asc };

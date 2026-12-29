@@ -1,10 +1,11 @@
 'use strict';
 // Live search wiring: the searches, the recent listings (memory only), the card over the game and the Windows notification.
 // Listing tokens never leave this process; every action on a listing is one player click.
-const { app, ipcMain, Notification } = require('electron');
+const { app, ipcMain } = require('electron');
 const shared = require('../app/shared.cjs');
 const { dlog } = require('../app/debug-log.cjs');
 const { tr, getLang } = require('../app/lang.cjs');
+const { notify } = require('../app/notify.cjs');
 const { foregroundInfo } = require('../app/win32.cjs');
 const mainWindow = require('../windowing/main-window.cjs');
 const liveWindow = require('../windowing/live-window.cjs');
@@ -12,8 +13,11 @@ const tradeAuth = require('./trade-auth.cjs');
 const { assertLiveSocketUrl, liveCookieHeader } = require('../app/security.cjs');
 const { sendWhisper } = require('./trade-ipc.cjs');
 const { JsonStore } = require('../host-files/store.cjs');
-const { LIVE_WAIT_MS } = require('./trade.cjs');
-const { LiveSearches, LiveError, parseLink, readSaved, validPrice, LEAGUE_RE, WARN_MS, MAX_SEARCHES, MAX_SAVED, RUN_MS } = require('./trade-live.cjs');
+const { LIVE_LIMITS } = require('./trade.cjs');
+const { pickItem } = require('./request-item.cjs');
+const { tokenExp } = require('./hideout-token.cjs');
+const { leagueEnded } = require('./league.cjs');
+const { LiveSearches, LiveError, parseLink, describeQuery, readSaved, validPrice, LEAGUE_RE, WARN_MS, MAX_SEARCHES, MAX_SAVED, RUN_MS } = require('./trade-live.cjs');
 
 const { SITE } = require('./trade-site.cjs');
 const MAX_FOUND = 30;
@@ -79,7 +83,7 @@ async function openSocket(url) {
 }
 
 function fetchNew(search, { ids, token }) {
-  if (ids) return shared.trade.fetchListings(ids, search.searchId, { maxWaitMs: LIVE_WAIT_MS });
+  if (ids) return shared.trade.fetchListings(ids, search.searchId, LIVE_LIMITS);
   return shared.trade.fetchLiveBatch(token, search.searchId);
 }
 
@@ -114,22 +118,8 @@ function priceOf(p) {
   return { amount: Number(p.amount), currency: id, text: c?.text || id, image: c?.image || '' };
 }
 
-function tokenExp(token) {
-  try {
-    return Number(JSON.parse(Buffer.from(String(token).split('.')[1], 'base64url').toString('utf8')).exp) * 1000 || 0;
-  } catch {
-    return 0;
-  }
-}
-
-// Only what the hover tooltip draws (same fields the price check tooltip reads).
-const TIP_FIELDS = ['name', 'typeLine', 'baseType', 'rarity', 'frameType', 'ilvl', 'icon', 'corrupted', 'mirrored', 'sanctified', 'identified',
-  'stackSize', 'maxStackSize', 'properties', 'requirements', 'sockets', 'socketedItems', 'enchantMods', 'runeMods', 'implicitMods',
-  'fracturedMods', 'desecratedMods', 'explicitMods', 'craftedMods', 'mutatedMods', 'descrText', 'secDescrText', 'flavourText'];
-
 function tipItem(it) {
-  const out = {};
-  for (const k of TIP_FIELDS) if (it[k] !== undefined) out[k] = it[k];
+  const out = pickItem(it);
   if (out.icon && !/^https:\/\/web\.poecdn\.com\//.test(out.icon)) delete out.icon;
   return out;
 }
@@ -189,9 +179,14 @@ function warnings(now) {
     .map((s) => ({ id: s.id, name: s.name || s.league, expiresAt: s.expiresAt }));
 }
 
+// Unknown while the site's league list is not loaded: then no search counts as ended.
+function ended(s) {
+  return leagueEnded(s.league, shared.trade?.leagueList?.value);
+}
+
 // The max price gets the currency's name and picture too.
 function searchList() {
-  return live ? live.list().map((s) => ({ ...s, maxPrice: s.maxPrice ? priceOf(s.maxPrice) : null })) : [];
+  return live ? live.list().map((s) => ({ ...s, ended: ended(s), maxPrice: s.maxPrice ? priceOf(s.maxPrice) : null })) : [];
 }
 
 function state() {
@@ -255,7 +250,7 @@ function onFound(searchId, listings) {
   push();
   if (cardWanted() && cardRows(at).length) return refreshCard({ show: true, ding: true });
   const title = rows.length > 1 ? tr(`${rows.length} anúncios novos`, `${rows.length} new listings`) : tr('Anúncio novo', 'New listing');
-  notify(`${title} · ${s.name || s.league}`, describe(rows[0]));
+  notify({ title: `${title} · ${s.name || s.league}`, body: describe(rows[0]) }, openTab);
 }
 
 function onWarn(searchId) {
@@ -265,14 +260,7 @@ function onWarn(searchId) {
   if (cardWanted()) return refreshCard({ show: true, ding: false });
   refreshCard();
   const name = s.name || s.league;
-  notify(tr('Busca ao vivo pausa em 2 min', 'Live search pauses in 2 min'), tr(`${name}: renove na aba Busca ao vivo.`, `${name}: renew it in the Live search tab.`));
-}
-
-function notify(title, body) {
-  if (!Notification.isSupported()) return;
-  const n = new Notification({ title, body });
-  n.on('click', openTab);
-  n.show();
+  notify({ title: tr('Busca ao vivo pausa em 2 min', 'Live search pauses in 2 min'), body: tr(`${name}: renove na aba Busca ao vivo.`, `${name}: renew it in the Live search tab.`) }, openTab);
 }
 
 function openTab() {
@@ -285,6 +273,8 @@ function liveMessage(err) {
   switch (err?.code) {
     case 'full':
       return tr(`Limite de ${MAX_SEARCHES} buscas ligadas. Desligue ou apague uma antes.`, `Limit of ${MAX_SEARCHES} searches on. Turn one off or delete it first.`);
+    case 'ended':
+      return tr('As buscas desligadas são de uma liga que já acabou.', 'The searches that are off belong to a league that has ended.');
     case 'saved-full':
       return tr(`Limite de ${MAX_SAVED} buscas guardadas. Apague uma para adicionar outra.`, `Limit of ${MAX_SAVED} saved searches. Delete one to add another.`);
     case 'duplicate':
@@ -367,7 +357,8 @@ function registerTradeLiveIpc() {
           },
         );
       }
-      await getLive().add({ league: parsed.league, searchId, name: String(name ?? '') });
+      const own = parsed.query ? describeQuery(parsed.query) : null;
+      await getLive().add({ league: parsed.league, searchId, name: String(name ?? '').trim() || own?.name || '', maxPrice: own?.maxPrice ?? null });
       return state();
     }),
   );
@@ -406,7 +397,10 @@ function registerTradeLiveIpc() {
     call(async () => {
       needGame();
       if (!(await tradeAuth.canSign())) throw new LiveError('login');
-      if (!(await getLive().startAll()) && getLive().list().some((s) => s.status === 'paused')) throw new LiveError('full');
+      if (!(await getLive().startAll(ended))) {
+        const off = getLive().list().filter((s) => s.status === 'paused');
+        if (off.length) throw new LiveError(off.every(ended) ? 'ended' : 'full');
+      }
       return state();
     }),
   );

@@ -40,6 +40,10 @@ function fakeTrade({ totals = {}, fail } = {}) {
   };
   return {
     calls,
+    async exchange(league, q, opts) {
+      calls.push({ kind: 'exchange', q, opts });
+      return { total: 0, result: [] };
+    },
     async search(league, q, opts) {
       calls.push({ kind: 'search', q, opts });
       if (fail && fail.at === calls.length) throw fail.err;
@@ -56,7 +60,7 @@ function fakeTrade({ totals = {}, fail } = {}) {
 await test('busca: filtro de conta, status any e ordem pedida', () => {
   const q = p.buildQuery(p.SEARCHES[0], 'Exilado#1234', 'desc');
   assert.deepEqual(q.query.status, { option: 'any' });
-  assert.deepEqual(q.query.filters.trade_filters, { filters: { account: { input: 'Exilado#1234' } } });
+  assert.deepEqual(q.query.filters.trade_filters, { filters: { account: { input: 'Exilado#1234' }, sale_type: { option: 'any' } } }, 'sem o tipo de venda o site esconde as abas sem preço');
   assert.deepEqual(q.query.filters.type_filters, { filters: { category: { option: 'currency' } } });
   assert.deepEqual(q.sort, { price: 'desc' });
   q.query.filters.type_filters.filters.category.option = 'mudou';
@@ -87,6 +91,9 @@ await test('leitura do anúncio: aba, pilha, ícone só do CDN da GGG', () => {
   assert.equal(u.icon, '');
   assert.equal(p.readListing({ item: { typeLine: 'X' }, listing: {} }), null, 'sem aba não entra');
   assert.equal(p.readListing(cur('Divine Orb', -3)).qty, 1);
+  const long = p.readListing(cur('Divine Orb', 1, 'x'.repeat(60))).tab;
+  assert.equal(long, 'x'.repeat(39) + '…', 'nome comprido é cortado, a aba não some');
+  assert.equal(p.readListing(cur('Divine Orb', 1, '  ')).tab, '—', 'aba com nome em branco também aparece');
 });
 
 await test('soma por aba e por tipo; itens sem preço contados', () => {
@@ -162,10 +169,10 @@ await test('erro do site (429) antes de ler itens: para, não repete e nada é d
 
 await test('erro do site no meio dos anúncios: devolve o que leu, marcado parcial, e não repete', async () => {
   const err = Object.assign(new Error('limit'), { status: 429, retry: 30 });
-  // 4 searches (none passes 100) + 2 pages read, the 3rd page fails.
-  const t = fakeTrade({ totals: { currency: 0, 'map.fragment': 0, unique: 0, all: 60 }, fail: { at: 7, err } });
+  // The exchange, 4 searches (none passes 100) and 2 pages read; the 3rd page fails.
+  const t = fakeTrade({ totals: { currency: 0, 'map.fragment': 0, unique: 0, all: 60 }, fail: { at: 8, err } });
   const r = await p.readStash({ trade: t, league: 'Standard', account: 'Exilado#1234' });
-  assert.equal(t.calls.length, 7, 'nenhum pedido depois do erro');
+  assert.equal(t.calls.length, 8, 'nenhum pedido depois do erro');
   assert.equal(r.partial, true);
   assert.equal(r.error, err);
   assert.equal(r.listings.length, 20);
@@ -202,7 +209,7 @@ await test('cancelar: para antes do próximo pedido', async () => {
     return r;
   };
   await assert.rejects(p.readStash({ trade: t, league: 'Standard', account: 'Exilado#1234', signal: ctl.signal }), (e) => e.code === 'cancelled');
-  assert.equal(t.calls.length, 1);
+  assert.deepEqual(t.calls.map((c) => c.kind), ['exchange', 'search']);
 });
 
 await test('conta inválida: nenhum pedido', async () => {
@@ -306,17 +313,24 @@ await test('trava de 30 min: conta da última leitura com itens e vale depois de
 await test('leitura completa sem nenhum item não apaga a leitura salva', () => {
   const items = [{ name: 'Divine Orb', base: 'Divine Orb', icon: '', qty: 3, price: 1, tab: 'Moedas', kind: 'Currency', unique: false }];
   const base = { league: 'Standard', account: 'Exilado#1234', pricesAt: 7, exPerDiv: 100, unread: 0, capped: false, partial: null, items };
-  const good = store.withTabs(store.nextSaved(null, { ...base, at: 1 }), ['Moedas']);
-  const typo = store.nextSaved(good, { ...base, account: 'Exilbdo#1234', at: 2, items: [] });
+  const T = 1_000_000_000;
+  const CD = store.REFRESH_COOLDOWN_MS;
+  const good = store.withTabs(store.nextSaved(null, { ...base, at: T }), ['Moedas']);
+  const typo = store.nextSaved(good, { ...base, account: 'Exilbdo#1234', at: T + CD, items: [] });
   assert.deepEqual({ ...typo, noTabs: '', lockAt: good.lockAt }, good, 'conta errada: tudo da outra conta continua');
   assert.equal(typo.noTabs, 'Exilbdo#1234');
-  assert.equal(typo.lockAt, 2, 'a espera continua valendo');
+  assert.equal(store.readyAt(typo.lockAt, T + CD), T + CD + 2 * 60_000, 'leitura vazia: espera só 2 min para tentar com o nome certo');
   assert.deepEqual(store.cleanSaved(JSON.parse(JSON.stringify(typo))), typo, 'o aviso continua depois de reabrir');
-  const same = store.nextSaved(good, { ...base, at: 3, items: [] });
+  const same = store.nextSaved(good, { ...base, at: T + CD, items: [] });
   assert.deepEqual([same.items.length, same.history.length, same.noTabs], [1, 1, 'Exilado#1234'], 'a própria conta com as abas fechadas também não perde nada');
-  assert.equal(store.nextSaved(typo, { ...base, at: 4 }).noTabs, '', 'uma leitura com itens tira o aviso');
-  const first = store.nextSaved(null, { ...base, at: 5, items: [] });
-  assert.deepEqual([first.account, first.noTabs, first.lockAt, first.history.length], ['', 'Exilado#1234', 5, 0], 'primeira leitura vazia: nenhum ponto no gráfico');
+  const fixed = store.nextSaved(typo, { ...base, at: T + CD + 2 * 60_000 });
+  assert.equal(fixed.noTabs, '', 'uma leitura com itens tira o aviso');
+  assert.equal(store.readyAt(fixed.lockAt, fixed.at), fixed.at + CD, 'leitura com itens: a espera volta a ser de 30 min');
+  const first = store.nextSaved(null, { ...base, at: T, items: [] });
+  assert.deepEqual([first.account, first.noTabs, first.history.length], ['', 'Exilado#1234', 0], 'primeira leitura vazia: nenhum ponto no gráfico');
+  assert.equal(store.readyAt(first.lockAt, T), T + 2 * 60_000);
+  const early = store.nextSaved({ ...good, lockAt: T + CD }, { ...base, at: T + CD + 1, items: [] });
+  assert.equal(early.lockAt, T + CD, 'nunca encurta a espera de uma leitura com itens');
   assert.equal(store.cleanSaved({ ...good, noTabs: 'estragado' }).noTabs, '');
 });
 

@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire, registerHooks } from 'node:module';
+import { useAngularSignals } from './fixtures/angular-signals.mjs';
+import { installTsHarness, provide } from './fixtures/test-harness.mjs';
 
 // The app imports TypeScript files without extension.
 registerHooks({
@@ -22,10 +24,10 @@ const root = path.join(import.meta.dirname, '..');
 const xml = fs.readFileSync(path.join(root, 'scripts/fixtures/follow/pob-zahduk.xml'), 'utf8');
 let checked = 0;
 let errors = 0;
-const test = (name, fn) => {
+const test = async (name, fn) => {
   checked++;
   try {
-    fn();
+    await fn();
   } catch (err) {
     errors++;
     console.log(`ERRO: ${name}\n  ${err.message}`);
@@ -152,6 +154,13 @@ test('a slot where no mod helps gets a plain message, in both languages', () => 
   assert.ok(PT_BR['pob.up.err.NO_MODS'] && EN['pob.up.err.NO_MODS']);
 });
 
+test('mods that could not be read get their own message, not "no mod helps"', () => {
+  for (const texts of [PT_BR, EN]) {
+    assert.ok(texts['pob.up.err.TYPE_MODS_FAILED']);
+    assert.notEqual(texts['pob.up.err.TYPE_MODS_FAILED'], texts['pob.up.err.NO_MODS']);
+  }
+});
+
 test('Comparar: anel novo procura o melhor espaço, e só a escolha do jogador fica', () => {
   const rings = [{ pob_slot: 'Ring 1' }, { pob_slot: 'Ring 2' }];
   assert.equal(keepsPickedSlot('Ring 1', 'Ring 1', rings), false);
@@ -164,6 +173,163 @@ test('Busca começa em qualquer moeda: a moeda da checagem de preço é só para
   assert.match(store, /maxPriceType = signal\(''\)/);
   assert.doesNotMatch(store, /coreCurrency/);
 });
+
+// ---------- The picked listing and its buttons ----------
+{
+  const names = (...list) => Object.fromEntries(list.map((n) => [n, class {}]));
+  const clipboard = { works: true, text: '' };
+  const opened = [];
+  const site = { asked: [], answer: { ok: true, data: { success: true } } };
+  const bridge = {
+    clipboard: { write: async (text) => (clipboard.works ? ((clipboard.text = text), true) : Promise.reject(new Error('clipboard busy'))) },
+    files: { openExternal: async (url) => void opened.push(url) },
+    price: { travel: (...sent) => (site.asked.push(sent[0]), (site.sent = sent), Promise.resolve(site.answer)) },
+  };
+  const services = names('DataService', 'I18n', 'TPipe', 'PobUpgradeStore', 'UpgradeSearchService', 'WaystoneTradeService', 'UpgraderGearService');
+  const parts = ['../compare/change-rows.component', '../ui/busy.directive', '../ui/icon.component', '../ui/select.component', './item-card.component', './gear-strip.component', './search-filters.component', './search-options.component', './search-status.component'];
+  const drawn = names('ChangeRowsComponent', 'BusyDirective', 'IconComponent', 'SelectComponent', 'ItemCardComponent', 'GearStripComponent', 'SearchFiltersComponent', 'SearchOptionsComponent', 'SearchStatusComponent');
+  installTsHarness({
+    virtual: {
+      '../background/bridge': { bridge },
+      '../background/data.service': services,
+      './bridge': { bridge },
+      './data.service': services,
+      '../i18n/i18n': services,
+      '../map-check/waystone-trade.service': services,
+      './pob-upgrade.store': services,
+      './upgrade-search.service': services,
+      './upgrader-gear.service': services,
+      ...Object.fromEntries(parts.map((spec) => [spec, drawn])),
+    },
+  });
+  const { signal } = useAngularSignals();
+  const game = { lang: 'en' };
+  const PT_NAMES = { bases: { 'Siege Crossbow': 'Besta de Cerco' }, uniques: { Greentusk: 'Presa Verde', 'Palm of the Dreamer': 'Palma do Sonhador' } };
+  provide(services.DataService, { namesMode: () => game.lang, ptName: (en, kind) => PT_NAMES[kind]?.[en] });
+  provide(services.I18n, { t: (k, p) => (EN[k] ?? k).replace(/\{(\w+)\}/g, (_, name) => p[name]), locale: () => 'en-US' });
+  provide(services.PobUpgradeStore, { sold: signal(new Set()), sortMode: signal('dps'), selectedId: signal('') });
+  const result = signal(null);
+  provide(services.UpgradeSearchService, { result, itemName: (n) => n });
+  provide(services.WaystoneTradeService, {});
+  provide(services.UpgraderGearService, {});
+  const { TradeSiteService } = await import('../renderer/src/web/background/trade-site.service.ts');
+  provide(TradeSiteService, new TradeSiteService());
+  const { ListingActionsService } = await import(web + 'listing-actions.service.ts');
+  provide(ListingActionsService, new ListingActionsService());
+  const { ListingPanelComponent } = await import(web + 'listing-panel.component.ts');
+  const { SearchTabComponent } = await import(web + 'search-tab.component.ts');
+  const panel = new ListingPanelComponent();
+  const pick = (id) => panel.item.set({ id, hideout_token: `token-${id}`, card: {}, compare_lines: [] });
+
+  // Regression: "copied" showed even when Windows refused the copy, and the player pasted something else in the chat.
+  await test('copiar o sussurro ou o link com a área de transferência ocupada não diz que copiou', async () => {
+    const tab = new SearchTabComponent();
+    pick('a');
+    await panel.copy('@Seller hi', 'whisper');
+    await tab.copyLink('https://site');
+    assert.deepEqual([clipboard.text, panel.notice(), tab.copied()], ['https://site', { text: EN['pob.up.copied.whisper'], bad: false }, true]);
+    pick('b');
+    result.set({ items: [] });
+    assert.deepEqual([panel.notice().text, tab.copied()], ['', false]);
+    clipboard.works = false;
+    await panel.copy('@Seller hi', 'whisper');
+    await tab.copyLink('https://other');
+    assert.deepEqual([clipboard.text, panel.notice(), tab.copied()], ['https://site', { text: EN['regex.copyFail'], bad: true }, false]);
+    clipboard.works = true;
+    const late = panel.copy('@Seller hi', 'item');
+    pick('a');
+    await late;
+    assert.equal(panel.notice().text, '');
+  });
+
+  await test('viajar ao refúgio: um pedido por clique, a resposta fica no anúncio dela e o botão continua até o item ser vendido', async () => {
+    pick('a');
+    const first = panel.travel();
+    panel.travel();
+    pick('b');
+    await first;
+    assert.deepEqual([site.asked, panel.notice().text, panel.travelling()], [['token-a'], '', false]);
+    pick('a');
+    await panel.travel();
+    assert.deepEqual([panel.canTravel(), site.asked], [true, ['token-a', 'token-a']]);
+    site.answer = { ok: false, error: 'too many requests', status: 429 };
+    pick('b');
+    await panel.travel();
+    assert.deepEqual([panel.canTravel(), panel.notice().bad], [true, true]);
+    assert.match(panel.notice().text, /too many requests/);
+    site.answer = { ok: true, data: { success: false } };
+    await panel.travel();
+    assert.deepEqual([panel.canTravel(), panel.notice().bad], [true, true]);
+    site.answer = { ok: false, error: 'sold already', code: 'sold' };
+    await panel.travel();
+    assert.deepEqual([panel.canTravel(), panel.notice().bad], [false, true]);
+    assert.match(panel.notice().text, /sold already/);
+    pick('a');
+    assert.equal(panel.canTravel(), true);
+    result.set({ items: [], queryId: 'q1' });
+    await panel.travel();
+    assert.deepEqual(site.sent, ['token-a', 'a', 'q1']);
+  });
+
+  await test('casinha da lista: escolhe o anúncio, pede a viagem dele e a resposta aparece no cartão', async () => {
+    const tab = new SearchTabComponent();
+    const row = (id, more = {}) => ({ id, hideout_token: `token-${id}`, exact_search_url: '', card: {}, compare_lines: [], ...more });
+    site.asked = [];
+    site.answer = { ok: true, data: { success: true } };
+    result.set({ items: [], queryId: 'q2' });
+    tab.travel(row('r1'));
+    tab.travel(row('r2'));
+    await new Promise((r) => setTimeout(r));
+    pick('r1');
+    assert.deepEqual([site.asked, tab.actions.travelling()], [['token-r1'], '']);
+    await tab.actions.travel(row('r1'));
+    assert.deepEqual([panel.notice().text !== '', panel.notice().bad], [true, false]);
+    tab.select('r2');
+    assert.equal(panel.notice().text, '');
+    assert.equal(tab.actions.canTravel(row('r3', { hideout_token: undefined })), false);
+    assert.equal(tab.actions.tradeUrl(row('r3', { exact_search_url: 'https://one' })), 'https://one');
+  });
+
+  // Regression: a weapon, or any search without login, goes with the base in English, which the Portuguese site refuses.
+  await test('abrir no trade com os nomes em português: a base vai em português; sem tradução, abre o site em inglês', async () => {
+    const { tradeLinkQuery, tradeSearchUrl } = await import('../renderer/src/web/background/trade-link.ts');
+    const tab = new SearchTabComponent();
+    const open = async (query) => {
+      const url = tradeSearchUrl('Dawn', { query });
+      opened.length = 0;
+      await tab.actions.open({ id: 'x', exact_search_url: url });
+      return { url, got: opened[0], query: await tradeLinkQuery(opened[0]) };
+    };
+    const base = { type: 'Siege Crossbow', status: { option: 'securable' } };
+    const en = await open(base);
+    assert.equal(en.got, en.url);
+    game.lang = 'pt';
+    const pt = await open(base);
+    assert.match(pt.got, /^https:\/\/pathofexile2\.com\/br\/trade\/search\/poe2\/Dawn\//);
+    assert.deepEqual(pt.query, { ...base, type: 'Besta de Cerco' });
+    const unknown = await open({ type: 'Brand New Crossbow' });
+    assert.equal(unknown.got, unknown.url);
+    const byStats = await open({ stats: [] });
+    assert.equal(byStats.got, byStats.url.replace('.com/', '.com/br/'));
+    opened.length = 0;
+    await tab.openSite(tradeSearchUrl('Dawn', { query: { name: 'Greentusk' } }));
+    assert.deepEqual(await tradeLinkQuery(opened[0]), { name: 'Presa Verde' }, 'o link da busca inteira também');
+    const realFetch = globalThis.fetch;
+    globalThis.fetch = async (url) => ({ json: async () => JSON.parse(fs.readFileSync(path.join(root, 'renderer/public', url), 'utf8')) });
+    assert.deepEqual((await open({ type: 'Ancestral Cry' })).query, { type: 'Clamor Ancestral' }, 'gema');
+    assert.deepEqual((await open({ type: 'Inferno' })).query, { type: 'Inferno' }, 'gema com o nome antigo no site');
+    globalThis.fetch = realFetch;
+    const odd = await open({ name: 'Palm of the Dreamer', type: 'Siege Crossbow' });
+    assert.equal(odd.got, odd.url, 'único que o site em português põe em outra base');
+    const league = 'https://pathofexile2.com/trade/search/poe2/Dawn';
+    for (const [url, want] of [[league + '/AbC123', league + '/AbC123'], [league + '?q=%7B%7D', league + '?q=%7B%7D'], [league, league.replace('.com/', '.com/br/')]]) {
+      opened.length = 0;
+      await tab.openSite(url);
+      assert.equal(opened[0], want, 'busca que não dá para ler fica no site em inglês');
+    }
+    game.lang = 'en';
+  });
+}
 
 console.log(errors ? `\n${errors} de ${checked} testes falharam.` : `Tela do Upgrader: ${checked} testes ok.`);
 process.exit(errors ? 1 : 0);

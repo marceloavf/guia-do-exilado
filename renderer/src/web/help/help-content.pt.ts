@@ -18,7 +18,7 @@ export const HELP_PT: HelpSection[] = [
         items: [
           'Abra o Guia do Exilado e depois o jogo.',
           'Entre com um personagem. O rodapé do app passa a mostrar **Acompanhando o jogo**, com o nome, a classe e o nível do personagem.',
-          'Se o rodapé avisar que o log não foi encontrado, escolha o arquivo Client.txt em **Configurações → Integrações**.',
+          'Se o rodapé avisar que o registro não foi encontrado mesmo com o jogo aberto, escolha o arquivo Client.txt em **Configurações → Integrações**.',
         ],
       },
       { t: 'demo', demo: 'status', caption: 'Rodapé com o jogo conectado: personagem, nível e cronômetro da campanha.' },
@@ -47,7 +47,8 @@ export const HELP_PT: HelpSection[] = [
         t: 'list',
         items: [
           'O **X** da janela só esconde o app. Para fechar de vez, use **Sair** no ícone da bandeja, ao lado do relógio do Windows.',
-          'Quando sai uma versão nova, o rodapé mostra o aviso com o botão **Atualizar agora**. O mesmo botão fica em **Configurações → Versão**.',
+          'Quando sai uma versão nova, o app baixa e instala quando você usa **Sair**. Se você só desligar o PC, ele instala na próxima vez que abrir.',
+          'Para escolher quando atualizar, vá em **Configurações → Versão** e marque **Só procurar atualizações**. Na versão portátil, e na instalada para todos os usuários do PC, é sempre assim: o rodapé avisa e você clica em **Atualizar agora**.',
           'Configurações, buscas salvas, builds e notas continuam depois de atualizar.',
         ],
       },
@@ -181,11 +182,22 @@ export const HELP_PT: HelpSection[] = [
         ],
       },
       { t: 'p', text: 'O que você marca fica guardado em perfis. Nos três pontinhos dá para criar outros, por exemplo um para cada build ou para cada estratégia de farm.' },
-      { t: 'h', text: 'Histórico de mapas e Sessões' },
+      { t: 'h', text: 'Mapas e sessões' },
       {
         t: 'p',
-        text: 'As duas telas ficam no menu ao lado, em **Geral**. O Guia do Exilado anota cada mapa que você faz. Em **Histórico de mapas**, você vê o tempo médio, o melhor tempo e em quantos mapas morreu. Clique em um mapa para ver só ele, com o chefe e cada vez que você fez. Em **Sessões**, você vê como foi cada vez que jogou: quantos mapas fez, quantos por hora e onde o tempo foi.',
+        text: 'Fica no menu ao lado, em **Geral**. O Guia do Exilado anota cada mapa que você faz e cada vez que você joga. Escolha uma sessão na lista para ver quanto ganhou, quantos mapas fez e quanto tempo jogou. **O que entrou** mostra as moedas da sessão e **Mapas** mostra os mapas dela. Em **Tudo**, você vê as sessões juntas e o tempo médio de cada mapa.',
       },
+      {
+        t: 'p',
+        text: 'O ganho vem das suas abas públicas. Escreva o nome da sua conta e o baú é lido no site do trade ao abrir o jogo, a cada 30 minutos e ao fechar. Para ler só quando quiser, abra os três pontinhos, desligue **Ler o baú sozinho** e use **Ler o baú agora**.',
+      },
+      { t: 'h', text: 'Configurar baús' },
+      {
+        t: 'p',
+        text: 'No **Stash Tracker**, clique em **Configurar baús**. Um cartão abre por cima do jogo e mostra um baú de cada vez. Copie o nome, cole no nome da aba, marque **Pública** e passe para o próximo. No fim, troque de área e o app confere os baús. Assim o baú inteiro é contado e você não precisa pôr preço em cada item.',
+      },
+      { t: 'p', text: 'O **Stash Tracker** mostra em qual baú você está. Suas outras abas públicas continuam contando.' },
+      { t: 'p', text: 'O nome põe um preço de mentira nos itens, só para o app achar a aba. Se alguém pedir para comprar, é só ignorar. Para vender, use outra aba.' },
       { t: 'h', text: 'Painel do Waystone' },
       {
         t: 'p',
@@ -354,8 +366,8 @@ export const HELP_PT: HelpSection[] = [
         t: 'keys',
         rows: [
           { hk: 'zoneLayouts', text: 'Mostra os layouts da área atual. Escolha o desenho igual ao seu minimapa.' },
-          { hk: 'passiveTree', text: 'Mostra a árvore da sua build por cima da árvore do jogo. Verde é ponto novo, branco continua e vermelho sai.' },
-          { hk: 'stashPrices', text: 'Segure com uma aba especial do baú aberta, como Moedas ou Essências, para ver o preço de cada item.' },
+          { hk: 'passiveTree', text: 'Mostra a árvore da sua build por cima da árvore do jogo. A legenda no painel diz a cor dos pontos novos, dos que você já tem, dos que saem e dos de cada conjunto de armas.' },
+          { hk: 'stashPrices', text: 'Aperte com uma aba especial do baú aberta, como Moedas ou Essências, para ver o preço de cada item. Aperte de novo para fechar.' },
           { hk: 'runeshape', text: 'Mostra as recompensas possíveis das runas, com o preço de cada uma.' },
         ],
       },
@@ -370,7 +382,7 @@ export const HELP_PT: HelpSection[] = [
       },
       {
         t: 'tip',
-        text: '**Dica:** em **Configurações → Geral e interface** você pode ligar ou desligar cada painel e mudar o tamanho, a posição e o visual.',
+        text: '**Dica:** em **Configurações → Geral e interface** você pode ligar ou desligar os painéis e, na maioria deles, mudar o tamanho, a posição e o visual.',
       },
     ],
   },
@@ -397,6 +409,26 @@ export const HELP_PT: HelpSection[] = [
       },
       { t: 'tip', text: '**Dica:** a pesquisa procura em todas as categorias de uma vez.' },
       { t: 'goto', label: 'Abrir a Economia', route: '/economia' },
+      { t: 'h', text: 'Stash Tracker' },
+      { t: 'p', text: 'Mostra quanto vale o seu baú, aba por aba, com os preços do poe.ninja, e quanto ele mudou desde as outras atualizações.' },
+      {
+        t: 'steps',
+        items: [
+          'No jogo, clique com o botão direito no nome da aba e marque **Pública**. Não precisa pôr preço nos itens. As abas comuns, que vêm com o jogo, não podem ficar públicas.',
+          'No app, abra o **Stash Tracker**, escreva a sua conta (Nome#1234) e entre no site de trade, se ele pedir.',
+          'Clique em **Atualizar**. Dá para atualizar de novo depois de 30 minutos, ou de 2 minutos se nenhum item foi achado.',
+        ],
+      },
+      {
+        t: 'list',
+        items: [
+          '**Abas que não aparecem**: o app só vê o que o site de trade mostra, então as abas que não são públicas ficam de fora.',
+          '**Sem preço**: itens que não têm um preço certo, como raros, waystones e gemas de habilidade. Eles não entram no total.',
+          '**Não lidos**: o site mostra no máximo 200 itens por busca. O que passa disso fica fora do total.',
+          '**Mudança**: escolha ver em Divine ou em Exalted. Quando o Divine sobe, o mesmo baú vale menos em Divine.',
+        ],
+      },
+      { t: 'goto', label: 'Abrir o Stash Tracker', route: '/patrimonio' },
     ],
   },
   {
@@ -439,20 +471,75 @@ export const HELP_PT: HelpSection[] = [
       {
         t: 'list',
         items: [
-          '**Placar**: quantos castelos cada facção tem, a parte do atlas e quanto mudou hoje.',
-          '**Ranking e conquistas**: os jogadores com mais castelos e os castelos que trocaram de dono desde que você abriu o app.',
-          '**Mapa da guerra**: cada castelo com o emblema da facção. O tracejado dourado marca a fronteira entre facções.',
+          '**Placar**: quantos castelos cada facção tem, quantos tomou hoje e o poder médio deles.',
+          '**Mapa**: as terras de cada facção e os castelos. O anel em volta do castelo é o poder que ele ainda tem, e o tracejado laranja liga castelos inimigos. Clique num castelo para ver o dono, o poder e quanto ele ganha ou perde por hora.',
+          '**Melhor alvo**: o castelo inimigo mais fácil de tomar perto da facção que você escolher.',
+          '**Diário, ranking e listas**: o que mudou nas últimas 24 h, quem tem mais castelos, os mais antigos, os mais protegidos e os mais fracos.',
+          '**Relatório da guerra**: como a guerra andou em 24 horas, 7 dias ou na liga toda. Aperte **Rever a guerra** para ver o mapa mudando.',
         ],
       },
       {
         t: 'p',
-        text: 'Digite a sua conta (**Nome#1234**) para ver os seus castelos em destaque: brilho dourado e coroa nos seus, brilho vermelho e um triângulo de perigo nos que estão sob ataque.',
+        text: 'Digite a sua conta (**Nome#1234**) para ver os seus castelos no mapa: anel dourado nos seus e anel vermelho nos que estão sob ataque.',
       },
       {
         t: 'tip',
         text: '**Dica:** em **Configurações → Geral e interface → Castelos** você liga o card por cima do jogo e os avisos do Windows quando um castelo seu for atacado ou perdido.',
       },
       { t: 'goto', label: 'Abrir os Castelos', route: '/castelos' },
+    ],
+  },
+  {
+    id: 'templo',
+    icon: 'diamond',
+    title: 'Vaal Temple (beta)',
+    short: 'Planeje o templo da Atziri antes de gastar suas cartas.',
+    intro: 'Aqui você monta o templo da Atziri com calma, fora do jogo. Ajuda bastante quando você não sabe onde colocar uma sala ou quer planejar o templo inteiro antes de começar. Você não precisa decorar as regras: o app mostra onde cada sala entra e, quando ela não entra, diz o motivo.',
+    blocks: [
+      {
+        t: 'list',
+        items: [
+          '**Montar**: escolha uma sala e clique em um dos espaços acesos. Você pode salvar seus layouts e copiar um código para um amigo abrir o mesmo templo no app dele.',
+          '**Meu templo**: para usar enquanto você joga. Deixe o templo igual ao seu, marque as cartas e os medalhões que saíram e clique em **Ver onde colocar**. O app mostra a ordem e o lugar de cada carta.',
+          '**Layouts prontos**: três templos já montados, um para chegar na Atziri, um para farmar o templo inteiro e um com muitas Smithies. Todos abrem passo a passo.',
+          '**Salas e regras**: o que cada sala dá em cada tier e com quais ela combina.',
+        ],
+      },
+      {
+        t: 'p',
+        text: '**Exemplo:** saíram um Path, uma Garrison e uma Smithy. Marque as três em Meu templo, clique em **Ver onde colocar** e coloque no jogo na ordem que aparecer.',
+      },
+      {
+        t: 'tip',
+        text: '**Dica:** algumas salas somem depois da corrida. Clique nelas no app antes de ir para a próxima rodada, e o seu templo continua igual ao do jogo.',
+      },
+      { t: 'goto', label: 'Abrir o Vaal Temple', route: '/templo' },
+    ],
+  },
+  {
+    id: 'servicos',
+    icon: 'users',
+    title: 'Serviços',
+    short: 'Contrate outros jogadores, ou compre e venda em quantidade.',
+    intro: 'Em Serviços os jogadores anunciam ajuda, como matar um chefe, subir na campanha ou fazer um craft. No **Mercado** eles vendem itens em quantidade. O pagamento é sempre com moeda do jogo, combinado entre vocês: o app não guarda nem entrega nada.',
+    blocks: [
+      {
+        t: 'steps',
+        items: [
+          'Ache um anúncio e veja o horário e as avaliações do jogador.',
+          'Com o jogo aberto, clique em **Solicitar** ou **Sussurrar**. O app manda um sussurro no jogo, e o resto se combina por lá.',
+          'Depois, dê uma nota em **Histórico**. Para isso, entre com o Discord antes de pedir.',
+        ],
+      },
+      {
+        t: 'list',
+        items: [
+          '**Anunciar**: entre com o Discord em **Meus anúncios**. O anúncio fica 7 dias no ar e renova com um clique.',
+          '**Receber pedidos**: o sussurro de quem quer contratar abre o card de pedidos por cima do jogo, com os botões de convidar e responder.',
+          '**Público**: anúncios, notas e comentários aparecem também no nosso Discord.',
+        ],
+      },
+      { t: 'goto', label: 'Abrir Serviços', route: '/servicos' },
     ],
   },
   {
@@ -465,9 +552,14 @@ export const HELP_PT: HelpSection[] = [
       { t: 'h', text: 'Macros' },
       {
         t: 'p',
-        text: 'Os macros enviam comandos de chat sem você precisar digitar. Aperte [[hk:hideout]] para ir direto ao hideout ou [[hk:macroMenu]] para abrir um menu com os seus comandos, como /exit, /dnd e /played. Escolha com o mouse ou com os números de 1 a 9.',
+        text: 'Os macros enviam comandos de chat sem você precisar digitar. Aperte [[hk:hideout]] para ir direto ao hideout ou [[hk:macroMenu]] para abrir um menu com os seus comandos, como /exit, /dnd e /played. Escolha com o mouse ou com os números de 1 a 9. O Guia abre o chat com [[k:Enter]]: se você mudou essa tecla no jogo, os comandos não saem.',
       },
       { t: 'demo', demo: 'macros', caption: 'Menu de macros com os comandos de chat cadastrados.' },
+      { t: 'h', text: 'Busca ao vivo' },
+      {
+        t: 'p',
+        text: 'Cole o link de uma busca do site de trade e o app avisa quando aparecer um anúncio novo. Cada busca dura 1 hora. No jogo, [[hk:liveSearch]] abre a lista. O app só avisa, nunca compra nada.',
+      },
       { t: 'h', text: 'Simulador de Craft' },
       {
         t: 'p',
@@ -485,6 +577,11 @@ export const HELP_PT: HelpSection[] = [
           '**Alarmes**: crie um temporizador ou escolha um horário. O aviso toca um som e aparece por cima do jogo.',
           '**Notas**: um caderno com modelos e lista de objetivos. Você pode fixar uma nota por cima do jogo.',
         ],
+      },
+      { t: 'h', text: 'Lousa' },
+      {
+        t: 'p',
+        text: 'Desenhe por cima do jogo com marcador, setas e formas, e salve como imagem. O desenho também aparece no OBS. Ela vem sem tecla: escolha uma em **Configurações → Geral e interface → Lousa**.',
       },
       { t: 'goto', label: 'Abrir os Macros', route: '/ferramentas' },
     ],
@@ -510,7 +607,7 @@ export const HELP_PT: HelpSection[] = [
       },
       {
         t: 'tip',
-        text: '**Dica:** a **Escala da interface** muda o tamanho da janela principal, e o **Tamanho geral dos overlays** muda todos os painéis do jogo de uma vez.',
+        text: '**Dica:** a **Escala da interface** muda o tamanho da janela principal, e o **Tamanho geral dos overlays** muda todos os painéis do jogo de uma vez. Quase todos os painéis também mudam sozinhos: arraste o cantinho de baixo; dois cliques voltam para 100%.',
       },
       { t: 'goto', label: 'Abrir Configurações', route: '/configuracoes' },
     ],

@@ -5,6 +5,7 @@ import { IconComponent } from '../ui/icon.component';
 import { SelectComponent, SelectOption } from '../ui/select.component';
 import { SlideIndicatorDirective } from '../ui/slide-indicator.directive';
 import { LootfilterAuthorComponent } from './lootfilter-author.component';
+import { LootfilterBringComponent } from './lootfilter-bring.component';
 import { LootfilterChangesComponent } from './lootfilter-changes.component';
 import { LootfilterHelpComponent } from './lootfilter-help.component';
 import { LootfilterSearchComponent } from './lootfilter-search.component';
@@ -34,7 +35,7 @@ const strictnessName = (code: string): string => {
 
 @Component({
   selector: 'app-lootfilter',
-  imports: [BusyDirective, TPipe, IconComponent, SelectComponent, SlideIndicatorDirective, LootfilterTiersComponent, LootfilterSearchComponent, LootfilterChangesComponent, LootfilterHelpComponent, LootfilterAuthorComponent],
+  imports: [BusyDirective, TPipe, IconComponent, SelectComponent, SlideIndicatorDirective, LootfilterTiersComponent, LootfilterSearchComponent, LootfilterBringComponent, LootfilterChangesComponent, LootfilterHelpComponent, LootfilterAuthorComponent],
   providers: [LootfilterState],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './lootfilter.component.html',

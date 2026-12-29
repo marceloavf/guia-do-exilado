@@ -26,6 +26,7 @@ export const KINDS: { id: string; label: string; slug: string; icon: string; ima
   { id: 'Delirium', label: 'eco.kind.Delirium', slug: 'liquid-emotions', icon: 'moon', image: KIND_IMG('WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvRGlzdGlsbGVkRW1vdGlvbnMvRGlzdGlsbGVkUGFyYW5vaWEiLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/279e807e8f/DistilledParanoia.png') },
   { id: 'Breach', label: 'eco.kind.Breach', slug: 'breach-catalyst', icon: 'spark', image: KIND_IMG('WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQnJlYWNoL0JyZWFjaENhdGFseXN0TWFuYSIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/61d3a7a832/BreachCatalystMana.png') },
   { id: 'Verisium', label: 'eco.kind.Verisium', slug: 'verisium', icon: 'hammer', image: KIND_IMG('WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvRXhwZWRpdGlvbjIvUmVmaW5lZFZlcmlzaXVtIiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/35616acb9f/RefinedVerisium.png') },
+  { id: 'Forgemarks', label: 'eco.kind.Forgemarks', slug: 'forgemarks', icon: 'hammer', image: 'icons/misc/Sanguine_Iron.webp' },
   { id: 'UniqueWeapons', label: 'eco.kind.UniqueWeapons', slug: 'unique-weapons', icon: 'sword', image: KIND_IMG('WzI1LDE0LHsiZiI6IjJESXRlbXMvV2VhcG9ucy9PbmVIYW5kV2VhcG9ucy9PbmVIYW5kTWFjZXMvVW5pcXVlcy9Nam9sbmVyIiwidyI6MiwiaCI6Mywic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/9216de28a2/Mjolner.png'), section: 'eco.uniques' },
   { id: 'UniqueArmours', label: 'eco.kind.UniqueArmours', slug: 'unique-armours', icon: 'armour', image: KIND_IMG('WzI1LDE0LHsiZiI6IjJESXRlbXMvQXJtb3Vycy9HbG92ZXMvVW5pcXVlcy9NYWxpZ2Fyb3NWaXJ0dW9zaXR5IiwidyI6MiwiaCI6Miwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/08f6808733/MaligarosVirtuosity.png'), section: 'eco.uniques' },
   { id: 'UniqueAccessories', label: 'eco.kind.UniqueAccessories', slug: 'unique-accessories', icon: 'amuletIc', image: KIND_IMG('WzI1LDE0LHsiZiI6IjJESXRlbXMvQmVsdHMvVW5pcXVlcy9IZWFkaHVudGVyIiwidyI6MiwiaCI6MSwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/24accb4eec/Headhunter.png'), section: 'eco.uniques' },
@@ -43,6 +44,8 @@ export interface Row {
   // Uniques only.
   base?: string;
   listings?: number | null;
+  // Currency Exchange items only: value traded per hour, in Divine.
+  volume?: number | null;
   icon: string;
   div: number;
   ex: number | null;
@@ -209,6 +212,7 @@ export class EconomyState {
       name: l.name,
       base: l.base,
       listings: l.listings,
+      volume: l.volume,
       icon: l.base ? ninjaImage(l.image) : this.icons.get(l.name) || ninjaImage(l.image),
       div: l.value,
       ex: exRate ? l.value * exRate : null,
@@ -264,7 +268,11 @@ export class EconomyState {
   async refresh(): Promise<void> {
     this.refreshed.set('');
     this.error.set('');
-    if (!this.leagues().length) return this.start();
+    if (!this.leagues().length) {
+      // The app repeats a failed answer for 3 minutes; a click asks the site again.
+      bridge.price.forgetFailures();
+      return this.start();
+    }
     const league = this.league();
     const mode = this.mode();
     const shown = this.shownKinds();

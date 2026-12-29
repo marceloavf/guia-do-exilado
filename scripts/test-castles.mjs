@@ -2,6 +2,8 @@
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import { createRequire, registerHooks } from 'node:module';
+import { useAngularSignals } from './fixtures/angular-signals.mjs';
+import { installTsHarness, provide, requireMain } from './fixtures/test-harness.mjs';
 
 const require = createRequire(import.meta.url);
 const castles = require('../main/src/castles/castles.cjs');
@@ -57,7 +59,7 @@ function row(index, extra = {}) {
 }
 
 function reply(rows) {
-  return { data: rows, meta: { last_update: '2026-12-17T14:59:00Z' } };
+  return { data: rows, meta: { last_update: '2026-12-17T14:40:00Z' } };
 }
 
 function response(status, body) {
@@ -94,7 +96,7 @@ await test('endereço só no host e na pasta da API', () => {
 
 await test('resposta válida vira lista de castelos', () => {
   const r = parseReply(reply([row(2, { flags: { under_attack: true, blood_moon: 1, quiet: false } }), row(1, { relative_strength: 1, adjacent_castle_indices: [2, 2, 1] })]));
-  assert.equal(r.updatedAt, '2026-12-17T14:59:00.000Z');
+  assert.equal(r.updatedAt, '2026-12-17T14:40:00.000Z');
   assert.deepEqual(r.castles.map((c) => c.index), [1, 2]);
   const [a, b] = r.castles;
   assert.deepEqual(a, { index: 1, x: 1, y: 0, captured: '2026-12-17T10:00:00.000Z', faction: 'Ezomyte', account: 'Player1#1234', strength: 1, commanders: 10, adjacent: [2], flags: [], underAttack: false, bloodMoon: false });
@@ -135,7 +137,8 @@ await test('diferença entre leituras: conquistado, perdido, atacado e "meu"', (
       ['attacked', 4, 'Ezomyte', null, true],
     ],
   );
-  assert.ok(ev.every((e) => e.at === 123));
+  // A capture has its own time in the reply; the rest only has the time of the reading.
+  assert.deepEqual(ev.map((e) => e.at), [Date.UTC(2026, 11, 17, 14), 123, 123, 123]);
   assert.deepEqual(diffCastles([], next, me, 1), []);
   assert.deepEqual(diffCastles(next, next, me, 1), []);
   assert.equal(diffCastles(prev, next, '', 1).some((e) => e.mine), false);
@@ -167,7 +170,7 @@ await test('pedido sem dados pessoais, sem seguir redirecionamento', async () =>
   assert.ok(!/Cookie|Authorization/i.test(Object.keys(init.headers).join(',')));
 });
 
-await test('nunca consulta sozinho em menos de 5 min', async () => {
+await test('arquivo que não é dos últimos minutos: nunca consulta sozinho em menos de 5 min', async () => {
   const { w, clock, calls } = setup();
   w.update();
   await clock.advance(0);
@@ -181,6 +184,32 @@ await test('nunca consulta sozinho em menos de 5 min', async () => {
   assert.equal(calls.length, 5);
   const gaps = calls.slice(1).map((c, i) => c.at - calls[i].at);
   assert.ok(gaps.every((g) => g >= AUTO_MIN_MS), String(gaps));
+});
+
+await test('lê o arquivo da GGG logo depois de cada publicação: a notícia tem menos de um minuto e meio', async () => {
+  const { w, clock, calls, setReply } = setup();
+  // GGG's file of 26/12: written every 4 min 40 s, on the site 30 s later.
+  const start = clock.now() - 200_000;
+  const STEP = 280_000;
+  const shown = (now) => start + Math.floor((now - start - 30_000) / STEP) * STEP;
+  const ages = [];
+  setReply(() => {
+    ages.push(clock.now() - shown(clock.now()));
+    return response(200, { data: [row(1)], meta: { last_update: new Date(shown(clock.now())).toISOString() } });
+  });
+  w.update();
+  await clock.advance(0);
+  await clock.advance(60 * 60_000);
+  assert.ok(ages.slice(2).every((ms) => ms < 90_000), String(ages.map((ms) => ms / 1000)));
+  assert.ok(calls.length <= 15, `${calls.length} pedidos em uma hora`);
+  // A league whose file comes every 20 minutes, and a PC with the clock behind: the plain 5 minutes.
+  for (const late of [20 * 60_000, -3 * 60_000]) {
+    const other = setup();
+    other.setReply(() => response(200, { data: [row(1)], meta: { last_update: new Date(other.clock.now() - late).toISOString() } }));
+    other.w.update();
+    await other.clock.advance(0);
+    assert.equal(other.w.view().nextAt, other.clock.now() + AUTO_MIN_MS);
+  }
 });
 
 await test('só consulta quando algo precisa', async () => {
@@ -261,6 +290,19 @@ await test('leitura nova manda os eventos com a conta do jogador', async () => {
   assert.deepEqual(updates[1].events.map((e) => [e.kind, e.mine]), [['lost', true]]);
 });
 
+await test('horas sem consultar: o diário guarda a hora em que o castelo caiu, e não a da leitura', async () => {
+  const { w, clock, updates, opts, setReply } = setup({ wants: false });
+  w.start();
+  await clock.advance(PROBE_MS);
+  const fell = clock.now() + 60 * 60 * 1000;
+  setReply(() => response(200, reply([row(1, { faction: 'Karui', account: 'X#1', captured: new Date(fell).toISOString() }), row(2, { flags: ['UnderAttack'] })])));
+  await clock.advance(6 * 60 * 60 * 1000);
+  opts.wants = true;
+  w.update();
+  await clock.advance(0);
+  assert.deepEqual(updates[1].events.map((e) => [e.kind, e.at]), [['captured', fell], ['attacked', clock.now()]]);
+});
+
 await test('ligas com guerra: o site do trade não lista as SSF, e elas entram mesmo assim', async () => {
   const { w, setReply } = setup({ wants: false });
   setReply(() => response(200, reply([row(1)])));
@@ -291,6 +333,9 @@ await test('um aviso por castelo e por acontecimento', () => {
   assert.deepEqual(pickNotifications(ev, list, {}, once), []);
   const recaptured = parseReply(reply([row(1, { flags: { under_attack: true }, captured: '2026-12-17T16:00:00Z' }), row(2)])).castles;
   assert.deepEqual(pickNotifications(ev, recaptured, {}, once).map((e) => e.kind), ['attacked']);
+  // Attacked, held and attacked again: the capture time is the same, and it is a new attack.
+  const again = [{ ...ev[0], at: 2 }];
+  assert.deepEqual([pickNotifications(again, list, {}, once).length, pickNotifications(again, list, {}, once).length], [1, 0]);
   assert.deepEqual(pickNotifications(ev, list, { notifyAttack: false, notifyLost: false }, new NotifyOnce()), []);
   assert.deepEqual(pickNotifications(ev, list, { notifyAttack: false }, new NotifyOnce()).map((e) => e.kind), ['lost']);
 });
@@ -350,7 +395,17 @@ await test('histórico: arquivo estranho não quebra nem vira protótipo', () =>
   assert.deepEqual(broken.view('Conquerors of Wraeclast'), { events: [], dayStart: null });
 });
 
-await test('guerra chegou perto: vizinho do meu castelo trocou de dono, um aviso por captura', () => {
+await test('dono que só trocou de nome ou passou o castelo na mesma facção não vira conquista nem aviso', () => {
+  const me = 'Me#1111';
+  const rows = (name, extra) => parseReply(reply([row(1, { account: me, adjacent_castle_indices: [2] }), row(2, { account: name, adjacent_castle_indices: [1], ...extra })])).castles;
+  assert.deepEqual(diffCastles(rows('Old#2222'), rows('New#3333'), me, 1), []);
+  assert.deepEqual(nearbyCaptures(rows('Old#2222'), rows('New#3333'), me), []);
+  assert.deepEqual(diffCastles(rows('Old#2222'), rows('New#3333', { flags: ['UnderAttack'] }), me, 1).map((e) => e.kind), ['attacked']);
+  assert.deepEqual(diffCastles(rows(me), rows('New#3333'), me, 1).map((e) => e.kind), ['lost']);
+  assert.deepEqual(diffCastles(rows('Old#2222'), rows(me), me, 1).map((e) => [e.kind, e.mine]), [['captured', true]]);
+});
+
+await test('guerra chegou perto: vizinho do meu castelo trocou de facção, um aviso por captura', () => {
   const me = 'Me#1111';
   const before = parseReply(reply([row(1, { account: me, adjacent_castle_indices: [2, 4] }), row(2), row(3), row(4, { account: 'Friend#2222' })])).castles;
   const after = parseReply(reply([row(1, { account: me, adjacent_castle_indices: [2, 4] }), row(2, { faction: 'Karui', account: 'Bad#3333', captured: '2026-12-17T15:00:00Z' }), row(3, { faction: 'Karui', account: 'Far#4444' }), row(4, { account: me })])).castles;
@@ -358,6 +413,9 @@ await test('guerra chegou perto: vizinho do meu castelo trocou de dono, um aviso
   assert.deepEqual(near.map((a) => [a.index, a.faction, a.previousFaction, a.near]), [[2, 'Karui', 'Ezomyte', 1]]);
   assert.deepEqual(nearbyCaptures([], after, me), []);
   assert.deepEqual(nearbyCaptures(before, after, ''), []);
+  // The player's own faction taking the neighbour is good news, not an alarm.
+  const ally = parseReply(reply([row(1, { account: me, adjacent_castle_indices: [2] }), row(2, { account: 'New#5555' })])).castles;
+  assert.deepEqual(nearbyCaptures(after, ally, me), []);
   const once = new NotifyOnce();
   assert.equal(pickAlerts(near, 'near', {}, once).length, 1);
   assert.equal(pickAlerts(near, 'near', {}, once).length, 0);
@@ -374,6 +432,11 @@ await test('amigo seguido perdeu castelo', () => {
   const lost = followedLosses(before, after, ['lobo#4004', 'Tala#3003']);
   assert.deepEqual(lost.map((a) => [a.index, a.account, a.faction]), [[1, 'lobo#4004', 'Karui']]);
   assert.deepEqual(followedLosses(before, after, []), []);
+  const gone = followedLosses(before, before.filter((c) => c.account !== 'lobo#4004'), ['lobo#4004'], '', before.filter((c) => c.account === 'lobo#4004').map((c) => ({ index: c.index })));
+  assert.deepEqual(gone.map((a) => [a.account, a.faction]), before.filter((c) => c.account === 'lobo#4004').map(() => ['lobo#4004', null]), 'castelo do amigo destruído');
+  const once = new NotifyOnce();
+  const fall = (at) => pickAlerts(followedLosses(before, [], ['lobo#4004'], '', [{ index: 1 }], at), 'friend', {}, once).length;
+  assert.deepEqual([fall(1), fall(1), fall(2)], [1, 0, 1], 'o mesmo número em outra liga avisa de novo');
   // Following yourself must not add a second alert on top of the own-castle "lost" one.
   assert.deepEqual(followedLosses(before, after, ['lobo#4004', 'Tala#3003'], 'LOBO#4004'), []);
   assert.equal(pickAlerts(lost, 'friend', { notifyLost: false }, new NotifyOnce()).length, 0);
@@ -397,9 +460,10 @@ await test('leitura nova manda os vizinhos e amigos para os avisos', async () =>
 
 // Pure helpers of the tab (TypeScript, loaded straight from the renderer).
 registerHooks({
-  resolve: (spec, ctx, next) => (/^\.\.?\//.test(spec) && !path.extname(spec) && ctx.parentURL?.endsWith('.ts') ? next(spec + '.ts', ctx) : next(spec, ctx)),
+  resolve: (spec, ctx, next) => (/^\.\.?\//.test(spec) && !path.extname(spec) && /\.ts(\?|$)/.test(ctx.parentURL ?? '') ? next(spec + '.ts', ctx) : next(spec, ctx)),
 });
 const data = await import('../renderer/src/web/castles/castles-data.ts');
+const { castlePower } = await import('../renderer/src/web/castles/castles-power.ts');
 
 await test('liga: nome curto das quatro', () => {
   const names = ['Conquerors of Wraeclast', 'HC Conquerors of Wraeclast', 'SSF Conquerors of Wraeclast', 'HC SSF Conquerors of Wraeclast'];
@@ -411,26 +475,30 @@ await test('castelo com marca que o app não conhece não é dado como seguro', 
   assert.deepEqual([plain, weapon, attacked].map(data.isSafe), [true, false, false]);
   assert.equal(data.inDanger(weapon), false);
 });
-const paint = await import('../renderer/src/web/castles/castles-paint.ts');
 
-const C = (index, faction, extra = {}) => ({ index, x: index, y: 0, captured: '2026-12-17T10:00:00.000Z', faction, account: '', strength: 0.5, commanders: 10, adjacent: [], flags: [], underAttack: false, bloodMoon: false, ...extra });
+const C = (index, faction, extra = {}) => ({ index, x: index, y: 0, name: '', captured: '2026-12-17T10:00:00.000Z', faction, account: '', strength: 0.5, commanders: 10, adjacent: [], flags: [], underAttack: false, bloodMoon: false, ...extra });
+
+await test('castelo destruído sai da guerra: não conta para a facção, não é alvo e não é vizinho de ninguém', () => {
+  const rows = (flags) => [
+    row(1, { adjacent_castle_indices: [2, 3] }),
+    row(2, { faction: 'Karui', relative_strength: 0, commanders: 0, adjacent_castle_indices: [1, 3], flags }),
+    row(3, { faction: 'Karui', relative_strength: 0.9, adjacent_castle_indices: [1, 2] }),
+  ];
+  const targets = (list) => data.bestTargets(list, 'Ezomyte').map((b) => b.castle.index);
+  const before = parseReply(reply(rows({}))).castles;
+  assert.deepEqual([castles.countFactions(before).Karui, targets(before)], [2, [2, 3]]);
+  const after = parseReply(reply(rows({ Destroyed: true }))).castles;
+  assert.deepEqual([castles.countFactions(after).Karui, targets(after), after.map((c) => c.adjacent)], [1, [3], [[3], [1]]]);
+  const { destroyed } = parseReply(reply(rows({ Destroyed: true })));
+  assert.deepEqual(destroyed, [{ index: 2, x: 2, y: 0 }], 'o mapa ainda mostra onde ele ficava');
+  const [gone, ...rest] = diffCastles(before, after, 'Player2#1234', 1, destroyed);
+  assert.deepEqual([gone.kind, gone.index, gone.faction, gone.mine, rest], ['destroyed', 2, 'Karui', true, []]);
+  assert.deepEqual(diffCastles(after, after, 'Player2#1234', 2, destroyed), [], 'só avisa uma vez');
+  assert.deepEqual(parseReply(reply([row(2, { flags: { Destroyed: true } })])).castles, []);
+});
 
 await test('tamanho do castelo pelos comandantes', () => {
   assert.deepEqual([0, 19, 20, 299, 300, 5000].map(data.castleTier), [0, 0, 1, 1, 2, 2]);
-});
-
-await test('mais expostos usam o index oficial', () => {
-  // 79 does not exist: a neighbour list pointing at 80 must find castle 80, not the 80th row.
-  const list = [
-    C(78, 'Ezomyte', { adjacent: [80, 81], strength: 0.9 }),
-    C(80, 'Karui', { adjacent: [78], strength: 0.1, commanders: 500 }),
-    C(81, 'Maraketh', { adjacent: [78, 82], strength: 0.3, commanders: 0 }),
-    C(82, 'Ezomyte', { adjacent: [81], strength: 0.2 }),
-    C(83, 'Karui', { adjacent: [], strength: 0 }),
-  ];
-  assert.deepEqual(data.exposed(list, 'Ezomyte').map((c) => c.index), [82, 78]);
-  assert.equal(data.frontCount(list, 'Ezomyte'), 2);
-  assert.deepEqual(data.enemyNeighbours(list[0], data.indexMap(list)).map((c) => c.index), [80, 81]);
 });
 
 await test('melhor alvo: só inimigos vizinhos, pelo index oficial', () => {
@@ -446,9 +514,18 @@ await test('melhor alvo: só inimigos vizinhos, pelo index oficial', () => {
   assert.deepEqual(best[0].from.map((c) => c.index), [78]);
   assert.equal(best[0].join, null);
   assert.equal(best[0].split, null);
-  assert.ok(Math.abs(best[0].score - (0.45 * 0.9 + 0.2 + 0.15 / 4)) < 1e-9);
-  assert.deepEqual(data.bestTargets(list, 'Ezomyte', 1).map((b) => b.castle.index), [81]);
+  assert.ok(Math.abs(best[0].score - (0.55 * (1 - 0.1 / 0.9) + 0.1 + 0.15 / 4)) < 1e-9);
+  assert.deepEqual(data.bestTargets(list, 'Ezomyte', undefined, 1).map((b) => b.castle.index), [81]);
   assert.deepEqual(data.bestTargets([], 'Ezomyte'), []);
+});
+
+await test('melhor alvo: pesa o poder do castelo, maior na facção com poucos castelos, e pula o que já está sob ataque', () => {
+  const karui = Array.from({ length: 30 }, (_, i) => C(20 + i, 'Karui', { strength: 1, adjacent: i ? [] : [1] }));
+  const maraketh = Array.from({ length: 12 }, (_, i) => C(60 + i, 'Maraketh', { strength: 0.9, commanders: i === 1 ? 0 : 10, underAttack: i === 1, adjacent: i < 2 ? [1] : [] }));
+  const list = [C(1, 'Ezomyte', { adjacent: [20, 60, 61] }), ...karui, ...maraketh];
+  const held = new Map([['Ezomyte', 1], ['Karui', 30], ['Maraketh', 12]]);
+  assert.deepEqual(data.bestTargets(list, 'Ezomyte', (c) => castlePower(c, held)).map((b) => b.castle.index), [20, 60]);
+  assert.deepEqual(data.bestTargets(list, 'Ezomyte').map((b) => b.castle.index), [60, 20], 'só pela força seria o contrário');
 });
 
 await test('melhor alvo: junta grupos seus e corta o inimigo', () => {
@@ -462,7 +539,7 @@ await test('melhor alvo: junta grupos seus e corta o inimigo', () => {
     C(6, 'Ezomyte', { adjacent: [5] }),
     C(7, 'Ezomyte', { adjacent: [3] }),
   ];
-  const byId = new Map(data.bestTargets(list, 'Ezomyte', 10).map((b) => [b.castle.index, b]));
+  const byId = new Map(data.bestTargets(list, 'Ezomyte', undefined, 10).map((b) => [b.castle.index, b]));
   assert.deepEqual([...byId.keys()].sort(), [2, 3, 4]);
   assert.deepEqual(byId.get(3).split, [1, 1]);
   assert.equal(byId.get(3).join, null);
@@ -495,6 +572,7 @@ await test('busca, facção padrão e lista de amigos', () => {
   assert.deepEqual(data.findCastles(list, '48').map((c) => c.index), [48]);
   assert.deepEqual(data.findCastles(list, 'lobo').map((c) => c.index), [5]);
   assert.deepEqual(data.findCastles(list, '  '), []);
+  assert.deepEqual(data.findCastles([C(63, 'Karui', { name: 'Morukoa Castle' }), ...list], 'moruk').map((c) => c.index), [63]);
   const scores = [{ info: data.factionInfo('Maraketh') }];
   assert.equal(data.defaultFaction('', [], scores), 'Maraketh');
   assert.equal(data.defaultFaction('', [list[0]], scores), 'Karui');
@@ -506,14 +584,85 @@ await test('busca, facção padrão e lista de amigos', () => {
   assert.equal(data.addFollowed(Array.from({ length: 20 }, (_, i) => `P${i}#1234`), 'Zed#1234').error, 'full');
 });
 
-await test('mapa pintado: cada castelo tem lugar e território da própria facção', () => {
-  const list = [C(0, 'Ezomyte', { x: 0, y: 0 }), C(1, 'Karui', { x: 6, y: 0 }), C(2, 'Karui', { x: 7, y: 1 })];
-  const g = paint.paintGeo(list);
-  assert.equal(g.pos.size, 3);
-  assert.ok(g.dots[0].length > 0 && g.dots[2].length > 0 && g.dots[1].length === 0);
-  const again = paint.paintGeo(list);
-  assert.deepEqual(again.dots.map((d) => d.length), g.dots.map((d) => d.length));
-  assert.deepEqual(paint.paintGeo([]).dots, [[], [], []]);
+await test('liga escolhida nas configurações que já acabou: a guerra é a da liga atual, e o botão não some', async () => {
+  const handlers = {};
+  const war = (url) => decodeURIComponent(url).endsWith('/Conquerors of Wraeclast');
+  const electron = {
+    app: { getPath: () => 'nowhere' },
+    ipcMain: { handle: (c, fn) => (handlers[c] = fn), on: () => {} },
+    net: { fetch: async (url) => (war(url) ? response(200, reply([row(1)])) : response(404)) },
+  };
+  class JsonStore {
+    read = () => null;
+    write = () => true;
+  }
+  const real = ['app/shared.cjs', 'castles/castles.cjs', 'castles/castles-history.cjs', 'castles/castle-names.cjs', 'castles/castles-report.cjs', 'trade/league.cjs'];
+  const castles = requireMain('castles/castles-ipc.cjs', { electron, real, stubs: { 'host-files/store.cjs': { JsonStore } } });
+  castles.registerCastlesIpc();
+  const shared = require('../main/src/app/shared.cjs');
+  const list = ['Conquerors of Wraeclast', 'Standard'].map((id) => ({ id, text: id }));
+  const read = async (league, leagueList) => {
+    Object.assign(shared, { trade: { leagueList }, config: { price: { league } } });
+    const s = await handlers['castles:refresh']();
+    return [s.league, s.status];
+  };
+  const known = { value: { list, suggested: 'Conquerors of Wraeclast' } };
+  assert.deepEqual(await read('Standard', known), ['Standard', 'no-war'], 'liga que ainda existe: fica');
+  assert.deepEqual(await read('Amigos (PL12345)', known), ['Amigos (PL12345)', 'no-war'], 'liga privada: fica, mesmo fora da lista');
+  assert.deepEqual(await read('Liga que acabou', null), ['Liga que acabou', 'no-war'], 'sem a lista de ligas: fica');
+  assert.deepEqual(await read('Liga que acabou', known), ['Conquerors of Wraeclast', 'ok']);
+  // With the price check off, nobody else asks for the list when the app opens.
+  const asked = [];
+  for (const league of ['Liga que acabou', '']) {
+    Object.assign(shared, { trade: { leagues: async () => (asked.push(league), known.value) }, config: { price: { league, enabled: false } } });
+    castles.startCastles();
+    castles.stopCastles();
+  }
+  assert.deepEqual(asked, ['Liga que acabou'], 'ao abrir: a lista só é pedida quando há uma liga escolhida');
+});
+
+class CastlesService {}
+class I18n {}
+installTsHarness({ virtual: { './castles.service': { CastlesService }, '../i18n/i18n': { I18n, TPipe: class {} } } });
+await test('nomes: cada liga com os seus, sem repetir, e quem não tem fica sem nome', () => {
+  const { NAMES, castleName } = require('../main/src/castles/castle-names.cjs');
+  assert.equal(NAMES['Conquerors of Wraeclast'].length, 100);
+  for (const list of Object.values(NAMES)) {
+    const names = Object.values(list);
+    assert.equal(new Set(names).size, names.length);
+    assert.ok(names.every((n) => /^[A-Z][a-z]+( [A-Z][a-z]+){1,2}$/.test(n)));
+    assert.ok(Object.keys(list).every((i) => i >= 0 && i < 100));
+  }
+  assert.deepEqual([43, 95, 100].map((i) => castleName('Conquerors of Wraeclast', i)), ['Weylin Acropolis', 'Varashta Bastion', '']);
+  assert.deepEqual([castleName('HC Conquerors of Wraeclast', 53), castleName('HC Conquerors of Wraeclast', 42), castleName('SSF Conquerors of Wraeclast', 43)], ['Gull Keep', '', '']);
+});
+
+const { signal, flush: turn } = useAngularSignals();
+const core = globalThis.__harnessModules['@angular/core'];
+core.afterNextRender = () => {};
+const { CastlesConquestsComponent } = await import('../renderer/src/web/castles/castles-conquests.component.ts');
+
+await test('diário: castelo retomado com o app fechado aparece, e a mesma conquista não aparece duas vezes', () => {
+  const now = Date.UTC(2026, 11, 17, 18);
+  const ago = (min) => new Date(now - min * 60_000).toISOString();
+  const read = (faction, captured, extra) => parseReply(reply([row(1, { faction, account: `${faction}#1234`, captured, ...extra })])).castles;
+  const karui = read('Karui', ago(120));
+  const events = diffCastles(read('Ezomyte', ago(900)), karui, '', now - 100 * 60_000);
+  const journal = (list, saved = events) => {
+    provide(I18n, {});
+    provide(CastlesService, { state: () => ({ events: saved }), castles: () => list, now: () => now });
+    return new CastlesConquestsComponent().items().map((e) => [e.kind, e.faction, e.at]);
+  };
+  const saw = ['captured', 'Karui', now - 120 * 60_000];
+  assert.deepEqual(journal(karui), [saw]);
+  const maraketh = read('Maraketh', ago(30), { flags: ['UnderAttack'] });
+  const back = ['captured', 'Maraketh', now - 30 * 60_000];
+  assert.deepEqual(journal(maraketh), [back, saw]);
+  const attacked = { at: now, kind: 'attacked', index: 1, faction: 'Maraketh', account: 'Maraketh#1234', mine: false };
+  assert.deepEqual(journal(maraketh, [attacked, ...events]), [['attacked', 'Maraketh', now], back, saw]);
+  // An owner who only changed name has a newer event than the capture.
+  const renamed = maraketh.map((c) => ({ ...c, account: 'Novo#1234' }));
+  assert.equal(journal(renamed, diffCastles(maraketh, renamed, '', now)).length, 1);
 });
 
 console.log(errors ? `\n${errors} de ${checked} teste(s) falharam.` : `castelos: ${checked} testes OK`);

@@ -3,6 +3,8 @@ const { BrowserWindow, powerMonitor } = require('electron');
 const { foregroundInfo, foregroundGameElevated, restoreForeground, gameWindowExists, setExtraTitle, foregroundHandle, gameWindowBelow } = require('../app/win32.cjs');
 const shared = require('../app/shared.cjs');
 const { dlog } = require('../app/debug-log.cjs');
+const clipboardWatch = require('./clipboard-watch.cjs');
+const { play } = require('./controller-play.cjs');
 const hotkeys = require('./hotkeys.cjs');
 const macroMenu = require('../windowing/macro-menu.cjs');
 const overlays = require('../windowing/overlays.cjs');
@@ -27,6 +29,7 @@ function awayHide(name, win, pinnedOpen, gameHere) {
 }
 // --- slot: gems ---
 const gemsWindow = require('../windowing/gems-window.cjs');
+const hudWindow = require('../windowing/hud-window.cjs');
 
 // --- slot: tree ---
 const treeWindow = require('../windowing/tree-window.cjs');
@@ -49,6 +52,9 @@ const castlesWindow = require('../windowing/castles-window.cjs');
 
 // --- slot: treq ---
 const requestsWindow = require('../windowing/requests-window.cjs');
+
+// --- slot: patrimony ---
+const setupWindow = require('../windowing/stash-setup-window.cjs');
 
 // --- slot: whiteboard ---
 const whiteboardWindow = require('../windowing/whiteboard-window.cjs');
@@ -80,6 +86,7 @@ function syncHotkeys(fg = stableForeground()) {
     // Never the window title, which may hold personal data.
     if (fg.via && fg.via !== 'classe+título') dlog('jogo reconhecido por estratégia alternativa', { via: fg.via, classe: fg.className });
     shared.hotkeysActive = want;
+    clipboardWatch.syncCtrlPoll();
     hotkeys.registerHotkeys();
   }
   overlayLifecycle.trackGameForOverlays(fg.available && fg.poeFocused);
@@ -311,8 +318,11 @@ function pollEnv() {
   // --- slot: treq ---
   if (!process.env.GDE_SNAPSHOT_DIR) requestsWindow.setRequestsGameFocus(!!fg.poeFocused);
 
+  // --- slot: patrimony ---
+  if (!process.env.GDE_SNAPSHOT_DIR) setupWindow.setSetupGameFocus(!!fg.poeFocused);
+
   // --- slot: whiteboard ---
-  if (!process.env.GDE_SNAPSHOT_DIR) whiteboardWindow.setWhiteboardGameFocus(!!fg.poeFocused);
+  if (!process.env.GDE_SNAPSHOT_DIR) whiteboardWindow.setWhiteboardGameFocus(!!fg.poeFocused && !shared.overGame);
 
   // --- slot: rewards ---
   if (rewardsWindow.isRewardsOpen() && !fg.poeFocused && !process.env.GDE_SNAPSHOT_DIR) rewardsWindow.hideRewards();
@@ -331,7 +341,7 @@ function pollEnv() {
     }
   }
   const ours = BrowserWindow.getFocusedWindow() !== null;
-  const idleSec = powerMonitor.getSystemIdleTime();
+  const idleSec = play.idle(powerMonitor.getSystemIdleTime());
   const env = { focusDetection: fg.available, poeFocused: fg.poeFocused, appFocused: ours, idleSec, hotkeyConflicts: [...shared.hotkeyConflicts], gameElevated, gameMissing };
   // AFK only matters per whole second.
   const envKey = `${env.focusDetection}|${env.poeFocused}|${env.appFocused}|${Math.floor(idleSec)}|${env.hotkeyConflicts.join(',')}|${gameElevated}|${gameMissing}`;
@@ -346,13 +356,16 @@ function pollEnv() {
     const onlyWithGame = shared.config?.hud?.onlyWithGame !== false;
     const hideOutside = shared.config?.hud?.hideOutsideCampaign !== false;
     const inGame = shared.game.hasArea && !shared.game.atLogin && (!hideOutside || shared.game.campaign);
-    const focusOk = !onlyWithGame || !fg.available || fg.poeFocused || shared.dragTimer !== null || (shared.overGame && !!shared.mainWin && shared.mainWin.isVisible());
+    const focusOk = !onlyWithGame || !fg.available || fg.poeFocused || shared.dragTimer !== null || shared.resizing || (shared.overGame && !!shared.mainWin && shared.mainWin.isVisible());
     const visible = wanted && inGame && focusOk;
     const key = String(visible);
     if (key !== shared.lastEnvKey) {
       shared.lastEnvKey = key;
-      if (visible) showOverlay(shared.hudWin);
-      else hideOverlay(shared.hudWin);
+      if (visible) {
+        // Never moved: it opens on the screen the game is on now.
+        if (!hudWindow.hudPlaced()) hudWindow.refitHud();
+        showOverlay(shared.hudWin);
+      } else hideOverlay(shared.hudWin);
     }
   }
 }

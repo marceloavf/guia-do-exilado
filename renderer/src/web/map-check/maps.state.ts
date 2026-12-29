@@ -8,6 +8,7 @@ import { RegexState } from '../stash-search/regex.state';
 import type { MapModType } from './map-mods-pt';
 import { MapInfoService } from './map-info.service';
 import { type MapMark, inSearch } from './map-verdict';
+import { WaystoneTradeService } from './waystone-trade.service';
 
 export type MarkKind = Exclude<MapMark, ''>;
 
@@ -44,6 +45,7 @@ export class MapsState {
   private readonly cfg = inject(ConfigService);
   private readonly i18n = inject(I18n);
   private readonly regex = inject(RegexState);
+  private readonly trade = inject(WaystoneTradeService);
 
   readonly editing = signal(false);
   readonly moreOpen = signal(false);
@@ -78,7 +80,7 @@ export class MapsState {
     return kind === 'avoid' ? this.avoided() : this.wanted();
   }
 
-  readonly search = computed(() => this.maps.searchBy(this.maps.searchPrefs()));
+  readonly search = computed(() => this.maps.searchBy(this.maps.searchPrefs(), this.trade.regexPrice()));
 
   activeProfile(kind: MarkKind): string {
     const mi = this.cfg.config().mapInfo;
@@ -101,10 +103,17 @@ export class MapsState {
 
   readonly saveName = signal('');
 
+  private priceLabel(): string {
+    const p = this.trade.regexPrice();
+    const cur = this.trade.currencies().find((c) => c.id === p?.currency);
+    return p ? `≤ ${p.max} ${cur ? this.data.gameName(cur.text) : p.currency}` : '';
+  }
+
   readonly suggestedName = computed(() => {
     const parts = [
       this.avoided().length ? this.profileLabel(this.activeProfile('avoid')) : '',
       this.wanted().length ? this.activeProfile('want') : '',
+      this.priceLabel(),
     ];
     return parts.filter(Boolean).join(' · ').slice(0, MAX_NAME);
   });

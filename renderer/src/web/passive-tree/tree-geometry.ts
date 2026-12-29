@@ -9,6 +9,7 @@ export interface GeoNode {
   notable?: boolean;
   keystone?: boolean;
   jewel?: boolean;
+  attribute?: boolean;
   onlyImage?: boolean;
   ascendancy?: string;
   ascendancyStart?: boolean;

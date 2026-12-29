@@ -8,7 +8,9 @@ const { dlog } = require('../app/debug-log.cjs');
 const { kindZoom, applyZoom } = require('./zoom.cjs');
 const overlays = require('./overlays.cjs');
 const { showOverlay, hideOverlay } = require('./overlay-show.cjs');
-const { uiArea } = require('./game-place.cjs');
+const { createResize } = require('./overlay-resize.cjs');
+const { reloadOnCrash } = require('./crash-reload.cjs');
+const { uiArea, gameDisplay } = require('./game-place.cjs');
 const { anchorFrom, boundsFrom, clampRect, keepUnder, readAnchor, cleanSize, maxHeight } = require('./widget-place.cjs');
 
 const WIDGET_KINDS = ['alarm', 'note'];
@@ -33,7 +35,7 @@ function loadWidgetPositions(dataDir) {
 const areaOf = (b) => screen.getDisplayMatching({ x: Math.round(b.x), y: Math.round(b.y), width: Math.max(1, b.width), height: Math.max(1, b.height) }).bounds;
 
 function widgetDefaultAnchor(kind) {
-  const area = uiArea(screen.getPrimaryDisplay().bounds);
+  const area = uiArea(gameDisplay().bounds);
   const z = kindZoom(kind);
   return kind === 'alarm'
     ? { x: Math.round(area.x + area.width - 18 * z), y: Math.round(area.y + 70 * z), right: true }
@@ -57,6 +59,25 @@ function placeWidget(kind) {
   if (!win || win.isDestroyed()) return;
   // setPosition on scaled monitors makes the window grow.
   win.setBounds(widgetDrag[kind] ? boundsFrom(widgetAnchor[kind], screenSize(kind)) : shownBounds(kind));
+}
+
+// Never moved: the default corner of the screen the game is on now. False when the player chose its place.
+function toDefaultCorner(kind) {
+  if (widgetPos[kind] || widgetDrag[kind]) return false;
+  widgetAnchor[kind] = widgetDefaultAnchor(kind);
+  sendWidgetState(kind);
+  return true;
+}
+
+// The anchor holds its side of the screen, so only the size changes.
+for (const kind of WIDGET_KINDS) {
+  createResize(kind, {
+    getWin: () => widgetWins[kind],
+    left: () => !!widgetAnchor[kind]?.right,
+    size: () => screenSize(kind),
+    place: () => placeWidget(kind),
+    end: () => sendWidgetState(kind),
+  });
 }
 
 function sendWidgetState(kind) {
@@ -86,6 +107,7 @@ function createWidgetWindow(kind) {
   // Own origin per widget: Chromium zoom is per origin.
   win.loadURL(overlays.overlayUrl('widget/' + kind, kind));
   win.webContents.on('did-finish-load', () => applyZoom(win));
+  reloadOnCrash(win, kind, () => overlays.overlayUrl('widget/' + kind, kind));
   win.on('closed', () => {
     widgetWins[kind] = null;
     widgetShown[kind] = false;
@@ -135,8 +157,10 @@ function evalWidgets(fg = shared.lastFg) {
     const visible = want[kind] || !!widgetDrag[kind];
     if (visible !== !!widgetShown[kind]) {
       widgetShown[kind] = visible;
-      if (visible) showOverlay(win);
-      else {
+      if (visible) {
+        if (toDefaultCorner(kind)) placeWidget(kind);
+        showOverlay(win);
+      } else {
         hideOverlay(win);
         // A hidden window gets no mouseleave, and the capsule would come back open.
         win.webContents.sendInputEvent({ type: 'mouseLeave', x: -1, y: -1 });
@@ -198,7 +222,7 @@ function registerWidgetIpc() {
     };
     widgetDrag[kind] = setInterval(() => {
       if (win.isDestroyed()) return stop();
-      if (Date.now() - t0 > 250 && !isKeyDown(0x01)) return stop();
+      if (Date.now() - t0 > 250 && !isKeyDown(0x01) && !isKeyDown(0x02)) return stop();
       const p = screen.getCursorScreenPoint();
       const size = screenSize(kind);
       if (last && p.x === last.x && p.y === last.y && size.width === last.width && size.height === last.height) return;
@@ -211,8 +235,7 @@ function registerWidgetIpc() {
     if (!WIDGET_KINDS.includes(kind)) return;
     delete widgetPos[kind];
     if (widgetStore) widgetStore.write(widgetPos);
-    widgetAnchor[kind] = widgetDefaultAnchor(kind);
-    sendWidgetState(kind);
+    toDefaultCorner(kind);
     placeWidget(kind);
   });
   ipcMain.on('widget:drag-end', (_e, kind) => {
@@ -229,7 +252,7 @@ function resizeWidgets() {
     const win = widgetWins[kind];
     if (!win || win.isDestroyed()) continue;
     applyZoom(win);
-    sendWidgetState(kind);
+    if (!toDefaultCorner(kind)) sendWidgetState(kind);
     placeWidget(kind);
   }
 }

@@ -12,6 +12,7 @@ import { LevelService } from '../leveling/level.service';
 import { LogWatcherService } from '../background/log-watcher.service';
 import { TimerService } from '../leveling/timer.service';
 import { MapTrackerService } from '../map-check/map-tracker.service';
+import { SessionGainService } from '../map-check/session-gain.service';
 import { SessionRecapComponent } from '../map-check/session-recap.component';
 import { LootfilterNoticeService } from '../lootfilter/lootfilter-notice.service';
 import { ToolsService } from '../tools/tools.service';
@@ -67,8 +68,9 @@ export class ShellComponent {
   // Injected here so alarms keep counting and ringing without opening the tab.
   private readonly tools = inject(ToolsService);
   private readonly widgetSync = inject(WidgetSyncService);
-  // Records map runs even without opening the Map history screen.
+  // Map runs and the gain of the session count even without opening their screen.
   private readonly mapTracker = inject(MapTrackerService);
+  private readonly sessionGain = inject(SessionGainService);
   protected readonly lootfilterNotice = inject(LootfilterNoticeService);
   // The Castles entry shows only while the league has a castle war.
   protected readonly castles = inject(CastlesService);
@@ -143,6 +145,17 @@ export class ShellComponent {
 
   protected toggleSide(): void {
     this.cfgSvc.patch('ui', { sidePinned: this.autoMini(), sideMini: false });
+  }
+
+  // The next key pressed would turn the focus a mouse click leaves into a visible one and open the menu again.
+  // Enter on an entry (a click with no presses counted) takes the focus to the screen: the menu closes and Tab goes on there.
+  protected releaseFocus(ev: MouseEvent, screen: HTMLElement): void {
+    if (ev.detail > 0) (document.activeElement as HTMLElement | null)?.blur();
+    else if ((ev.target as Element).closest('a')) {
+      // Only until the next click: a screen that takes the focus on every click stops Page Down and the arrows in its lists.
+      screen.tabIndex = -1;
+      screen.focus({ preventScroll: true });
+    }
   }
 
   protected isActive(link: NavLink): boolean {

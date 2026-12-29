@@ -5,7 +5,7 @@ import { IconsService } from '../background/icons.service';
 import { I18n } from '../i18n/i18n';
 import { PriceDataService } from '../price-check/trade/price-data.service';
 import { ninjaImage } from '../ui/ninja-image';
-import { DIVINE_ID, EcoItem, EcoSummary, LeagueStartData, dataTimeText, inShownCurrency, isStale, pctText, priceIn } from './economy-history';
+import { DIVINE_ID, EXALTED_ID, EcoItem, EcoLoop, EcoPair, EcoSummary, LeagueStartData, dataTimeText, inShownCurrency, isStale, loopGain, loopGold, pairGold, pctText, priceIn } from './economy-history';
 import { currencyPicture } from './economy-trade';
 import { EconomyState, RefreshResult } from './economy.state';
 
@@ -37,6 +37,10 @@ export class EconomyHistoryState {
   private readonly gemIcons = signal<Record<string, string>>({});
   private picturesAsked = false;
 
+  // Gold the in-game exchange charges for each unit received, by English name (dataParser/import-exchange-gold.mjs).
+  private readonly fees = signal<Record<string, number>>({});
+  private feesAsked = false;
+
   readonly leagueStart = signal<LeagueStartData | null>(null);
   readonly leagueStartFailed = signal(false);
 
@@ -62,8 +66,18 @@ export class EconomyHistoryState {
       .catch(() => undefined);
   }
 
+  private loadFees(): void {
+    if (this.feesAsked) return;
+    this.feesAsked = true;
+    void fetch('data/exchange-gold.json')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j: { items?: Record<string, number> } | null) => this.fees.set(j?.items ?? {}))
+      .catch(() => (this.feesAsked = false));
+  }
+
   async load(force = false): Promise<void> {
     this.loadPictures();
+    this.loadFees();
     const league = this.eco.league();
     // A league change during a download loads the new league as soon as the old one finishes.
     if (this.busy()) {
@@ -156,6 +170,46 @@ export class EconomyHistoryState {
     return { text: this.eco.fmt(p.value), icon: this.icons.get(name), alt: this.game.gameName(name) };
   }
 
+  private readonly fee = (id: string): number | null => this.fees()[this.byId().get(id)?.n ?? currencyPicture(id, () => '').name] ?? null;
+
+  pairGold(p: EcoPair): number | null {
+    return pairGold(p, this.fee);
+  }
+
+  loopGold(l: EcoLoop): number | null {
+    return loopGold(l, this.fee);
+  }
+
+  // Gold spent for each Divine of gain: what tells a cheap flip from one that empties the player's gold.
+  pairGoldPerDiv(p: EcoPair): number | null {
+    return this.perDivine(this.pairGold(p), p.sell - p.buy, p.cur);
+  }
+
+  loopGoldPerDiv(l: EcoLoop): number | null {
+    return this.perDivine(this.loopGold(l), loopGain(l), l.steps[0]);
+  }
+
+  private perDivine(gold: number | null, gain: number, cur: string): number | null {
+    const curEx = cur === EXALTED_ID ? 1 : this.byId().get(cur)?.p;
+    const divEx = this.divEx();
+    return gold === null || !curEx || !divEx || gain <= 0 ? null : (gold * divEx) / (gain * curEx);
+  }
+
+  // The usual price of the pair in the hour; null when it is not between the two ends shown.
+  pairAverage(p: EcoPair): number | null {
+    const item = this.byId().get(p.item)?.p;
+    const cur = p.cur === EXALTED_ID ? 1 : this.byId().get(p.cur)?.p;
+    const avg = item && cur ? item / cur : 0;
+    return avg > p.buy && avg < p.sell ? avg : null;
+  }
+
+  // Value traded per hour, always in Divine so the rows can be compared (Exalted while the Divine has no price).
+  traded(vx: number): { text: string; icon: string; alt: string } {
+    const divEx = this.divEx();
+    const name = divEx ? 'Divine Orb' : 'Exalted Orb';
+    return { text: this.eco.fmt(vx / (divEx || 1)), icon: this.icons.get(name), alt: this.game.gameName(name) };
+  }
+
   // A value taken from the item's own series.
   past(v: number, it: EcoItem): { text: string; icon: string; alt: string } {
     return { ...this.price(it.p, it.id), text: this.eco.fmt(v) };
@@ -167,6 +221,11 @@ export class EconomyHistoryState {
 
   num(v: number): string {
     return Math.round(v).toLocaleString(this.i18n.locale());
+  }
+
+  // "655 mil": long numbers in a narrow column.
+  short(v: number | null): string {
+    return v === null ? '—' : v.toLocaleString(this.i18n.locale(), { notation: 'compact', maximumSignificantDigits: 3 });
   }
 
   updatedText(): string {

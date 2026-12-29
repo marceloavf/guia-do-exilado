@@ -1,14 +1,16 @@
 // Usage: node --no-warnings scripts/test-updater.mjs
 // Update check (main/src/app/updater.cjs): version comparison through check(), with GitHub faked. Nothing is downloaded.
+// A failed install: what the footer and the settings say.
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { collector, requireMain } from './fixtures/test-harness.mjs';
+import { ROOT, collector, installTsHarness, requireMain } from './fixtures/test-harness.mjs';
 
 const { ok, same, throwsNot, done } = collector('atualização');
 
 const electron = { app: { getVersion: () => '0.8.3', isPackaged: false, getPath: () => os.tmpdir(), quit: () => undefined } };
-const { Updater } = requireMain('app/updater.cjs', { electron, real: ['app/lang.cjs'] });
+const { Updater } = requireMain('app/updater.cjs', { electron, real: ['app/lang.cjs', 'app/pending-update.cjs', 'app/update-key.cjs'] });
 
 let reply = null;
 let fetched = [];
@@ -177,6 +179,93 @@ for (const tag of ['', null, undefined, 'latest', 'nightly', 'abc.def.ghi', 'v',
     same(fetched.length, 0, `release ${tag} não é mais nova: não baixa`);
     ok(old.status.state !== 'downloading' && old.status.state !== 'installing', `release ${tag}: não instala`);
   }
+}
+
+// A failed install tells why; the footer used to just offer the update again, and the settings blamed the check.
+{
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gde-up-'));
+  const file = Buffer.from('não é um programa');
+  const asset = { name: 'Guia-0.8.4-portatil.exe', browser_download_url: 'https://github.com/x/Guia-0.8.4-portatil.exe', size: file.length, digest: 'sha256:' + crypto.createHash('sha256').update(file).digest('hex') };
+  const release = { tag_name: 'v0.8.4', html_url: 'https://github.com/x/releases/tag/v0.8.4', assets: [asset] };
+  const github = globalThis.fetch;
+  const cut = () =>
+    new ReadableStream({
+      start: (c) => c.enqueue(file.subarray(0, 3)),
+      pull: (c) => c.error(new TypeError('terminated')),
+    });
+  // `give`: the answer to the download. `latest`: what GitHub says about the last version.
+  const install = async (give, latest = release, folder = dir) => {
+    reply = { body: latest };
+    process.env.GDE_FAKE_VERSION = '0.8.3';
+    const up = new Updater(() => undefined);
+    up.kind = 'portable';
+    up.portableFile = path.join(folder, 'Guia.exe');
+    await up.check();
+    globalThis.fetch = give;
+    await up.install();
+    globalThis.fetch = github;
+    return up;
+  };
+  const down = (body, status = 200) => async () => new Response(body, { status });
+  const other = { ...release, assets: [{ ...asset, digest: 'sha256:00' }] };
+  const why = async (...args) => (await install(...args)).status.installError;
+  same(await why(down(file.subarray(0, 5))), 'Download incompleto', 'instalar: faltou um pedaço do arquivo');
+  same(await why(down(file), other), 'Arquivo corrompido (SHA-256 diferente)', 'instalar: arquivo trocado');
+  same(await why(down('', 404)), 'Falha no download (404)', 'instalar: arquivo não está no GitHub');
+  same(await why(down(cut())), 'O download foi interrompido.', 'instalar: a conexão caiu no meio');
+  same(await why(async () => Promise.reject(new TypeError('fetch failed'))), 'O download foi interrompido.', 'instalar: sem internet');
+  same(await why(down(file), release, path.join(dir, 'sem-pasta')), 'Não foi possível salvar o arquivo no computador.', 'instalar: não deu para gravar');
+  same(await why(down(file), { ...release, assets: [] }), 'A release não tem o EXE esperado.', 'instalar: release sem o EXE');
+  // Text instead of a program: the system refuses to start it, as Windows does with a blocked file.
+  const blocked = await install(down(file));
+  same(blocked.status.installError, 'O Windows não deixou abrir o instalador.', 'instalar: o Windows ou o antivírus barrou');
+
+  // The part of a screen with the failure text shows up only when its own condition is true.
+  const shows = (template, up) => {
+    const [, condition] = /@if \(([^)]*)\) \{(?:(?!@if)[\s\S])*?'update\.failed'/.exec(fs.readFileSync(path.join(ROOT, 'renderer/src/web', template), 'utf8')) ?? [];
+    return !!condition && !!new Function('up', `return ${condition};`)(up);
+  };
+  const screens = (up) => ['shell/shell.component.html', 'settings/settings-version.component.html'].map((t) => shows(t, up.status));
+  same([blocked.status.state, blocked.status.latest, screens(blocked)], ['error', '0.8.4', [true, true]], 'instalar falhou: o rodapé e as Configurações dizem o motivo, e a versão nova continua oferecida');
+  reply = new Error('offline');
+  await blocked.check();
+  same([blocked.status.state, screens(blocked)], ['error', [false, false]], 'depois só a verificação falhou: não diz que a instalação falhou');
+  globalThis.fetch = down(file.subarray(0, 5));
+  await blocked.install();
+  same(screens(blocked), [true, true], 'instalar de novo e falhar: diz outra vez');
+  globalThis.fetch = github;
+  reply = { body: release };
+  await blocked.check();
+  same([blocked.status.state, screens(blocked)], ['available', [false, false]], 'verificar de novo limpa o aviso');
+  fs.rmSync(dir, { recursive: true, force: true });
+}
+
+// Regression: after updating by itself nothing on the screen led to what changed.
+{
+  const opened = [];
+  let status = { state: 'idle', current: '0.14.0', kind: 'installed' };
+  const bridge = { update: { onStatus: () => undefined, get: async () => status }, files: { openExternal: async (url) => void opened.push(url) } };
+  const saved = new Map();
+  globalThis.localStorage = { getItem: (k) => saved.get(k) ?? null, setItem: (k, v) => void saved.set(k, String(v)) };
+  installTsHarness({ virtual: { './bridge': { bridge } }, only: { './bridge': ['background/update.service.ts', 'background/channel.service.ts'] } });
+  const { UpdateService } = await import('../renderer/src/web/background/update.service.ts');
+  const open = async (current, kind = 'installed') => {
+    status = { state: 'idle', current, kind };
+    const svc = new UpdateService();
+    svc.start();
+    await new Promise((resolve) => setImmediate(resolve));
+    return svc;
+  };
+  same((await open('0.14.0')).justUpdated(), '', 'primeira vez que abre: nada a avisar');
+  same((await open('0.14.0')).justUpdated(), '', 'mesma versão: nada a avisar');
+  same((await open('0.15.0', 'dev')).justUpdated(), '', 'versão de desenvolvimento: nada a avisar');
+  same((await open('0.15.0')).justUpdated(), '0.15.0', 'versão nova: avisa');
+  const svc = await open('0.15.0');
+  same(svc.justUpdated(), '0.15.0', 'continua avisando até o jogador ver');
+  svc.openNotes('0.15.0');
+  same([opened, svc.justUpdated()], [['https://github.com/zahduk/guia-do-exilado/releases/tag/v0.15.0'], ''], 'Novidades abre a página da versão e tira o aviso');
+  same((await open('0.15.0')).justUpdated(), '', 'depois de visto, não volta');
+  delete globalThis.localStorage;
 }
 
 done();

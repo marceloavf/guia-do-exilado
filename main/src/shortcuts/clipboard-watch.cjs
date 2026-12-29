@@ -3,30 +3,25 @@ const { clipboard } = require('electron');
 const { clipboardSequence, foregroundInfo, isKeyDown, COPY_WAIT_MS } = require('../app/win32.cjs');
 const shared = require('../app/shared.cjs');
 const { dlog } = require('../app/debug-log.cjs');
+const { gameIsPortuguese } = require('../app/game-lang.cjs');
 const { looksLikeItem } = require('../app/item-text.cjs');
 const { routeItem } = require('../app/item-route.cjs');
 const { logItem } = require('../app/item-log.cjs');
 const compareWindow = require('../windowing/compare-window.cjs');
 const itemWindow = require('../windowing/item-window.cjs');
-const overlays = require('../windowing/overlays.cjs');
 const priceWindow = require('../windowing/price-window.cjs');
 const clipRestore = require('./clip-restore.cjs');
+const wellCopy = require('../rewards-scan/well-copy.cjs');
 
 let clipTimer = null;
 
 let lastClip = '';
 let lastSeq = null;
-
-// Only switches to Portuguese, and only if the player never picked the game language by hand.
-function detectGameLanguage(text) {
-  if (!/^Classe do Item: /m.test(text)) return;
-  const ui = shared.config?.ui || {};
-  if (!ui.lang || ui.gameNamesManual || ui.gameNames === 'pt') return; // no language stored yet: let the screen pick the first-launch one
-  shared.config.ui = { ...ui, gameNames: 'pt' };
-  shared.configStore.write(shared.config);
-  overlays.broadcastConfig();
-  dlog('idioma do jogo detectado', { gameNames: 'pt' });
-}
+// Counter of a copy that was read as empty.
+let emptySeq = null;
+let emptyAt = 0;
+// How long another program (a clipboard history) may hold a new copy.
+const HELD_MS = 60;
 
 // kind -> { handler, enabled }; handler returns true when it took the copy (no item popup then).
 const itemRoutes = new Map();
@@ -65,7 +60,7 @@ function routeToFeature(text) {
 
 // Past the normal wait (hotkey still held) the copy only counts with the game in front.
 function copyRequested(fg) {
-  return [priceWindow.priceRequestAge(), compareWindow.compareRequestAge()].some((age) => age >= 0 && (age <= COPY_WAIT_MS || fg.poeFocused));
+  return [priceWindow.priceRequestAge(), compareWindow.compareRequestAge(), wellCopy.wellRequestAge()].some((age) => age >= 0 && (age <= COPY_WAIT_MS || fg.poeFocused));
 }
 
 const VK_CONTROL = 0x11;
@@ -77,6 +72,27 @@ let ctrlSeenAt = 0;
 
 function watchCtrl() {
   if (shared.hotkeysActive && isKeyDown(VK_CONTROL)) ctrlSeenAt = Date.now();
+}
+
+// The player's Ctrl+C opens the card right away instead of waiting for the 200 ms tick. Only the Windows copy counter is looked
+// at here: what may be read is still decided in clipboardTick. A price or compare wait looks for its own copy.
+async function ctrlTick() {
+  watchCtrl();
+  if (Date.now() - ctrlSeenAt > CTRL_RECENT_MS || priceWindow.hasPendingPrice() || compareWindow.hasPendingCompare()) return;
+  const seq = clipboardSequence();
+  if (seq === null || seq === lastSeq || seq === emptySeq) return;
+  await clipboardTick();
+}
+
+// Only with the game in front: a timer this fast is the app's biggest cost while it waits in the tray.
+function syncCtrlPoll() {
+  const want = !!clipTimer && shared.hotkeysActive;
+  if (want === !!ctrlTimer) return;
+  if (want) ctrlTimer = setInterval(() => void ctrlTick(), CTRL_POLL_MS);
+  else {
+    clearInterval(ctrlTimer);
+    ctrlTimer = null;
+  }
 }
 
 function ctrlPressedRecently() {
@@ -109,21 +125,32 @@ async function clipboardTickInner() {
   const seq = clipboardSequence();
   let changed = false;
   let text = null;
-  if (Date.now() < shared.suppressClipUntil) {
+  // Right after the app pasted a search or a macro, only a copy the player asked for counts.
+  const ownUse = Date.now() < shared.suppressClipUntil;
+  const askedByPlayer = (fg) => Date.now() < shared.forceShowUntil || copyRequested(fg) || (fg.poeFocused && ctrlPressedRecently());
+  if (ownUse && !askedByPlayer(foregroundInfo())) {
     lastSeq = seq;
     return;
   }
   // GGG policy: the clipboard is only read because of a player key press in the game; copies made by other programs are never read.
   const mayRead = () => {
     const fg = foregroundInfo();
-    return copyRequested(fg) || clipRestore.lateCopyExpected() || Date.now() < shared.forceShowUntil || (fg.poeFocused && ctrlPressedRecently()) || !!process.env.GDE_SNAPSHOT_DIR;
+    return copyRequested(fg) || clipRestore.lateCopyExpected() || (fg.poeFocused && (Date.now() < shared.forceShowUntil || ctrlPressedRecently())) || !!process.env.GDE_SNAPSHOT_DIR;
   };
   if (seq !== null) {
     if (seq !== lastSeq) {
       lastSeq = seq;
       if (mayRead()) {
-        changed = true;
         text = await readClipboardText();
+        // So soon after the copy another program may still hold it: the next check reads it again.
+        // A copy that arrived during the reading is read on its own, or the same item would open twice.
+        const held = !text && (emptySeq !== seq || Date.now() - emptyAt < HELD_MS);
+        if (held || clipboardSequence() !== seq) {
+          if (held && emptySeq !== seq) [emptySeq, emptyAt] = [seq, Date.now()];
+          if (lastSeq === seq) lastSeq = null;
+          return;
+        }
+        changed = true;
       }
     }
   } else if (mayRead()) {
@@ -133,21 +160,24 @@ async function clipboardTickInner() {
   if (changed) {
     lastClip = text;
     const isItem = looksLikeItem(text);
-    if (isItem && !priceWindow.hasPendingPrice() && !compareWindow.hasPendingCompare() && (await noteOwnWrite(clipRestore.takeLateCopy(text)))) return;
+    // Our own text: the price check the player asked for keeps waiting for the game's copy.
+    if (ownUse && !isItem) return;
+    if (isItem && !priceWindow.hasPendingPrice() && !compareWindow.hasPendingCompare() && !wellCopy.hasPendingWell() && (await noteOwnWrite(clipRestore.takeLateCopy(text)))) return;
     // No item copied: a pending price/compare request must not pick up some later copy.
     if (!isItem) {
       const pricePend = priceWindow.takePendingPrice();
       const comparePend = compareWindow.takePendingCompare();
       // Only the fact is logged, never the copied text.
       if (pricePend || comparePend) dlog('cópia sem item (cursor fora do item?)', { preco: !!pricePend, comparar: !!comparePend });
-      if (pricePend || comparePend) await noteOwnWrite(clipRestore.afterNoItem());
+      const wellPend = wellCopy.takeWellCopy('');
+      if (pricePend || comparePend || wellPend) await noteOwnWrite(clipRestore.afterNoItem());
     }
     if (isItem) {
       const fg = foregroundInfo();
       shared.lastFg = fg;
       const ok = fg.poeFocused || copyRequested(fg) || Date.now() < shared.forceShowUntil || !!process.env.GDE_SNAPSHOT_DIR;
       dlog('item copiado', { ok, poeFocused: fg.poeFocused, cls: fg.className, firstLine: text.split(/\r?\n/)[0] });
-      if (ok && fg.poeFocused) detectGameLanguage(text);
+      if (ok && fg.poeFocused && /^Classe do Item: /m.test(text)) gameIsPortuguese();
       if (ok) logItem(text);
       if (ok) {
         const pend = priceWindow.takePendingPrice();
@@ -160,6 +190,11 @@ async function clipboardTickInner() {
         if (comparePend && Date.now() < comparePend.until) {
           void compareWindow.showCompare(text);
           await noteOwnWrite(clipRestore.afterItem(seq, text));
+          return;
+        }
+        if (wellCopy.takeWellCopy(text)) {
+          // A price check pressed together took the first copy and closed the save: this one is the late copy.
+          if (!(await noteOwnWrite(clipRestore.afterItem(seq, text)))) await noteOwnWrite(clipRestore.takeLateCopy(text));
           return;
         }
         if (pend || comparePend) await noteOwnWrite(clipRestore.afterNoItem());
@@ -189,21 +224,32 @@ async function noteOwnWrite(writing) {
   }
 }
 
+let omnikeyPoll = null;
+
+// The omnikey just asked the game for a copy: looked for every 40 ms, like the price check, only until it arrives.
+function expectCopy() {
+  clearInterval(omnikeyPoll);
+  const before = lastSeq;
+  omnikeyPoll = setInterval(() => {
+    if (!clipTimer || (lastSeq !== before && lastSeq !== null) || Date.now() >= shared.forceShowUntil) return clearInterval(omnikeyPoll);
+    void clipboardTick();
+  }, 40);
+}
+
 // Called when a price/compare wait gives up, once no other wait is left.
 function copyWaitEnded() {
-  if (priceWindow.hasPendingPrice() || compareWindow.hasPendingCompare()) return;
+  if (priceWindow.hasPendingPrice() || compareWindow.hasPendingCompare() || wellCopy.hasPendingWell()) return;
   void noteOwnWrite(clipRestore.afterNoItem());
 }
 
 function stopClipboardWatch() {
   if (clipTimer) clearInterval(clipTimer);
-  if (ctrlTimer) clearInterval(ctrlTimer);
   clipTimer = null;
-  ctrlTimer = null;
+  syncCtrlPoll();
 }
 
 function startClipboardWatch() {
-  const enabled = shared.config?.itemInfo?.enabled !== false || shared.config?.price?.enabled !== false || shared.config?.pob?.enabled === true || anyItemRouteOn();
+  const enabled = shared.config?.itemInfo?.enabled !== false || shared.config?.price?.enabled !== false || shared.config?.pob?.enabled === true || shared.config?.rewardsScan?.enabled === true || anyItemRouteOn();
   if (enabled && !clipTimer) {
     // Not read at start (GGG policy); the Windows sequence number is enough to ignore older copies.
     lastClip = '';
@@ -212,11 +258,11 @@ function startClipboardWatch() {
     clipTimer = setInterval(() => {
       void clipboardTick();
     }, 200);
-    ctrlTimer = setInterval(watchCtrl, CTRL_POLL_MS);
+    syncCtrlPoll();
   } else if (!enabled && clipTimer) {
     stopClipboardWatch();
     itemWindow.hideItem();
   }
 }
 
-Object.assign(exports, { clipboardTick, readClipboardText, startClipboardWatch, stopClipboardWatch, registerItemRoute, copyWaitEnded });
+Object.assign(exports, { clipboardTick, readClipboardText, startClipboardWatch, stopClipboardWatch, syncCtrlPoll, registerItemRoute, expectCopy, copyWaitEnded, noteOwnWrite });

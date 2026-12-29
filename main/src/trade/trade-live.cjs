@@ -68,6 +68,33 @@ function withQuery(league, obj) {
   return JSON.stringify(body).length <= QUERY_MAX_CHARS ? { league, query: body } : null;
 }
 
+// Site categories whose last part does not read well alone; the others do ("accessory.ring" is "Ring").
+const CATEGORY_NAMES = {
+  chest: 'Body Armour', towershield: 'Tower Shield', crestshield: 'Crest Shield', warstaff: 'Quarterstaff',
+  onemace: 'One Hand Mace', twomace: 'Two Hand Mace', onesword: 'One Hand Sword', twosword: 'Two Hand Sword', oneaxe: 'One Hand Axe', twoaxe: 'Two Hand Axe',
+  life: 'Life Flask', mana: 'Mana Flask', activegem: 'Skill Gem', supportgem: 'Support Gem', metagem: 'Meta Gem',
+};
+
+const optionOf = (v) => String((v && typeof v === 'object' ? v.option : v) ?? '').trim();
+
+// What a search without a name looks for, read from its own query: the item, else the kind of item. The price only when it is in one currency.
+function describeQuery(body) {
+  const q = body?.query ?? body;
+  const kind = optionOf(q?.filters?.type_filters?.filters?.category).split('.').pop() ?? '';
+  const name = optionOf(q?.name) || optionOf(q?.type) || optionOf(q?.term) || (CATEGORY_NAMES[kind] ?? kind.charAt(0).toUpperCase() + kind.slice(1));
+  const price = q?.filters?.trade_filters?.filters?.price;
+  return { name: name.slice(0, NAME_MAX), maxPrice: validPrice({ amount: price?.max, currency: price?.option }) };
+}
+
+function describeId(searchId) {
+  if (!searchId.startsWith(PACKED_PREFIX)) return null;
+  try {
+    return describeQuery(unpackQuery(searchId));
+  } catch {
+    return null;
+  }
+}
+
 function validPrice(p) {
   const amount = Number(p?.amount);
   return amount > 0 && amount < 1e7 && CURRENCIES.has(p?.currency) ? { amount, currency: p.currency } : null;
@@ -186,7 +213,13 @@ class LiveSearches {
 
   entry({ league, searchId, name = '', maxPrice = null, savedAt, lastUsedAt }) {
     const id = `s${++this.seq}`;
-    const s = { id, league: String(league), searchId: String(searchId), name: String(name).trim().slice(0, NAME_MAX), maxPrice, savedAt, lastUsedAt, status: 'paused', reason: 'saved', expiresAt: 0, found: 0, socket: null, retryTimer: null, endTimer: null, warnTimer: null, retries: 0, openedAt: 0, seen: new Set(), inflight: new Set(), fails: 0, gen: 0 };
+    let title = String(name).trim().slice(0, NAME_MAX);
+    if (!title) {
+      const own = describeId(String(searchId));
+      title = own?.name ?? '';
+      maxPrice ??= own?.maxPrice ?? null;
+    }
+    const s = { id, league: String(league), searchId: String(searchId), name: title, maxPrice, savedAt, lastUsedAt, status: 'paused', reason: 'saved', expiresAt: 0, found: 0, socket: null, retryTimer: null, endTimer: null, warnTimer: null, retries: 0, openedAt: 0, seen: new Set(), inflight: new Set(), fails: 0, gen: 0 };
     this.searches.set(id, s);
     return s;
   }
@@ -215,10 +248,14 @@ class LiveSearches {
     if (s.status !== 'paused') this.pause(s, 'saved');
   }
 
-  // Turns on the stopped ones in list order until MAX_SEARCHES run; returns how many started.
-  async startAll() {
+  // Turns on the stopped ones, last used first (then last added), until MAX_SEARCHES run; returns how many started.
+  async startAll(skip = () => false) {
     if (this.closed) return 0;
-    const off = [...this.searches.values()].filter((s) => s.status === 'paused').slice(0, Math.max(0, MAX_SEARCHES - this.running()));
+    const off = [...this.searches.values()]
+      .filter((s) => s.status === 'paused' && !skip(s))
+      .reverse()
+      .sort((a, b) => b.lastUsedAt - a.lastUsedAt)
+      .slice(0, Math.max(0, MAX_SEARCHES - this.running()));
     if (!off.length) return 0;
     for (const s of off) {
       s.retries = 0;
@@ -445,4 +482,4 @@ function closeQuietly(socket) {
   }
 }
 
-module.exports = { LiveSearches, LiveError, parseLink, readMessage, readSaved, validPrice, LEAGUE_RE, MAX_SEARCHES, MAX_SAVED, RUN_MS, WARN_MS, RETRY_MS, MAX_RETRIES, MAX_FETCH_FAILS };
+module.exports = { LiveSearches, LiveError, parseLink, describeQuery, readMessage, readSaved, validPrice, LEAGUE_RE, MAX_SEARCHES, MAX_SAVED, RUN_MS, WARN_MS, RETRY_MS, MAX_RETRIES, MAX_FETCH_FAILS };

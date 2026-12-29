@@ -1,4 +1,4 @@
-import type { Castle, CastleEvent, CastleFaction, CastlesCardState, CastlesState } from '../../../../ipc/types';
+import type { Castle, CastleEvent, CastleFaction, CastleWarHistory, CastlesCardState, CastlesState } from '../../../../ipc/types';
 import { inDanger, isSafe, sameAccount } from './castles-data';
 
 // Real snapshot of 17/12/2026: [block_x, block_y, faction, strength %, commanders, adjacent official indices], by array position.
@@ -24,6 +24,7 @@ export function demoCastlesState(): CastlesState {
     const index = official(pos);
     return {
       index,
+      name: '',
       x,
       y,
       // Spread over three days so the 24 h line and "taken today" have something to show.
@@ -56,6 +57,7 @@ export function demoCastlesState(): CastlesState {
     nextAt: now + 2 * 60 * 1000,
     readyAt: now + 40 * 1000,
     castles,
+    destroyed: [{ index: 79, name: '', x: 4, y: 12 }],
     events: [
       ev(4, 'attacked', 48, 'Ezomyte'),
       ev(12, 'captured', 13, 'Maraketh', 'Karui'),
@@ -65,16 +67,48 @@ export function demoCastlesState(): CastlesState {
       ev(190, 'captured', 24, 'Maraketh', 'Karui'),
       ev(260, 'lost', 75, 'Karui', 'Ezomyte'),
       ev(330, 'attacked', 31, 'Ezomyte'),
+      ev(410, 'destroyed', 79, 'Karui'),
     ],
     dayStart: { Ezomyte: 43, Maraketh: 37, Karui: 19 },
     account: ME,
   };
 }
 
+const HISTORY_DAYS = 11;
+
+// Made-up war that ends in the sample above: every castle walks back in time from its owner of today.
+export function demoWarHistory(): CastleWarHistory {
+  const s = demoCastlesState();
+  const start = s.fetchedAt - HISTORY_DAYS * 24 * HOUR;
+  let seed = 20261228;
+  const rnd = () => (seed = (seed * 1664525 + 1013904223) % 4294967296) / 4294967296;
+  const someone = () => OWNERS[Math.floor(rnd() ** 2 * OWNERS.length)];
+  const byIndex = new Map(s.castles.map((c) => [c.index, c]));
+  const changes: CastleWarHistory['changes'] = [{ at: s.fetchedAt - 7 * HOUR, index: 79, faction: null, account: '' }];
+  const base: CastleWarHistory['base'] = [{ index: 79, faction: 'Karui', account: someone(), captured: start - 5 * HOUR }];
+  for (const c of s.castles) {
+    // Castles on the front change hands often, the others hardly ever.
+    const rivals = c.adjacent.map((i) => byIndex.get(i)?.faction).filter((f): f is CastleFaction => !!f && f !== c.faction);
+    const mean = (rivals.length ? (rnd() < 0.45 ? 8 : 55) : 320) * HOUR;
+    let at = Date.parse(c.captured);
+    let faction = c.faction;
+    let account = c.account;
+    while (at > start) {
+      changes.push({ at, index: c.index, faction, account });
+      const pool = (rivals.length ? [...rivals, c.faction] : FACTIONS).filter((f) => f !== faction);
+      faction = pool[Math.floor(rnd() * pool.length)];
+      account = someone();
+      at -= 0.2 * HOUR - Math.log(1 - rnd()) * mean;
+    }
+    base.push({ index: c.index, faction, account, captured: at });
+  }
+  return { league: s.league, start, updated: s.fetchedAt, places: [...s.castles, ...s.destroyed].map(({ index, x, y }) => ({ index, x, y })), base, changes: changes.sort((a, b) => a.at - b.at) };
+}
+
 export function demoCastlesCard(): CastlesCardState {
   const s = demoCastlesState();
   const counts = { Ezomyte: 0, Maraketh: 0, Karui: 0 } as Record<CastleFaction, number>;
   for (const c of s.castles) counts[c.faction]++;
-  const mine = s.castles.filter((c) => sameAccount(c.account, s.account)).map((c) => ({ index: c.index, faction: c.faction, underAttack: inDanger(c), safe: isSafe(c) }));
+  const mine = s.castles.filter((c) => sameAccount(c.account, s.account)).map((c) => ({ index: c.index, name: c.name, faction: c.faction, underAttack: inDanger(c), safe: isSafe(c) }));
   return { status: 'ok', counts, account: s.account, mine };
 }

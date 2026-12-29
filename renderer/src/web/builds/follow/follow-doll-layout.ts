@@ -75,8 +75,8 @@ export function fallbackIcon(item: FollowItem, kind: string): string {
   return SLOT_ICON[kind] ?? 'bag';
 }
 
-// Unnamed items are told apart by their mods.
-const itemKey = (i: FollowItem) => i.name || i.mods.join('|');
+// Unnamed items are told apart by their base and mods.
+const itemKey = (i: FollowItem) => i.name || [i.base, ...i.mods].join('|');
 
 // Slots whose item is not the one of the stage before (none when there is nothing to compare with).
 export function changedSlots(prev: FollowStage | null, cur: FollowStage): Set<string> {

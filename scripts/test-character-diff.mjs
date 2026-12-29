@@ -54,10 +54,29 @@ same(behind.missingSupports.find((r) => r.skill === firstSkill)?.supports.includ
 same(behind.missingNotables, ['Keystone A', 'Notable B'], 'notáveis e keystones que faltam, em ordem');
 same([behind.missingSmall, behind.extraNotables, behind.extraSmall], [1, ['Elsewhere'], 1], 'pontos pequenos e pontos fora da build');
 
+// --- a PoB writes the class and ascendancy starts among the points, a site's planner does not ---
+const [startA, startB, ...points] = stage.tree.nodes;
+const starts = { [startA]: { name: 'SORCERESS', classesStart: ['Sorceress'] }, [startB]: { name: 'Stormweaver', ascendancyStart: true } };
+const siteStage = { ...stage, tree: { ...stage.tree, nodes: points } };
+const sameTree = diff.characterDiff(mine, siteStage, 'mobalytics', (id) => starts[id] ?? null);
+same([sameTree.extraNotables, sameTree.extraSmall, sameTree.missingSmall], [[], 0, 0], 'mesma árvore da etapa do site: nada fora da build');
+
 // --- turned-off groups of the build are alternatives ---
 const offStage = structuredClone(stage);
 offStage.groups = [{ label: '', enabled: false, gems: [{ name: 'Not Taken', support: false, level: 1, gameId: '' }] }, ...offStage.groups];
 ok(!diff.characterDiff(mine, offStage, 'pob').missingSkills.includes('Not Taken'), 'grupo desligado na build não conta');
+
+// --- the same support in another tier ---
+{
+  const gem = (name, support = false) => ({ name, support, level: 1, gameId: '', enabled: true });
+  const group = (...names) => ({ label: '', enabled: true, gems: [gem('Wolf Pack'), ...names.map((n) => gem(n, true))] });
+  const has = (...names) => ({ ...mine, skillSets: [{ id: '1', title: '', active: true, groups: [group(...names)] }] });
+  const wants = (...names) => ({ ...stage, groups: [group(...names)] });
+  const lacks = (have, want) => diff.characterDiff(has(...have), wants(...want), 'pob').missingSupports.map((r) => [r.supports, r.lower]);
+  same(lacks(['Feeding Frenzy II'], ['Feeding Frenzy I']), [], 'nível maior do mesmo suporte não falta');
+  same(lacks(['Feeding Frenzy I', 'Pierce'], ['Feeding Frenzy II', 'Pierce I']), [[[], [{ name: 'Feeding Frenzy II', have: 'Feeding Frenzy I' }]]], 'nível menor aparece como o que você tem');
+  same(lacks(['Brutality III'], ['Feeding Frenzy I']), [[['Feeding Frenzy I'], []]], 'outro suporte continua faltando');
+}
 
 // --- no tree on the build side ---
 const noTree = diff.characterDiff(mine, { ...stage, tree: null }, 'ninja');

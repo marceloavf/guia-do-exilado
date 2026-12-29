@@ -150,12 +150,14 @@
                 }
               </span>
             }
-            <button class="ic renew" [disabled]="busy() === x.id" [appBusy]="busy() === x.id" (click)="renew(x.id, $event)" [title]="'live.renew' | t" [attr.aria-label]="'live.renew' | t">
+            <button class="ic renew" [disabled]="busy() === x.id" [appBusy]="busy() === x.id" (click)="renew(x.id, $event)" [title]="(x.status === 'paused' ? 'live.turnOn' : 'live.renew') | t" [attr.aria-label]="(x.status === 'paused' ? 'live.turnOn' : 'live.renew') | t">
               <app-icon name="reset" [size]="14" [stroke]="2" />
             </button>
-            <button class="ic" [disabled]="busy() === x.id" [appBusy]="busy() === x.id" (click)="remove(x.id, $event)" [title]="'live.remove' | t" [attr.aria-label]="'live.remove' | t">
-              <app-icon name="trash" [size]="14" [stroke]="2" />
-            </button>
+            @if (x.status !== 'paused') {
+              <button class="ic" [disabled]="busy() === x.id" [appBusy]="busy() === x.id" (click)="stop(x.id, $event)" [title]="'live.turnOff' | t" [attr.aria-label]="'live.turnOff' | t">
+                <app-icon name="pause" [size]="14" [stroke]="2" />
+              </button>
+            }
           </div>
           <ng-container [ngTemplateOutlet]="noteOf" [ngTemplateOutletContext]="{ $implicit: x.id }" />
         } @empty {
@@ -167,6 +169,7 @@
       <p class="empty">{{ 'live.card.nothing' | t: { key: key() } }}</p>
     }
   }
+  <app-resize-grip />
 </div>
 
 <ng-template #seller let-r>

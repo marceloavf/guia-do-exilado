@@ -1,0 +1,135 @@
+<div class="col all">
+  @if (store.queueError(); as err) {
+    <p class="empty" role="alert">{{ err }}</p>
+  } @else if (!store.queue()) {
+    <p class="empty" role="status">{{ 'content.loading' | t }}</p>
+  } @else {
+    <div class="fbar">
+      <input type="search" [value]="query()" (input)="query.set($any($event.target).value)" [placeholder]="'content.q.search' | t" [attr.aria-label]="'content.q.search' | t" />
+      <app-select [compact]="true" [options]="types()" [value]="type()" [sort]="false" [prefix]="'content.q.type' | t" (valueChange)="type.set($any($event))" />
+      <app-select [compact]="true" [options]="states()" [value]="state()" [sort]="false" [prefix]="'content.q.state' | t" (valueChange)="state.set($any($event))" />
+      @if (creators().length > 2) {
+        <app-select [compact]="true" [options]="creators()" [value]="creator()" [sort]="false" [prefix]="'guides.pick.creator' | t" (valueChange)="creator.set($any($event))" />
+      }
+      @if (filtered()) {
+        <button type="button" class="tog clear" (click)="clear()">{{ 'guides.clear' | t }}</button>
+      }
+    </div>
+    @if (filtered() && !items().length && !live().length) {
+      <p class="empty">{{ 'content.q.nomatch' | t }}</p>
+    } @else if (!store.queue()!.length && !filtered()) {
+      <p class="empty">{{ 'content.q.none' | t }}</p>
+    }
+  }
+  @if (items().length) {
+    <h3 class="cap">{{ 'content.tab.queue' | t }} ({{ items().length }})</h3>
+    <div class="list">
+      @for (q of items(); track q.id) {
+        @let isOpen = store.opened()?.item?.id === q.id;
+        <div class="ln" [class.open]="isOpen">
+          <span class="kind"><app-icon [name]="q.kind === 'build' ? 'swords' : 'book'" [size]="17" /></span>
+          <div class="what">
+            <h4>{{ q.title }}</h4>
+            <p>{{ what(q) }} · {{ q.by.name }}@if (q.by.partner) { · {{ 'content.partner' | t }} } · {{ date(q.updatedAt) }}</p>
+          </div>
+          @if (asked(q)) {
+            <span class="st pending">{{ 'content.approve.waiting' | t }}</span>
+          }
+          <button type="button" class="btn sm" [disabled]="!!store.busy()" [attr.aria-busy]="store.busy() === 'open:' + q.id || null" [attr.aria-expanded]="isOpen" (click)="open(q.id)"><app-icon [name]="isOpen ? 'eyeOff' : 'eye'" [size]="15" /> {{ (store.busy() === 'open:' + q.id ? 'content.loading' : isOpen ? 'content.close' : 'content.read') | t }}</button>
+          @if (!asked(q) && !isOpen) {
+            <button type="button" class="btn sm primary" [disabled]="!!store.busy()" [attr.aria-busy]="store.busy() === 'approve:' + q.id || null" [title]="'content.approve.how' | t" (click)="store.approve(q)"><app-icon name="check" [size]="15" /> {{ 'content.approve' | t }}</button>
+          }
+          @if (isOpen && store.opened(); as o) {
+            <div class="open-ln">
+              <div class="sheet" tabindex="0">
+                @if (changes()) {
+                  <p class="changes">{{ 'content.changes' | t: { l: changes() } }}</p>
+                }
+                @if (guide(); as g) {
+                  @if (g.other) {
+                    <div class="chips langs">
+                      @for (l of langs; track l) {
+                        <button type="button" class="chip" [class.on]="g.lang === l" [attr.aria-pressed]="g.lang === l" (click)="reading.set(l)">{{ 'builds.l.' + l | t }}</button>
+                      }
+                    </div>
+                  }
+                  <p class="hint">{{ 'guides.cat.' + g.category | t }} · {{ 'guides.lvl.' + g.level | t }} · {{ 'builds.l.' + g.lang | t }}@if (g.own; as own) { · {{ own.by.name }} · {{ own.readMin }} min }</p>
+                  <app-guide-view [body]="g" [images]="images()" [base]="baseGuide()" />
+                } @else if (o.body.kind === 'build') {
+                  <app-content-card [body]="o.body" [by]="o.body.own?.by?.name || q.by.name" [partner]="q.by.partner" />
+                  <dl>
+                    <dt>{{ 'content.f.name' | t }}</dt><dd>{{ o.body.name }}</dd>
+                    <dt>{{ 'builds.pick.class' | t }}</dt><dd>{{ game.gameName(o.body.class, 'classes') }}@if (o.body.ascendancy) { · {{ game.gameName(o.body.ascendancy, 'classes') }} }</dd>
+                    <dt>{{ 'content.f.skill' | t }}</dt><dd>{{ o.body.skill }}</dd>
+                    <dt>{{ 'content.f.summary' | t }}</dt><dd>{{ o.body.summary }}</dd>
+                    @if (o.body.other; as other) {
+                      <dt>{{ 'content.f.summary' | t }} ({{ 'builds.l.' + (o.body.lang === 'en' ? 'pt-BR' : 'en') | t }})</dt><dd>{{ other.summary }}</dd>
+                    }
+                    @if (o.body.own; as own) {
+                      @for (d of details; track d) {
+                        @if (own[d]) {
+                          <dt>{{ 'builds.f.' + d | t }}</dt><dd>{{ own[d] }}@if (d === 'difficulty' && o.body.other?.difficulty) { · {{ o.body.other?.difficulty }} }</dd>
+                        }
+                      }
+                    }
+                    <dt>{{ 'builds.pick.goal' | t }}</dt><dd>@for (p of o.body.purposes; track p) { {{ $first ? '' : '· ' }}{{ 'builds.p.' + p | t }} }</dd>
+                    <dt>{{ 'content.f.lang' | t }}</dt><dd>@for (l of langsOf(o.body); track l) { {{ $first ? '' : '· ' }}{{ 'builds.l.' + l | t }} }</dd>
+                  </dl>
+                }
+              </div>
+              <div class="col">
+                <div class="box">
+                  <b>{{ q.by.name }}</b>
+                  <p class="hint">Discord: {{ q.by.discord }} · {{ 'content.q.since' | t: { y: year(q.by.since) } }}</p>
+                  <p class="hint">{{ q.by.published ? ('content.q.published' | t: { n: q.by.published }) : ('content.q.first' | t) }}</p>
+                  @if (q.message) {
+                    <p class="chk">{{ q.message }}</p>
+                  }
+                </div>
+                @if (links().length) {
+                  <div class="box">
+                    <h3>{{ 'content.q.links' | t }}</h3>
+                    @for (l of links(); track $index) {
+                      <button type="button" class="lk" (click)="openLink(l.url)">@if (l.label) { <b>{{ l.label }}</b> } {{ l.url }} ↗</button>
+                    }
+                  </div>
+                }
+                <div class="box">
+                  @if (returning()) {
+                    <label class="f"><span>{{ 'content.back.what' | t }}</span><textarea rows="4" maxlength="500" [value]="note()" (input)="note.set($any($event.target).value)"></textarea></label>
+                    <div class="row">
+                      <button type="button" class="btn primary" [disabled]="note().trim().length < 3 || !!store.busy()" [attr.aria-busy]="store.busy() === 'back' || null" (click)="giveBack()">{{ 'content.back.go' | t }}</button>
+                      <button type="button" class="btn" (click)="returning.set(false)">{{ 'content.cancel' | t }}</button>
+                    </div>
+                  } @else {
+                    <div class="row">
+                      <button type="button" class="btn primary" [disabled]="!!store.busy() || asked(q)" [attr.aria-busy]="store.busy() === 'approve:' + q.id || null" (click)="store.approve(o.item)"><app-icon name="check" [size]="16" /> {{ (asked(q) ? 'content.approve.waiting' : 'content.approve') | t }}</button>
+                      <button type="button" class="btn" (click)="returning.set(true)">{{ 'content.back.go' | t }}</button>
+                    </div>
+                    <p class="hint">{{ 'content.approve.how' | t }}</p>
+                  }
+                </div>
+              </div>
+            </div>
+          }
+        </div>
+      }
+    </div>
+  }
+
+  @if (live().length) {
+    <h3 class="cap">{{ 'content.live' | t }} ({{ live().length }})</h3>
+    <div class="list">
+      @for (l of live(); track l.id) {
+        <div class="ln">
+          <span class="kind"><app-icon [name]="l.kind === 'build' ? 'swords' : 'book'" [size]="17" /></span>
+          <div class="what">
+            <h4>{{ l.title }}</h4>
+            <p>{{ l.by }} · {{ date(l.liveAt) }}</p>
+          </div>
+          <button type="button" class="btn sm" [disabled]="!!store.busy()" [attr.aria-busy]="store.busy() === 'down:' + l.id || null" (click)="takeDown(l)">{{ (armed() === l.id ? 'content.sure' : 'content.down') | t }}</button>
+        </div>
+      }
+    </div>
+  }
+</div>

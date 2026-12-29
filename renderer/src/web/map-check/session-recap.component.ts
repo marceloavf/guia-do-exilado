@@ -1,13 +1,14 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { Router } from '@angular/router';
 import { I18n, TPipe } from '../i18n/i18n';
+import { SessionGainBoxComponent } from './session-gain-box.component';
 import { SessionTrackerService } from './session-tracker.service';
 import { formatDuration, summarize } from './session-core';
 
 // End-of-session card: opens by itself in the main window when the game closes (Settings > Behaviour turns it off).
 @Component({
   selector: 'app-session-recap',
-  imports: [TPipe],
+  imports: [TPipe, SessionGainBoxComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { '(document:keydown.escape)': 'close()' },
   template: `
@@ -23,11 +24,19 @@ import { formatDuration, summarize } from './session-core';
             @if (sum(); as m) {
               <div class="big">
                 <div class="stat"><span class="k">{{ 'sess.recap.time' | t }}</span><b class="v">{{ dur(m.played) }}</b></div>
-                <div class="stat"><span class="k">{{ 'sess.maps' | t }}</span><b class="v">{{ m.maps }}</b></div>
-                <div class="stat"><span class="k">{{ 'sess.recap.perHour' | t }}</span><b class="v">{{ perHour(m.perHour) }}</b></div>
+                @if (m.maps) {
+                  <div class="stat"><span class="k">{{ 'sess.maps' | t }}</span><b class="v">{{ m.maps }}</b></div>
+                  <div class="stat"><span class="k">{{ 'sess.recap.perHour' | t }}</span><b class="v">{{ perHour(m.perHour) }}</b></div>
+                } @else {
+                  <div class="stat"><span class="k">{{ 'sess.time.hideout' | t }}</span><b class="v"><img src="icons/game/hideout.png" alt="" />{{ dur(s.time.hideout) }}</b></div>
+                  <div class="stat"><span class="k">{{ 'sess.time.town' | t }}</span><b class="v"><img src="icons/game/town2.png" alt="" />{{ dur(s.time.town) }}</b></div>
+                }
               </div>
-              <div class="small">{{ 'sess.recap.line' | t: { deaths: s.deaths, levels: s.levels, share: m.mapShare } }}</div>
+              @if (m.maps) {
+                <div class="small">{{ 'sess.recap.line' | t: { deaths: s.deaths, levels: s.levels, share: m.mapShare } }}</div>
+              }
             }
+            <app-session-gain-box class="card-box" [session]="s" />
             <div class="btns">
               <button type="button" class="btn primary" (click)="details()">{{ 'sess.recap.details' | t }}</button>
               <button type="button" class="btn ghost" (click)="close()">{{ 'sess.close' | t }}</button>
@@ -107,10 +116,25 @@ import { formatDuration, summarize } from './session-core';
         color: var(--muted);
       }
       .v {
-        font-family: var(--font-title);
-        font-size: var(--fs-xl);
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        font: 700 var(--fs-xl) / 1.1 var(--font-body);
+        font-variant-numeric: tabular-nums;
         color: var(--title);
+        img {
+          width: 22px;
+          height: 22px;
+          object-fit: contain;
+        }
       }
+    }
+    .card-box {
+      margin-top: 12px;
+      padding: 12px 14px;
+      border: 1px solid var(--glass-line);
+      border-radius: 12px;
+      background: var(--glass);
     }
     .btns {
       display: flex;
@@ -150,6 +174,6 @@ export class SessionRecapComponent {
     const s = this.svc.recap();
     if (!s) return;
     this.svc.showDetails(s.id);
-    void this.router.navigateByUrl('/sessoes');
+    void this.router.navigateByUrl('/mapas-e-sessoes');
   }
 }

@@ -4,7 +4,7 @@ import { createRequire } from 'node:module';
 import { gzipSync } from 'node:zlib';
 
 const require = createRequire(import.meta.url);
-const { LiveSearches, parseLink, readMessage, readSaved, RUN_MS, WARN_MS, RETRY_MS, MAX_RETRIES, MAX_SEARCHES, MAX_SAVED, MAX_FETCH_FAILS } = require('../main/src/trade/trade-live.cjs');
+const { LiveSearches, parseLink, describeQuery, readMessage, readSaved, RUN_MS, WARN_MS, RETRY_MS, MAX_RETRIES, MAX_SEARCHES, MAX_SAVED, MAX_FETCH_FAILS } = require('../main/src/trade/trade-live.cjs');
 
 let checked = 0;
 let errors = 0;
@@ -131,6 +131,26 @@ await test('link com a busca comprimida (PoB) vira consulta', () => {
   assert.equal(parseLink('https://www.pathofexile.com/trade2/search/poe2/Standard/H4sIlixo'), null);
   assert.equal(parseLink('https://www.pathofexile.com/trade2/search/poe2/Standard?q=nada'), null);
   assert.equal(parseLink('https://www.pathofexile.com/trade2/search/poe2/Standard'), null);
+});
+
+await test('busca colada sem nome mostra o que procura e o preço máximo do próprio link', async () => {
+  const body = (query, price) => ({ query: { ...query, filters: { ...(query.filters ?? {}), ...(price ? { trade_filters: { filters: { price } } } : {}) } }, sort: { price: 'asc' } });
+  const kind = (option) => ({ filters: { type_filters: { filters: { category: { option } } } } });
+  const named = (q) => describeQuery(q).name;
+  assert.deepEqual(describeQuery(body({ type: 'Sapphire Ring' }, { max: 5, option: 'divine' })), { name: 'Sapphire Ring', maxPrice: { amount: 5, currency: 'divine' } });
+  assert.deepEqual(describeQuery(body({ type: 'Sapphire Ring' }, { max: 5 })).maxPrice, null, 'sem moeda o site converte: não é "até 5 Exalted"');
+  assert.equal(named(body({ name: 'Headhunter', type: 'Heavy Belt' })), 'Headhunter');
+  assert.equal(named(body({ type: { option: 'Ruby', discriminator: 'x' } })), 'Ruby');
+  assert.equal(named(body(kind('accessory.ring'))), 'Ring');
+  assert.equal(named(body(kind('armour.chest'))), 'Body Armour');
+  assert.equal(named(body({ stats: [] })), '');
+  for (const bad of [null, undefined, 3, { query: null }, { query: { type: 3, filters: 'x' } }]) assert.equal(typeof named(bad), 'string');
+
+  const id = gzipSync(JSON.stringify(body({ type: 'Stellar Amulet' }, { max: 2, option: 'divine' }))).toString('base64url');
+  const { live } = setup();
+  await live.add({ league: 'Standard', searchId: id, name: '  ' });
+  live.restore(readSaved({ searches: [{ league: 'Hardcore', searchId: id }, { league: 'Outra', searchId: id, name: 'Meu amuleto' }, { league: 'Standard', searchId: 'Ab12Cd34Ef' }] }));
+  assert.deepEqual(live.list().map((s) => [s.name, s.maxPrice?.amount ?? null]), [['Stellar Amulet', 2], ['Stellar Amulet', 2], ['Meu amuleto', null], ['', null]], 'as já guardadas sem nome também ganham um');
 });
 
 await test('mensagens do site', () => {
@@ -457,6 +477,18 @@ await test(`no máximo ${MAX_SEARCHES} ligadas; ligar todas para no limite`, asy
   live.remove(live.list()[0].id);
   await live.renew(off[0].id);
   assert.equal(live.running(), MAX_SEARCHES);
+});
+
+await test('ligar todas começa pelas usadas por último e pula a liga que acabou', async () => {
+  const { live } = setup();
+  const entry = (league, i, lastUsedAt) => ({ league, searchId: league.slice(0, 5) + i, savedAt: 1000 + i, lastUsedAt });
+  const old = Array.from({ length: 12 }, (_, i) => entry('Antiga', i, 9000 + i));
+  const now = Array.from({ length: 12 }, (_, i) => entry('Atual', i, i === 0 ? 8000 : 2000));
+  live.restore(readSaved({ searches: [...old, ...now] }));
+  assert.equal(await live.startAll((s) => s.league === 'Antiga'), MAX_SEARCHES);
+  const on = live.list().filter((s) => s.status !== 'paused').map((s) => s.searchId);
+  assert.deepEqual(on, ['Atual0', ...Array.from({ length: 9 }, (_, i) => 'Atual' + (i + 3))], 'a última usada e, no empate, as mais novas');
+  assert.equal(await live.startAll((s) => s.league === 'Antiga'), 0);
 });
 
 await test(`no máximo ${MAX_SAVED} guardadas`, async () => {

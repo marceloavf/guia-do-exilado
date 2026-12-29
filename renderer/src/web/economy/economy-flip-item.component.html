@@ -30,10 +30,22 @@
     </div>
     <i>=</i>
     <div>
-      <span>{{ 'eco2.flip.gain' | t }}</span>
+      <span>{{ 'eco2.flip.gainMax' | t }}</span>
       <b class="up"><app-eco-amount [text]="'+' + eco.fmt(p.sell - p.buy)" [src]="src" [name]="cur" /></b>
     </div>
   </div>
+  @let avg = h.pairAverage(p);
+  @let gold = h.pairGold(p);
+  @if (avg !== null || gold !== null) {
+    <div class="facts">
+      @if (avg !== null) {
+        <span>{{ 'eco2.flip.average' | t }} <b><app-eco-amount [text]="eco.fmt(avg)" [src]="src" [name]="cur" /></b></span>
+      }
+      @if (gold !== null) {
+        <span>{{ 'eco2.flip.goldOne' | t }} <b>{{ h.num(gold) }}</b></span>
+      }
+    </div>
+  }
 }
 
 @if (it) {

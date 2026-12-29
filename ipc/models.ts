@@ -36,6 +36,8 @@ export interface SavedModSel {
   avoid?: string[];
   // Mode "atleast": how many of the wanted mods.
   needN?: number;
+  // Highest price in the regex, in one currency (id of the trade site).
+  price?: { max: number; currency: string };
 }
 
 export type MotionLevel = 'full' | 'lite' | 'off';
@@ -51,6 +53,13 @@ export interface ChatMacro {
   desc?: string;
   // IconComponent name; without it the app guesses from the command.
   icon?: string;
+}
+
+// A row of the macro menu: `command` is the line it sends. `who` only with "{last}": the player's name, or null before any whisper.
+export interface MacroRow {
+  label: string;
+  command: string;
+  who?: string | null;
 }
 
 export type PobContext = 'MAP' | 'BOSS';
@@ -141,6 +150,9 @@ export interface FollowStage {
   groups: FollowGroup[];
   tree: FollowTree | null;
   items: FollowItem[];
+  // Used by the stage and not in items: jewels, and a second weapon set.
+  jewelCount?: number;
+  secondWeapon?: boolean;
   notes: string;
 }
 
@@ -197,7 +209,28 @@ export interface CharacterConfig {
   sourceUrl: string;
 }
 
-export type UltrawideMode = 'auto' | 'always' | 'never';
+// cells: '<tile>:<room>:<tier>:<exits>:<flags>', see vaal-temple/temple-codec.ts.
+export interface SavedTemple {
+  id: string;
+  name: string;
+  goal: string;
+  tier4: boolean;
+  cells: string[];
+}
+
+export interface TempleRun {
+  goal: string;
+  tier4: boolean;
+  cells: string[];
+  hand: string[];
+  inventory: string[];
+  turn: number;
+  // Cards placed and the run is on: the next step is marking the rooms that are gone.
+  after: boolean;
+  lost: number[];
+}
+
+export type UltrawideMode = 'auto' | 'never';
 
 export interface AppConfig {
   version?: number;
@@ -260,7 +293,7 @@ export interface AppConfig {
     lastWhisperThanks: string;
     // --- slot: whiteboard ---
     whiteboard: string;
-    // --- slot: rewards --- (experimental.json only; empty by default)
+    // --- slot: rewards --- (empty by default)
     rewardsScan: string;
   };
   // pos/pinned are changed only by the main process; turns: "<area> <drawing>" -> quarter turns 0-3 and flip.
@@ -284,7 +317,7 @@ export interface AppConfig {
   runes: { enabled: boolean; pos?: { x: number; y: number } | null; pinned?: boolean };
 
   // --- slot: rewards ---
-  // Experimental Ritual / Well of Souls reading (only with experimental.json); minExalted = rewards worth this much are highlighted.
+  // Ritual / Well of Souls / Remnant reading, off by default; minExalted = rewards worth this much are highlighted.
   rewardsScan: { enabled: boolean; minExalted: number };
 
   // --- slot: follow ---
@@ -294,6 +327,10 @@ export interface AppConfig {
   // --- slot: live ---
   // card = show new listings over the game (off: only the Windows notification); pos/pinned are changed by the main process.
   live: { card: boolean; sound: boolean; volume: number; pos?: { x: number; y: number } | null; pinned?: boolean };
+
+  // --- slot: vaal temple ---
+  // current = the layout being built; saved = My layouts; run = the player's own temple in the game.
+  temple: { current: SavedTemple | null; saved: SavedTemple[]; run: TempleRun | null };
 
   // --- slot: castles ---
   // account = Name#1234 to find the player's castles; league = API league name ('' = follow price.league); card = HUD card;
@@ -312,9 +349,10 @@ export interface AppConfig {
 
   // --- slot: sessions ---
   // summary = end-of-session card in the main window when the game closes; idleMin = minutes still before the session ends.
-  sessions: { summary: boolean; idleMin: number };
+  // stash = reads the public tabs on its own while the game is open; follow = the list of every map scrolls to the one the player is in.
+  sessions: { summary: boolean; idleMin: number; stash: boolean; follow: boolean };
   // --- slot: display ---
-  // ultrawide: overlays open inside the centred 16:9 area ('auto' = when the game window is wider than 16:9).
+  // ultrawide: 'auto' leaves out the black bars the game shows on a window wider than 21:9; 'never' = the game shows none.
   display: { ultrawide: UltrawideMode };
 
   price: { enabled: boolean; league: string; statRange: number; exact: boolean; listing: 'securable' | 'available' | 'online' | 'any'; coreCurrency: 'exalted' | 'chaos'; showSeller: boolean; accountName: string; bestMods: boolean; defaultAll: boolean; restoreClipboard: boolean };
@@ -322,7 +360,7 @@ export interface AppConfig {
   // Set: Upgrader and the comparator use this character instead of the followed build.
   character?: CharacterConfig;
   macros: { items: ChatMacro[] };
-  updates: { autoCheck: boolean };
+  updates: { mode: 'auto' | 'check' | 'off' };
   ui: { lang: UiLang; gameNames: GameNamesMode; /** Set by hand: automatic detection no longer changes it. */ gameNamesManual?: boolean; /** 1 = original; default 1.1. */ appScale?: number; /** The first-run welcome on the Help page was closed. */ welcomed?: boolean; /** Main-window animations; default full. */ motion?: MotionLevel; /** Side menu shows icons only. */ sideMini?: boolean; /** Side menu kept open where it would shrink by itself (narrow window, Economy, Filter). */ sidePinned?: boolean; };
   window: { escMenu: boolean; startMinimized: boolean; disableGpu?: boolean; gameTitle?: string; /** Saves every item read to debug-itens.log. */ debugItems?: boolean };
   obs?: { enabled: boolean; port: number; key: string };
@@ -499,6 +537,8 @@ export interface SavedCampaign {
   at: number;
   // Seen in a single session, already in maps: most likely a party member.
   guest?: true;
+  // Once a guest, or leveled in a session that was another one's: stays after the guest mark goes, so a friend's deaths never count.
+  visitor?: true;
 }
 
 export interface PersistedState {
