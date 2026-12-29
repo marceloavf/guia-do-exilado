@@ -219,10 +219,8 @@ let castles = [];
   const asked = [];
   // The site's own id for a search is the search itself, packed.
   shared.trade.search = async (_league, body) => (asked.push(body.query.filters.trade_filters.filters.price), { id: gzipSync(JSON.stringify(body)).toString('base64url') });
-  const watch = async (type) => {
-    const body = { query: { type, filters: { trade_filters: { filters: { price: { option: 'divine', max: 1 } } } } } };
-    return (await ask('live:add-query', 'Standard', body, type, { amount: 1, currency: 'divine' })).data;
-  };
+  const watched = (type) => ({ query: { type, filters: { trade_filters: { filters: { price: { option: 'divine', max: 1 } } } } } });
+  const watch = async (type) => (await ask('live:add-query', 'Standard', watched(type), type, { amount: 1, currency: 'divine' })).data;
   let id2 = 100;
   const pushed = async (...prices) => {
     shared.trade.fetchListings = async (ids) => ids.map((id, i) => ({ id, item: listing.item, listing: { price: prices[i] } }));
@@ -248,6 +246,17 @@ let castles = [];
   await settle();
   const again = (await ask('live:state')).data.searches;
   same([asked.length, asked[0]?.max > 700, again.length, again[0].id, again[0].status], [1, true, 1, belt.id, 'connecting'], 'acompanhar: dias depois, com o divine valendo o dobro, a busca guardada volta com o preço de agora');
+  // The same item followed again, from its card, with another rate: still one search.
+  perDivine = 350;
+  asked.length = 0;
+  const twice = await ask('live:add-query', 'Standard', watched('Heavy Belt'), 'Heavy Belt', { amount: 1, currency: 'divine' });
+  await ask('live:stop', belt.id);
+  const back = await watch('Heavy Belt');
+  await settle();
+  same([twice.error, asked.map((p) => p.max < 400), back.searches.map((s) => [s.id, s.status]), back.oneCurrency], ['Essa busca já está na lista.', [true], [[belt.id, 'connecting']], false], 'acompanhar o mesmo item outra vez, com a cotação já diferente: avisa que já está na lista, ou liga a que estava parada');
+  const other = await ask('live:add-query', 'Standard', watched('Heavy Belt'), 'Heavy Belt', { amount: 2, currency: 'divine' });
+  same(other.data.searches.length, 2, 'acompanhar o mesmo item com outro preço máximo: é outra busca');
+  await ask('live:remove', other.data.searches.find((s) => s.id !== belt.id).id);
   asked.length = 0;
 
   perDivine = 0;

@@ -130,6 +130,24 @@ async function limitInExalted(league, query, max) {
   return true;
 }
 
+const priceIn = (query) => query?.query?.filters?.trade_filters?.filters?.price;
+const inOrder = (v) => (Array.isArray(v) ? v.map(inOrder) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, inOrder(v[k])])) : v);
+
+// The same item followed again after the rate changed has another id on the site: the searches are compared without the price filter.
+function sameWatch(league, query, max) {
+  const key = (q) => {
+    const search = structuredClone(q.query ?? null);
+    if (priceIn(q)) delete search.filters.trade_filters.filters.price;
+    return JSON.stringify(inOrder(search));
+  };
+  const wanted = key(query);
+  const saved = getLive().list().filter((s) => s.league === league && s.maxPrice?.amount === max.amount && s.maxPrice.currency === max.currency);
+  return saved.find((s) => {
+    const q = queryOf(s.searchId);
+    return q && key(q) === wanted;
+  });
+}
+
 // A saved search carries the rate of the day it was made: with another one now, the site is asked for it again.
 async function freshId({ league, searchId, maxPrice }) {
   const query = maxPrice && queryOf(searchId);
@@ -457,6 +475,12 @@ function registerTradeLiveIpc() {
       const price = checkQuery(league, query, maxPrice);
       needGame();
       if (!(await tradeAuth.canSign())) throw new LiveError('login');
+      const same = sameWatch(league, query, price);
+      if (same) {
+        if (same.status !== 'paused') throw new LiveError('duplicate');
+        await getLive().renew(same.id);
+        return { ...state(), oneCurrency: !!priceIn(queryOf(getLive().get(same.id)?.searchId ?? ''))?.option };
+      }
       getLive().checkRoom();
       const converted = await limitInExalted(league, query, price);
       const s = await newSearch(league, query);
