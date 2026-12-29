@@ -214,12 +214,13 @@ local function num(v, fallback)
 end
 
 -- A per-use skill's CombinedDPS is its damage per hit (showAverage), so its rate is the hit DPS plus its DoT (poison, ignite).
+-- PoB multiplies only that total by Culling Strike and by the reservation: left out, as on the sheet (offenseOutputs in pob-verdict.cjs).
 local function dps_of(output)
 	local full = num(output.FullDPS)
 	if full > 0 then
 		return full
 	end
-	local combined = num(output.CombinedDPS)
+	local combined = num(output.CombinedDPS) / (m_max(1, num(output.CullMultiplier)) * m_max(1, num(output.ReservationDpsMultiplier)))
 	local hit = num(output.TotalDPS)
 	local average = num(output.AverageDamage)
 	if combined > 0 and hit > 0 and m_abs(hit - combined) > m_max(1e-6, combined * 1e-6)

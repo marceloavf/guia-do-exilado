@@ -136,7 +136,7 @@ function dispatchTrader(state, method, params = {}) {
   if (!state.host || !state.buildPath) {
     throw new PobError('NO_BUILD_LOADED', 'Load a PoB2 build before using the Trade upgrade finder.');
   }
-  // Drain any deferred restore transaction before reading or simulating.
+  // Refuses here when the session needs the build loaded again.
   state.host.dispatchBridge('get_build_info');
   return state.host.dispatchTrader(method, params);
 }

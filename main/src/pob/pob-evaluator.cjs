@@ -437,7 +437,7 @@ function parseItem(host, itemRaw) {
 
 // The build decides these: a weapon that leaves the other hand free, or a jewel socket on the tree.
 function noSlotCode(kind) {
-  if (/shield|buckler|focus|quiver/i.test(kind)) return 'ITEM_OFFHAND_TAKEN';
+  if (/shield|targe|buckler|focus|quiver/i.test(kind)) return 'ITEM_OFFHAND_TAKEN';
   return /jewel/i.test(kind) ? 'ITEM_NO_JEWEL_SOCKET' : 'ITEM_UNSUPPORTED';
 }
 

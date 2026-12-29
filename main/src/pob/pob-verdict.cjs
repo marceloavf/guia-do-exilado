@@ -524,10 +524,10 @@ function decideVerdict(rawScore, guardrails, partial, conflict) {
   return { verdict: bandOf(final), score: final };
 }
 
-// The listings of a search get the same warning as the comparison. Raising the cap is not losing it.
+// The listings of a search get the same warning as the comparison.
 function capLossWarnings(rawCur, rawCand) {
   return Object.values(analyzeResistances(rawCur, rawCand).elements)
-    .filter((r) => r.state === 'CAP_LOST' && r.cand < r.cur)
+    .filter((r) => r.state === 'CAP_LOST')
     .map((r) => ({ code: 'RES_CAP_LOST', severity: 'critical', metric: `${r.element}_res`, values: { cur: r.cur, cand: r.cand, cap: r.cap } }));
 }
 

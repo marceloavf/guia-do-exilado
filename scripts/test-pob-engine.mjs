@@ -209,6 +209,27 @@ try {
     assert.ok(sheet > 0);
     assert.equal(sheet, (await amuletRows(on, AMULET)).find((r) => r.key === 'primary_offense').cur, 'dano da ficha e da comparação');
   }
+  // PoB multiplies one of its totals by Culling Strike: the listing and the comparison start from the damage on the sheet all the same.
+  const gems = (...names) => names.map((n) => `<Gem count="1" enableGlobal1="true" enableGlobal2="true" enabled="true" level="20" nameSpec="${n}" quality="0"/>`).join('');
+  const cull = path.join(dir, 'cull.xml');
+  const club = '<Item id="92">\nRarity: RARE\nTest Club\nFelled Greatclub\nItem Level: 82\nImplicits: 0\nAdds 50 to 90 Physical Damage\n</Item>';
+  fs.writeFileSync(
+    cull,
+    xml
+      .replace(/<SkillSet id="1">[\s\S]*?<\/SkillSet>/, `<SkillSet id="1"><Skill enabled="true" includeInFullDPS="nil" label="" mainActiveSkill="1" mainActiveSkillCalcs="1">${gems('Sunder', 'Culling Strike I')}</Skill></SkillSet>`)
+      .replace('mainSocketGroup="8"', 'mainSocketGroup="1"')
+      .replace('<ItemSet ', () => `${club}<ItemSet `)
+      .replace(/itemId="\d+"( itemPbURL="" name="Weapon 1")/, 'itemId="92"$1')
+      .replace(/itemId="\d+"( itemPbURL="" name="Weapon 2")/, 'itemId="0"$1'),
+  );
+  const boss = { ...build, buildPath: cull, context: 'BOSS' };
+  const culling = must(await worker.loadBuild(boss)).build;
+  assert.ok(culling.metrics.CullMultiplier > 1, 'a build de teste elimina o chefe');
+  const speed = { ...listing.item, typeLine: 'Massive Mitts', baseType: 'Massive Mitts', grantedSkills: [], explicitMods: [{ description: '20% increased Attack Speed', domain: 'explicit' }] };
+  const fast = must(await worker.traderEvaluateResults({ ...boss, slotName: 'Gloves', listings: [{ ...listing, item: speed }], league: 'Standard' })).items[0];
+  const compared = (await amuletRows(boss, fast.item_raw)).find((r) => r.key === 'primary_offense');
+  assert.ok(fast.dps_pct > 1 && Math.abs(fast.dps_pct - compared.percent_delta) < 0.1, `golpe final: anúncio ${fast.dps_pct} x comparação ${compared.percent_delta}`);
+  assert.ok(Math.abs(fast.base_dps - culling.normalized.offense.primary_dps) < 0.01, `golpe final: anúncio parte de ${fast.base_dps}, ficha ${culling.normalized.offense.primary_dps}`);
   // The granted level of the equipped sceptre goes back after a listing with another level.
   const ring = { ...listing, item: { ...listing.item, typeLine: 'Sapphire Ring', baseType: 'Sapphire Ring', grantedSkills: [] } };
   const lowLevel = { ...listing, item: { ...listing.item, grantedSkills: [{ name: 'Grants Skill', values: [['Level 5 Purity of Lightning', 25]] }] } };

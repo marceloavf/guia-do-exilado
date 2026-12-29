@@ -12,7 +12,8 @@ local STATE = {
 	context = "MAP",
 	active_loadout = nil,
 	active_item_set_id = nil,
-	-- Skill the player picked for this loaded build: { wanted, id }, id nil when it is not in use.
+	-- Skill the player picked for this loaded build: { wanted, id, part, switch_part }, id nil when it is not in use.
+	-- switch_part(false) puts the build's own part of the skill back, switch_part(true) the picked one.
 	choice = nil,
 }
 

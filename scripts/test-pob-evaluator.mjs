@@ -177,7 +177,7 @@ test('evaluateItem: no compatible slot gives ITEM_UNSUPPORTED (English) or the l
 
 test('evaluateItem: an off hand the weapon does not allow, or a jewel without a socket, says why', () => {
   const none = (type) => fakeHost({ item: { name: 'x', base_name: 'y', rarity: 'RARE', type }, compatible: [], resolved: [] });
-  for (const type of ['Shield', 'Buckler', 'Focus', 'Quiver']) throwsCode(() => evaluate(none(type)), 'ITEM_OFFHAND_TAKEN');
+  for (const type of ['Shield', 'Targe', 'Tower Shield', 'Buckler', 'Focus', 'Quiver']) throwsCode(() => evaluate(none(type)), 'ITEM_OFFHAND_TAKEN');
   throwsCode(() => evaluate(none('Jewel')), 'ITEM_NO_JEWEL_SOCKET');
   for (const type of ['Flask', 'Charm']) throwsCode(() => evaluate(none(type)), 'ITEM_UNSUPPORTED');
 });
