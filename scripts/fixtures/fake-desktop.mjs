@@ -94,6 +94,7 @@ export function fakeDesktop({ monitors, userData = '' }) {
   setDisplays(monitors);
   const screen = Object.assign(new EventEmitter(), {
     getPrimaryDisplay: () => displays[0],
+    getAllDisplays: () => displays,
     getDisplayNearestPoint: (p) => best(displays, (d) => -distance(p, d.bounds)),
     getDisplayMatching: (r) => best(displays, (d) => overlap(r, d.bounds)),
     getCursorScreenPoint: () => ({ ...desk.cursor }),
@@ -132,6 +133,15 @@ export function fakeDesktop({ monitors, userData = '' }) {
     getBounds: (w) => ({ ...w.at }),
     getPosition: (w) => [w.at.x, w.at.y],
     setBounds: (w, b) => void Object.assign(w.at, b),
+    getNormalBounds: (w) => ({ ...w.at }),
+    isMaximized: (w) => !!w.maximized,
+    // As in Electron: it also shows the window.
+    maximize: (w) => void Object.assign(w, { maximized: true, shown: true }),
+    isMinimized: () => false,
+    show(w) {
+      w.shown = true;
+      if (w.focusable) askFront(w);
+    },
     isVisible: (w) => w.shown,
     showInactive: (w) => void (w.shown = true),
     hide(w) {

@@ -21,7 +21,7 @@ process.on('exit', () => fs.rmSync(userData, { recursive: true, force: true, max
 const desk = fakeDesktop({ monitors: [BIG], userData });
 const windowing = (name) => `windowing/${name}.cjs`;
 const app = ['shared', 'constants', 'ipc', 'security', 'permissions', 'debug-log'].map((name) => `app/${name}.cjs`);
-const windows = ['main-window', 'hud-window', 'widgets', 'tree-window', 'macro-menu', 'regex-menu', 'requests-window', 'castles-window'].map(windowing);
+const windows = ['main-window', 'main-place', 'hud-window', 'widgets', 'tree-window', 'macro-menu', 'regex-menu', 'requests-window', 'castles-window'].map(windowing);
 const helpers = ['refit', 'crash-reload', 'overlays', 'overlay-show', 'zoom', 'widget-place', 'game-place', 'ultrawide', 'overlay-resize', 'overlay-drag'].map(windowing);
 // The HUD was left on a second monitor that is no longer there.
 const config = { hud: { enabled: true, pos: { x: 3000, y: 700 }, posV: 3 }, tree: { enabled: true } };
@@ -425,6 +425,52 @@ for (const [name, win] of [['janela principal', shared.mainWin], ['HUD', shared.
     await desk.wait(300);
     ok(shared[win]?.isVisible(), `card de ${name} travado: volta depois da espera`);
   }
+}
+
+// ---------- The main window opens where the player left it ----------
+{
+  const main = require('../main/src/windowing/main-window.cjs');
+  const saved = () => JSON.parse(fs.readFileSync(path.join(userData, 'main-window.json'), 'utf8'));
+  const monitors = desk.electron.screen.getAllDisplays().map((d) => d.bounds);
+  const before = shared.mainWin;
+  desk.electron.app.quit = () => {};
+  // What the next start of the app would open. `front`: who has the keyboard.
+  const reopen = async (front) => {
+    if (shared.mainWin !== before) shared.mainWin.destroy();
+    desk.front = front;
+    main.createMainWindow();
+    await desk.wait(100);
+    return shared.mainWin;
+  };
+  const LEFT = rect(BIG.width + 100, 40, 1500, 900);
+  desk.plugMonitor([BIG, SIDE]);
+  before.setBounds(LEFT);
+  before.emit('resize');
+  await desk.wait(600);
+  same(saved(), { bounds: LEFT, maximized: false }, 'janela principal: o lugar e o tamanho ficam gravados');
+  let win = await reopen('taskbar');
+  same([win.getBounds(), win.isMaximized()], [LEFT, false], 'janela principal: abre onde estava, no segundo monitor');
+  win.maximize();
+  main.hideMain();
+  same(saved(), { bounds: LEFT, maximized: true }, 'janela principal: esconder grava que estava maximizada, com o tamanho de antes');
+  ok((await reopen('taskbar')).isMaximized(), 'janela principal: abre maximizada de novo');
+  win = await reopen('game');
+  same([win.isVisible(), win.isMaximized(), desk.front], [true, false, 'game'], 'janela principal: com o jogo na frente, abre atrás dele sem maximizar');
+  win.emit('move');
+  await desk.wait(600);
+  same(saved().maximized, true, 'janela principal: enquanto espera, continua gravada como maximizada');
+  main.showMain();
+  ok(win.isMaximized(), 'janela principal: maximiza quando o jogador abre');
+  desk.unplugMonitor([BIG]);
+  win = await reopen('taskbar');
+  same([win.at.width, win.at.height, isInside(win.getBounds(), BIG)], [1320, 820, true], 'janela principal: sem o segundo monitor, abre do tamanho normal na tela principal');
+  desk.changeResolution([SMALL]);
+  fs.writeFileSync(path.join(userData, 'main-window.json'), JSON.stringify({ bounds: rect(60, 30, 2300, 1300), maximized: false }));
+  win = await reopen('taskbar');
+  same(win.getBounds(), rect(0, 0, 1920, SMALL.height - 40), 'janela principal: resolução menor, encolhe para caber');
+  desk.changeResolution(monitors);
+  win.destroy();
+  shared.mainWin = before;
 }
 
 // ---------- A helper process that dies ----------
