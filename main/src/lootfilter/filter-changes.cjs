@@ -102,7 +102,8 @@ function mergeIntents(base, current, incoming, original = serializeFilter(base))
 }
 
 // The changes of another filter that mean something in this one (another strictness of the same author keeps the tiers).
-function bringIntents(base, intents) {
+function bringIntents(base, saved) {
+  const intents = hidesAsOff(base, saved);
   const lost = new Set(applyIntents(base, intents).unresolved.map((u) => u.index));
   const text = (chunk) => chunk.lines.map((l) => l.text).join('\n');
   const changes = (intent) => {

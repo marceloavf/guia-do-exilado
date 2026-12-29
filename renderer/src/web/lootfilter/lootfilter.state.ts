@@ -460,8 +460,6 @@ export class LootfilterState {
       this.setStatus(status);
       if (!status.active) return this.view.set(null);
       await this.loadView();
-      // Opening the filter can rewrite changes saved by an older version.
-      await this.refreshStatus();
     });
   }
 
@@ -544,6 +542,8 @@ export class LootfilterState {
     if (isError(view)) return this.fail(view);
     this.view.set(view);
     if (!this.current()) this.open.set(this.groups()[0]?.id ?? '');
+    // Opening the filter can rewrite changes saved by an older version.
+    await this.refreshStatus();
   }
 
   private async refreshStatus(): Promise<void> {

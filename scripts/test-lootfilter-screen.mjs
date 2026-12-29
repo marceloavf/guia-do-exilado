@@ -242,6 +242,13 @@ same([s.view(), s.error()], [null, 'unexpected'], 'filtro que não abre: avisa, 
 s.api = app.lootfilter;
 await s.refresh();
 await s.setVisibility(tier(s, 't2'), 'Hide');
+{
+  const asked = [];
+  s.api = Object.fromEntries(Object.entries(app.lootfilter).map(([name, fn]) => [name, (...args) => (asked.push(name), fn(...args))]));
+  for (const file of ['bbb', 'aaa']) await s.select(file);
+  same(asked, ['select', 'view', 'status', 'select', 'view', 'status'], 'escolher o filtro: o que falta aplicar é perguntado depois de abrir, porque abrir pode corrigir mudanças de uma versão antiga');
+  s.api = app.lootfilter;
+}
 s = await open();
 same([s.view().name, s.view().intents.length], ['Meu Filtro', mine + 1], 'fechar e abrir a tela: o filtro e as mudanças continuam');
 fs.renameSync(path.join(online, 'aaa'), path.join(online, 'ccc'));

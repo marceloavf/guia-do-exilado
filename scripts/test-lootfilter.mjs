@@ -898,6 +898,14 @@ test('changes from another strictness: only the ones that fit and change somethi
   assert.equal(list.length, 5);
 });
 
+test('changes from another filter: a hide that means nothing here is not counted, and one that does comes as the tier switched off', () => {
+  const at = (tier) => ({ type: 'decorators->rare', tier });
+  const hide = (tier) => intent({ type: 'set-visibility', target: at(tier), visibility: 'Hide' });
+  // "large" is already off in the online filter.
+  assert.deepEqual(bringIntents(sample(), [hide('large')]), []);
+  assert.deepEqual(bringIntents(sample(), [hide('border')]), [intent({ type: 'set-enabled', target: at('border'), enabled: false })]);
+});
+
 test('the file text given to the merge counts the same as serializing the base', () => {
   const base = sample();
   const incoming = [action(T3, 'SetFontSize', ['20']), action(T3, 'SetFontSize', ['38'])];
