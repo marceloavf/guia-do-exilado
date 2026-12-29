@@ -87,6 +87,7 @@ const stubs = {
         if (pc.held) pc.heldUntil = Date.now() + 26;
       }, 30),
     vkOf: () => 0x14,
+    modifiersOf: () => [],
     keyRepeatDelayMs: () => 250,
     // `late`: the game is loading and only reads the keys after that long.
     sendChatPaste: async () => {

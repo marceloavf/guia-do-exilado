@@ -1,6 +1,6 @@
 'use strict';
 const { globalShortcut } = require('electron');
-const { foregroundInfo, sendItemCopy, isKeyDown, keyRepeatDelayMs, vkOf } = require('../app/win32.cjs');
+const { foregroundInfo, sendItemCopy, copyItemAfterRelease, modifiersOf, isKeyDown, keyRepeatDelayMs, vkOf } = require('../app/win32.cjs');
 const { createPressGuard } = require('./one-press.cjs');
 const shared = require('../app/shared.cjs');
 const { dlog } = require('../app/debug-log.cjs');
@@ -199,10 +199,15 @@ function registerHotkeys() {
       const fg = foregroundInfo();
       dlog('omnikey', { poeFocused: fg.poeFocused, cls: fg.className });
       if (!fg.poeFocused) return;
-      shared.forceShowUntil = Date.now() + 1500;
+      const waitCopy = () => {
+        shared.forceShowUntil = Date.now() + 1500;
+        clipboardWatch.expectCopy();
+      };
+      // With Shift in the hotkey the game only copies once the chord is let go (same as price and compare).
+      if (modifiersOf(omnikey).includes('shift')) return void copyItemAfterRelease(omnikey, waitCopy, () => foregroundInfo().poeFocused);
       sendItemCopy();
-      clipboardWatch.expectCopy();
-    });
+      waitCopy();
+    }, { fakesRelease: /(?:^|\+)\s*c\s*$/i.test(omnikey) });
     dlog('omnikey registrada', { key: omnikey, ok });
   }
   if (hk.toggleHud) {
