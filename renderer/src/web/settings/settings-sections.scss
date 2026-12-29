@@ -13,6 +13,8 @@ app-select.file {
 
   .set-label {
     flex: 1 0 auto;
+    // A sentence below the name wraps inside the row.
+    max-width: 100%;
   }
 }
 

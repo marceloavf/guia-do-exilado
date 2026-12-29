@@ -116,13 +116,14 @@ export function inExalted(values: readonly ChartPoint[]): ChartPoint[] {
 
 // Change since the previous update. Null when the reading on screen gave no point (incomplete or over the limit): its total is not the last one here.
 // Null too when one of the two left out items with a price: they would look sold, or bought.
-export function valueDelta(values: readonly ChartPoint[], readingAt: number): { div: number; at: number } | null {
+export function valueDelta(values: readonly ChartPoint[], readingAt: number, digits = 1): { div: number; at: number } | null {
   if (values.length < 2) return null;
   const last = values[values.length - 1];
   const prev = values[values.length - 2];
   if (last.at !== readingAt || last.missed || prev.missed) return null;
   // Rounded as shown, so a tiny change is not a coloured "-0.0".
-  return { div: Math.round((last.div - prev.div) * 10) / 10 || 0, at: prev.at };
+  const unit = 10 ** digits;
+  return { div: Math.round((last.div - prev.div) * unit) / unit || 0, at: prev.at };
 }
 
 // Text key shown where the chart would be.

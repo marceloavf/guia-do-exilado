@@ -159,6 +159,8 @@ test('variação só quando a leitura na tela é o último ponto do histórico',
   assert.equal(v.valueDelta(values, 3), null, 'leitura incompleta ou acima do limite: o total é de outra leitura');
   assert.equal(v.valueDelta([{ at: 1, div: 10 }], 1), null);
   assert.equal(Object.is(v.valueDelta([{ at: 1, div: 10 }, { at: 2, div: 9.99 }], 2).div, 0), true, 'sem "-0,0"');
+  const exalted = v.inExalted([{ at: 1, div: 1, ex: 432.7 }, { at: 2, div: 1, ex: 432.4 }]);
+  assert.equal(Object.is(v.valueDelta(exalted, 2, 0).div, 0), true, 'em Exalted, que não mostra casas, sem "-0"');
 });
 
 test('variação some quando uma das duas leituras não alcançou todos os itens com preço', () => {

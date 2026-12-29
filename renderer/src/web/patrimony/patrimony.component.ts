@@ -84,7 +84,7 @@ export class PatrimonyComponent {
   private readonly values = computed(() => (this.exMode() ? this.exValues() : this.divValues()));
 
   protected readonly fromPublic = computed(() => isPrivateLeague(this.saved()?.league ?? ''));
-  protected readonly delta = computed(() => valueDelta(this.values(), this.saved()?.at ?? 0));
+  protected readonly delta = computed(() => valueDelta(this.values(), this.saved()?.at ?? 0, this.exMode() ? 0 : 1));
   protected readonly chartNote = chartNote;
 
   protected readonly chart = computed(() => {
