@@ -44,7 +44,7 @@ interface GroupLike {
   gems: GemLike[];
 }
 
-const key = (name: string) => name.trim().toLowerCase();
+const key = (name: string) => name.trim().replace(/: \{0\}$/, '').toLowerCase();
 
 // Supports per skill across every group (the same skill may sit in two groups); turned-off groups are alternatives.
 function supportsBySkill(groups: GroupLike[]): Map<string, { skill: string; supports: Map<string, string> }> {
@@ -60,6 +60,13 @@ function supportsBySkill(groups: GroupLike[]): Map<string, { skill: string; supp
     }
   }
   return out;
+}
+
+// "Spectre" does not say the monster, so it is the same gem as any "Spectre: Rust Skeleton".
+function supportsOf(skills: ReturnType<typeof supportsBySkill>, k: string): Map<string, string> | null {
+  const [gem, monster] = k.split(': ');
+  const same = [...skills].filter(([x]) => x === k || x === gem || (!monster && x.startsWith(gem + ': ')));
+  return same.length ? new Map(same.flatMap(([, s]) => [...s.supports])) : null;
 }
 
 function activeOf<T extends { active: boolean }>(list: T[]): T | null {
@@ -87,15 +94,15 @@ export function characterDiff(
   const missingSkills: string[] = [];
   const missingSupports: SkillSupports[] = [];
   for (const [k, want] of wanted) {
-    const have = mine.get(k);
+    const have = supportsOf(mine, k);
     if (!have) {
       missingSkills.push(want.skill);
       continue;
     }
     const row: SkillSupports = { skill: want.skill, supports: [], lower: [] };
     for (const [sk, name] of want.supports) {
-      if (have.supports.has(sk)) continue;
-      const best = [...have.supports.values()].filter((x) => key(stripTier(x)) === key(stripTier(name))).sort((x, y) => tierOf(y) - tierOf(x))[0];
+      if (have.has(sk)) continue;
+      const best = [...have.values()].filter((x) => key(stripTier(x)) === key(stripTier(name))).sort((x, y) => tierOf(y) - tierOf(x))[0];
       if (!best) row.supports.push(name);
       else if (tierOf(best) < tierOf(name)) row.lower.push({ name, have: best });
     }

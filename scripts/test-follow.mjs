@@ -545,6 +545,8 @@ same(stage.diffStages(a, b), { addedGems: ['Chain'], removedGems: ['Pierce I'] }
   same([stage.sharesTree(list, 1, 0, null), stage.sharesTree([{ tree: points(93) }, { tree: points(90, 50) }], 0, -1, 1)], [false, false], 'etapa sem nível, ou árvore só desta etapa');
   const sets = { ...points(80), set1: points(24).nodes, set2: points(24, 25).nodes };
   same(stage.sharesTree([{ tree: sets }, { tree: sets }], 1, 0, 25), false, 'ponto de conjunto de arma conta uma vez só');
+  const three = { ...points(104), set1: sets.set1, set2: sets.set2, set3: points(24, 49).nodes };
+  same([25, 20].map((level) => stage.sharesTree([{ tree: three }, { tree: three }], 1, 0, level)), [false, true], 'também com três conjuntos de armas');
 }
 same(stage.diffStages(null, b), { addedGems: [], removedGems: [] }, 'primeira etapa não tem diferença');
 

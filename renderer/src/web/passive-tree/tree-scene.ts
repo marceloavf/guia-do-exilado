@@ -13,7 +13,7 @@ interface SceneNode {
   kind: NodeKind;
   state: NodeState;
   set: WeaponSet;
-  // Attribute picked on an attribute point (Path of Building only).
+  // Attribute picked on an attribute point (Path of Building and Maxroll).
   attr?: Attr;
 }
 

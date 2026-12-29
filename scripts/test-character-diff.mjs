@@ -31,6 +31,21 @@ const self = diff.characterDiff(mine, stage, 'pob');
 same([self.missingSkills, self.missingSupports, self.missingNotables, self.extraNotables, self.missingSmall, self.extraSmall], [[], [], [], [], 0, 0], 'mesmo PoB = nada faltando');
 ok(self.hasTree && !self.partial, 'PoB completo tem árvore e não é parcial');
 
+// --- a gem bound to a monster: the build or the character may not say which one ---
+{
+  const gem = (name, support = false) => ({ name, support, enabled: true });
+  const compare = (wants, has) => {
+    const sides = [wants, has].map((gems) => gems.map((g) => (typeof g === 'string' ? gem(g) : g)));
+    const r = diff.characterDiff({ ...mine, skillSets: [{ active: true, groups: [{ enabled: true, gems: sides[1] }] }] }, { ...stage, groups: [{ enabled: true, gems: sides[0] }] }, 'pob');
+    return [r.missingSkills, r.missingSupports.flatMap((s) => s.supports)];
+  };
+  for (const [wants, has] of [['Spectre', 'Spectre: {0}'], ['Spectre', 'Spectre: Rust Skeleton'], ['Companion: Wolf', 'Companion: {0}'], ['Spectre: Vaal Guard', 'Spectre: Vaal Guard']]) {
+    same(compare([wants], [has]), [[], []], `${wants} na build e ${has} no personagem é a mesma gema`);
+  }
+  same(compare(['Spectre', gem('Feeding Frenzy', true)], ['Spectre: {0}']), [[], ['Feeding Frenzy']], 'e o suporte que falta nela aparece');
+  same(compare(['Spectre: Vaal Guard'], ['Spectre: Rust Skeleton']), [['Spectre: Vaal Guard'], []], 'outro monstro é outra gema');
+}
+
 // --- character behind the build ---
 const clone = structuredClone(mine);
 const set = clone.skillSets.find((s) => s.active) ?? clone.skillSets[0];

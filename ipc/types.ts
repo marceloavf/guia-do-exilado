@@ -279,7 +279,7 @@ export interface PobTreeSpec {
   set1?: number[];
   set2?: number[];
   set3?: number[];
-  // Attribute picked on attribute points (Path of Building only).
+  // Attribute picked on attribute points (Path of Building and Maxroll).
   str?: number[];
   dex?: number[];
   int?: number[];

@@ -304,7 +304,9 @@ export function sharesTree(stages: readonly FollowStage[], index: number, base: 
   const cur = stages[index];
   const tree = cur?.tree;
   if (!tree || start === null) return false;
-  const points = tree.nodes.length - Math.min(tree.set1?.length ?? 0, tree.set2?.length ?? 0);
+  // As in stagePoints: a weapon set point pays for one node in every set.
+  const sets = [tree.set1, tree.set2, tree.set3].map((s) => s ?? []);
+  const points = tree.nodes.length - new Set(sets.flat()).size + Math.max(...sets.map((s) => s.length));
   if (points <= start - 1 + QUEST_POINTS + ASCENDANCY_POINTS) return false;
   return sameTree(stages[base], cur) || sameTree(stages[index + 1], cur);
 }
