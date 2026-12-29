@@ -364,7 +364,8 @@ if (siteStats) {
   test('dados do site: mod abissal pede o id desecrated, mod comum o explicit', () => {
     for (const d of defs) {
       const want = tradeIdsFor([d.id], m, 'want').ids[0];
-      const group = d.type === 'abyss' ? 'desecrated' : 'explicit';
+      // 201: the delirium that liquid emotions add.
+      const group = d.id === '201' ? 'enchant' : d.type === 'abyss' ? 'desecrated' : 'explicit';
       assert.ok(want.startsWith(group + '.'), `${d.id}: ${want}`);
     }
   });
