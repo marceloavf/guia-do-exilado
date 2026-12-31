@@ -348,6 +348,11 @@ input[type='text'] {
     gap: 8px 10px;
     min-height: 34px;
   }
+  .acts {
+    display: flex;
+    gap: 10px;
+    margin-left: auto;
+  }
 }
 
 .notes {

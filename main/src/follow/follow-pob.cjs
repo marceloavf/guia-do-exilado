@@ -44,9 +44,10 @@ function keepMarks(fresh, old, sourceKind) {
   });
 }
 
-// Pasted builds saved before the app kept the runes: read once more from their own PoB file. The ones with a link come again from the site.
+// Builds saved before the app kept the runes: read once more from their own PoB file. The ones with a link come again from the site,
+// except when edited in PoB2: those are never asked again.
 const lacksRunes = (build) =>
-  build.source.kind === 'pob' && build.stages.some((s) => s.items.length) && !build.stages.some((s) => s.items.some((i) => i.sockets));
+  (build.source.kind === 'pob' || (build.pob?.edited === true && build.source.kind !== 'mobalytics')) && build.stages.some((s) => s.items.length) && !build.stages.some((s) => s.items.some((i) => i.sockets));
 
 // Stages read again from the edited PoB file.
 // Stages that came from the site itself (Mobalytics) stay: there the PoB file only feeds the Upgrader. Their trees have no

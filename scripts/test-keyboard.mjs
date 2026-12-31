@@ -6,9 +6,10 @@ import { ROOT, collector, installTsHarness, provide, signal } from './fixtures/t
 
 const t = collector('teclado');
 globalThis.window = globalThis;
-// `bar`: height of the bar at the bottom of the main window.
+// `bar` and `topbar`: height of the bars of the main window.
 let bar = 0;
-globalThis.document = { activeElement: null, querySelector: (css) => (css === '.statusbar' && bar ? { getBoundingClientRect: () => ({ height: bar }) } : null) };
+let topbar = 0;
+globalThis.document = { activeElement: null, querySelector: (css) => { const height = css === '.statusbar' ? bar : css === '.topbar' ? topbar : 0; return height ? { getBoundingClientRect: () => ({ height }) } : null; } };
 // Timers and "after the screen is drawn" callbacks run only when the test says so.
 const later = [];
 globalThis.setTimeout = (fn) => later.push(fn);
@@ -94,7 +95,28 @@ const web = '../renderer/src/web/';
     return low.pos().top === null;
   };
   t.same([opensUp(0), opensUp(45)], [false, true], 'lista perto da barra de baixo abre para cima, sem ficar atrás dela');
-  bar = 0;
+  // Opening upwards, the list ends below the bar at the top.
+  const heightWith = (height) => {
+    topbar = height;
+    const low = new SelectComponent();
+    low.options.set(Array.from({ length: 20 }, (_, i) => ({ value: `${i}`, label: `${i}` })));
+    press(low, 'Enter');
+    return low.pos().maxH;
+  };
+  t.same([heightWith(0), heightWith(52)], [288, 236], 'lista que abre para cima não passa por trás da barra do topo');
+  bar = topbar = 0;
+
+  // The wheel scrolls the page unless it is over this list: cards of the Craft page are ".panel" too.
+  const list = { contains: (el) => el === 'opção' };
+  provide(ElementRef, { nativeElement: { querySelector: (css) => (css === '.panel' ? list : /^button/.test(css) ? focusable('botão') : null) } });
+  const rolled = (target) => {
+    const el = new SelectComponent();
+    el.options.set(classes.slice(0, 3).map((label) => ({ value: label, label })));
+    press(el, 'Enter');
+    el.wheelOutside({ target });
+    return el.open();
+  };
+  t.same([rolled('opção'), rolled({ closest: () => ({}) })], [true, false], 'rolar a página fecha a lista; rolar a lista, não');
 
   const short = make(classes.slice(0, 3));
   t.same(press(short, 'Enter'), [true, 'botão'], 'lista curta abre sem busca');

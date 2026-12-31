@@ -15,6 +15,8 @@ export function sacrificeMaterial(data: CraftClassData): Material {
 }
 
 const CASTER = new Set(['wand', 'staff', 'sceptre']);
+// The bonus of the Vaal Orb: quality on these, a socket on the others.
+export const vaalGivesQuality = (data: CraftClassData): boolean => CASTER.has(data.kind);
 
 type Outcome = 'nothing' | 'reroll' | 'enchant' | 'special' | 'values';
 const OUTCOMES: Record<'jewel' | 'gear', Outcome[]> = { gear: ['nothing', 'reroll', 'enchant', 'special'], jewel: ['nothing', 'enchant', 'values', 'nothing'] };
@@ -34,7 +36,7 @@ export function vaal(src: CraftItem, data: CraftClassData, rnd: () => number, al
   const item = clone(src);
   const added: CraftMod[] = [];
   const removed: CraftMod[] = [];
-  const caster = CASTER.has(data.kind);
+  const caster = vaalGivesQuality(data);
   const loose = src.mods.filter((m) => !m.fractured);
   // "Will always result in change": an outcome with nothing to act on doesn't count.
   const changes = (o: Outcome): boolean => (o === 'reroll' ? loose.length > 0 : o === 'values' ? loose.some((m) => m.vals.length) : o !== 'nothing');

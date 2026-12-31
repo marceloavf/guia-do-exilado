@@ -196,7 +196,7 @@ class TradeClient {
     }
     // Login first: a signed-out request never uses up a rate slot.
     const signed = !forceAnonymous && host === site.SITE_HOST && (await this.hasLogin());
-    if (requireLogin && !signed) throw new TradeError(tr('Entre na sua conta do trade em Configurações → Preço.', 'Sign in to the trade site in Settings → Price.'), { code: 'login' });
+    if (requireLogin && !signed) throw new TradeError(tr('Entre na sua conta do trade em Configurações → Preço.', 'Sign in to the trade site in Settings → Price check.'), { code: 'login' });
     const g = gate ? this.gates[gate] : null;
     if (g) {
       g.as(signed);
@@ -269,10 +269,15 @@ class TradeClient {
       // Signed out, a check page can be passed by the player in the check window.
       if (blocked && !signed && ggg)
         throw new TradeError(tr('O site de trade pediu uma verificação. Abra a verificação, passe por ela e tente de novo.', 'The trade site asked for a check. Open the check, pass it and try again.'), { status: 403, blocked, code: 'blocked' });
-      if (ggg && res.status >= 500 && !json?.error?.message) throw siteDown({ status: res.status });
+      const said = json?.error?.message;
+      if (ggg && res.status >= 500 && (!said || /internal error/i.test(said))) throw siteDown({ status: res.status });
       // The site's own text for this is a bare "Unauthorized".
       if (ggg && res.status === 401) throw new TradeError(tr('O site de trade pediu login. Entre na sua conta em Configurações → Preço.', 'The trade site asked you to sign in. Sign in to your account in Settings → Price check.'), { status: 401, authExpired });
-      const msg = json?.error?.message || (res.status === 403 ? tr('O site de trade recusou o acesso (403).', 'The trade site refused access (403).') : tr(`Resposta inesperada do site (${res.status}).`, `Unexpected response from the site (${res.status}).`));
+      const own = {
+        403: ['O site de trade recusou o acesso (403).', 'The trade site refused access (403).'],
+        404: ['O site de trade não encontrou esta busca (404).', 'The trade site did not find this search (404).'],
+      }[ggg && res.status];
+      const msg = own ? tr(...own) : said || tr(`Resposta inesperada do site (${res.status}).`, `Unexpected response from the site (${res.status}).`);
       throw new TradeError(msg, { status: res.status, authExpired, blocked });
     }
     if (json.error) throw new TradeError(json.error.message || tr('Erro do site de trade.', 'Trade site error.'), { code: json.error.code });
@@ -494,7 +499,7 @@ class TradeClient {
     let token = asked;
     if (typeof token !== 'string' || !/^[A-Za-z0-9._~+/=-]{16,4096}$/.test(token)) throw new TradeError(tr('Anúncio sem viagem ao esconderijo.', 'This listing has no hideout travel.'));
     // Checked before the rate gate, so a click while signed out does not use up the next slot.
-    if (!(await this.hasLogin())) throw new TradeError(tr('Entre na sua conta do trade em Configurações → Preço.', 'Sign in to the trade site in Settings → Price.'), { code: 'login' });
+    if (!(await this.hasLogin())) throw new TradeError(tr('Entre na sua conta do trade em Configurações → Preço.', 'Sign in to the trade site in Settings → Price check.'), { code: 'login' });
     if (listing?.id && listing.queryId) token = await this.freshHideoutToken(token, listing);
     const j = await this.http(`${API}/whisper`, {
       method: 'POST',
@@ -510,6 +515,11 @@ class TradeClient {
         throw new TradeError(tr('Você precisa estar online na mesma liga do vendedor. Entre nessa liga e clique de novo.', 'You must be online in the same league as the seller. Join that league and click again.'), { status: 400, code: 'league' });
       // The site read the token and refused it: the next click and "search again" need a new one.
       if (err.status >= 400 && err.status < 500 && !TRAVEL_KEEP_STATUS.has(err.status)) this.spendToken(asked, token);
+      // The site's own text here is a bare "Resource not found".
+      if (err.status === 400 || err.status === 404) {
+        this.log('esconderijo: viagem recusada', { status: err.status, msg: err.message });
+        throw new TradeError(tr('O site recusou a viagem: o anúncio pode ter saído do ar. Pesquise de novo.', 'The site refused the trip: the listing may be gone. Search again.'), { status: err.status });
+      }
       throw err;
     });
     this.spendToken(asked, token);

@@ -7,6 +7,9 @@ import path from 'node:path';
 
 const require = createRequire(import.meta.url);
 const { TradeClient, TradeError } = require('../main/src/trade/trade.cjs');
+const tradeAuth = require('../main/src/trade/trade-auth.cjs');
+let signedIn = false;
+tradeAuth.status = async () => ({ loggedIn: signedIn });
 
 let errors = 0;
 let checked = 0;
@@ -50,6 +53,28 @@ await test('sem login: usa a busca simples e baixa as páginas pedidas', async (
   assert.equal(r.usedAnonymousFallback, true);
   assert.equal(r.authenticated, false);
 });
+
+for (const [name, total, deny] of [['a segunda pesquisa', 30, 'search'], ['a segunda pesquisa, com anúncios demais', 10000, 'search'], ['as páginas da segunda pesquisa', 10000, 'fetch'], ['as páginas da segunda, ainda com anúncios demais', 20000, 'fetch']]) {
+  await test(`o limite acaba n${name}: mostra o que a primeira achou`, async () => {
+    const limit = new TradeError('limit', { retry: 60 });
+    const found = Math.min(100, total);
+    const c = fakeClient((body) => {
+      if (c.searches.length === 1) return { id: 'one', total, result: ids(found) };
+      if (deny === 'search') throw limit;
+      return { id: 'two', total: total === 20000 ? 10000 : 200, result: ids(100, 'y') };
+    });
+    let pages = 0;
+    c.fetchListings = async (page, queryId) => {
+      if (queryId === 'two') throw limit;
+      pages++;
+      return page.map((id) => listing(id, 50));
+    };
+    signedIn = true;
+    const r = await c.searchUpgradesPaginated({ league: 'Standard', postBody: weightBody(), anonymousPostBody: countBody() }).finally(() => (signedIn = false));
+    const all = deny === 'search' ? found : 10;
+    assert.deepEqual([r.partial, r.items.length, new Set(r.items.map((x) => x.id)).size, r.queryId, pages], [true, all, all, 'one', all / 10]);
+  });
+}
 
 await test('poucos anúncios com peso: a nota mínima cai de uma vez só', async () => {
   const c = fakeClient((body) => {

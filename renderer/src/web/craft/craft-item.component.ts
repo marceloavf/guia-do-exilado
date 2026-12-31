@@ -31,7 +31,9 @@ export class CraftItemComponent {
   protected async copyItem(): Promise<void> {
     const it = this.state.item();
     if (!it) return;
-    const ok = await bridge.clipboard.write(craftItemText(it, this.state.data()?.title.en ?? '')).catch(() => false);
+    const data = this.state.data();
+    // The game has one class for every jewel.
+    const ok = await bridge.clipboard.write(craftItemText(it, data?.group === 'jewel' ? 'Jewels' : (data?.title.en ?? ''))).catch(() => false);
     if (ok) this.state.say(this.i18n.t('craft.copied'), 'ok');
     else this.state.say(this.i18n.t('regex.copyFail'), 'err');
   }

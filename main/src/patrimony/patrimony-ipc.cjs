@@ -70,7 +70,7 @@ function errorResult(err) {
           : code === 'prices'
             ? tr('Preços indisponíveis agora; tente de novo.', 'Prices are unavailable right now; try again.')
             : code === 'login' && err?.authExpired
-              ? tr('Seu login do trade venceu. Entre de novo em Configurações → Preço.', 'Your trade login expired. Sign in again in Settings → Price.')
+              ? tr('Seu login do trade venceu. Entre de novo em Configurações → Preço.', 'Your trade login expired. Sign in again in Settings → Price check.')
               : code === 'cooldown'
                 ? tr(`Dá para atualizar de novo em ${Math.ceil(err.retry / 60)} min.`, `You can update again in ${Math.ceil(err.retry / 60)} min.`)
                 : String(err?.message || err).slice(0, 300);

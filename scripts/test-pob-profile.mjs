@@ -315,6 +315,10 @@ function open(choices, lang = 'pt-BR') {
   await pob.useWeaponSet(1);
   same([pob.weaponSetInUse(), pob.loadedBuild().of], [2, 'MAP0'], 'se o PoB2 nem abre, a tela volta para as armas dos números que mostra');
 
+  bridge.pob.setPreset = async () => ({ ok: false, code: 'ENGINE', error: 'x' });
+  await pob.updatePreset({ context: 'BOSS' });
+  same([pob.activeProfile().context, pob.loadedBuild().of, !!pob.error()], ['MAP', 'MAP0', true], 'o PoB2 caiu ao trocar para Chefe: Mapa continua marcado, como os números na tela');
+
   // A comparison that ends first must not say that the numbers are ready.
   const slower = Promise.withResolvers();
   bridge.pob.setPreset = async (o) => (await slower.promise, shows(o));

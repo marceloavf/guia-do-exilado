@@ -286,8 +286,8 @@ async function readStash({ trade, league, account, signal, onProgress = () => {}
     left = skip && skip.tracked === rows.length > 0 ? list.filter((s) => skip.ids.includes(s.id)) : [];
     list = list.filter((s) => !left.includes(s));
     for (let i = 0; ; i++) {
-      // A kind that emptied may have moved to a skipped one (a price put on it): without looking there it would seem lost.
-      if (i === list.length && list.some((s) => totals[s.id] === 0)) [list, left] = [[...list, ...left], []];
+      // A kind with fewer than before may have moved to a skipped one (a price put on it): without looking there it would seem lost.
+      if (i === list.length && list.some((s) => totals[s.id] === 0 || totals[s.id] < skip?.totals?.[s.id])) [list, left] = [[...list, ...left], []];
       if (i >= list.length) break;
       const s = list[i];
       check();
@@ -329,7 +329,7 @@ async function readStash({ trade, league, account, signal, onProgress = () => {}
   const empty = rows.length || none.length < Object.keys(totals).length ? none : [];
   // What only the extra searches found is not in those totals.
   const found = Math.max(everything, counted.size) + (ids.size - counted.size);
-  return { listings: withoutTracked(listings, rows), rows, empty, searchedAll: !left.length, unread: Math.max(0, found - listings.length), requests: used, skipped, capped: capped || !!skipped || missing.length > 0, missing: missing.map((n) => tracked.STASHES[n - 1]), partial: !!error, error };
+  return { listings: withoutTracked(listings, rows), rows, empty, totals, searchedAll: !left.length, unread: Math.max(0, found - listings.length), requests: used, skipped, capped: capped || !!skipped || missing.length > 0, missing: missing.map((n) => tracked.STASHES[n - 1]), partial: !!error, error };
 }
 
 const GEMS = tracked.STASHES.indexOf('Gems') + 1;

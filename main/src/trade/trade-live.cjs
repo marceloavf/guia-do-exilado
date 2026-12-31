@@ -22,8 +22,8 @@ const MAX_PUSH_IDS = 30;
 const MAX_FETCH_FAILS = 3;
 // Several batches failing together are one failure of the site.
 const SAME_FAIL_MS = 5_000;
-// A wait longer than this loses listings: the player is told.
-const HELD_MS = 10_000;
+// A search turned on during a wait shorter than this just takes a moment to connect.
+const HELD_MS = 6_000;
 const NAME_MAX = 60;
 const LINK_RE = new RegExp(`^${SEARCH_LINK_PREFIX}poe2\\/([^/?#]{1,80})(?:\\/([A-Za-z0-9_-]{4,16000}={0,2}))?(?:\\/live)?\\/?(?:\\?([^#]*))?(?:#.*)?$`, 'i');
 // The site's search ids are now the gzipped query itself, so big searches give ids of thousands of characters.
@@ -129,6 +129,8 @@ class LiveSearches {
     this.closed = false;
     // The site's limit is one for every search.
     this.heldUntil = 0;
+    this.asked = 0;
+    this.heldAsk = 0;
   }
 
   list() {
@@ -173,6 +175,7 @@ class LiveSearches {
     if (same && same.status !== 'paused') throw new LiveError('duplicate');
     // Already saved but off: adding it again turns it on.
     if (same) {
+      if (String(name).trim()) same.name = String(name).trim().slice(0, NAME_MAX);
       await this.renew(same.id);
       return same.id;
     }
@@ -311,7 +314,9 @@ class LiveSearches {
     } catch (err) {
       if (s.gen !== gen) return;
       this.log('busca ao vivo: conexão não abriu', { msg: String(err?.message || err) });
-      return this.retry(s, err?.code === 'limited');
+      const limited = err?.code === 'limited';
+      if (limited && err.waitMs >= HELD_MS) this.hold(err.waitMs);
+      return this.retry(s, limited);
     }
     // Removed or paused while the socket was opening.
     if (!this.searches.has(s.id) || s.gen !== gen || s.status !== 'connecting') return closeQuietly(socket);
@@ -391,11 +396,13 @@ class LiveSearches {
 
   async fetchBatch(s, ids, token) {
     const arrived = this.now();
+    const ask = ++this.asked;
     let listings;
     try {
       listings = await this.fetchNew(s, { ...(ids ? { ids } : { token }), signal: s.stop.signal });
       s.fails = 0;
-      this.heldUntil = 0;
+      // A batch asked for before the site said to wait does not end that wait.
+      if (ask > this.heldAsk) this.heldUntil = 0;
     } catch (err) {
       // The batch is lost (its token dies in seconds); the next push brings the new ones.
       this.log('busca ao vivo: anúncios não vieram', { msg: err?.message, status: err?.status });
@@ -420,17 +427,17 @@ class LiveSearches {
     if (!this.searches.has(s.id) || s.status === 'paused' || err?.code === 'cancelled') return;
     if (err?.authExpired || err?.code === 'login') return this.stopped(s, 'login');
     if (err?.blocked || err?.status === 403) return this.stopped(s, 'failed');
-    // Our own wait between requests: nothing reached the site.
+    // Our own wait between requests: nothing reached the site, but these listings are lost, so even a short one is told.
     if (err?.retry && !err?.status) return this.hold(err.retry * 1000);
     const limited = err?.status === 429;
-    if (limited) this.hold((err.retry || 0) * 1000);
+    if (limited && err.retry) this.hold(err.retry * 1000);
     if (this.now() - s.failedAt < SAME_FAIL_MS) return;
     s.failedAt = this.now();
     if (++s.fails >= MAX_FETCH_FAILS) this.stopped(s, limited ? 'limit' : 'failed');
   }
 
   hold(ms) {
-    if (ms < HELD_MS) return;
+    this.heldAsk = this.asked;
     this.heldUntil = this.now() + ms;
     this.changed();
   }

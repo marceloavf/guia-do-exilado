@@ -41,6 +41,7 @@ async function answer(url, cookie) {
   }
   const isSearch = url.includes('/search/');
   if (isSearch) site.searches++;
+  if (isSearch && site.broken) return new Response(JSON.stringify({ error: { message: site.broken[1] } }), { status: site.broken[0] });
   // The site only sends the hideout invite to who is signed in.
   const listing = { price: { amount: 1, currency: 'divine' }, ...(signed ? { hideout_token: 'convite-do-vendedor-1' } : {}) };
   return new Response(JSON.stringify(isSearch ? { id: 'q1', total: 1, result: ['aa'] } : { result: [{ id: 'aa', item: { name: 'Astramentis' }, listing }] }));
@@ -199,6 +200,18 @@ await settle();
 same([disk.map((c) => c.sealed), await signedIn()], [[true, true], true], 'sessão guardada sem cifra por uma versão antiga: é gravada de novo cifrada e continua valendo');
 
 // ---------- The site does not say, or says no ----------
+{
+  const said = async (status, message) => {
+    site.broken = [status, message];
+    await pass(6);
+    const text = await ask('price:search', 'Standard', { query: { name: `x${status}${message}` } }).then(() => 'achou', (err) => String(err?.message ?? err));
+    site.broken = null;
+    return text;
+  };
+  const texts = [await said(500, 'Internal error'), await said(404, 'Resource not found'), await said(400, 'Query is too complex')];
+  same(texts.map((x) => [/fora do ar/, /não encontrou esta busca/, /too complex/].map((re) => re.test(x))), [[true, false, false], [false, true, false], [false, false, true]], 'recusa do site: frase do app, e o motivo dele só quando ajuda a mudar a busca');
+  await signedIn();
+}
 {
   const before = site.checks;
   await signedIn();

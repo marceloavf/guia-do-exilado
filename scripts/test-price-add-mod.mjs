@@ -83,6 +83,7 @@ test('another tier, any value and a typed number', () => {
   assert.deepEqual(pick(atValue(s, 85)), [2, 85, '+85 to maximum Life']);
   assert.deepEqual(pick(atValue(s, 5)), [undefined, 5, '+5 to maximum Life']);
   assert.deepEqual(pick(atValue(s, null)), [undefined, null, '+# to maximum Life']);
+  assert.deepEqual(pick(atValue(s, -20)), [undefined, -20, '-20 to maximum Life'], 'o texto diz o número que vai na busca');
   assert.equal(s.min, 60, 'o filtro de antes não muda');
 });
 test('"Adds # to #" is searched by the average', () => {
@@ -136,6 +137,7 @@ test('prefixes first, then suffixes, each in alphabetical order without the numb
   assert.deepEqual(names('MAXIMA', 'pt'), [[1, ['+119 de vida máxima']]]);
   assert.deepEqual(names('fogo caos', 'pt'), [[2, ['+17% de resistência a dano de caos e fogo']]]);
   assert.deepEqual(names('life', 'pt'), [[1, ['+119 de vida máxima']]], 'o nome em inglês também acha');
+  assert.deepEqual(names('vida maxima', 'en'), [[1, ['+119 to maximum Life']]], 'e o português, com o jogo em inglês');
   assert.deepEqual(names('nada disso', 'en'), []);
 });
 

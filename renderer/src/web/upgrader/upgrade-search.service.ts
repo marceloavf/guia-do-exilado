@@ -590,8 +590,8 @@ export class UpgradeSearchService {
     const slot = this.resultFor();
     try {
       const res = await call();
-      // The player switched build or set while searching: this result belongs to the old one.
-      if (this.profileKey() !== startedFor) return;
+      // The player switched build, set or Map/Boss while searching: this result belongs to the old one.
+      if (this.profileKey() !== startedFor) return this.error.set(this.i18n.t('upg.search.changed'));
       if (!res.ok) {
         this.error.set(this.errorText(res));
         return;

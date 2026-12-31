@@ -44,9 +44,9 @@
           @if (s.added && tierMenu() === s.key) {
             <div class="tiers" appMenuRoom (appClickOutside)="closeTiers(s.key)">
               @for (st of s.added.steps; track st.at) {
-                <button [class.on]="s.tier === $index + 1" (click)="pickTier(s, $index + 1)"><b>T{{ $index + 1 }}</b>{{ tierFrom(s, st.at) }}</button>
+                <button [class.on]="s.tier === $index + 1" (click)="pickTier(s, $index + 1, $event)"><b>T{{ $index + 1 }}</b>{{ tierFrom(s, st.at) }}</button>
               }
-              <button [class.on]="!s.tier" (click)="pickTier(s, null)">{{ 'price.addMod.any' | t }}</button>
+              <button [class.on]="!s.tier" (click)="pickTier(s, null, $event)">{{ 'price.addMod.any' | t }}</button>
             </div>
           }
           @if (oilsOf(s); as an) {

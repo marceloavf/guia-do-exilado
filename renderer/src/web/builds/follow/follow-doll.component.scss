@@ -141,6 +141,13 @@
   text-transform: lowercase;
 }
 
+// Without a picture, the drawing of the item leaves the middle to its runes.
+.beside {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+}
+
 .swap {
   position: absolute;
   top: -9px;

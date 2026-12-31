@@ -26,7 +26,8 @@ import { UpgradeSearchService } from './upgrade-search.service';
     @if (pob.weaponsUnused()) {
       <p class="line warn" role="status"><app-icon name="info" [size]="15" /> {{ 'weapons.unused' | t: { n: pob.weaponSetInUse() } }}</p>
     }
-    @if (s.loadingMeta()) {
+    <!-- Changing Map/Boss or weapons already has the ring on its button: two at once make the screen stutter. -->
+    @if (s.loadingMeta() && !(pob.busy() && pob.loadedBuild())) {
       <p class="wait-line" role="status">{{ 'busy.loading' | t }}</p>
     }
     @if (s.itemNotice()) {

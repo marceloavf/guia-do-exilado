@@ -8,7 +8,7 @@ import { isOneWide } from '../ui/socket-art';
 import { canImport, importCandidates, importItem } from './craft-import';
 import { shownImplicits, shownMod } from './craft-quality';
 import { isPobItem, openPobItem, type Opened } from './pob-item';
-import { CURRENCIES, FLUXES, alloyMaterials, apply, boneMaterials, catalystMaterials, dataFor, defaultSockets, essenceMaterials, essenceType, isSmall, liquidMaterials, markMaterials, rareCap, reforge, rollsRing, sacrificeMaterial, sideMax, socketMaterials, tierMap, tierOf, whyNot, withRingMods } from './craft-engine';
+import { CURRENCIES, FLUXES, alloyMaterials, apply, boneMaterials, catalystMaterials, dataFor, defaultSockets, essenceMaterials, essenceType, isSmall, liquidMaterials, markMaterials, rareCap, reforge, rollsRing, sacrificeMaterial, sideMax, socketMaterials, tierMap, tierOf, vaalGivesQuality, whyNot, withRingMods } from './craft-engine';
 import type { ApplyResult, CraftClassData, CraftItem, CraftMod, Material, Omen } from './craft-types';
 
 export interface Step {
@@ -248,9 +248,9 @@ export class CraftState {
     const lang = this.lang();
     if (m.action === 'mark') return this.i18n.t('craft.marked', { mod: r.removed.map((x) => shownMod(r.item, x, lang)).join(', ') });
     const parts: string[] = [];
-    for (const x of r.removed) parts.push(this.i18n.t('craft.removed', { mod: x.mark ? this.shown(x.mark.name) : shownMod(r.item, x, lang) }));
+    for (const x of r.removed) parts.push(x.unrevealed ? this.i18n.t('craft.removedUnrevealed') : this.i18n.t('craft.removed', { mod: x.mark ? this.shown(x.mark.name) : shownMod(r.item, x, lang) }));
     for (const x of r.added) parts.push(x.unrevealed ? this.i18n.t('craft.addedUnrevealed') : this.i18n.t(r.item.enchants?.includes(x) ? 'craft.enchant' : 'craft.added', { mod: shownMod(r.item, x, lang) }));
-    if (r.outcome === 'special') parts.push(this.i18n.t('craft.vaal.special', { what: r.item.quality && !r.item.quality.kind ? this.i18n.t('craft.quality', { n: r.item.quality.value }) : this.i18n.t('craft.vaal.socket') }));
+    if (r.outcome === 'special') parts.push(this.i18n.t('craft.vaal.special', { what: vaalGivesQuality(this.data()!) ? this.i18n.t('craft.quality', { n: r.item.quality?.value ?? 0 }) : this.i18n.t('craft.vaal.socket') }));
     else if (r.outcome === 'nothing' || r.outcome === 'values' || r.outcome === 'destroyed') parts.push(this.i18n.t('craft.vaal.' + r.outcome));
     else if (r.rerolled) parts.push(this.i18n.t('craft.rerolled'));
     if (m.action === 'catalyst' && r.item.quality) parts.push(this.i18n.t('craft.quality.of', { kind: this.i18n.t('craft.kind.' + r.item.quality.kind), n: r.item.quality.value }));

@@ -315,15 +315,15 @@ await test('leitura completa sem nenhum item não apaga a leitura salva', () => 
   const base = { league: 'Standard', account: 'Exilado#1234', pricesAt: 7, exPerDiv: 100, unread: 0, capped: false, partial: null, items };
   const good = store.withTabs(store.nextSaved(null, { ...base, at: 1 }), ['Moedas']);
   const typo = store.nextSaved(good, { ...base, account: 'Exilbdo#1234', at: 2, items: [] });
-  assert.deepEqual({ ...typo, noTabs: '', lockAt: good.lockAt }, good, 'conta errada: tudo da outra conta continua');
+  assert.deepEqual({ ...typo, noTabs: '' }, good, 'conta errada: tudo da outra conta continua');
   assert.equal(typo.noTabs, 'Exilbdo#1234');
-  assert.equal(typo.lockAt, 2, 'a espera continua valendo');
+  assert.equal(typo.lockAt, 1, 'nada foi lido: vale só a espera da última leitura com itens');
   assert.deepEqual(store.cleanSaved(JSON.parse(JSON.stringify(typo))), typo, 'o aviso continua depois de reabrir');
   const same = store.nextSaved(good, { ...base, at: 3, items: [] });
   assert.deepEqual([same.items.length, same.history.length, same.noTabs], [1, 1, 'Exilado#1234'], 'a própria conta com as abas fechadas também não perde nada');
   assert.equal(store.nextSaved(typo, { ...base, at: 4 }).noTabs, '', 'uma leitura com itens tira o aviso');
   const first = store.nextSaved(null, { ...base, at: 5, items: [] });
-  assert.deepEqual([first.account, first.noTabs, first.lockAt, first.history.length], ['', 'Exilado#1234', 5, 0], 'primeira leitura vazia: nenhum ponto no gráfico');
+  assert.deepEqual([first.account, first.noTabs, store.readyAt(first.lockAt, 6), first.history.length], ['', 'Exilado#1234', 0, 0], 'primeira leitura vazia: nenhum ponto no gráfico e dá para atualizar na hora');
   assert.equal(store.cleanSaved({ ...good, noTabs: 'estragado' }).noTabs, '');
 });
 

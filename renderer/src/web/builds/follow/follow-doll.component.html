@@ -41,7 +41,7 @@
       @if (d.view.icon) {
         <img [src]="d.view.icon" alt="" loading="lazy" />
       } @else {
-        <app-icon [name]="d.view.fallback" [size]="24" [stroke]="1.3" />
+        <app-icon [class.beside]="d.view.item.sockets?.length" [name]="d.view.fallback" [size]="24" [stroke]="1.3" />
       }
       <app-item-sockets [sockets]="d.view.item.sockets" [base]="d.view.item.base" />
       @if (d.view.isNew) {

@@ -120,15 +120,17 @@
           </div>
           <button class="btn small" (click)="update()">{{ 'pat.cancel' | t }}</button>
         } @else if (!setup()) {
-          <button class="btn small" (click)="setUp()" [disabled]="!account() || saving()"><app-icon name="gear" [size]="16" /> {{ 'pat.setup' | t }}</button>
-          <button class="btn small renew" (click)="update()" [disabled]="!account() || saving() || waitMin() > 0">
-            <app-icon name="reset" [size]="16" />
-            @if (waitMin(); as m) {
-              {{ 'pat.update.wait' | t: { n: m } }}
-            } @else {
-              {{ (checked() ? (checked() === 1 ? 'pat.update.one' : 'pat.update.n') : 'pat.update') | t: { n: checked() } }}
-            }
-          </button>
+          <div class="acts">
+            <button class="btn small" (click)="setUp()" [disabled]="!account() || saving()"><app-icon name="gear" [size]="16" /> {{ 'pat.setup' | t }}</button>
+            <button class="btn small renew" (click)="update()" [disabled]="!account() || saving() || waitMin() > 0">
+              <app-icon name="reset" [size]="16" />
+              @if (waitMin(); as m) {
+                {{ 'pat.update.wait' | t: { n: m } }}
+              } @else {
+                {{ (checked() ? (checked() === 1 ? 'pat.update.one' : 'pat.update.n') : 'pat.update') | t: { n: checked() } }}
+              }
+            </button>
+          </div>
         }
       </div>
 

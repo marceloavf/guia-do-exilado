@@ -34,7 +34,7 @@ export class FollowItemTips {
     const inside = (it.sockets ?? []).filter(Boolean);
     const runes = [...new Set(inside)].map((name) => {
       const count = inside.filter((n) => n === name).length;
-      return (count > 1 ? `${count}× ` : '') + this.data.gameName(name, 'items');
+      return (count > 1 ? `${count}× ` : '') + this.data.gameName(name);
     });
     const sections = [lines('rune', runes), lines('implicit', it.mods.slice(0, cut)), lines('explicit', it.mods.slice(cut))].filter((s) => s.length);
     return {

@@ -46,7 +46,7 @@ function sumLines(lines: readonly string[], into: Sums = new Map()): Sums {
     const key = line.replace(NUMBER, '#').toLowerCase();
     const values = (line.match(NUMBER) ?? []).map(Number);
     const had = out.get(key);
-    out.set(key, had ? had.map((v, i) => v + values[i]) : values);
+    out.set(key, had ? had.map((v, i) => Math.round((v + values[i]) * 100) / 100) : values);
   }
   return out;
 }

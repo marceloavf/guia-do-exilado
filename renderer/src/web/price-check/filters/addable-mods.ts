@@ -142,7 +142,7 @@ export function atValue(s: StatFilter, typed: number | null): StatFilter {
   const i = s.added.steps.findIndex((x) => (s.lowerBetter ? at <= x.at : at >= x.at));
   const exact = s.added.steps[i];
   const single = s.added.any.en.split('#').length === 2;
-  const text = exact?.at === at ? exact.text : single ? both(s.added.any, (t) => t.replace('#', String(Math.abs(at)))) : s.added.any;
+  const text = exact?.at === at ? exact.text : single ? both(s.added.any, (t) => (typed < 0 && at === typed && (s.hi ?? 0) >= 0 ? t.replace(/\+?#/, String(at)) : t.replace('#', String(Math.abs(at))))) : s.added.any;
   return { ...s, ...bound(s, at), ...named(text), tier: i < 0 ? undefined : i + 1 };
 }
 
@@ -167,7 +167,7 @@ export function groupMods(mods: AddableMod[], nameOf: (m: AddableMod) => string,
   const words = plainText(query).split(/\s+/).filter(Boolean);
   const found = mods
     .map((mod) => ({ mod, name: nameOf(mod) }))
-    .filter(({ mod, name }) => words.every((w) => plainText(`${name} ${mod.best.en}`).includes(w)))
+    .filter(({ mod, name }) => words.every((w) => plainText(`${name} ${mod.best.en} ${mod.best.pt}`).includes(w)))
     .map((x) => ({ ...x, sort: sortName(x.name) }))
     .sort((a, b) => a.sort.localeCompare(b.sort, undefined, { numeric: true }) || b.name.localeCompare(a.name, undefined, { numeric: true }));
   return ([1, 2] as const).map((gen) => ({ gen, mods: found.filter((x) => x.mod.gen === gen).map((x) => x.mod) })).filter((g) => g.mods.length);

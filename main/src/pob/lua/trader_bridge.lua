@@ -1697,7 +1697,8 @@ local function build_item_card(parsed_item, api_item)
 		for i = 1, #api_item.sockets do runes[i] = "" end
 		for n, inside in ipairs(type(api_item.socketedItems) == "table" and api_item.socketedItems or {}) do
 			local at = (tonumber(inside.socket) or n - 1) + 1
-			if runes[at] then runes[at] = tostring(inside.typeLine or inside.baseType or "") end
+			-- The skill the item grants comes in the same list, after the runes, with the place of the first socket.
+			if runes[at] == "" then runes[at] = tostring(inside.typeLine or inside.baseType or "") end
 		end
 	end
 

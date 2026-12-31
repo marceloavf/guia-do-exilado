@@ -340,7 +340,7 @@ await test('sem vaga no limite: a busca continua ligada e diz até quando', asyn
   await live.add({ league: 'Standard', searchId: 'Ab12Cd34Ef' });
   sockets[0].onopen();
   const push = async (c) => { sockets[0].onmessage({ data: JSON.stringify({ new: [c.repeat(32)] }) }); await flush(); return live.list()[0]; };
-  assert.equal((await push('1')).heldUntil, 0, 'espera curta não aparece');
+  assert.equal((await push('1')).heldUntil - clock.now(), 3000, 'o anúncio se perdeu: até a espera curta aparece');
   fail = Object.assign(new Error('x'), { retry: 600 });
   assert.deepEqual((({ status, heldUntil }) => [status, heldUntil - clock.now()])(await push('2')), ['live', 600_000]);
   await clock.advance(600_000);
@@ -348,6 +348,31 @@ await test('sem vaga no limite: a busca continua ligada e diz até quando', asyn
   await push('3');
   fail = null;
   assert.equal((await push('4')).heldUntil, 0, 'some quando volta a baixar');
+});
+
+await test('a espera de uma busca não some quando outra, pedida antes, responde', async () => {
+  const answers = [];
+  const { live, sockets, clock } = setup({ fetchNew: () => new Promise((ok, no) => answers.push({ ok, no })) });
+  await live.add({ league: 'Standard', searchId: 'Ab12Cd34Ef' });
+  await live.add({ league: 'Standard', searchId: 'Zz12Cd34Ef' });
+  for (const s of sockets) s.onopen();
+  sockets[0].onmessage({ data: JSON.stringify({ new: ['1'.repeat(32)] }) });
+  sockets[1].onmessage({ data: JSON.stringify({ new: ['2'.repeat(32)] }) });
+  answers[0].no(Object.assign(new Error('x'), { retry: 7 }));
+  await flush();
+  answers[1].ok([{ id: '2'.repeat(32) }]);
+  await flush();
+  assert.deepEqual(live.list().map((s) => s.heldUntil - clock.now()), [7000, 7000]);
+});
+
+await test('link já salvo acompanhado com outro nome fica com o nome novo', async () => {
+  const { live } = setup();
+  const id = await live.add({ league: 'Standard', searchId: 'Ab12Cd34Ef', name: 'Anel' });
+  live.stop(id);
+  await live.add({ league: 'Standard', searchId: 'Ab12Cd34Ef', name: 'Anel caro' });
+  live.stop(id);
+  await live.add({ league: 'Standard', searchId: 'Ab12Cd34Ef' });
+  assert.equal(live.list()[0].name, 'Anel caro');
 });
 
 await test('o mesmo anúncio com outro preço aparece de novo', async () => {
@@ -380,8 +405,9 @@ await test('desligar cancela o que esperava vaga e não conta como erro', async 
 
 await test('o site pede para esperar: a conexão tenta de novo sem gastar as tentativas', async () => {
   let held = true;
-  const { live, sockets, clock, stopped } = setup({ openFails: () => { if (held) throw Object.assign(new Error('x'), { code: 'limited' }); } });
+  const { live, sockets, clock, stopped } = setup({ openFails: () => { if (held) throw Object.assign(new Error('x'), { code: 'limited', waitMs: 20 * 60_000 }); } });
   await live.add({ league: 'Standard', searchId: 'Ab12Cd34Ef' });
+  assert.equal(live.list()[0].heldUntil - clock.now(), 20 * 60_000, 'ligada durante a espera, já diz quando volta');
   await clock.advance(20 * 60_000);
   assert.deepEqual([live.list()[0].status, stopped], ['retrying', []]);
   held = false;

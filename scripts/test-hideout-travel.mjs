@@ -75,7 +75,7 @@ for (const bad of ['', 'curto', 'tem espaço no meio do token', '<script>alert(1
   c.http = async () => {
     throw Object.assign(new Error('Invalid query'), { status: 400 });
   };
-  await assert.rejects(() => c.travelToHideout(TOKEN), (err) => err.code !== 'league', 'outro 400 segue como antes');
+  await assert.rejects(() => c.travelToHideout(TOKEN), (err) => err.code !== 'league' && !/Invalid query/.test(err.message), 'outro 400: frase do app, não o texto do site');
 }
 
 {

@@ -243,7 +243,7 @@ function followProfile(profileId) {
     .find((b) => b?.pob?.profileId === id);
   let build;
   if (!known) build = followPob.fromProfile(profile, pob.xml, { id: store.newId(), importedAt: Date.now(), mtimeMs: pob.mtimeMs });
-  else if (known.pob.mtimeMs === pob.mtimeMs && known.pob.xmlPath === profile.xmlPath) build = known;
+  else if (known.pob.mtimeMs === pob.mtimeMs && known.pob.xmlPath === profile.xmlPath && !followPob.lacksRunes(known)) build = known;
   else {
     const read = followPob.refreshFromXml({ ...known, pob: { ...known.pob, xmlPath: profile.xmlPath } }, pob.xml, pob.mtimeMs);
     // Changed in PoB2 while it was not the followed one: the check on app start must not undo it.

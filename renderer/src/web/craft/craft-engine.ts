@@ -1,10 +1,10 @@
 import type { Action, ApplyResult, CraftBase, CraftClassData, CraftItem, CraftMod, CraftRow, Material, Omen, Rarity } from './craft-types';
 import { ASTRID_FAM, INFLUENCE_RUNES, addRandom, aboveMinimum, clone, count, eligibleRows, essenceMax, fail, famsOf, fitsBase, fitsItem, genericText, hasSrc, held, isBound, keptOut, makeMod, modText, newUid, pickWeighted, poolOf, rangesOf, rareCap, removeOne, roll, rollValues, SERLE_FAM, sideBonus, sideFull, sideMax, slotOpen, sourceRows, totalMax, unrevealedMod, variantKey, variantOf } from './craft-core';
-import { VAAL, architect, sacrifice, sacrificeMaterial, vaal } from './craft-corrupt';
+import { VAAL, architect, sacrifice, sacrificeMaterial, vaal, vaalGivesQuality } from './craft-corrupt';
 import { applyMark, markMaterials, markTargets, reforge } from './craft-league';
 import { addQuality, catalysedWeight, catalystMaterials, maxQuality } from './craft-quality';
 
-export { ASTRID_FAM, SERLE_FAM, catalystMaterials, essenceMax, genericText, isBound, markMaterials, markTargets, maxQuality, modText, newUid, poolOf, rareCap, reforge, sacrificeMaterial, sideBonus, sideMax, totalMax, unrevealedMod, variantOf };
+export { ASTRID_FAM, SERLE_FAM, catalystMaterials, essenceMax, genericText, isBound, markMaterials, markTargets, maxQuality, modText, newUid, poolOf, rareCap, reforge, sacrificeMaterial, sideBonus, sideMax, totalMax, unrevealedMod, vaalGivesQuality, variantOf };
 
 // PoE2 craft rules (patch 1.0). Pure functions.
 

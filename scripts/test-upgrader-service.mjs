@@ -336,6 +336,7 @@ for (const [lang, text] of [['pt-BR', 'Não deu para buscar agora. Detalhe: sem 
   await update();
   second.open();
   await old;
+  ok(/durante a busca/.test(s.error()), 'e a tela diz por que a busca não mostrou nada');
   same([onScreen(s), s.maxLevel(), s.blockedMods(), s.searching()], [null, 12, [], false], 'colar outro personagem no meio da busca: o resultado e os mods do antigo não ficam, e o nível é o do novo');
   site.getMeta = () => good(metaOf(92));
   paste(3);

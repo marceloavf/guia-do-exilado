@@ -43,7 +43,7 @@ function waitFor(trigger, { lastAt = 0, triedAt = 0, noTabs = false, now = Date.
 // Only the timer skips searches: the first and the last reading of a session ask for everything.
 function toSkip(trigger, full, { account, league, now = Date.now() }) {
   const known = trigger === 'timer' && full && full.account === account && full.league === league && now >= full.at && now - full.at < EMPTY_MS;
-  return known ? { tracked: full.tracked, ids: full.empty } : null;
+  return known ? { tracked: full.tracked, ids: full.empty, totals: full.totals } : null;
 }
 
 function snapshotOf({ at, trigger, league, account, exPerDiv, tracked = false, empty = [], rows, unread, capped }) {

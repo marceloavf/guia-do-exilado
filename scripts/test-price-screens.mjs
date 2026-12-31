@@ -1,5 +1,6 @@
 // Usage: npm run test:price-screens
 // The price check and item windows: the number filters stay on screen while the player types, and the Portuguese lists are read before the first item.
+import { mock } from 'node:test';
 import fs from 'node:fs';
 import path from 'node:path';
 import { EMPTY_DATA } from './item-fixtures.mjs';
@@ -44,6 +45,8 @@ class PriceDataService {}
 class PriceService {}
 // Components drawn inside the windows: only their templates use them.
 const parts = {
+  '../menu-room.directive': 'MenuRoomDirective',
+  '../../ui/click-outside.directive': 'ClickOutsideDirective',
   '../header/item-title.component': 'ItemTitleComponent',
   './num-field.component': 'NumFieldComponent',
   './action-bar/action-bar.component': 'ActionBarComponent',
@@ -65,6 +68,7 @@ installTsHarness({
     '../background/bridge': { bridge },
     '../../background/bridge': { bridge },
     '../background/config.service': { ConfigService },
+    '../../background/config.service': { ConfigService },
     '../background/data.service': { DataService },
     '../background/icons.service': { IconsService },
     '../../background/icons.service': { IconsService },
@@ -189,6 +193,85 @@ const openItemWindow = async (language) => {
   t.same(rarity(), 'any', 'a raridade que o jogador escolheu fica');
   state.removeMod(state.plan().stats.find((s) => s.added));
   t.same(rarity(), 'any', 'também depois de tirar o mod');
+  state.setFilter('rarity', { enabled: true, value: 'magic' });
+  state.addMod(mod('a'));
+  state.changeMod(state.plan().stats.find((s) => s.added), { ...mod('a'), min: 3 });
+  t.same(rarity(), 'magic', 'mesmo sendo a do próprio item, e depois de trocar o tier');
+}
+
+// ---------- Number fields, tiers and list of the added modifiers ----------
+// The lists ask if the choice came from a click; here it never does.
+globalThis.MouseEvent ??= class {};
+{
+  start('en');
+  const state = inject(PriceCheckState);
+  await state.start(item('obliterator-bow.txt'));
+  const { StatListComponent } = await import(web + 'price-check/filters/stat-list.component.ts');
+  const list = new StatListComponent();
+  const steps = (...values) => values.map((at) => ({ at, text: { en: String(at), pt: '' } }));
+  const mod = (key, extra, at) => ({ key, kind: 'stat', tradeId: 'explicit.' + key, tag: 'explicit', text: key, enabled: true, min: null, max: null, added: { gen: 1, steps: steps(...at), any: { en: '# ' + key, pt: '' } }, ...extra });
+  state.addMod(mod('plain', {}, [100, 80]));
+  state.addMod(mod('reduced', { lowerBetter: true, hi: -30 }, [-35, -30]));
+  const row = (key) => state.plan().stats.find((s) => s.key === key);
+  const limits = (key) => [row(key).min, row(key).max];
+  list.setMin(row('plain'), '85');
+  t.same([limits('plain'), row('plain').tier], [[85, null], 2], 'modificador adicionado: o número digitado é o mínimo e o tier acompanha');
+  list.setMax(row('reduced'), '20');
+  t.same(limits('reduced'), [null, -20], 'em "reduced", 20 digitado vai como máximo -20');
+  list.tierMenu.set('plain');
+  list.pickTier(row('plain'), 1);
+  t.same([list.tierMenu(), limits('plain')], ['', [100, null]], 'escolher o tier fecha o menu');
+
+  let blurred = 0;
+  bridge.price.blur = () => blurred++;
+  const { AddModComponent } = await import(web + 'price-check/filters/add-mod.component.ts');
+  const picked = [];
+  const found = (name) => ({ gen: 1, best: { en: name, pt: '' }, any: { en: name, pt: '' }, steps: [], stat: { kind: 'stat', tradeId: 'explicit.' + name } });
+  provide(PriceCheckState, { addable: () => [found('b life'), found('a mana')], addMod: (s) => picked.push(s.text) });
+  const add = new AddModComponent();
+  add.open.set(true);
+  add.first();
+  add.query.set('   ');
+  add.first();
+  t.same([picked, add.open(), blurred], [[], true, 0], 'adicionar: Enter com a busca vazia ou só com espaços não faz nada');
+  add.query.set('a');
+  add.first();
+  t.same([picked, add.open(), blurred], [['a mana'], false, 1], 'adicionar: Enter leva o primeiro da lista, fecha e devolve o teclado ao jogo');
+  add.open.set(true);
+  add.pick(found('b life'));
+  t.same([picked.at(-1), add.open(), blurred], ['b life', false, 2], 'adicionar: escolher com o clique também fecha e devolve o teclado');
+}
+
+// ---------- Double click on a list that closes on the first click ----------
+{
+  const { ignoreSecondClick } = await import(web + 'ui/second-click.ts');
+  const { document: page, MouseEvent: Mouse } = globalThis;
+  globalThis.MouseEvent = class {
+    constructor(clientX, clientY, detail = 1) {
+      Object.assign(this, { clientX, clientY, detail, held: false });
+    }
+    stopPropagation() {
+      this.held = true;
+    }
+    preventDefault() {}
+  };
+  const listeners = new Map();
+  globalThis.document = { addEventListener: (n, fn) => listeners.set(n, fn), removeEventListener: (n) => listeners.delete(n) };
+  mock.timers.enable({ apis: ['setTimeout'] });
+  const click = (x, y) => {
+    const ev = new globalThis.MouseEvent(x, y);
+    listeners.get('click')?.(ev);
+    return ev.held;
+  };
+  ignoreSecondClick(new globalThis.MouseEvent(100, 50));
+  const soon = [click(103, 50), click(100, 90)];
+  mock.timers.tick(500);
+  t.same([soon, click(100, 50)], [[true, false], false], 'o segundo clique no mesmo lugar não aperta o que estava embaixo da lista; noutro lugar ou depois, vale');
+  ignoreSecondClick(new globalThis.MouseEvent(0, 0, 0));
+  ignoreSecondClick();
+  t.same(listeners.size, 0, 'escolher pelo teclado não segura nenhum clique');
+  mock.timers.reset();
+  Object.assign(globalThis, { document: page, MouseEvent: Mouse });
 }
 
 // ---------- Typing in a number field ----------

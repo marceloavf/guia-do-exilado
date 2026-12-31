@@ -3,6 +3,7 @@ import { bridge } from '../../background/bridge';
 import { TPipe } from '../../i18n/i18n';
 import { ClickOutsideDirective } from '../../ui/click-outside.directive';
 import { numberParts } from '../../ui/mod-row';
+import { ignoreSecondClick } from '../../ui/second-click';
 import { GameTextService } from '../game-text.service';
 import { MenuRoomDirective } from '../menu-room.directive';
 import { PriceCheckState } from '../price-check.state';
@@ -68,7 +69,8 @@ export class AddModComponent implements OnDestroy {
     if (mod) this.pick(mod);
   }
 
-  protected pick(m: AddableMod): void {
+  protected pick(m: AddableMod, ev?: Event): void {
+    ignoreSecondClick(ev);
     this.state.addMod(toFilter(m));
     this.done();
   }

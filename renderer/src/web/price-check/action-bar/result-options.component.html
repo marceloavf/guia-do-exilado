@@ -6,7 +6,7 @@
         @if (state.dd() === 'currency') {
           <div class="dd-l">
             @for (c of currencyOptions; track c) {
-              <button class="dd-i" [class.on]="c === p.filters.currency" (click)="state.setCurrency(c)">{{ 'price.currency.' + (c || 'any') | t }}</button>
+              <button class="dd-i" [class.on]="c === p.filters.currency" (click)="hold($event); state.setCurrency(c)">{{ 'price.currency.' + (c || 'any') | t }}</button>
             }
           </div>
         }
@@ -17,7 +17,7 @@
       @if (state.dd() === 'listing') {
         <div class="dd-l">
           @for (l of listings; track l) {
-            <button class="dd-i" [class.on]="l === state.listing()" (click)="state.setListing(l)">{{ 'price.listing.' + l | t }}</button>
+            <button class="dd-i" [class.on]="l === state.listing()" (click)="hold($event); state.setListing(l)">{{ 'price.listing.' + l | t }}</button>
           }
         </div>
       }
@@ -28,7 +28,7 @@
         @if (state.dd() === 'listed') {
           <div class="dd-l">
             @for (l of listedOptions; track l) {
-              <button class="dd-i" [class.on]="l === p.filters.listed" (click)="state.setListed(l)">{{ 'price.listed.' + (l || 'any') | t }}</button>
+              <button class="dd-i" [class.on]="l === p.filters.listed" (click)="hold($event); state.setListed(l)">{{ 'price.listed.' + (l || 'any') | t }}</button>
             }
           </div>
         }

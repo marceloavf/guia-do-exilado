@@ -11,6 +11,7 @@ import type { StatFilter } from './interfaces';
 import { ClickOutsideDirective } from '../../ui/click-outside.directive';
 import { NumFieldComponent } from './num-field.component';
 import { MOD_KIND_ITEM, numberParts, tierTone } from '../../ui/mod-row';
+import { ignoreSecondClick } from '../../ui/second-click';
 
 @Component({
   selector: 'app-stat-list',
@@ -65,7 +66,8 @@ export class StatListComponent {
     this.state.removeMod(s);
   }
 
-  protected pickTier(s: StatFilter, tier: number | null): void {
+  protected pickTier(s: StatFilter, tier: number | null, ev?: Event): void {
+    ignoreSecondClick(ev);
     this.tierMenu.set('');
     this.state.changeMod(s, atTier(s, tier));
   }

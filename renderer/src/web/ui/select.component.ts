@@ -1,6 +1,7 @@
 import { plainText } from '../background/plain-text';
 import { TPipe } from '../i18n/i18n';
 import { IconComponent } from './icon.component';
+import { ignoreSecondClick } from './second-click';
 import { ChangeDetectionStrategy, Component, ElementRef, HostListener, Injector, afterNextRender, computed, inject, input, output, signal } from '@angular/core';
 
 export interface SelectOption {
@@ -47,7 +48,7 @@ const collator = new Intl.Collator('pt-BR', { sensitivity: 'base', numeric: true
         }
         <ul class="list" role="listbox" [id]="uid + '-list'">
           @for (o of shown(); track o.value; let i = $index) {
-            <li role="option" [id]="uid + '-' + i" [class.on]="o.value === value()" [class.hl]="i === active()" [attr.aria-selected]="o.value === value()" (mouseenter)="active.set(i)" (mousedown)="$event.preventDefault()" (click)="pick(o)">
+            <li role="option" [id]="uid + '-' + i" [class.on]="o.value === value()" [class.hl]="i === active()" [attr.aria-selected]="o.value === value()" (mouseenter)="active.set(i)" (mousedown)="$event.preventDefault()" (click)="pick(o, $event)">
               <span class="opt">
                 @if (o.image) {
                   <img class="img" [src]="o.image" alt="" />
@@ -328,10 +329,10 @@ export class SelectComponent {
     if (this.disabled()) return;
     const el = (this.host.nativeElement as HTMLElement).querySelector('button') as HTMLElement;
     const r = el.getBoundingClientRect();
-    // The bar at the bottom of the main window covers the list.
-    const bar = document.querySelector('.statusbar')?.getBoundingClientRect().height ?? 0;
-    const below = window.innerHeight - bar - r.bottom - 12;
-    const above = r.top - 12;
+    // The bars of the main window cover the list.
+    const barHeight = (sel: string) => document.querySelector(sel)?.getBoundingClientRect().height ?? 0;
+    const below = window.innerHeight - barHeight('.statusbar') - r.bottom - 12;
+    const above = r.top - barHeight('.topbar') - 12;
     const wantH = Math.min(this.maxHeight(), this.sorted().length * 38 + 14 + (this.searchable() ? 53 : 0));
     const flip = below < wantH && above > below;
     this.pos.set({
@@ -368,7 +369,8 @@ export class SelectComponent {
     this.active.set(0);
   }
 
-  protected pick(o: SelectOption): void {
+  protected pick(o: SelectOption, ev?: Event): void {
+    ignoreSecondClick(ev);
     this.valueChange.emit(o.value);
     this.close();
     this.focusButton();
@@ -431,7 +433,9 @@ export class SelectComponent {
 
   @HostListener('document:wheel', ['$event'])
   protected wheelOutside(ev: WheelEvent): void {
-    if (this.open() && !(ev.target as HTMLElement).closest('.panel')) this.close();
+    // The cards of some screens are ".panel" too.
+    const list = (this.host.nativeElement as HTMLElement).querySelector('.panel');
+    if (this.open() && !list?.contains(ev.target as Node)) this.close();
   }
 
   @HostListener('window:resize')

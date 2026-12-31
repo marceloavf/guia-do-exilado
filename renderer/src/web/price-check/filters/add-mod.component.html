@@ -8,7 +8,7 @@
       @for (g of groups(); track g.gen) {
         <h4>{{ (g.gen === 1 ? 'craft.prefixes' : 'craft.suffixes') | t }}</h4>
         @for (m of g.mods; track m.gen + m.stat.tradeId) {
-          <button [class.alt]="$odd" (click)="pick(m)">
+          <button [class.alt]="$odd" (click)="pick(m, $event)">
             @for (p of numberParts(nameOf(m)); track $index) {
               @if (p.b) {
                 <b>{{ p.t }}</b>

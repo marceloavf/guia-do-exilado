@@ -24,8 +24,18 @@ installTsHarness({
     '@angular/common': { NgTemplateOutlet: class {} },
     '../ui/icon.component': { IconComponent: class {} },
     '../ui/select.component': { SelectComponent: class {} },
+    '../ui/modal.component': { ModalComponent: class {} },
+    '../ui/weapon-sets.component': { WeaponSetsComponent: class {} },
+    '@angular/router': { RouterLink: class {} },
+    '../builds/follow/follow-art.service': { FollowArtService: class FollowArtService {} },
+    '../builds/follow/follow-doll.component': { FollowDollComponent: class {} },
+    '../builds/follow/follow-item-tip.service': { FollowItemTips: class FollowItemTips {}, followRarity: () => 'rare' },
+    ...Object.fromEntries(['CharacterDialog', 'History', 'Item', 'Materials', 'Pool', 'Price', 'Setup', 'Spending'].map((n) => [`./craft-${n.replace('D', '-d').toLowerCase()}.component`, { [`Craft${n}Component`]: class {} }])),
   },
 });
+// The effects of the screens are kept, so a test can run one.
+const effects = [];
+Object.assign(globalThis.__harnessModules['@angular/core'], { effect: (fn) => effects.push(fn), resource: () => ({ hasValue: () => false }), HostListener: () => () => undefined });
 transpileTs();
 globalThis.localStorage = { getItem: () => null, setItem: () => undefined };
 globalThis.fetch = async (url) => ({ ok: true, json: async () => JSON.parse(fs.readFileSync(path.join(ROOT, 'renderer/public', url), 'utf8')) });
@@ -224,6 +234,50 @@ same(cd.reveals.size, 0, 'item novo começa sem opções guardadas');
   same([state.item() === bow, state.history().length, state.used().chaos, state.replaceAsk() === ring], [true, 1, 1, true], 'com ações no histórico, pergunta antes e não mexe em nada');
   await state.importText(state.replaceAsk());
   same([state.slug(), state.history().length, Object.keys(state.used()).length, state.replaceAsk()], ['Rings', 0, 0, null], 'depois do sim, o item entra e o histórico e o gasto são zerados');
+}
+
+// ---------- The item sent from another screen, and the character's window ----------
+{
+  const { CraftComponent } = await import(web + 'craft.component.ts');
+  provide(CraftDataService, cd);
+  provide(CraftState, state);
+  const ring = copied('Rings', { name: 'Ruby Ring', props: [], req: '', implicit: ['+(20—30)% to Fire Resistance'] }, [['Prefix', '+92(85-99) to maximum Life']]);
+  const send = async (confirm, raw = ring) => {
+    effects.length = 0;
+    const screen = new CraftComponent();
+    screen.ready.set(true);
+    cd.pendingImport.set({ raw, confirm });
+    effects[0]();
+    await new Promise((r) => setImmediate(r));
+    return screen;
+  };
+  const busy = async () => {
+    await state.pickClass('Bows');
+    state.history.set([{ item: state.item(), used: {}, label: 'x' }]);
+  };
+  await busy();
+  await send(true);
+  same([state.slug(), state.replaceAsk() === ring, cd.pendingImport()], ['Bows', true, null], 'item enviado com confirmação, com craft em andamento: pergunta antes de trocar');
+  await busy();
+  const screen = await send(false);
+  same([state.slug(), state.replaceAsk(), state.history().length], ['Rings', null, 0], 'item enviado sem confirmação: entra direto');
+
+  state.picking.set(true);
+  screen.pickItem(ring);
+  same(state.picking(), false, 'escolher um item na janela do personagem fecha a janela');
+
+  const { CraftCharacterDialogComponent } = await import(web + 'craft-character-dialog.component.ts');
+  const { FollowArtService } = await import('../builds/follow/follow-art.service');
+  const { FollowItemTips } = await import('../builds/follow/follow-item-tip.service');
+  provide(FollowArtService, { load: () => undefined });
+  provide(FollowItemTips, {});
+  const dialog = new CraftCharacterDialogComponent();
+  const sent = [];
+  dialog.picked = { emit: (raw) => sent.push(raw) };
+  dialog.pick({ mods: [] });
+  same(sent, [], 'item sem o texto para abrir: nada é enviado e a janela continua aberta');
+  dialog.pick({ mods: [], raw: ring });
+  same(sent, [ring], 'item com o texto: vai para o simulador');
 }
 
 done();

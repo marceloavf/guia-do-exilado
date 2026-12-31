@@ -170,24 +170,41 @@ function addUpgradeSearch(TradeClient, TradeError) {
       let { res, body } = start;
       let broad = null;
       let lowered = false;
-      for (let step = 1; step < UPGRADE_WEIGHT_STEPS; step++) {
+      let cut = false;
+      // The limit ran out: what the search before found is still worth showing.
+      const again = async (min) => {
+        try {
+          ({ res, body } = await this._upgradeSearch(league, this._withMin(body, min), anon, isWeapon));
+        } catch (err) {
+          if (!err?.retry || !res.result?.length) throw err;
+          cut = true;
+        }
+      };
+      for (let step = 1; step < UPGRADE_WEIGHT_STEPS && !cut; step++) {
         const total = Number(res.total) || 0;
         const curMin = Number(body.query.stats[0].value?.min) || 0;
         if (total >= maxFetch && total < UPGRADE_TOO_MANY) break;
         if (total < maxFetch) {
           if (curMin <= 0.5 || broad || lowered) break;
           lowered = true;
-          ({ res, body } = await this._upgradeSearch(league, this._withMin(body, curMin / UPGRADE_LOWER_BY), anon, isWeapon));
+          await again(curMin / UPGRADE_LOWER_BY);
           continue;
         }
         if (!Array.isArray(res.result) || !res.result.length) break;
-        const items = await this.fetchListings(res.result.slice(0, 10), res.id, { maxWaitMs: UPGRADE_WAIT_MS, forceAnonymous: anon });
+        let items;
+        try {
+          items = await this.fetchListings(res.result.slice(0, 10), res.id, { maxWaitMs: UPGRADE_WAIT_MS, forceAnonymous: anon });
+        } catch (err) {
+          if (!err?.retry || !broad) throw err;
+          cut = true;
+          break;
+        }
         broad = { id: res.id, ids: res.result, items };
         const highest = this._entryWeight(items[0]);
         if (!(highest > curMin)) break;
-        ({ res, body } = await this._upgradeSearch(league, this._withMin(body, (highest + curMin) / 2), anon, isWeapon));
+        await again((highest + curMin) / 2);
       }
-      return { res, body, broad };
+      return { res, body, broad, cut };
     }
 
     async _adjustUpgradeCount(league, start, maxFetch, anon, isWeapon) {
@@ -196,9 +213,14 @@ function addUpgradeSearch(TradeClient, TradeError) {
       for (let step = 0; step < 3; step++) {
         const curMin = Number(body.query.stats[0].value?.min) || 1;
         if ((Number(res.total) || 0) >= target || curMin <= 1) break;
-        ({ res, body } = await this._upgradeSearch(league, this._withMin(body, curMin - 1), anon, isWeapon));
+        try {
+          ({ res, body } = await this._upgradeSearch(league, this._withMin(body, curMin - 1), anon, isWeapon));
+        } catch (err) {
+          if (!err?.retry || !res.result?.length) throw err;
+          return { res, body, broad: null, cut: true };
+        }
       }
-      return { res, body, broad: null };
+      return { res, body, broad: null, cut: false };
     }
 
     async _backfillUpgrades(items, broad, maxFetch, anon, onProgress) {
@@ -231,20 +253,31 @@ function addUpgradeSearch(TradeClient, TradeError) {
       const first = await this._firstUpgradeSearch(league, postBody, anonymousPostBody, isWeapon);
       const anon = !first.useAuth;
       const type0 = first.body?.query?.stats?.[0]?.type;
-      let adjusted = { res: first.res, body: first.body, broad: null };
+      let adjusted = { res: first.res, body: first.body, broad: null, cut: false };
       if (adjustWeight && type0 === 'weight') adjusted = await this._adjustUpgradeWeight(league, first, maxFetch, anon, isWeapon);
       else if (adjustWeight && type0 === 'count') adjusted = await this._adjustUpgradeCount(league, first, maxFetch, anon, isWeapon);
-      const { res, body, broad } = adjusted;
+      const { res, body, broad, cut } = adjusted;
 
       const ids = Array.isArray(res.result) ? res.result : [];
-      let items = ids.length ? await this._fetchBatches(ids, res.id, maxFetch, anon, onProgress) : [];
+      let items = [];
+      let queryId = res.id;
+      // The first page of this search came with it already.
+      if (!(broad && broad.id === res.id)) {
+        try {
+          if (ids.length) items = await this._fetchBatches(ids, res.id, maxFetch, anon, onProgress);
+        } catch (err) {
+          if (!err?.retry || !broad?.items.length) throw err;
+          items = Object.assign([...broad.items], { cut: true });
+          queryId = broad.id;
+        }
+      }
       if (broad && !items.cut && items.length < maxFetch) items = await this._backfillUpgrades(items, broad, maxFetch, anon, onProgress);
 
       return {
-        queryId: res.id,
+        queryId,
         total: Number(res.total) || items.length,
         fetchedCount: items.length,
-        partial: !!items.cut,
+        partial: cut || !!items.cut,
         items,
         finalQuery: body,
         usedAnonymousFallback: first.usedAnonymousFallback,

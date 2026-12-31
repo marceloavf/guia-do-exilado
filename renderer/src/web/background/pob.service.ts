@@ -56,8 +56,8 @@ export class PobService implements OnDestroy {
   private askedSet = 0;
   // Set the build itself uses, known once it is loaded.
   private readonly ownWeaponSet = signal(1);
-  // Choice the numbers on screen are of: back to it when PoB2 fails on another.
-  private shownWeapons = { set: 0, skill: '' };
+  // Choices the numbers on screen are of: back to them when PoB2 fails on others.
+  private shown: { set: number; skill: string; profile: PobBuildProfile | null } = { set: 0, skill: '', profile: null };
   // Numbers already worked out for this character, by the choices they are of: going back to them does not wait for PoB2.
   private readonly measured = new Map<string, PobLoadBuildData>();
   readonly error = signal('');
@@ -387,8 +387,17 @@ export class PobService implements OnDestroy {
   private showBuild(data: PobLoadBuildData): void {
     this.loadedBuild.set(data);
     this.presets.set(data.presets);
-    this.shownWeapons = { set: this.weaponSet(), skill: this.weaponSkill() };
+    this.shown = { set: this.weaponSet(), skill: this.weaponSkill(), profile: this.activeProfile() };
     if (!this.weaponSet()) this.ownWeaponSet.set(data.build?.build?.weapon_set ?? 1);
+  }
+
+  private backToShown(): void {
+    const { set, skill, profile } = this.shown;
+    this.weaponSet.set(set);
+    this.weaponSkill.set(skill);
+    if (!profile || profile.id !== this.activeProfile()?.id) return;
+    const { context, itemSetId, treeSetId, loadoutId, skillId } = profile;
+    this.patchProfile(profile.id, { context, itemSetId, treeSetId, loadoutId, skillId });
   }
 
   private ownWeapons(): void {
@@ -518,11 +527,8 @@ export class PobService implements OnDestroy {
         if (res.code === 'NO_BUILD_LOADED' || res.code === 'LOADOUT_NOT_FOUND') {
           if (await this.loadActiveProfile()) return true;
         } else this.setErr(res);
-        // The numbers on screen are still of the weapons before.
-        if (seq === this.presetSeq) {
-          this.weaponSet.set(this.shownWeapons.set);
-          this.weaponSkill.set(this.shownWeapons.skill);
-        }
+        // The numbers on screen are still of the choices before.
+        if (seq === this.presetSeq) this.backToShown();
         return false;
       }
       this.showBuild(res.data);

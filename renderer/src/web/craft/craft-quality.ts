@@ -1,5 +1,5 @@
 import type { ApplyResult, CraftClassData, CraftItem, CraftMod, CraftRow, Material } from './craft-types';
-import { clone, fail, modText } from './craft-core';
+import { clone, decimalsOf, fail, modText, rangesOf } from './craft-core';
 
 // Catalysts: quality of one kind on rings, amulets and jewels, spent by the Omen of Catalysing Exaltation.
 
@@ -75,9 +75,9 @@ export const raisedBy = (r: CraftRow, kind?: string): boolean => {
   return r.tags.some((t) => tags.includes(t)) || (kind === 'defences' && isGlobalDefence(r));
 };
 
-// The game drops the fraction and keeps the decimals the modifier has.
-function raised(n: string, pct: number): string {
-  const f = 10 ** (n.split('.')[1]?.length ?? 0);
+// The game drops the fraction and keeps the decimals the modifier has: 3 of a (2.1-3) one goes to 3.6.
+function raised(n: string, pct: number, range: readonly number[] = []): string {
+  const f = 10 ** decimalsOf(Number(n), ...range);
   return String(Math.trunc(Number(n) * (1 + pct / 100) * f + Math.sign(Number(n)) * 1e-6) / f);
 }
 
@@ -85,7 +85,8 @@ function raised(n: string, pct: number): string {
 export function shownMod(item: CraftItem, m: CraftMod, lang: 'en' | 'pt'): string {
   const q = item.quality;
   if (!q?.value || !raisedBy(m.row, q.kind)) return modText(m, lang);
-  if (m.vals.length) return modText({ ...m, vals: m.vals.map((v) => Number(raised(String(v), q.value))) }, lang);
+  const ranges = rangesOf(m.row.en);
+  if (m.vals.length) return modText({ ...m, vals: m.vals.map((v, i) => Number(raised(String(v), q.value, ranges[i]))) }, lang);
   return modText(m, lang).replace(/\d+(?:\.\d+)?/g, (n) => raised(n, q.value));
 }
 
@@ -111,7 +112,7 @@ export const raisedImplicit = (en: string, kind?: string): boolean => !!kind && 
 
 // The implicit lines as the item shows them; `lines` go in the order of the base.
 export const shownImplicits = (item: CraftItem, lines: readonly string[]): string[] =>
-  lines.map((l, i) => (item.quality?.value && raisedImplicit(item.base.implicit[i] ?? '', item.quality.kind) ? l.replace(/\d+(?:\.\d+)?/g, (n) => raised(n, item.quality!.value)) : l));
+  lines.map((l, i) => (item.quality?.value && raisedImplicit(item.base.implicit[i] ?? '', item.quality.kind) ? l.replace(/\d+(?:\.\d+)?/g, (n) => raised(n, item.quality!.value, rangesOf(item.base.implicit[i]).flat())) : l));
 
 export function addQuality(src: CraftItem, mat: Material, rnd: () => number): ApplyResult {
   const kind = mat.quality!;

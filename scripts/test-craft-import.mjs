@@ -250,7 +250,41 @@ console.log('ok (item copiado no simulador)', dagger.r.missed, bow.r.missed);
   assert.doesNotMatch(craftItemText(plain, 'Bows'), /Quality|\(rune\)|--------\n--------/);
   assert.equal(craftItemText(plain, 'Bows').split('\n')[3], '--------', 'a normal item has one name line');
   assert.match(craftItemText({ ...plain, quality: { kind: 'defences', value: 20 } }, 'Bows'), /Quality \(Defence Modifiers\): \+20% \(augmented\)/);
+  // Without the "{ Prefix Modifier }" lines nothing tells which modifier is which: they count as left out, never as a full import.
+  const bare = parseItem(craftItemText(load('obliterator-bow.txt').r.item, 'Bows'));
+  assert.equal(importItem(bare, JSON.parse(fs.readFileSync(path.join(dataDir, 'Bows.json'), 'utf8'))).missed, load('obliterator-bow.txt').r.item.mods.length);
+  // The skill of a base with its level is a section of its own, without a header, and is not a modifier.
+  const trap = fs.readFileSync(path.join(root, 'scripts/fixtures/items/snare-trap-cannot-use.txt'), 'utf8');
+  const levelled = trap.replace(/Grants Skill: (?!Level)/, 'Grants Skill: Level 11 ');
+  assert.notEqual(levelled, trap);
+  assert.equal(importItem(parseItem(levelled), JSON.parse(fs.readFileSync(path.join(dataDir, 'Traps.json'), 'utf8'))).missed, load('snare-trap-cannot-use.txt').r.missed);
   console.log('ok (botão Copiar leva qualidade, encaixes e runas)');
+}
+
+// A modifier with decimals keeps them under a catalyst even when it rolled a whole number: 3 is 3.6 with 20%, not 3.
+{
+  const { shownMod } = await import('../renderer/src/web/craft/craft-quality.ts');
+  const rings = JSON.parse(fs.readFileSync(path.join(dataDir, 'Rings.json'), 'utf8'));
+  const row = rings.mods.find((r) => /^\(\d+\.\d.*Life Regeneration per second/.test(r.en));
+  const life = rings.mods.find((r) => /^\+\(\d+.*to maximum Life$/.test(r.en));
+  const at = (r, v) => shownMod({ quality: { kind: 'life', value: 20 } }, { row: r, vals: [v] }, 'en').match(/[\d.]+/)[0];
+  assert.deepEqual([at(row, 2.9), at(row, 3), at(row, 9), at(life, 79)], ['3.4', '3.6', '10.8', '94']);
+  const ring = parseItem(fs.readFileSync(path.join(root, 'scripts/fixtures/items/breach-ring.txt'), 'utf8').replace(/\{ Prefix Modifier[^}]*\}\r?\n[^\n]*/, '{ Suffix Modifier "x" (Tier: 1) — Life  — 20% Increased }\n3(2.1-3) Life Regeneration per second'));
+  assert.ok(ring.mods.some((m) => m.lines.flat().some((p) => p.shown === '3.6')), 'price check shows the same');
+  console.log('ok (catalisador guarda a casa decimal da faixa)');
+}
+
+// Equal runes with decimals add up like on the item, whatever the sum looks like in binary (0.35 x 3).
+{
+  const { boosted, runeLines, solveRunes } = await import('../renderer/src/web/craft/craft-runes.ts');
+  const all = new Map(index.classes.flatMap((c) => (JSON.parse(fs.readFileSync(path.join(dataDir, c.slug + '.json'), 'utf8')).sockets ?? []).filter((s) => !s.limit && /\d\.\d/.test(s.en)).map((s) => [s.en, s])));
+  assert.ok(all.size > 3);
+  for (const s of all.values()) for (const factor of [1, 1.6, 2]) for (const n of [1, 2, 3, 4]) {
+    const lines = runeLines(Array(n).fill(s), factor, 'en').flatMap((r) => r.text.split('\n'));
+    assert.ok(solveRunes(lines, [s], 4, factor), `${n} x ${s.name.en} (${factor})`);
+  }
+  assert.equal(boosted('0.35%', 2), '0.7%');
+  console.log('ok (soma de runas com decimal)');
 }
 
 // Every rune, soul core and idol has a picture for the socket, and the card adds up equal ones.
@@ -383,4 +417,38 @@ console.log('ok (item copiado no simulador)', dagger.r.missed, bow.r.missed);
   const jewel = copied('Jewels', 'Ruby', '{ Crafted Suffix Modifier "of Melancholy" (Tier: 1) }\nDebilitate Enemies on Hit while you have an Emerald and a Sapphire socketed in your tree');
   assert.deepEqual([jewel.missed, jewel.item.mods.length], [0, 1]);
   console.log('ok (valor acima da faixa, encantamento, ligas e runas)');
+}
+
+// Card numbers worked out by hand: (base + flat) x increased x quality; block, reload and elemental damage take no quality.
+{
+  const { craftProps } = await import('../renderer/src/web/craft/craft-stats.ts');
+  const card = (props, ptProps, mods, lang) => craftProps({ base: { implicit: [], props, ptProps }, mods: mods.map((en) => ({ row: { en, pt: en, tags: [] }, vals: [] })), socketed: [], quality: { value: 20 } }, lang);
+  const shield = [
+    ['Armour: 100', 'Block chance: 25%'],
+    ['Armadura: 100', 'Chance de Bloqueio: 25%'],
+    ['+20 to Armour', '50% increased Armour', '10% increased Armour and Evasion', '+5% to Block chance', '20% increased Block chance'],
+  ];
+  // Armour: (100 + 20) x 1.6 x 1.2 = 230.4. Block: (25 + 5) x 1.2 = 36.
+  assert.deepEqual(card(...shield, 'en'), ['Armour: 230', 'Block chance: 36%']);
+  assert.deepEqual(card(...shield, 'pt'), ['Armadura: 230', 'Chance de Bloqueio: 36%']);
+  const crossbow = [
+    ['Physical Damage: 10-20', 'Fire Damage: 10-20', 'Attacks per Second: 1.6', 'Reload Time: 0.8'],
+    ['Dano Físico: 10-20', 'Dano de Fogo: 10-20', 'Ataques por Segundo: 1.6', 'Tempo de Recarga: 0.8'],
+    ['50% increased Physical Damage', 'Adds 5 to 9 Fire Damage', 'Adds 3 to 7 Cold Damage', '25% increased Attack Speed'],
+  ];
+  // Physical: 10 x 1.5 x 1.2 = 18, 20 x 1.5 x 1.2 = 36. Reload: 0.8 / 1.25 = 0.64.
+  assert.deepEqual(card(...crossbow, 'en'), ['Physical Damage: 18-36', 'Cold Damage: 3-7', 'Fire Damage: 15-29', 'Attacks per Second: 2', 'Reload Time: 0.64']);
+  assert.deepEqual(card(...crossbow, 'pt'), ['Dano Físico: 18-36', 'Dano de Frio: 3-7', 'Dano de Fogo: 15-29', 'Ataques por Segundo: 2', 'Tempo de Recarga: 0.64']);
+  console.log('ok (armadura, bloqueio, recarga e dano elemental no cartão)');
+}
+
+// A rune the app does not know counts as left out, in an item copied from the game and in one from Path of Building.
+{
+  const { openPobItem } = await import('../renderer/src/web/craft/pob-item.ts');
+  const bows = JSON.parse(fs.readFileSync(path.join(dataDir, 'Bows.json'), 'utf8'));
+  const copied = importItem(parseItem('Item Class: Bows\nRarity: Normal\nObliterator Bow\n--------\nSockets: S S\n--------\nItem Level: 82\n--------\nMakes you dance (rune)'), bows);
+  assert.deepEqual([copied.left, copied.item.socketed.length], [1, 0]);
+  const pob = openPobItem('Rarity: NORMAL\nObliterator Bow\nItem Level: 82\nSockets: S S\nRune: Dancing Rune\nRune: None\nImplicits: 1\n{rune}Makes you dance', [bows]);
+  assert.deepEqual([pob.r.left, pob.r.item.socketed.length], [1, 0]);
+  console.log('ok (runa desconhecida conta como item de fora)');
 }

@@ -77,7 +77,8 @@ function saveSearches(store, searches) {
 // The same cookies and user agent the login window got from the site (Cloudflare ties its pass to them).
 async function openSocket(url) {
   // The site asked to wait (429): the socket waits too.
-  if ((shared.trade?.liveBlockedUntil() || 0) > Date.now()) throw Object.assign(new Error('rate limited'), { code: 'limited' });
+  const waitMs = (shared.trade?.liveBlockedUntil() || 0) - Date.now();
+  if (waitMs > 0) throw Object.assign(new Error('rate limited'), { code: 'limited', waitMs });
   // The session only ever goes to the official live search address, with only the cookies it needs.
   const target = assertLiveSocketUrl(url);
   const ses = tradeAuth.authSession();
@@ -308,6 +309,8 @@ function liveMessage(err) {
       return tr('Preço máximo inválido.', 'Invalid maximum price.');
     case 'complex':
       return tr('O site achou essa busca grande demais. Confira se está com a conta do trade conectada ou tire alguns filtros da busca.', 'The site says this search is too big. Check that you are signed in to the trade site, or remove some filters from the search.');
+    case 'refused':
+      return tr('O site não aceitou esta busca. Confira o link.', 'The site did not accept this search. Check the link.');
     case 'login':
       return tr('Entre na sua conta do trade para usar a busca ao vivo.', 'Sign in to the trade site to use live search.');
     case 'game':
@@ -372,7 +375,8 @@ function registerTradeLiveIpc() {
         searchId = await shared.trade.search(parsed.league, parsed.query).then(
           (s) => s.id,
           (err) => {
-            throw shared.trade._isComplexityError(err) ? new LiveError('complex') : err;
+            if (err?.status !== 400) throw err;
+            throw new LiveError(shared.trade._isComplexityError(err) ? 'complex' : 'refused');
           },
         );
       }

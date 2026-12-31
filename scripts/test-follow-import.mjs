@@ -1101,6 +1101,8 @@ same(busy?.code, 'cancelled', 'importação em andamento usa o código "cancelle
   same(store.cleanBuild(pob)?.stages[0].items[0].sockets, ['Perfect Iron Rune', '', ''], 'runas ficam salvas');
   const before = { ...pob, stages: pob.stages.map((s) => ({ ...s, items: s.items.map(({ sockets: _, ...i }) => i) })) };
   same([lacksRunes(before), lacksRunes(pob), lacksRunes({ ...before, source: { kind: 'maxroll', url: 'x' } })], [true, false, false], 'build colada antes das runas: lida de novo uma vez');
+  const edited = (kind) => lacksRunes({ ...before, source: { kind, url: 'x' }, pob: { edited: true } });
+  same([edited('ninja'), edited('mobalytics')], [true, false], 'build de link editada no PoB2 não é mais pedida ao site: as runas vêm do arquivo dela');
   const plain = buildFromPobXml(item(['Rarity: RARE', 'Teste', 'Gemini Bow', 'Implicits: 0', '10% increased Attack Speed']), { id: 'p' });
   same(lacksRunes(store.cleanBuild(plain)), false, 'build sem encaixe nenhum não é lida de novo toda vez');
 }
@@ -1183,6 +1185,10 @@ try {
     const first = followProfile('mine');
     same(first.pob.edited, undefined, 'build salva seguida: ainda não editada');
     same(followProfile('mine').pob.edited, undefined, 'seguida de novo sem mudança no arquivo: igual');
+    const runes = (b) => b.stages.flatMap((s) => s.items.flatMap((i) => i.sockets ?? [])).filter(Boolean).length;
+    const old = store.loadBuild(first.id);
+    store.saveBuild({ ...old, stages: old.stages.map((s) => ({ ...s, items: s.items.map(({ sockets: _, ...i }) => i) })) });
+    same([runes(store.loadBuild(first.id)), runes(followProfile('mine'))], [0, runes(first)], 'build salva antes das runas, escolhida de novo: as runas aparecem na hora');
     const later = new Date(Date.now() + 5000);
     fs.utimesSync(xmlPath, later, later);
     same(followProfile('mine').pob.edited, true, 'editada no PoB2 enquanto não era a seguida: marcada, a conferência ao abrir não desfaz');

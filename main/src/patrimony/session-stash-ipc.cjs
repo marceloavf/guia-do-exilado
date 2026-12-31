@@ -27,7 +27,7 @@ let heldUntil = 0;
 let gameOpen = false;
 let problem = null;
 let noTabs = false;
-// The last reading that made every search: { account, league, at, tracked, empty }.
+// The last reading that made every search: { account, league, at, tracked, empty, totals }.
 let full = null;
 
 const auto = () => shared.config?.sessions?.stash !== false && !process.env.GDE_SNAPSHOT_DIR;
@@ -76,7 +76,7 @@ async function readTabs(job, acc) {
     fail(acc, r.error);
     return;
   }
-  if (r.searchedAll) full = { account: acc, league, at: Date.now(), tracked: r.rows.length > 0, empty: r.empty };
+  if (r.searchedAll) full = { account: acc, league, at: Date.now(), tracked: r.rows.length > 0, empty: r.empty, totals: r.totals };
   problem = null;
   noTabs = r.listings.length || r.rows.length ? false : acc;
   if (noTabs) return;

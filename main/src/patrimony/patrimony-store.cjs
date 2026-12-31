@@ -111,11 +111,6 @@ function cleanSaved(raw) {
 
 const blankSaved = () => ({ v: VERSION, league: '', account: '', at: 0, pricesAt: 0, exPerDiv: 0, unread: 0, capped: false, tracked: false, partial: null, items: [], off: [], history: [], lockAt: 0, noTabs: '' });
 
-// A complete reading always counts; one that stopped early only when it read something.
-function countsForCooldown(reading) {
-  return !reading.partial || reading.items.length > 0;
-}
-
 // When Update may be clicked again (0 = now). A clock set back never stretches it past one cooldown.
 function readyAt(lockAt, now = Date.now()) {
   if (!lockAt) return 0;
@@ -128,7 +123,7 @@ function nextSaved(prev, reading) {
   const items = reading.items.slice(0, MAX_ITEMS);
   const partial = cleanPartial(reading.partial);
   // The site answers "no items" for a mistyped account too: the last reading stays, whoever it is from.
-  if (!partial && !items.length) return { ...(prev ?? blankSaved()), lockAt: reading.at, noTabs: reading.account };
+  if (!partial && !items.length) return { ...(prev ?? blankSaved()), noTabs: reading.account };
   const complete = !partial && !reading.capped;
   // Another league or account starts a new history.
   const same = !!prev && prev.league === reading.league && prev.account === reading.account;
@@ -151,7 +146,7 @@ function nextSaved(prev, reading) {
     off,
     history: complete ? trimHistory([...history, point]) : history,
     // Kept across leagues and accounts: switching account does not skip the wait.
-    lockAt: countsForCooldown({ partial, items }) ? reading.at : prev?.lockAt || 0,
+    lockAt: items.length ? reading.at : prev?.lockAt || 0,
     noTabs: '',
   };
 }

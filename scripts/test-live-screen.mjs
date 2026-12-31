@@ -72,7 +72,8 @@ Object.assign(bridge.live, {
   size: () => undefined,
 });
 for (const name of ['travel', 'whisper', 'renew', 'remove', 'start', 'stop', 'startAll', 'addLink', 'clearFound']) bridge.live[name] = later(name);
-bridge.price.authStatus = async () => good({ loggedIn: true });
+let signedIn = true;
+bridge.price.authStatus = async () => good({ loggedIn: signedIn });
 const requests = () => asked.filter(([n]) => n !== 'tip');
 const reset = () => {
   asked.length = 0;
@@ -83,6 +84,15 @@ const row = (key, extra = {}) => ({ key, searchId: 's1', name: key, item: {}, ca
 const A = row('a');
 const B = row('b');
 const REFUSED = PT_BR['live.sent.travelNo'];
+
+// ---------- How long the site's limit still holds a search ----------
+{
+  const { heldText } = await import(base + 'live-search/live-view.ts');
+  const now = 1_000_000;
+  const held = (status, ms) => heldText({ status, heldUntil: ms && now + ms }, now);
+  same([held('live', 45_000), held('retrying', 720_000)], ['45 s', '12 min'], 'busca segurada pelo limite: diz quanto falta');
+  same([held('paused', 45_000), held('live', 0), held('live', -1000)], ['', '', ''], 'busca pausada ou sem espera: não diz nada');
+}
 
 // ---------- The screen ----------
 {
@@ -106,6 +116,13 @@ const REFUSED = PT_BR['live.sent.travelNo'];
   void c.travel(A);
   await answer(good({ success: false }));
   same(c.note(), { key: 'a', text: REFUSED, bad: true }, 'tela: o site não aceitou a viagem e o app avisa');
+  // The login ended while a listing was on screen: the Sign in button has to come back.
+  signedIn = false;
+  void c.travel(A);
+  await answer(bad('O site de trade pediu login.'));
+  await settle();
+  same(c.auth(), { loggedIn: false }, 'tela: viagem recusada relê o login');
+  signedIn = true;
 
   const search = { id: 's1', status: 'live', expiresAt: Date.now() + 3600000 };
   const next = { ...STATE, searches: [search] };

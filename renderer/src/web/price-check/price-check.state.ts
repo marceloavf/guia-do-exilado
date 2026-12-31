@@ -95,9 +95,14 @@ export class PriceCheckState {
       const start = this.startFilters();
       // The item's own rarity comes back when the last one leaves.
       const filters = start && !this.rarityPicked() ? { ...p.filters, rarity: start.rarity } : p.filters;
-      return withAdded({ ...p, filters, stats: p.stats.filter((s) => !s.added) }, change(p.stats.filter((s) => s.added)));
+      return this.withMods({ ...p, filters, stats: p.stats.filter((s) => !s.added) }, change(p.stats.filter((s) => s.added)));
     });
     this.dirty.set(true);
+  }
+
+  // The rarity the player picked stays.
+  private withMods(plan: PricePlan, added: StatFilter[]): PricePlan {
+    return this.rarityPicked() ? { ...plan, stats: [...plan.stats, ...added] } : withAdded(plan, added);
   }
 
   readonly catOpen = signal(false);
@@ -314,7 +319,7 @@ export class PriceCheckState {
     const picked = prev && this.rarityPicked() ? { rarity: prev.rarity } : {};
     this.startFilters.set(next.filters);
     const plan = prev ? { ...next, filters: { ...next.filters, ...picked, currency: prev.currency, listed: prev.listed } } : next;
-    this.plan.set(this.rarityPicked() ? { ...plan, stats: [...plan.stats, ...added] } : withAdded(plan, added));
+    this.plan.set(this.withMods(plan, added));
   }
 
   // Set by the rarity selector, cleared for each new item.

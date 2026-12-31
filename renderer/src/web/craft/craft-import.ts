@@ -164,6 +164,8 @@ export function importItem(p: ParsedItem, cls: CraftClassData, augments?: readon
   });
   let missed = 0;
   for (const m of p.mods) {
+    // Copied without the "{ Prefix Modifier }" lines: nothing tells which modifier it is. The skill of the base never has one.
+    if (m.kind === 'explicit' && !m.lines.every((l) => lineText(l).startsWith('Grants Skill: '))) missed++;
     if (m.kind !== 'prefix' && m.kind !== 'suffix') continue;
     // A desecrated modifier the player has not revealed yet has no text, but takes a place.
     if (p.veiled && !m.lines.length) {
