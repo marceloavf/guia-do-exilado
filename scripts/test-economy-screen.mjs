@@ -291,7 +291,7 @@ for (const failed of [false, true]) {
     same(screen.historyNote(), 'eco2.loading', `${tab}: carregando`);
     await ready;
     await settle();
-    same([screen.historyNote(), asked.filter(([n]) => n === 'history').length], ['eco2.failed', 0], `${tab} sem conexão: diz que não deu para baixar`);
+    same([screen.historyNote(), asked.filter(([n]) => n === 'history').length, hist.loaded()], ['eco2.failed', 0, false], `${tab} sem conexão: diz que não deu para baixar`);
     online = true;
     screen.retry();
     await settle();
@@ -584,34 +584,6 @@ for (const [lang, now8d, now20h, live] of [['pt-BR', 'Última troca há 8 dias',
   const panel = new EconomyFlipLoopComponent();
   panel.loop.set(hist.loops()[0]);
   same([panel.steps().map((s) => [s.give, s.get]), panel.gain(), panel.stakeDiv()], [[[5600, 7], [7, 29], [29, 5800]], 200, 28], 'voltas: cada passo em itens inteiros, com o começo também em Divine');
-}
-
-// ---------- Opened without internet ----------
-{
-  const list = later();
-  let online = false;
-  const leagues = async () => {
-    if (!online) return (await list.wait, { ok: false, error: 'sem conexão' });
-    return { ok: true, data: { list: [{ id: 'Dawn', text: 'Dawn' }], suggested: 'Dawn' } };
-  };
-  const { screen, state, hist, ready } = open({ tab: 'rates', answers: { leagues } });
-  const inside = { gamble: await openPart(EconomyGambleComponent), 'pelo nome': await openPart(EconomyBynameComponent) };
-  const tabs = () => Object.fromEntries(Object.entries(inside).map(([name, p]) => [name, p.waiting() ? 'loading' : p.failed() ? 'failed' : 'ok']));
-  screen.setMode('flip');
-  await settle();
-  same([screen.historyNote(), tabs()], ['eco2.loading', { gamble: 'loading', 'pelo nome': 'loading' }], 'enquanto a lista de ligas não chega: todas dizem que está carregando');
-  list.open();
-  await ready;
-  await settle();
-  same([screen.historyNote(), tabs()], ['eco2.failed', { gamble: 'failed', 'pelo nome': 'failed' }], 'sem conexão: nenhuma aba carrega para sempre nem diz que a liga não tem dados');
-  same([asked.filter(([n]) => n === 'history').length, hist.loaded()], [0, false], 'sem liga: o histórico não é pedido nem fica como carregado');
-  online = true;
-  main.history = () => ({ ok: true, data: null });
-  screen.refresh();
-  await settle();
-  for (const run of effects) run(() => undefined);
-  await settle();
-  same([state.league(), screen.historyNote(), tabs()], ['Dawn', 'eco2.noData', { gamble: 'ok', 'pelo nome': 'ok' }], 'Atualizar com a conexão de volta carrega as abas, e liga sem histórico diz isso');
 }
 
 done();

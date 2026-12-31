@@ -21,14 +21,11 @@ if (!names.length) {
 }
 const failed = [];
 const skipped = [];
-// The tests only need require('electron') to answer. With this set it does so without downloading the program, which two
-// tests starting together right after `npm ci` could do at the same time and break each other.
-const env = { ...process.env, ELECTRON_OVERRIDE_DIST_PATH: ROOT };
 // Resolves with the exit code; a script killed by the time limit has none and counts as failed.
 const run = (name) =>
   new Promise((resolve) => {
     // Names come from package.json and are plain "test:xxx" words; one command string keeps the shell from re-joining args.
-    const child = exec(`npm run -s ${name}`, { cwd: ROOT, env, encoding: 'utf8', timeout: 5 * 60 * 1000, maxBuffer: 64 * 1024 * 1024 }, (_err, stdout, stderr) =>
+    const child = exec(`npm run -s ${name}`, { cwd: ROOT, encoding: 'utf8', timeout: 5 * 60 * 1000, maxBuffer: 64 * 1024 * 1024 }, (_err, stdout, stderr) =>
       resolve({ status: child.exitCode, out: `${stdout}${stderr}` }),
     );
   });

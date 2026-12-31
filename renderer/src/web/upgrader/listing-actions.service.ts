@@ -67,7 +67,7 @@ export class ListingActionsService {
       }
       if (!r.ok && r.code === 'sold') this.sold.update((s) => new Set([...s, id]));
       const went = r.ok && r.data.success;
-      this.tell(id, went ? this.i18n.t('price.travelOk') : this.i18n.t('price.travelFail', { why: r.ok ? '' : r.error }), !went);
+      this.tell(id, went ? this.i18n.t('price.travelOk') : this.i18n.t('price.travelFail', { why: r.ok ? this.i18n.t('live.sent.travelNo') : r.error }), !went);
     } catch {
       this.tell(id, this.i18n.t('price.travelFail', { why: '' }), true);
     } finally {

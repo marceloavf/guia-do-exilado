@@ -3,7 +3,7 @@ import type { CraftClassData, CraftSocket } from './craft-types';
 
 const NUMBER = /\d+(?:\.\d+)?/g;
 // Several effects come in one text ("+30 to Armour, +30 to Evasion Rating"), where the game writes one line for each.
-const linesOf = (text: string): string[] => text.split(/\n|, (?!\w+,? and )(?=[-+\d\p{Lu}])/u);
+export const linesOf = (text: string): string[] => text.split(/\n|, (?!\w+,? and )(?=[-+\d\p{Lu}])/u);
 // PoE2DB ends some augments with the name of a hidden stat: "+1 Suffix Modifier allowed, local maximum mods allowed + [1]".
 const HIDDEN_STAT = /, (?:local|display) [^,]*\[\d+\]$/;
 

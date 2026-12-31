@@ -67,9 +67,7 @@
           } @else if (!naming()) {
             <p class="msg">{{ 'rscan.ritualEmpty' | t }}</p>
           }
-          @if (!noPrices()) {
-            <p class="note">{{ 'rscan.unknown' | t: { key: priceKey() } }}</p>
-          }
+          <p class="note">{{ 'rscan.unknown' | t: { key: priceKey() } }}</p>
         </div>
         @if (topRow(); as b) {
           <div class="medal">

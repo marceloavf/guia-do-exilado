@@ -28,6 +28,9 @@ function menuRows() {
   });
 }
 
+// The open menu names whoever whispered last.
+const showsName = () => shownRows.some((r) => r.who);
+
 function createMacroWindow() {
   shared.macroWin = new BrowserWindow({
     width: menuWidth(),
@@ -169,4 +172,4 @@ function markMacroShown() {
   macroState.shownAt = Date.now();
 }
 
-Object.assign(exports, { macroItems, menuRows, createMacroWindow, isMacroOpen, macroOpenMs, markMacroShown, closeMacroMenu, openMacroMenu, placeMacroWindow, registerMacroIpc });
+Object.assign(exports, { macroItems, menuRows, showsName, createMacroWindow, isMacroOpen, macroOpenMs, markMacroShown, closeMacroMenu, openMacroMenu, placeMacroWindow, registerMacroIpc });

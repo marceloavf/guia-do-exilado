@@ -314,7 +314,7 @@ export class PriceService {
         this.swap(row.id, rest.length ? rest : [{ ...row, gone: true }]);
         if (rest[0]?.hideoutToken) return this.travelMsg.set({ ok: false, text: this.i18n.t('price.travelNext') });
       }
-      this.travelMsg.set(r.ok && r.data.success ? { ok: true, text: this.i18n.t('price.travelOk') } : { ok: false, text: this.i18n.t('price.travelFail', { why: r.ok ? '' : r.error }) });
+      this.travelMsg.set(r.ok && r.data.success ? { ok: true, text: this.i18n.t('price.travelOk') } : { ok: false, text: this.i18n.t('price.travelFail', { why: r.ok ? this.i18n.t('live.sent.travelNo') : r.error }) });
     } finally {
       this.travelling.set(false);
     }

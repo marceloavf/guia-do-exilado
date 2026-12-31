@@ -79,8 +79,8 @@ await test('o site cai no meio da busca: fica com os anúncios já lidos e avisa
 });
 
 for (const [name, total, deny] of [['a segunda pesquisa', 30, 'search'], ['a segunda pesquisa, com anúncios demais', 10000, 'search'], ['as páginas da segunda pesquisa', 10000, 'fetch'], ['as páginas da segunda, ainda com anúncios demais', 20000, 'fetch']]) {
-  await test(`o limite acaba n${name}: mostra o que a primeira achou`, async () => {
-    const limit = new TradeError('limit', { retry: 60 });
+  // With the site down there is only something to show once a page has been read.
+  for (const [what, limit] of [['o limite acaba', new TradeError('limit', { retry: 60 })], ...(total >= 10000 ? [['o site cai', new TradeError('down', { status: 502 })]] : [])]) await test(`${what} n${name}: mostra o que a primeira achou`, async () => {
     const found = Math.min(100, total);
     const c = fakeClient((body) => {
       if (c.searches.length === 1) return { id: 'one', total, result: ids(found) };

@@ -58,7 +58,7 @@ const TOKEN = 'eyJhbGciOiJIUzI1NiJ9.abc_DEF-123.sig';
 {
   const c = fakeClient();
   c.http = async () => ({ success: false });
-  await assert.rejects(() => c.travelToHideout(TOKEN), /clique de novo|click again/, 'o site respondeu sem confirmar: diz o que fazer');
+  assert.deepEqual(await c.travelToHideout(TOKEN), { success: false }, 'o site respondeu sem confirmar');
   c.http = async (url, init) => (c.calls.push(init.body), { success: c.calls.length > 1, continue: 7 });
   await assert.rejects(() => c.travelToHideout(TOKEN), (err) => err.code === 'demand');
   await c.travelToHideout(TOKEN);

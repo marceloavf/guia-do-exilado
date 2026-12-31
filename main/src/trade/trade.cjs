@@ -556,8 +556,7 @@ class TradeClient {
       throw new TradeError(tr('O site diz que tem muita gente atrás deste item. Clique de novo para ir mesmo assim.', 'The site says this item is in demand. Click again to go anyway.'), { code: 'demand' });
     }
     this.spendToken(asked, token);
-    if (!j.success) throw new TradeError(tr('O site não confirmou a viagem. Entre no jogo com um personagem e clique de novo.', 'The site did not confirm the travel. Enter the game with a character and click again.'));
-    return { success: true };
+    return { success: !!j.success };
   }
 
   // `asked` is the one the screen still holds.

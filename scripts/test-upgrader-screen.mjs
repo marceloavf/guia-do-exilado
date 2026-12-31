@@ -266,6 +266,7 @@ test('Busca começa em qualquer moeda: a moeda da checagem de preço é só para
     site.answer = { ok: true, data: { success: false } };
     await panel.travel();
     assert.deepEqual([panel.canTravel(), panel.notice().bad], [true, true]);
+    assert.match(panel.notice().text, /did not accept/, 'o site não aceitou: diz isso');
     site.answer = { ok: false, error: 'sold already', code: 'sold' };
     await panel.travel();
     assert.deepEqual([panel.canTravel(), panel.notice().bad], [false, true]);

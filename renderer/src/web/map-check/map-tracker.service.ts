@@ -90,11 +90,16 @@ export class MapTrackerService {
     });
   }
 
+  /** Only a map the app has in its list. */
+  listed(mapId: string): AtlasMap | undefined {
+    return this.byId().get(mapId.toLowerCase());
+  }
+
   // A map newer than the app's list is a run too: it keeps the id as the game writes it, which also gives it a readable name.
   // Undefined = not a run, or the list is still loading.
   find(mapId: string): AtlasMap | undefined {
     const id = mapId.toLowerCase();
-    const known = this.byId().get(id);
+    const known = this.listed(id);
     if (known || !this.maps().length || this.notRuns.some((start) => id.startsWith(start))) return known;
     return { id: mapId, name: nameOfId(mapId), boss: null };
   }

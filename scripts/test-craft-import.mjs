@@ -10,7 +10,7 @@ registerHooks({
 });
 const { parseItem } = await import('../renderer/src/parser/item-parser.ts');
 const { canSimulate, importCandidates, importItem } = await import('../renderer/src/web/craft/craft-import.ts');
-const { CURRENCIES, FLUXES, apply, essenceMaterials, modText, tierMap, tierOf } = await import('../renderer/src/web/craft/craft-engine.ts');
+const { CURRENCIES, FLUXES, apply, essenceMaterials, modText, tierMap, tierOf, withRingMods } = await import('../renderer/src/web/craft/craft-engine.ts');
 
 const root = path.resolve(import.meta.dirname, '..');
 const dataDir = path.join(root, 'renderer/public/data/craft');
@@ -565,4 +565,36 @@ const paste = (slug, lines, { base = read(slug).bases[0].name, extra = '', end =
   const necklace = importItem(copy(amulets, amulets.bases[0].name, ['{ Prefix Modifier "X" — Life — 20% Increased }', `+${hi}(${lo}-${hi}) to maximum Life`], { quality: 'Quality (Life Modifiers): +20% (augmented)' }), amulets);
   assert.deepEqual([necklace.item.quality, necklace.item.mods.map((m) => [m.row.lvl, m.vals])], [{ kind: 'life', value: 20 }, [[life.lvl, [Number(hi)]]]], 'catalisador');
   console.log('ok (ligas, líquidos, influências, runas e qualidade)', rows);
+}
+
+// A fixed number raised above its tier is written with the tier's own one next to it: "+4(3)". The printed tier stays.
+{
+  let raised = 0;
+  for (const slug of ['Claws', 'Boots_str', 'Amulets']) {
+    const data = read(slug);
+    const tm = tierMap(data);
+    const families = new Map();
+    for (const r of data.mods.filter((m) => m.w > 0 && /\d/.test(m.en) && !m.en.includes('('))) families.set(r.fam + r.gen, [...(families.get(r.fam + r.gen) ?? []), r]);
+    for (const [best, next] of [...families.values()].map((l) => l.sort((a, b) => b.lvl - a.lvl))) {
+      const [up, own] = [best, next].map((r) => /\d+/.exec(r?.en ?? '')?.[0]);
+      if (!own || up === own) continue;
+      const text = `Item Class: ${data.title.en}\nRarity: Rare\nTest Thing\n${data.bases[0].name}\n--------\nItem Level: 82\n--------\n{ ${next.gen === 1 ? 'Prefix' : 'Suffix'} Modifier "X" (Tier: ${tierOf(tm, next)}) }\n${next.en.replace(own, `${up}(${own})`)}\n--------\nCorrupted`;
+      const [mod] = importItem(parseItem(text), data).item.mods;
+      assert.deepEqual([mod.row.lvl, modText(mod, 'en')], [next.lvl, next.en.replace(own, up)], text);
+      raised++;
+    }
+  }
+  assert.ok(raised >= 3, 'modificadores conferidos: ' + raised);
+
+  // One rune with three effects changes the three numbers of the card, and the base that rolls ring modifiers keeps them.
+  const { craftProps } = await import('../renderer/src/web/craft/craft-stats.ts');
+  const { openPobItem } = await import('../renderer/src/web/craft/pob-item.ts');
+  const mail = withRingMods(read('Body_Armours_str_dex_int'), read('Rings'));
+  const rune = mail.sockets.find((s) => s.name.en === 'Rune of Foundations');
+  const base = mail.bases.find((b) => b.name === 'Grasping Mail');
+  const card = (socketed) => craftProps({ slug: mail.slug, base, ilvl: 82, rarity: 'rare', mods: [], sockets: 1, socketed }, 'en').map((l) => Number(/[\d.]+/.exec(l)?.[0]));
+  assert.deepEqual(card([rune]).slice(0, 3).map((n, i) => n - card([])[i]), [30, 30, 10], 'Rune of Foundations');
+  const pob = openPobItem('Rarity: RARE\nTest Thing\nGrasping Mail\nItem Level: 82\nImplicits: 0\n+170 to maximum Mana\n+15% to all Elemental Resistances\n65% increased Mana Regeneration Rate', [mail]);
+  assert.deepEqual([pob.r.missed, pob.r.item.mods.map((m) => m.row.gen)], [0, [1, 2, 2]], 'Grasping Mail do PoB2');
+  console.log('ok (tier impresso, runa de três efeitos e Grasping Mail)', raised);
 }

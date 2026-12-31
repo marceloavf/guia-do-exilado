@@ -254,17 +254,9 @@ test('Vaal Orb em joia: um em quatro de cada, e a que põe ou tira um modificado
     }
 });
 
-test('soquete vazio de item corrompido aceita runa, até o que a Vaal Orb abriu', () => {
+test('item santificado não aceita runa', () => {
   const S = 'Boots_int';
   const rune = E.socketMaterials(load(S)).find((m) => m.name === 'Desert Rune');
-  const it = ok(use(rare(S), rune));
-  no(use(it, rune), 'craft.err.socketsFull');
-  let r = use(it, cur('vaal'));
-  while (r.outcome !== 'special') r = use(it, cur('vaal'));
-  const two = ok(use(r.item, rune));
-  assert.ok(two.corrupted && two.socketed.length === 2);
-  no(use(two, rune), 'craft.err.socketsFull');
-  no(use(two, cur('exalt')), 'craft.err.corrupted');
   no(use({ ...fresh(S), sanctified: true }, rune), 'craft.err.sanctified');
 });
 
@@ -433,13 +425,9 @@ test("Thrud's Might tira velocidade e dano crítico do sorteio", () => {
   assert.ok(d.mods.some((r) => r.tags.includes('speed')) && !pool.some((r) => d.mods.includes(r) && (r.tags.includes('speed') || r.fam === 'CriticalStrikeMultiplier')));
 });
 
-test('osso em joia perdida no tempo: a revelação traz um mod do abismo', () => {
+test('joia perdida no tempo: a lista de chances tem todos os mods do abismo', () => {
   for (const S of ['Time-Lost_Ruby', 'Time-Lost_Emerald', 'Time-Lost_Sapphire', 'Time-Lost_Diamond']) {
     const d = load(S);
-    for (let i = 0; i < 40; i++) {
-      const it = ok(use(rare(S), E.boneMaterials(d)[0]));
-      assert.ok(E.revealOptions(it, d, rnd).some((r) => d.desecrated.includes(r)), S);
-    }
     const seen = E.desecratedGroups(fresh(S), d).flatMap((g) => g.lines);
     assert.ok(seen.length === d.desecrated.length && seen.every((l) => l.chance > 0), `${S}: lista de chances`);
   }

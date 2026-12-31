@@ -420,7 +420,7 @@ export const HELP_EN: HelpSection[] = [
         items: [
           'In the game, right-click the name of the tab and tick **Public**. The items do not need a price. The normal tabs that come with the game cannot be public.',
           'In the app, open the **Stash Tracker**, type your account (Name#1234) and log in to the trade site if it asks.',
-          'Click **Update**. You can update again after 30 minutes, or after 2 minutes if no item was found.',
+          'Click **Update**. You can update again after 30 minutes, or right away if no item was found.',
         ],
       },
       {

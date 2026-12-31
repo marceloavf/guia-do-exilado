@@ -420,7 +420,7 @@ export const HELP_PT: HelpSection[] = [
         items: [
           'No jogo, clique com o botão direito no nome da aba e marque **Pública**. Não precisa pôr preço nos itens. As abas comuns, que vêm com o jogo, não podem ficar públicas.',
           'No app, abra o **Stash Tracker**, escreva a sua conta (Nome#1234) e entre no site de trade, se ele pedir.',
-          'Clique em **Atualizar**. Dá para atualizar de novo depois de 30 minutos, ou de 2 minutos se nenhum item foi achado.',
+          'Clique em **Atualizar**. Dá para atualizar de novo depois de 30 minutos, ou na hora se nenhum item foi achado.',
         ],
       },
       {

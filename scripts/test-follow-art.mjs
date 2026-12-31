@@ -146,5 +146,34 @@ const clean = store.cleanBuild(tampered);
 ok(clean && !('icon' in clean.stages[0].items[0]), 'arte de item fora da GGG é descartada ao carregar');
 ok(clean && !('icon' in clean.stages[0].groups[0].gems[0]), 'arte de gema fora da GGG é descartada ao carregar');
 
+// --- the gear drawing says what it does not show, unless the screen has its own place for it ---
+{
+  const { installTsHarness, provide } = await import('./fixtures/test-harness.mjs');
+  class I18n {}
+  class FollowArtService {}
+  class FollowItemTips {}
+  installTsHarness({
+    virtual: {
+      '@angular/common': { NgTemplateOutlet: class {} },
+      '../../ui/item-sockets.component': { ItemSocketsComponent: class {} },
+      '../../ui/icon.component': { IconComponent: class {} },
+      '../../i18n/i18n': { I18n, TPipe: class {} },
+      './follow-art.service': { FollowArtService },
+      './follow-item-tip.service': { FollowItemTips, followRarity: () => 'rare' },
+      '../../price-check/trade/item-box.component': { ItemBoxComponent: class {} },
+    },
+  });
+  globalThis.__harnessModules['@angular/core'].afterRenderEffect = () => undefined;
+  provide(I18n, { t: (k) => k });
+  provide(FollowArtService, { load: () => undefined });
+  provide(FollowItemTips, {});
+  const { FollowDollComponent } = await import('../renderer/src/web/builds/follow/follow-doll.component.ts');
+  const drawing = new FollowDollComponent();
+  drawing.stage.set({ items: [], jewelCount: 1, secondWeapon: true });
+  const says = ['', 'menu', 'pick'].map((action) => (drawing.action.set(action), drawing.leftOut()));
+  const all = 'follow.items.jewels.one, follow.items.secondWeapon';
+  ok(JSON.stringify(says) === JSON.stringify([all, 'follow.items.jewels.one', '']), `o que o desenho diz que ficou de fora: ${JSON.stringify(says)}`);
+}
+
 console.log(errors ? `${errors} erro(s) em ${checked} checagens` : `ok (${checked} checagens)`);
 process.exit(errors ? 1 : 0);

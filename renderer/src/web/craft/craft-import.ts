@@ -38,8 +38,8 @@ const rolled = (m: ItemMod): number[] => m.lines.flat().filter((p) => p.min !== 
 function fits(row: CraftRow, m: ItemMod): boolean {
   const vals = rolled(m);
   const rs = [...row.en.matchAll(RANGE)].map((x) => [Number(x[1]), Number(x[2])]);
-  // Fixed numbers tell the tier too: "+3 to Level of all Minion Skills".
-  if (!rs.length) return numbers(row.en) === numbers(m.lines.map(lineText).join('\n'));
+  // Fixed numbers tell the tier too: "+3 to Level of all Minion Skills". Raised above it, the game writes the tier's own next to it: "+4(3)".
+  if (!rs.length) return numbers(row.en) === numbers(m.lines.map((l) => l.map((x) => (x.min !== undefined && x.min === x.max ? String(x.min) : partText(x))).join('')).join('\n'));
   if (rs.length !== vals.length) return false;
   return rs.every(([a, b], i) => vals[i] >= Math.min(a, b) && vals[i] <= Math.max(a, b));
 }

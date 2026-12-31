@@ -176,12 +176,12 @@ function addUpgradeSearch(TradeClient, TradeError) {
       let broad = null;
       let lowered = false;
       let cut = false;
-      // The limit ran out: what the search before found is still worth showing.
+      // The limit ran out or the site stopped answering: what the search before found is still worth showing.
       const again = async (min) => {
         try {
           ({ res, body } = await this._upgradeSearch(league, this._withMin(body, min), anon, isWeapon));
         } catch (err) {
-          if (!err?.retry || !res.result?.length) throw err;
+          if (!res.result?.length || !(err?.retry || (broad?.items.length && !this._needsPlayer(err)))) throw err;
           cut = true;
         }
       };
@@ -200,7 +200,7 @@ function addUpgradeSearch(TradeClient, TradeError) {
         try {
           items = await this.fetchListings(res.result.slice(0, 10), res.id, { maxWaitMs: UPGRADE_WAIT_MS, forceAnonymous: anon });
         } catch (err) {
-          if (!err?.retry || !broad) throw err;
+          if (!broad || this._needsPlayer(err)) throw err;
           cut = true;
           break;
         }
