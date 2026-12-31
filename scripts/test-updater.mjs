@@ -368,7 +368,13 @@ for (const tag of ['', null, undefined, 'latest', 'nightly', 'abc.def.ghi', 'v',
   same([own, busy, linked].map((dir) => fs.existsSync(path.join(dir, 'app', 'resources', 'app.asar'))), [true, true, true], 'limpeza da portátil: a cópia em uso, outra ainda aberta e o que está atrás de um atalho ficam inteiros');
   running.kill();
   await new Promise((r) => running.once('exit', r));
-  same(await clean('portable', mine), all.filter((name) => name !== path.basename(busy)), 'limpeza da portátil: a outra sai depois de fechada');
+  // Windows may hold the program's file for a moment after it ends, and the app tries again on its next start.
+  let left = await clean('portable', mine);
+  for (let tries = 0; tries < 50 && left.includes(path.basename(busy)); tries++) {
+    await new Promise((r) => setTimeout(r, 100));
+    left = await clean('portable', mine);
+  }
+  same(left, all.filter((name) => name !== path.basename(busy)), 'limpeza da portátil: a outra sai depois de fechada');
   fs.rmSync(root, { recursive: true, force: true, maxRetries: 5 });
 }
 

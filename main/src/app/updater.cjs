@@ -111,7 +111,7 @@ async function removeDeadCopies() {
       // A program that is running cannot be opened for writing.
       await (await plainFs.open(path.join(dir, inside), 'r+')).close();
       // Links inside are removed, never followed.
-      await plainFs.rm(dir, { recursive: true, force: true });
+      await plainFs.rm(dir, { recursive: true, force: true, maxRetries: 5 });
     } catch {
       /* not a copy of the app, or in use */
     }
