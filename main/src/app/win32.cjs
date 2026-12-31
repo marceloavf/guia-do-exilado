@@ -77,6 +77,9 @@ function load() {
   return api;
 }
 
+/** Goes with every key the app sends, so the key shield tells them from the player's. */
+const OWN_KEY_MARK = 0x67646521;
+
 /** Presses/releases a key sending the virtual code AND the scancode (like a real keyboard). */
 function kb(a, vk, flags) {
   let scan = 0;
@@ -85,7 +88,7 @@ function kb(a, vk, flags) {
   } catch {
     scan = 0;
   }
-  a.keybd_event(vk, scan, flags, 0);
+  a.keybd_event(vk, scan, flags, OWN_KEY_MARK);
 }
 
 // An Alt let go with no other key seen since it went down (the hotkey's letter never reaches the game) opens the
@@ -424,7 +427,8 @@ function copyItemForPrice(accelerator, keepMods, report, canSend = () => true) {
   const vks = String(accelerator || '').split('+').map((x) => vkOf(x)).filter(Boolean);
   const atPress = sideKeysDown();
   const lift = vks.filter((vk) => vk !== VK_CTRL && (!keepMods || !MOD_NAME[vk])).reverse();
-  for (const vk of lift) liftKey(a, vk);
+  // A shielded letter never reached the game: nothing to lift.
+  for (const vk of lift) if (!shielded(vk)) liftKey(a, vk);
   const send = () => {
     try {
       if (!canSend()) return report?.({ atPress, cancelled: true });
@@ -628,10 +632,17 @@ function mouseKey(a, vk) {
   return vk === VK_LBUTTON ? VK_RBUTTON : VK_LBUTTON;
 }
 
-// Only reads the key state; the game still receives the key.
+// The key shield (shortcuts/key-shield.cjs) hides a hotkey's letter from Windows too: it says which ones the player holds.
+let shielded = () => false;
+function setShieldedKeys(isShielded) {
+  shielded = isShielded;
+}
+
+// Only reads the key state. Also true for a letter the shield took, which the game never got.
 function isKeyDown(vk) {
   const a = load();
   if (!a) return false;
+  if (shielded(vk)) return true;
   try {
     return (a.GetAsyncKeyState(mouseKey(a, vk)) & 0x8000) !== 0;
   } catch {
@@ -759,4 +770,4 @@ function gameWindowBelow(handle) {
 
 module.exports = { runningGameFolder, copyItemAfterRelease, cancelCopyAfterRelease, sameWindow, gameWindowBelow, gameClientRect, windowZOrder, watchForeground, setExtraTitle, foregroundHandle, restoreForeground, focusGameWindow, copyItemForPrice, copyDeadline, COPY_WAIT_MS, modifiersOf, foregroundInfo, foregroundGameElevated, gameWindowExists, poe2WindowExists, sendItemCopy, clipboardSequence,
   clipboardHasFiles,
-  disableWindowTransitions, sendChatPaste, isKeyDown, keyRepeatDelayMs, vkOf, sendKeyTap, sendCtrlTap, matchGame };
+  disableWindowTransitions, sendChatPaste, isKeyDown, setShieldedKeys, OWN_KEY_MARK, keyRepeatDelayMs, vkOf, sendKeyTap, sendCtrlTap, matchGame };

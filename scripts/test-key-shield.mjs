@@ -1,0 +1,338 @@
+// Usage: npm run test:key-shield
+// The letter of a hotkey (the D of Ctrl+D, which walks in WASD) never reaches the game, and every other key always does.
+// Real hotkeys, press guard and shield rule together; Windows, its hotkeys and the game are faked as measured on a real Windows.
+import { createRequire } from 'node:module';
+import { mock } from 'node:test';
+import { EventEmitter } from 'node:events';
+import { collector, requireMain } from './fixtures/test-harness.mjs';
+
+const { ok, same, done } = collector('letra do atalho');
+const require = createRequire(import.meta.url);
+const { vkOf } = require('../main/src/app/win32.cjs');
+const rule = require('../main/src/shortcuts/key-shield-worker.cjs');
+
+mock.timers.enable({ apis: ['setTimeout', 'setInterval', 'Date'], now: Date.UTC(2026, 0, 1) });
+const wait = (ms) => mock.timers.tick(ms);
+const flush = () => new Promise((r) => setImmediate(r));
+
+const [CTRL, SHIFT, ALT, WIN, C, D, G, L] = [0x11, 0x10, 0x12, 0x5b, 0x43, 0x44, 0x47, 0x4c];
+const BIT = { [CTRL]: 1, [ALT]: 2, [SHIFT]: 4 };
+
+// ---------- The computer ----------
+// state: what GetAsyncKeyState tells. A hotkey hides the press from the game, never from the state.
+const pc = { state: new Set(), registered: new Map(), game: [], workers: [], shieldedKeys: () => false, broken: false };
+const modsNow = () => (pc.state.has(WIN) ? -1 : [CTRL, ALT, SHIFT].reduce((m, vk) => m | (pc.state.has(vk) ? BIT[vk] : 0), 0));
+const comboKey = (accel) => {
+  const parts = accel.split('+');
+  return `${vkOf(parts.pop())}:${parts.reduce((m, p) => m | BIT[vkOf(p)], 0)}`;
+};
+
+class FakeWorker extends EventEmitter {
+  constructor(_file, { workerData }) {
+    super();
+    if (pc.broken) throw new Error('no thread');
+    const shared = new Int32Array(workerData.keyShield);
+    Object.assign(this, { shared, watching: false, alive: true });
+    this.shield = rule.createShield({ shared, mods: modsNow, isDown: (vk) => pc.state.has(vk), onPress: (vk, mods) => this.emit('message', { vk, mods }) });
+    pc.workers.push(this);
+  }
+  unref() {}
+  postMessage() {
+    this.watching = Atomics.load(this.shared, rule.ACTIVE) === 1;
+  }
+  // As the thread: it stops watching once the game is away and no taken key is held.
+  wakes() {
+    if (this.shield.holding() || Atomics.load(this.shared, rule.ACTIVE)) return;
+    this.watching = false;
+    this.shield.reset();
+  }
+  sees(vk, up) {
+    if (!this.alive || !this.watching) return false;
+    this.wakes();
+    return this.watching && this.shield.key(vk, up);
+  }
+}
+
+function send(vk, up = false, ours = false) {
+  if (!ours && pc.workers.at(-1)?.sees(vk, up)) return;
+  if (up) pc.state.delete(vk);
+  else pc.state.add(vk);
+  const hotkey = !up && pc.registered.get(`${vk}:${modsNow()}`);
+  if (hotkey) return void hotkey();
+  pc.game.push(`${up ? '-' : '+'}${{ [CTRL]: 'Ctrl', [ALT]: 'Alt', [SHIFT]: 'Shift' }[vk] ?? String.fromCharCode(vk)}`);
+}
+
+const calls = [];
+const win32 = {
+  vkOf,
+  OWN_KEY_MARK: 1,
+  keyRepeatDelayMs: () => 500,
+  setShieldedKeys: (fn) => (pc.shieldedKeys = fn),
+  isKeyDown: (vk) => pc.shieldedKeys(vk) || pc.state.has(vk),
+  foregroundInfo: () => ({ available: true, poeFocused: true }),
+};
+// What price-window.cjs and win32.cjs do: lift the letter (unless the game never got it) and tap C with Ctrl held.
+const priceCheck = (locked) => {
+  calls.push(locked ? 'locked' : 'price');
+  if (locked) send(ALT, true, true);
+  if (!pc.shieldedKeys(D)) send(D, true, true);
+  send(C, false, true);
+  send(C, true, true);
+};
+const electron = { app: { getPath: () => '' }, globalShortcut: { register: (accel, fn) => !!pc.registered.set(comboKey(accel), fn), unregisterAll: () => pc.registered.clear() } };
+const real = ['app/shared.cjs', 'shortcuts/key-shield.cjs', 'shortcuts/key-shield-worker.cjs', 'shortcuts/one-press.cjs'];
+const load = () =>
+  requireMain('shortcuts/hotkeys.cjs', {
+    electron,
+    real,
+    stubs: {
+      'app/win32.cjs': win32,
+      'app/debug-log.cjs': { dlog: () => {} },
+      'windowing/price-window.cjs': { startPriceCheck: priceCheck },
+      'shortcuts/guide-keys.cjs': { guideHoldKey: () => 'Escape', openGuideKey: () => 'Ctrl+G' },
+      'shortcuts/escape-key.cjs': { onOpenHotkey: () => calls.push('guide') },
+      'windowing/layout-window.cjs': { toggleLayouts: () => calls.push('layouts') },
+    },
+  });
+const shared = require('../main/src/app/shared.cjs');
+const hotkeys = load();
+const keyShield = require('../main/src/shortcuts/key-shield.cjs');
+shared.config = { hotkeys: { priceCheck: 'Ctrl+D', priceLocked: 'Ctrl+Alt+D', zoneLayouts: 'Alt+L', omnikey: '', liveSearch: 'F8' } };
+
+function focus(on) {
+  shared.hotkeysActive = on;
+  hotkeys.registerHotkeys();
+}
+async function fresh(shield) {
+  keyShield.useFakes({ Worker: FakeWorker, supported: () => shield });
+  focus(false);
+  wait(2000);
+  pc.state.clear();
+  focus(true);
+  pc.game.length = 0;
+  calls.length = 0;
+}
+const press = (...keys) => keys.forEach((k) => (send(k), wait(50)));
+const release = (...keys) => keys.forEach((k) => (send(k, true), wait(30)));
+// Windows repeats the last key pressed: after 500 ms, then every 33 ms.
+const repeats = (vk, times) => {
+  for (let i = 0; i < times; i++) {
+    wait(33);
+    send(vk);
+  }
+};
+const holdPastDelay = (vk) => (wait(500), repeats(vk, 8));
+
+// ---------- The bug, without the shield: what a real Windows showed ----------
+{
+  await fresh(false);
+  press(CTRL, D);
+  release(D, CTRL);
+  same(pc.game, ['+Ctrl', '-D', '+C', '-C', '-D', '-Ctrl'], 'sem a proteção: toque rápido, o jogo não vê o D descer');
+  await fresh(false);
+  press(CTRL, D);
+  holdPastDelay(D);
+  ok(pc.state.has(D), 'sem a proteção: segurando, o Windows diz que o D está apertado');
+  send(CTRL, true);
+  repeats(D, 2);
+  release(D);
+  same(pc.game.slice(-4), ['-Ctrl', '+D', '+D', '-D'], 'sem a proteção: Ctrl solto antes, o jogo recebe um D sozinho');
+}
+
+// ---------- With the shield ----------
+const noLetter = (name) => ok(!pc.game.some((e) => /^\+[DL]$/.test(e)) && !pc.state.has(D), `${name}: ${pc.game.join(' ')}`);
+const upTo = { 'solta o D antes': [D, CTRL], 'solta o Ctrl antes': [CTRL, D] };
+for (const [name, order] of Object.entries(upTo)) {
+  await fresh(true);
+  press(CTRL, D);
+  release(...order);
+  noLetter(`toque, ${name}`);
+  same(calls, ['price'], `toque, ${name}: um preço`);
+
+  await fresh(true);
+  press(CTRL, D);
+  holdPastDelay(D);
+  ok(win32.isKeyDown(D), 'segurando: o app sabe que a tecla está apertada');
+  noLetter(`segurando, ${name}`);
+  send(order[0], true);
+  // Past LOST_RELEASE_MS: the repeats tell that the key is still down.
+  if (order[0] === CTRL) repeats(D, 50);
+  send(order[1], true);
+  noLetter(`segurou e ${name}`);
+  ok(!win32.isKeyDown(D), `segurou e ${name}: a tecla subiu`);
+  same(calls, ['price'], `segurou e ${name}: um preço só`);
+}
+
+// Ctrl+Alt+D: the app lifts Alt, and the repeats must not turn into a Ctrl+D.
+{
+  await fresh(true);
+  press(CTRL, ALT, D);
+  holdPastDelay(D);
+  send(CTRL, true);
+  repeats(D, 5);
+  release(D, ALT);
+  same(calls, ['locked'], 'Ctrl+Alt+D segurado: só o preço fixo');
+  noLetter('Ctrl+Alt+D segurado');
+}
+
+// Every other combination, not only the price check.
+{
+  await fresh(true);
+  press(ALT, L);
+  holdPastDelay(L);
+  send(ALT, true);
+  repeats(L, 3);
+  release(L);
+  noLetter('Alt+L');
+  same(calls, ['layouts'], 'Alt+L abre os layouts uma vez');
+
+  await fresh(true);
+  press(ALT, L);
+  release(L, ALT);
+  same(pc.game, ['+Alt', '-L', '-Alt'], 'Alt+L: o jogo não vê um Alt sozinho, que abre o menu da janela');
+}
+
+// The Guide needs the keyboard, which Windows only gives with its own hotkey.
+{
+  await fresh(true);
+  const asked = Atomics.load(pc.workers.at(-1).shared, rule.RENEW);
+  press(CTRL, G);
+  ok(!pc.shieldedKeys(G), 'a tecla do Guia vem do Windows');
+  same(calls, ['guide'], 'a tecla do Guia abre uma vez');
+  same(Atomics.load(pc.workers.at(-1).shared, rule.RENEW), asked, 'a tecla do Guia não pede outro gancho');
+  release(G, CTRL);
+}
+
+// ---------- The player's own keys always arrive ----------
+{
+  await fresh(true);
+  press(D);
+  holdPastDelay(D);
+  release(D);
+  same([pc.game[0], pc.game.at(-1), pc.game.length], ['+D', '-D', 10], 'andar com o D');
+
+  await fresh(true);
+  press(CTRL, D);
+  release(D, CTRL);
+  press(D);
+  same(pc.game.slice(-1), ['+D'], 'andar logo depois de um preço');
+  release(D);
+  same(pc.game.slice(-1), ['-D'], 'e parar');
+
+  await fresh(true);
+  press(CTRL, C);
+  release(C, CTRL);
+  same(pc.game, ['+Ctrl', '+C', '-C', '-Ctrl'], 'Ctrl+C do jogador');
+
+  await fresh(true);
+  press(WIN, CTRL, D);
+  ok(pc.game.includes('+D'), 'com a tecla Windows não é o atalho');
+}
+
+// Walking right and only then Ctrl: the game saw the D go down, so the app lifts it there, and the player's own release arrives too.
+{
+  await fresh(true);
+  press(D, CTRL);
+  repeats(D, 3);
+  release(CTRL, D);
+  same(pc.game.filter((e) => e.endsWith('D')), ['+D', '-D', '-D'], 'já andando: o D que o jogo viu descer sobe');
+  same(calls, ['price'], 'já andando: o preço abre como antes');
+}
+
+// The game goes away with the key held: the next window does not get the letter either, and the next press is its own.
+{
+  await fresh(true);
+  press(CTRL, D);
+  focus(false);
+  send(CTRL, true);
+  repeats(D, 3);
+  noLetter('jogo saiu da frente com a tecla apertada');
+  press(ALT, L);
+  same([pc.game.at(-1), calls], ['+L', ['price']], 'fora do jogo, ainda com o D apertado, outro atalho passa');
+  release(L, ALT, D);
+  press(CTRL, D);
+  same([pc.game.at(-1), calls], ['+D', ['price']], 'fora do jogo o Ctrl+D passa');
+  release(D, CTRL);
+}
+
+// A hotkey the player changed goes back to the game.
+{
+  await fresh(true);
+  shared.config.hotkeys.priceCheck = 'Ctrl+K';
+  hotkeys.registerHotkeys();
+  press(CTRL, D);
+  same([pc.game.at(-1), calls], ['+D', []], 'atalho trocado: o antigo volta para o jogo');
+  release(D, CTRL);
+  shared.config.hotkeys.priceCheck = 'Ctrl+D';
+}
+
+// The release was never seen (Ctrl+Alt+Del screen): the next D is a new press, not a repeat.
+{
+  await fresh(true);
+  press(CTRL, D);
+  pc.state.clear();
+  wait(rule.LOST_RELEASE_MS + 100);
+  press(D);
+  same(pc.game.slice(-1), ['+D'], 'depois de perder a soltura, o D volta a andar');
+  release(D);
+  same(pc.game.slice(-1), ['-D'], 'e a parar');
+}
+
+// ---------- Without the thread, everything as before ----------
+{
+  await fresh(true);
+  const w = pc.workers.at(-1);
+  // Windows dropped the hook: the hotkey comes from Windows, and the thread is told to hook again.
+  w.watching = false;
+  const asked = Atomics.load(w.shared, rule.RENEW);
+  press(CTRL, D);
+  same(calls, ['price'], 'gancho perdido: o atalho do Windows ainda abre o preço');
+  same(Atomics.load(w.shared, rule.RENEW), asked + 1, 'gancho perdido: pede outro');
+  release(D, CTRL);
+
+  // Dropped with the letter held: its release is never seen.
+  await fresh(true);
+  press(CTRL, D);
+  pc.workers.at(-1).watching = false;
+  release(D, CTRL);
+  wait(rule.LOST_RELEASE_MS);
+  pc.workers.at(-1).wakes();
+  wait(100);
+  press(CTRL, D);
+  same(calls, ['price', 'price'], 'gancho perdido com a letra apertada: o próximo Ctrl+D abre o preço');
+  release(D, CTRL);
+
+  await fresh(true);
+  press(CTRL, D);
+  w.alive = false;
+  w.emit('error', new Error('boom'));
+  w.emit('exit', 1);
+  ok(!win32.isKeyDown(D), 'thread caída: nenhuma tecla fica presa');
+  release(D, CTRL);
+  await fresh(true);
+  ok(pc.workers.at(-1) !== w, 'thread caída: outra no próximo foco');
+  press(CTRL, D);
+  noLetter('thread nova');
+  release(D, CTRL);
+
+  pc.workers.at(-1).emit('error', new Error('boom'));
+  pc.broken = true;
+  await fresh(true);
+  pc.broken = false;
+  await fresh(true);
+  same(pc.workers.length, 2, 'thread que sempre cai ou não abre: para de tentar');
+  press(CTRL, D);
+  same(calls, ['price'], 'e o atalho continua');
+  await flush();
+}
+
+// ---------- Which hotkeys are covered ----------
+{
+  const { comboOf } = keyShield;
+  same(comboOf('Ctrl+D'), { vk: D, mods: 1 }, 'Ctrl+D');
+  same(comboOf('Ctrl+Alt+D'), { vk: D, mods: 3 }, 'Ctrl+Alt+D');
+  same(comboOf('Control+Shift+c'), { vk: C, mods: 5 }, 'Control+Shift+c');
+  for (const k of ['Escape', 'Capslock', 'F5', 'D', '', undefined, 'Ctrl+Alt', 'Super+D', 'Ctrl+Plus', "Ctrl+'"]) same(comboOf(k), null, `fora: ${k}`);
+}
+
+done();

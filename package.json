@@ -79,6 +79,7 @@
     "test:author-list": "node --no-warnings scripts/test-author-list.mjs",
     "test:tree": "node --no-warnings scripts/test-tree-geometry.mjs",
     "test:keys": "node --no-warnings scripts/test-one-press.mjs",
+    "test:key-shield": "node --no-warnings scripts/test-key-shield.mjs",
     "test:stash": "node --no-warnings scripts/test-stash-layout.mjs",
     "test:layouts": "node --no-warnings scripts/test-zone-layouts.mjs",
     "test:items": "node --no-warnings scripts/test-item-route.mjs",
@@ -292,7 +293,8 @@
       "node_modules/koffi/**",
       "node_modules/@koromix/**",
       "main/src/pob/lua/**",
-      "main/src/rewards-scan/{icon-match,icon-png,icon-worker}.cjs"
+      "main/src/rewards-scan/{icon-match,icon-png,icon-worker}.cjs",
+      "main/src/shortcuts/key-shield-worker.cjs"
     ],
     "electronFuses": {
       "runAsNode": false,

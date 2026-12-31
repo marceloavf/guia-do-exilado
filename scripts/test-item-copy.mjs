@@ -15,7 +15,8 @@ const fakeKoffi = {
       if (name === 'GetAsyncKeyState') return (vk) => (kb.down.has(vk) ? -32768 : 0);
       if (name === 'GetSystemMetrics') return (i) => (i === 23 && kb.swapped ? 1 : 0);
       if (name === 'keybd_event')
-        return (vk, _scan, flags) => {
+        return (vk, _scan, flags, extra) => {
+          assert.equal(extra, win32.OWN_KEY_MARK, 'the key shield must know the key is ours');
           const up = (flags & 2) !== 0;
           kb.sent.push(`${up ? '-' : '+'}${vk}`);
           if (up) kb.down.delete(vk);
@@ -214,6 +215,16 @@ await test('hold price Ctrl+D with Ctrl held (keep the held keys): only the lett
   await sleep(30);
   assert.ok(kb.down.has(CTRL), 'player Ctrl untouched');
   assert.deepEqual(rep, { atPress: [], held: ['ctrl'], pressedCtrl: false });
+});
+
+await test('the key shield took the letter: held for the app, and nothing to lift in the game', async () => {
+  const D = 0x44;
+  win32.setShieldedKeys((vk) => vk === D);
+  kb.down.add(CTRL);
+  assert.deepEqual([win32.isKeyDown(D), win32.isKeyDown(C)], [true, false]);
+  win32.copyItemForPrice('Ctrl+D', true);
+  assert.deepEqual(kb.sent, [`+${C}`, `-${C}`]);
+  win32.setShieldedKeys(() => false);
 });
 
 await test('hold price Ctrl+D with Ctrl already let go: Ctrl pressed for the copy and let go 10 ms later', async () => {

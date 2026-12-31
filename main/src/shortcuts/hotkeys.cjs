@@ -9,6 +9,7 @@ const clipboardWatch = require('./clipboard-watch.cjs');
 const escapeKey = require('./escape-key.cjs');
 const gameFocus = require('./game-focus.cjs');
 const { guideHoldKey, openGuideKey } = require('./guide-keys.cjs');
+const keyShield = require('./key-shield.cjs');
 const macroMenu = require('../windowing/macro-menu.cjs');
 const overlays = require('../windowing/overlays.cjs');
 const compareWindow = require('../windowing/compare-window.cjs');
@@ -61,7 +62,12 @@ function isLayoutKey(accel) {
   return key.length === 1 && !/^[A-Za-z0-9=-]$/.test(key);
 }
 
-function tryRegister(accel, fn) {
+// The hotkeys Windows accepted, for the key shield.
+let accepted = [];
+// Windows only lets the app take the keyboard on a hotkey it delivered itself, and the Guide needs the keyboard.
+const TAKES_KEYBOARD = { shield: false };
+
+function tryRegister(accel, fn, { shield = true } = {}) {
   if (SENT_KEYS.has(String(accel).toLowerCase().replace(/\s+/g, ''))) {
     dlog('atalho ignorado (tecla reservada)', { key: accel });
     return false;
@@ -77,7 +83,14 @@ function tryRegister(accel, fn) {
       shared.lastHotkeyAt = Date.now();
       fn();
     };
-    if (globalShortcut.register(accel, onKey)) return true;
+    const fromWindows = () => {
+      if (shield) keyShield.shieldMissed(accel);
+      onKey();
+    };
+    if (globalShortcut.register(accel, fromWindows)) {
+      if (shield) accepted.push([accel, onKey]);
+      return true;
+    }
     dlog('atalho NÃO registrado (outro programa usa a tecla?)', { key: accel });
   } catch (err) {
     dlog('atalho falhou', { key: accel, err: err.message });
@@ -112,6 +125,8 @@ function registerHotkeys() {
     rewardsWindow.freeRewards();
   }
 
+  accepted = [];
+  keyShield.unshieldKeys();
   globalShortcut.unregisterAll();
   pressGuard.reset();
   const hk = shared.config?.hotkeys || {};
@@ -127,13 +142,13 @@ function registerHotkeys() {
   if (shared.config?.window?.escMenu !== false) {
     // The hold key tells a tap from a hold by itself, so it skips the press guard.
     const holdKey = guideHoldKey();
-    if (holdKey) tryRegister(holdKey, escapeKey.onEscHotkey);
+    if (holdKey) tryRegister(holdKey, escapeKey.onEscHotkey, TAKES_KEYBOARD);
     // Old configs may give the open key to another action too: that one wins, with no conflict warning.
     const openKey = openGuideKey();
     const others = Object.entries(hk)
       .filter(([k]) => k !== 'openGuide' && k !== 'guideHold')
       .map(([, v]) => String(v || '').toLowerCase());
-    if (openKey && openKey.toLowerCase() !== holdKey.toLowerCase() && !others.includes(openKey.toLowerCase())) bindFn(openKey, escapeKey.onOpenHotkey);
+    if (openKey && openKey.toLowerCase() !== holdKey.toLowerCase() && !others.includes(openKey.toLowerCase())) tryRegister(openKey, pressGuard.oncePerPress(openKey, escapeKey.onOpenHotkey), TAKES_KEYBOARD);
   }
   // Logged, so "pressed and nothing opened" can be explained.
   bindFn(hk.macroMenu, () => {
@@ -218,6 +233,7 @@ function registerHotkeys() {
       gameFocus.pollEnv();
     });
   }
+  keyShield.shieldKeys(accepted);
 }
 
 Object.assign(exports, { registerHotkeys });
