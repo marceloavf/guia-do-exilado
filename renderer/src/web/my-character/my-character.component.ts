@@ -65,10 +65,10 @@ export class MyCharacterComponent {
   protected readonly pasting = signal(false);
   private readonly opened = signal<ReadonlySet<DiffRowId>>(new Set<DiffRowId>(['gems']));
 
-  // Browser test: #/meu-personagem?demo=1 shows a sample character (character-demo.ts).
-  private readonly demo = !bridge.isElectron && /[?&]demo=1\b/.test(location.hash);
+  // Browser test: #/meu-personagem?demo=1.
+  private readonly demo = this.character.demo;
   private readonly demoPastedAt = Date.now();
-  protected readonly active = computed(() => this.demo || this.character.active());
+  protected readonly active = this.character.shown;
   protected readonly pastedDate = computed(() => (this.demo ? this.character.formatDate(this.demoPastedAt) : this.character.pastedDate()));
 
   private readonly info = computed(() => (this.demo ? DEMO_CHARACTER : this.character.info()));
@@ -201,7 +201,7 @@ export class MyCharacterComponent {
   }
 
   protected craft(item: FollowItem): void {
-    this.simulator.pendingImport.set(item.raw ?? null);
+    this.simulator.pendingImport.set(item.raw ? { raw: item.raw, confirm: true } : null);
     void this.router.navigate(['/ferramentas'], { queryParams: { tab: 'craft' } });
   }
 

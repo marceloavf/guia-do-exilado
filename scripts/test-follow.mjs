@@ -160,7 +160,7 @@ Implicits: 1
 24% increased Cast Speed
 Corrupted
 <ModRange id="1" range="0.5"/>`);
-same(item, { name: 'Rapture Spiral', base: 'Mnemonic Ring', rarity: 'rare', mods: ['8% increased maximum Mana', '24% increased Cast Speed'], implicitCount: 1 }, 'item raro do PoB');
+same(item, { name: 'Rapture Spiral', base: 'Mnemonic Ring', rarity: 'rare', mods: ['8% increased maximum Mana', '24% increased Cast Speed'], implicitCount: 1, sockets: [] }, 'item raro do PoB');
 const warded = pobData.parseItem('Rarity: RARE\nRapture Spiral\nMnemonic Ring\nBase Type Id: Metadata/Items/Rings/Ring1\nRunic Ward: 292\nImplicits: 0\n24% increased Cast Speed\nLose 5 Runic Ward when you Block');
 same(warded.mods, ['24% increased Cast Speed', 'Lose 5 Runic Ward when you Block'], 'dados do item não são mods');
 // PoB keeps the range and how far into it the item rolled; the player sees the rolled number.
@@ -239,7 +239,7 @@ same(grouped.mods, ['+2 to Strength'], 'só a variante escolhida do grupo');
 const magic = pobData.parseItem('Rarity: MAGIC\nClinician&apos;s Silver Charm\nImplicits: 0\n35% increased Duration');
 same([magic.name, magic.base, magic.mods], ["Clinician's Silver Charm", "Clinician's Silver Charm", ['35% increased Duration']], 'item mágico: base = nome');
 const foil = pobData.parseItem('Rarity: RELIC\nHeadhunter\nHeavy Belt\n+40 to maximum Life');
-same(foil, { name: 'Headhunter', base: 'Heavy Belt', rarity: 'unique', mods: ['+40 to maximum Life'], implicitCount: 0 }, 'único foil (RELIC no PoB): lido como o único que é');
+same(foil, { name: 'Headhunter', base: 'Heavy Belt', rarity: 'unique', mods: ['+40 to maximum Life'], implicitCount: 0, sockets: [] }, 'único foil (RELIC no PoB): lido como o único que é');
 same(pobData.parseNotes('<PathOfBuilding2><Notes>^xFF0000Fogo^7 acima de 30%\n\n\n\nfim</Notes></PathOfBuilding2>'), 'Fogo acima de 30%\n\nfim', 'notas sem cores do PoB');
 same(pobData.parseNotes('<Notes>\n\t\t\n\t</Notes>'), '', 'notas vazias');
 

@@ -42,15 +42,15 @@ assert.ok(bow.r.item.mods.some((m) => m.fractured), 'fractured mod kept');
 assert.ok(bow.r.item.mods.some((m) => m.src === 'desecrated'), 'desecrated mod kept');
 console.log('ok (item copiado no simulador)', dagger.r.missed, bow.r.missed);
 
-// The implicit keeps the roll of the copied item, and what the simulator has no place for is counted.
+// The implicit keeps the roll of the copied item, runes come along and what the simulator has no place for is counted.
 {
   assert.deepEqual(load('trarthan-cannon.txt').r.item.implicitVals, [33]);
   assert.deepEqual(load('ritual-dagger-corrupted-blood.txt').r.item.implicitVals, [23]);
   assert.equal(load('obsidian-dagger-ambush-bleed.txt').r.item.implicitVals, undefined, 'an implicit without a roll has nothing to keep');
   const anointed = load('amulet-anointed-normal.txt').r;
   const rune = load('behemoth-suit-rune-res.txt').r;
-  assert.deepEqual([anointed.missed, anointed.left, rune.missed, rune.left, dagger.r.left], [0, 2, 0, 1, 1]);
-  console.log('ok (implícito com o valor do item, runa e unção contadas)');
+  assert.deepEqual([anointed.missed, anointed.left, rune.missed, rune.left, dagger.r.left], [0, 2, 0, 0, 0]);
+  console.log('ok (implícito com o valor do item, runa importada e unção contada)');
 }
 
 // The tier shown is the one the game prints, on a modifier from an essence too.
@@ -169,6 +169,15 @@ console.log('ok (item copiado no simulador)', dagger.r.missed, bow.r.missed);
   const texts = robe.mods.map((m) => modText(m, 'en')).sort();
   assert.deepEqual(texts, ['+29 to maximum Energy Shield\n42% increased Energy Shield', '+31% to Cold Resistance', '+37% to Fire Resistance', '+89 to maximum Energy Shield', '108% increased Energy Shield', '30% reduced Attribute Requirements'].sort());
   assert.equal(robe.sockets, 3);
+  // Runes and quality come along with the item.
+  const got = (name) => opened.find((x) => x.item.name === name).o.r.item;
+  assert.deepEqual([got('Grim Corona').socketed.map((s) => s.name.en), got('Grim Corona').quality], [['Perfect Iron Rune'], { value: 20 }]);
+  assert.deepEqual([robe.socketed.length, robe.quality], [3, { value: 24 }]);
+  assert.deepEqual([got('Demon Clasp').socketed, got('Demon Clasp').quality], [[], undefined]);
+  for (const { item, o } of opened) {
+    const runes = (rawById.get([...byId].find(([, v]) => v === item)[0]).match(/^Rune: (?!None)/gm) ?? []).length;
+    assert.equal(o.r.item.socketed.length, runes, item.name);
+  }
 
   const tagged = openPobItem(
     ['Rarity: RARE', 'Test Thing', 'Warmonger Bow', 'Crafted: true', 'Item Level: 81', 'Sockets: S S', 'Implicits: 1', '{enchant}{rune}40% increased Physical Damage', '{prefix}{range:1}(135-154)% increased Physical Damage', '{prefix}{fractured}{range:1,0}Adds (16-24) to (28-42) Physical Damage', '{suffix}{desecrated}{range:0}+(3-4) to Level of all Projectile Skills', 'Corrupted'].join('\n'),
@@ -183,6 +192,161 @@ console.log('ok (item copiado no simulador)', dagger.r.missed, bow.r.missed);
   assert.equal(openPobItem('Rarity: MAGIC\nOpaque Ultimate Life Flask of the Medic\nImplicits: 0', all), null, 'flasks have no class');
   assert.ok(isPobItem([...rawById.values()][0]) && !isPobItem('Item Class: Bows\nRarity: Rare'));
   console.log('ok (item do Path of Building no simulador)');
+}
+
+// What the menu of My character and the picker of the Craft tab let through, and a jewel of the tree.
+{
+  const { craftBlock } = await import('../renderer/src/web/my-character/craft-block.ts');
+  const { openPobItem } = await import('../renderer/src/web/craft/pob-item.ts');
+  const { activeStageFromPobXml } = createRequire(import.meta.url)('../main/src/follow/pob-follow.cjs');
+  const why = (slot, rarity, raw = 'x') => craftBlock({ slot, rarity, raw });
+  assert.deepEqual([why('weapon', 'rare'), why('body', 'normal'), why('jewel', 'magic')], ['', '', '']);
+  assert.deepEqual([why('ring1', 'UNIQUE'), why('jewel', 'unique')], ['character.item.unique', 'character.item.unique']);
+  assert.deepEqual([why('flask1', 'magic'), why('charm2', 'unique')], ['character.item.flask', 'character.item.flask']);
+  assert.equal(why('helmet', 'rare', ''), 'character.item.jewel', 'no text, nothing to open');
+
+  const all = index.classes.map((c) => JSON.parse(fs.readFileSync(path.join(dataDir, c.slug + '.json'), 'utf8')));
+  const stage = activeStageFromPobXml(fs.readFileSync(path.join(root, 'scripts/fixtures/follow/pob-zahduk.xml'), 'utf8'));
+  for (const item of [...stage.items, ...stage.jewels.map((j) => j.item)]) assert.equal(!!openPobItem(item.raw, all), !craftBlock(item), item.name);
+
+  const jewel = openPobItem('Rarity: RARE\nTest Eye\nSapphire\nItem Level: 82\nImplicits: 0\n12% increased Spell Damage\n10% increased Mana Regeneration Rate', all);
+  assert.deepEqual([jewel?.d.slug, jewel?.r.item.base.name, jewel?.r.item.rarity], ['Sapphire', 'Sapphire', 'rare']);
+  assert.deepEqual([jewel.r.item.mods.length, jewel.r.missed], [2, 0], 'the jewel keeps its modifiers');
+  console.log('ok (itens do personagem que entram no Craft)');
+}
+
+// Sockets over the picture of a copied item (its runes only show their effects) and of a trade listing.
+{
+  const { socketNames } = await import('../renderer/src/web/price-check/item-editor/empty-sockets.ts');
+  const { toTip } = await import('../renderer/src/web/price-check/trade/price-tip.ts');
+  const augments = JSON.parse(fs.readFileSync(path.join(root, 'renderer/public/data/augments.json'), 'utf8'));
+  const copied = (name) => socketNames(parseItem(fs.readFileSync(path.join(root, 'scripts/fixtures/items', name), 'utf8')), augments);
+  assert.deepEqual(copied('behemoth-suit-rune-res.txt'), ['Greater Glacial Rune', 'Greater Glacial Rune']);
+  assert.deepEqual(copied('breach-ring.txt'), []);
+  // One rune with its effect doubled is still one rune.
+  const doubled = parseItem(fs.readFileSync(path.join(root, 'scripts/fixtures/items/behemoth-suit-rune-res.txt'), 'utf8').replace('Gain 1 Tailwind when you enter Stealth', '100% increased effect of Socketed Augment Items'));
+  assert.deepEqual(socketNames(doubled, augments), ['Greater Glacial Rune', '']);
+  const listing = { typeLine: 'Vile Robe', baseType: 'Vile Robe', sockets: [{}, {}, {}], socketedItems: [{ typeLine: 'Greater Desert Rune', socket: 2 }, { baseType: 'Iron Rune', socket: 0 }] };
+  assert.deepEqual([toTip(listing).sockets, toTip(listing).base, toTip({ typeLine: 'Ruby Ring' }).sockets], [['Iron Rune', '', 'Greater Desert Rune'], 'Vile Robe', undefined]);
+  console.log('ok (soquetes na imagem do item)');
+}
+
+// The Copy button writes what the game would: quality, final numbers, sockets, runes and implicits.
+{
+  const { craftItemText } = await import('../renderer/src/web/craft/craft-text.ts');
+  const parts = (file, cls) => craftItemText(load(file).r.item, cls).split('\n--------\n');
+  const suit = parts('behemoth-suit-rune-res.txt', 'Body Armours');
+  assert.deepEqual(suit.slice(0, 7), ['Item Class: Body Armours\nRarity: Rare\nReckoner Jacket\nReckoner Jacket', 'Quality: +20% (augmented)\nEvasion Rating: 924 (augmented)\nEnergy Shield: 293 (augmented)', 'Requires: Level 61, 58 Dex, 58 Int', 'Sockets: S S ', 'Item Level: 80', '+36% to Cold Resistance (rune)', 'Gain 1 Tailwind when you enter Stealth (implicit)']);
+  assert.match(suit[7], /^\+40 to Evasion Rating\n/);
+
+  // The app reads its own copy back with the same runes and quality.
+  for (const [file, cls] of [['behemoth-suit-rune-res.txt', 'Body Armours'], ['obliterator-bow.txt', 'Bows'], ['snare-trap-cannot-use.txt', 'Traps']]) {
+    const { r } = load(file);
+    const p = parseItem(craftItemText(r.item, cls));
+    const back = importCandidates(p, index.classes).map((slug) => importItem(p, JSON.parse(fs.readFileSync(path.join(dataDir, slug + '.json'), 'utf8')))).find(Boolean);
+    assert.deepEqual([back.item.base.name, back.item.quality, back.item.sockets, back.item.socketed.map((s) => s.name.en)], [r.item.base.name, r.item.quality, r.item.sockets, r.item.socketed.map((s) => s.name.en)], file);
+  }
+  const plain = { ...load('obliterator-bow.txt').r.item, rarity: 'normal', mods: [], socketed: [], quality: undefined };
+  assert.doesNotMatch(craftItemText(plain, 'Bows'), /Quality|\(rune\)|--------\n--------/);
+  assert.equal(craftItemText(plain, 'Bows').split('\n')[3], '--------', 'a normal item has one name line');
+  assert.match(craftItemText({ ...plain, quality: { kind: 'defences', value: 20 } }, 'Bows'), /Quality \(Defence Modifiers\): \+20% \(augmented\)/);
+  console.log('ok (botão Copiar leva qualidade, encaixes e runas)');
+}
+
+// Every rune, soul core and idol has a picture for the socket, and the card adds up equal ones.
+{
+  const { EMPTY_SOCKET, socketArt } = await import('../renderer/src/web/ui/socket-art.ts');
+  const { runeLines } = await import('../renderer/src/web/craft/craft-runes.ts');
+  const pub = path.join(root, 'renderer/public');
+  const icons = Object.assign({}, ...['icons.json', 'icons-extra.json'].map((f) => { const j = JSON.parse(fs.readFileSync(path.join(pub, 'data', f), 'utf8')); return j.names ?? j; }));
+  const sockets = new Map(index.classes.flatMap((c) => JSON.parse(fs.readFileSync(path.join(dataDir, c.slug + '.json'), 'utf8')).sockets ?? []).map((s) => [s.name.en, s]));
+  assert.ok(fs.existsSync(path.join(pub, EMPTY_SOCKET)));
+  const without = [];
+  for (const name of sockets.keys()) {
+    const art = socketArt(name);
+    if (art) assert.ok(fs.existsSync(path.join(pub, art)), art);
+    else if (!icons[name.toLowerCase()] && !icons[name.replace(/^(Lesser|Greater|Perfect) /, '').toLowerCase()]) without.push(name);
+  }
+  assert.deepEqual(without, [], 'sem desenho no encaixe');
+  assert.deepEqual([socketArt('Perfect Iron Rune'), socketArt('Something Else'), socketArt('constructor')], ['icons/sockets/endgame-rune.webp', '', '']);
+
+  const rune = (en, pt = '', name = 'X') => ({ name: { en: name, pt: '' }, fam: '', en, pt });
+  const lines = (list, factor = 1, lang = 'en') => runeLines(list, factor, lang).map((l) => [l.count, l.text]);
+  const iron = rune('20% increased Physical Damage', 'Dano Físico aumentado em 20%');
+  const fire = rune('Adds 4 to 6 Fire Damage');
+  assert.deepEqual(lines([iron, iron, fire], 1, 'pt'), [[2, 'Dano Físico aumentado em 40%'], [1, 'Adds 4 to 6 Fire Damage']], 'runas iguais somam numa linha');
+  assert.deepEqual(lines([fire, fire]), [[2, 'Adds 8 to 12 Fire Damage']]);
+  const regen = rune('Regenerate 0.35% of maximum Life per second');
+  assert.deepEqual(lines([regen, regen]), [[2, 'Regenerate 0.7% of maximum Life per second']], 'a soma não sobra casa decimal');
+  assert.deepEqual(lines([regen], 1.5), [[1, 'Regenerate 0.52% of maximum Life per second']]);
+  for (const text of ['Convert 100% of Requirements to Strength', '+1 to Deflection Rating per 10 maximum Runic Ward']) assert.deepEqual(lines([rune(text), rune(text)]).map(([n]) => n), [1, 1], text);
+  assert.deepEqual(lines([]), []);
+  console.log('ok (desenho dos encaixes e soma das runas)', sockets.size);
+}
+
+// Card numbers, augments of a copied item and catalyst quality, checked against what the game and Path of Building print.
+{
+  const { craftProps } = await import('../renderer/src/web/craft/craft-stats.ts');
+  const { openPobItem } = await import('../renderer/src/web/craft/pob-item.ts');
+  const { parseItems } = createRequire(import.meta.url)('../main/src/pob/pob-build-data.cjs');
+  const all = index.classes.map((c) => JSON.parse(fs.readFileSync(path.join(dataDir, c.slug + '.json'), 'utf8')));
+  const names = (item) => item.socketed.map((s) => s.name.en);
+
+  const { rawById } = parseItems(fs.readFileSync(path.join(root, 'scripts/fixtures/follow/pob-zahduk.xml'), 'utf8'));
+  let checked = 0;
+  for (const raw of rawById.values()) {
+    const o = openPobItem(raw, all);
+    if (!o) continue;
+    const props = craftProps(o.r.item, 'en');
+    for (const [, label, value] of raw.matchAll(/^(Evasion|Energy Shield|Spirit): (\d+)/gm)) {
+      assert.ok(props.includes(`${label === 'Evasion' ? 'Evasion Rating' : label}: ${value}`), `${raw.split('\n')[1]}: ${label} ${value} em ${props.join('; ')}`);
+      checked++;
+    }
+  }
+  assert.ok(checked >= 6, 'valores impressos conferidos');
+
+  const behemoth = load('behemoth-suit-rune-res.txt').r.item;
+  assert.deepEqual([names(behemoth), behemoth.quality], [['Greater Glacial Rune', 'Greater Glacial Rune'], { value: 20 }]);
+  assert.deepEqual(craftProps(behemoth, 'pt').filter((p) => /Evas|Escudo/.test(p)), ['Evasão: 924', 'Escudo de Energia: 293']);
+  assert.deepEqual(names(load('snare-trap-cannot-use.txt').r.item), ['Iron Rune', 'Greater Iron Rune']);
+  assert.deepEqual(craftProps(load('trarthan-cannon.txt').r.item, 'en').slice(0, 3), ['Physical Damage: 79-170', 'Critical Hit Chance: 5%', 'Attacks per Second: 1.4']);
+  assert.equal(load('obliterator-bow.txt').r.item.socketed.length, 2);
+
+  const amulet = openPobItem('Rarity: RARE\nTest Charm\nGold Amulet\nCatalyst: Flesh\nCatalystQuality: 20\nItem Level: 82\nImplicits: 0\n+30 to maximum Life', all);
+  assert.deepEqual(amulet.r.item.quality, { kind: 'life', value: 20 });
+  // A rune that allows one more suffix lets the fourth one in.
+  const suffixes = ['+30% to Lightning Resistance', '+15% to Chaos Resistance', '+30% to Fire Resistance', '+30% to Cold Resistance'].map((l) => `{suffix}${l}`);
+  const helm = (runes) => openPobItem(['Rarity: RARE', 'Test Crown', 'Ancestral Tiara', 'Item Level: 82', 'Sockets: S', ...runes, 'Implicits: 0', ...suffixes].join('\n'), all).r;
+  assert.deepEqual([helm([]).item.mods.length, helm([]).missed], [3, 1]);
+  const extra = helm(["Rune: Serle's Triumph"]);
+  assert.deepEqual([extra.item.mods.length, extra.missed, names(extra.item)], [4, 0, ["Serle's Triumph"]]);
+  const copy = fs.readFileSync(path.join(root, 'scripts/fixtures/items/breach-ring.txt'), 'utf8').replace(/\r/g, '').replace('--------', '--------\nQuality (Defence Modifiers): +20% (augmented)\n--------');
+  const p = parseItem(copy);
+  const ring = importCandidates(p, index.classes).map((slug) => importItem(p, JSON.parse(fs.readFileSync(path.join(dataDir, slug + '.json'), 'utf8')))).find(Boolean);
+  assert.deepEqual(ring.item.quality, { kind: 'defences', value: 20 });
+
+  // Quality: the modifiers of its kind grow on the card and in the copied text; the rolls stay the ones before it.
+  const { maxQuality, qualityCap, qualityUse, shownMod } = await import('../renderer/src/web/craft/craft-quality.ts');
+  const { craftItemText } = await import('../renderer/src/web/craft/craft-text.ts');
+  const life = amulet.r.item;
+  assert.deepEqual([life.mods[0].vals, shownMod(life, life.mods[0], 'en'), shownMod(life, life.mods[0], 'pt')], [[30], '+36 to maximum Life', '+36 de vida máxima']);
+  assert.match(craftItemText(life, 'Amulets'), /Quality \(Life Modifiers\): \+20% \(augmented\)[^]*\+36 to maximum Life/);
+  assert.equal(shownMod({ ...life, quality: { kind: 'mana', value: 20 } }, life.mods[0], 'en'), '+30 to maximum Life');
+  // The base implicit grows too, on the card and in the copied text.
+  const { shownImplicits } = await import('../renderer/src/web/craft/craft-quality.ts');
+  const sapphire = (kind) => ({ base: { implicit: ['+(20—30)% to Cold Resistance', 'Grants Skill: Level 11 Herald of Ice'] }, quality: { kind, value: 20 } });
+  assert.deepEqual(shownImplicits(sapphire('cold'), ['+25% de Resistência a Frio', 'x 11']), ['+30% de Resistência a Frio', 'x 11']);
+  assert.deepEqual(shownImplicits(sapphire('fire'), ['+25% de Resistência a Frio']), ['+25% de Resistência a Frio']);
+  // The game copies the rolls before the bonus and says how much each one grows.
+  const copied = importItem(parseItem(copy.replace('of the Titan" (Tier: 1) — Attribute', 'of the Titan" (Tier: 1) — Attribute — 20% Increased').replace('Defence Modifiers', 'Attribute Modifiers')), JSON.parse(fs.readFileSync(path.join(dataDir, 'Rings.json'), 'utf8')));
+  const strength = copied.item.mods.find((m) => /Strength/.test(m.row.en));
+  assert.deepEqual([strength.vals, shownMod(copied.item, strength, 'en')], [[31], '+37 to Strength']);
+  assert.deepEqual([maxQuality(copied.item), maxQuality(life)], [40, 20]);
+  const byClass = (slug) => qualityUse(all.find((d) => d.slug === slug));
+  assert.deepEqual(['Bows', 'Wands', 'Foci', 'Bucklers', 'Boots_dex', 'Rings', 'Amulets', 'Ruby', 'Belts', 'Quivers'].map(byClass), ['plain', 'plain', 'plain', 'plain', 'plain', 'catalyst', 'catalyst', 'catalyst', '', '']);
+  assert.deepEqual([qualityCap({ ...behemoth, corrupted: undefined }, 'plain'), qualityCap({ ...behemoth, corrupted: true }, 'plain'), qualityCap({ ...behemoth, quality: { value: 30 } }, 'plain')], [20, 23, 30]);
+  assert.deepEqual(craftProps({ ...behemoth, quality: undefined }, 'en').filter((p) => /Eva|Shield/.test(p)), ['Evasion Rating: 770', 'Energy Shield: 244']);
+  console.log('ok (números do cartão, runas do item copiado, catalisador e qualidade)');
 }
 
 // Values above the range, corruption enchantments and modifiers from alloys, runes and Liquid Emotions.

@@ -10,11 +10,13 @@ const CATALOG_FILES = [
   path.join(ROOT, 'renderer', 'public', 'data', 'gem-catalog.json'),
 ];
 const ITEM_CATALOG_FILES = CATALOG_FILES.map((f) => path.join(path.dirname(f), 'item-catalog.json'));
+const RUNE_FILES = CATALOG_FILES.map((f) => path.join(path.dirname(f), 'rune-ids.json'));
 const MAX_NOTES_CHARS = 8000;
 const MAX_NODE_DEPTH = 40;
 
 let catalog = null;
 let itemCatalog = null;
+let runes = null;
 
 // Unique names and mod text by game id (Maxroll), generated from Path of Building by npm run items:catalog.
 function loadItemCatalog() {
@@ -31,6 +33,35 @@ function loadItemCatalog() {
   }
   return itemCatalog;
 }
+
+const runeSlug = (name) =>
+  String(name)
+    .normalize('NFD')
+    .toLowerCase()
+    .replace(/[^a-z0-9\s-]/g, '')
+    .replace(/[\s-]+/g, '-');
+
+// Names of runes, soul cores and idols: by the game id (Maxroll) and by the address-like name (Mobalytics, PoE Vault).
+function loadRunes() {
+  if (runes) return runes;
+  runes = { byId: new Map(), bySlug: new Map() };
+  for (const file of RUNE_FILES) {
+    try {
+      const all = Object.entries(JSON.parse(fs.readFileSync(file, 'utf8')));
+      runes = { byId: new Map(all), bySlug: new Map(all.map(([, name]) => [runeSlug(name), name])) };
+      break;
+    } catch {
+      continue;
+    }
+  }
+  return runes;
+}
+
+const runeById = (id) => (id ? loadRunes().byId.get(String(id).split('/').at(-1)) || humanizeGameId(id) : '');
+const runeBySlug = (slug) => (slug ? loadRunes().bySlug.get(String(slug)) || humanizeSlug(slug).replace(/\b(?:Of|The)\b/g, (w) => w.toLowerCase()) : '');
+
+// Left out of the item when the build gives none.
+const withSockets = (item, names) => (names.length ? { ...item, sockets: names } : item);
 
 function uniqueById(id) {
   const u = loadItemCatalog().uniques;
@@ -163,6 +194,9 @@ Object.assign(exports, {
   gemById,
   uniqueById,
   modLinesById,
+  runeById,
+  runeBySlug,
+  withSockets,
   humanizeSlug,
   humanizeGameId,
   richText,

@@ -291,7 +291,7 @@ export const HELP_PT: HelpSection[] = [
         t: 'p',
         text: 'O Upgrader compara sempre com o **seu personagem**. Importe ele no Path of Building 2, copie o código e cole no **Upgrader** ou em **Meu personagem**: é o mesmo nos dois. Cole de novo quando subir de nível ou trocar de item.',
       },
-      { t: 'tip', text: '**Dica:** a tela **Meu personagem** também mostra o que falta para chegar na etapa atual da build que você segue. Clique num item dela para simular no Craft ou achar um melhor. Na barra de cima do Upgrader você escolhe se quer avaliar o item para **Mapa** ou para **Chefe**.' },
+      { t: 'tip', text: '**Dica:** a tela **Meu personagem** também mostra o que falta para chegar na etapa atual da build que você segue. Clique num item dela, com o botão esquerdo ou o direito, para simular no Craft ou achar um melhor. No Craft, o botão ao lado de **Tipo de item** abre os mesmos itens. Na barra de cima do Upgrader você escolhe se quer avaliar o item para **Mapa** ou para **Chefe**.' },
       { t: 'goto', label: 'Abrir o Upgrader', route: '/upgrader' },
       { t: 'goto', label: 'Abrir Meu personagem', route: '/meu-personagem' },
     ],

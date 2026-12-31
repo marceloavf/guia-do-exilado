@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, Input, inject } from '@angular/core';
 import { I18n, TPipe } from '../i18n/i18n';
-import { modText, reveal, revealOptions } from './craft-engine';
+import { reveal, revealOptions } from './craft-engine';
+import { shownMod } from './craft-quality';
 import type { CraftRow } from './craft-types';
 import type { Reveal } from './craft-data.service';
 import { CraftState, MAX_HISTORY } from './craft.state';
@@ -42,7 +43,7 @@ export class CraftRevealComponent {
     this.state.item.set(r.item);
     this.state.revealing.set(null);
     this.state.flashUids(new Set([r.added.uid]));
-    this.state.say(this.i18n.t('craft.revealed', { mod: modText(r.added, this.state.lang()) }), 'ok');
+    this.state.say(this.i18n.t('craft.revealed', { mod: shownMod(r.item, r.added, this.state.lang()) }), 'ok');
   }
 
   protected optTag(o: CraftRow): string {

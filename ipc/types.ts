@@ -473,6 +473,8 @@ export interface PobTraderItemCard {
   // Level the character needs to equip it; this is what the "max level" option filters, not the item level.
   req_level?: number | null;
   sockets: number;
+  // English name of what is in each socket, '' when empty.
+  runes?: string[];
   properties: { label: string; value: string; highlight?: boolean }[];
   requirements: string;
   enchant_mods: PobTraderCardMod[];

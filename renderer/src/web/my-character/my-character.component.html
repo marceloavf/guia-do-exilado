@@ -159,7 +159,7 @@
     }
     @if (mine(); as m) {
       @if (m.items.length) {
-        <app-follow-doll [stage]="worn()!" [title]="sets().length ? '' : ('character.yours' | t)" [clickable]="true" [opened]="menu()?.item?.slot ?? ''" (picked)="openMenu($event)">
+        <app-follow-doll [stage]="worn()!" [title]="sets().length ? '' : ('character.yours' | t)" action="menu" [opened]="menu()?.item?.slot ?? ''" (picked)="openMenu($event)">
           @if (sets().length) {
             <app-weapon-sets [attr.aria-label]="'weapons.label' | t" [sets]="sets()" [value]="weaponSet()" (valueChange)="switchWeapons($event)" />
           }

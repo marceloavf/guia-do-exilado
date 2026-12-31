@@ -271,15 +271,16 @@ function refreshed(build) {
   } catch (err) {
     return err?.code === 'ENOENT' ? unlink(build) : build;
   }
-  if (mtimeMs === build.pob.mtimeMs) return build;
+  const edited = mtimeMs !== build.pob.mtimeMs;
+  if (!edited && !followPob.lacksRunes(build)) return build;
   // Unreadable now (PoB2 still saving it): the next change tries again.
   const pob = readPob(file);
   if (!pob) return build;
   try {
     const read = followPob.refreshFromXml(build, pob.xml, pob.mtimeMs);
-    const next = { ...read, pob: { ...read.pob, edited: true } };
+    const next = edited ? { ...read, pob: { ...read.pob, edited: true } } : read;
     store.saveBuild(next);
-    dlog('seguir build: PoB editado, etapas lidas de novo', { etapas: next.stages.length });
+    dlog('seguir build: etapas lidas de novo do PoB', { editado: edited, etapas: next.stages.length });
     return next;
   } catch {
     return build;

@@ -103,19 +103,21 @@ function itemsOf(equipment) {
     equipment && typeof equipment === 'object' ? equipment : {},
   )) {
     const slot = model.slotOf(key);
-    const item = entry?.commonItem || entry?.set1?.commonItem;
+    const held = entry?.commonItem ? entry : entry?.set1;
+    const item = held?.commonItem;
     if (!slot || !item?.name) continue;
     const mods = (Array.isArray(item.explicitDescriptions) ? item.explicitDescriptions : [])
       .map((d) => String(d?.description || '').trim())
       .filter(Boolean);
-    out.push({
+    const read = {
       slot,
       name: String(item.name),
       base: item.isUnique ? '' : String(item.name),
       rarity: rarityOf(item, mods.length),
       mods,
       implicitCount: 0,
-    });
+    };
+    out.push(common.withSockets(read, (Array.isArray(held.runes) ? held.runes : []).map((r) => common.runeBySlug(r?.slug))));
   }
   return out;
 }

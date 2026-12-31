@@ -1,4 +1,4 @@
-<app-item-card [image]="image()" [label]="'upg.listing' | t" [name]="name()" [base]="base()" [card]="card()">
+<app-item-card [image]="image()" [label]="'upg.listing' | t" [name]="name()" [base]="base()" [baseEn]="item().card.base_name" [sockets]="item().card.runes" [card]="card()">
   <div class="acts">
     <button type="button" class="btn buy" (click)="actions.open(item())">
       <app-icon name="cart" [size]="16" />

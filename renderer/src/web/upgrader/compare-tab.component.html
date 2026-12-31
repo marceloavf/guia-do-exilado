@@ -12,10 +12,10 @@
   }
   <div class="pair">
     @if (current(); as c) {
-      <app-item-card [image]="gear.image(c)" [icon]="gear.icon(c)" [label]="gear.label(c)" [name]="gear.name(c)" [base]="currentBase()" [card]="currentCard()" />
+      <app-item-card [image]="gear.image(c)" [icon]="gear.icon(c)" [label]="gear.label(c)" [name]="gear.name(c)" [base]="currentBase()" [baseEn]="c.item?.base ?? ''" [sockets]="c.item?.sockets" [card]="currentCard()" />
     }
     @if (item(); as it) {
-      <app-item-card class="new" [image]="itemImage()" [icon]="itemIcon()" [label]="'upg.item.new' | t" [name]="it.name" [base]="it.base" [card]="itemCard()" />
+      <app-item-card class="new" [image]="itemImage()" [icon]="itemIcon()" [label]="'upg.item.new' | t" [name]="it.name" [base]="it.base" [baseEn]="itemBase().base" [sockets]="itemSockets()" [card]="itemCard()" />
     } @else {
       <p class="wait">{{ 'upg.item.wait' | t }}</p>
     }

@@ -20,6 +20,7 @@ class CraftDataService {}
 class DataService {}
 class I18n {}
 class ServicesState {}
+class CharacterService {}
 installTsHarness({
   virtual: {
     '@angular/common': { NgTemplateOutlet: class {} },
@@ -28,6 +29,8 @@ installTsHarness({
     '../ui/busy.directive': { BusyDirective: class {} },
     './craft-data.service': { CraftDataService },
     './services.state': { ServicesState },
+    '../my-character/character.service': { CharacterService },
+    '../ui/icon.component': { IconComponent: class {} },
   },
 });
 class Injector {}
@@ -38,6 +41,7 @@ const output = () => {
 Object.assign(globalThis.__harnessModules['@angular/core'], { Injector, output, HostListener: null, afterNextRender: (fn) => later.push(fn) });
 const { ElementRef } = await import('@angular/core');
 provide(Injector, {});
+provide(CharacterService, { shown: () => false });
 provide(I18n, { t: (k) => k });
 provide(DataService, { gameName: (n) => n, namesMode: () => 'pt' });
 // Name of what has the focus; the components move it with focus().
@@ -153,7 +157,7 @@ const web = '../renderer/src/web/';
       await other.importText(fs.readFileSync(path.join(ROOT, 'scripts/fixtures/items', file), 'utf8'));
       return other.toast();
     };
-    t.same(await said('behemoth-suit-rune-res.txt'), { text: 'craft.import.missed', kind: 'err' }, 'item trazido com runa: avisa que ficou de fora');
+    t.same(await said('behemoth-suit-rune-res.txt'), { text: 'craft.import.ok', kind: 'ok' }, 'item trazido com runa: a runa vem junto, sem aviso');
     t.same(await said('amulet-anointed-normal.txt'), { text: 'craft.import.missed', kind: 'err' }, 'item trazido com unção: avisa que ficou de fora');
     t.same(await said('trarthan-cannon.txt'), { text: 'craft.import.ok', kind: 'ok' }, 'item trazido inteiro: não avisa nada');
     later.length = 0;

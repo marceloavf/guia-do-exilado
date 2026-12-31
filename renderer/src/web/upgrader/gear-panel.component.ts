@@ -16,7 +16,7 @@ import { UpgraderGearService } from './upgrader-gear.service';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (gear.selected(); as s) {
-      <app-item-card [image]="gear.image(s)" [icon]="gear.icon(s)" [label]="gear.label(s)" [name]="gear.name(s)" [base]="base()" [card]="card()" [compact]="options()" />
+      <app-item-card [image]="gear.image(s)" [icon]="gear.icon(s)" [label]="gear.label(s)" [name]="gear.name(s)" [base]="base()" [baseEn]="s.item?.base ?? ''" [sockets]="s.item?.sockets" [card]="card()" [compact]="options()" />
       @if (options()) {
         <app-search-options (linkSearch)="linkSearch.emit()" />
       }

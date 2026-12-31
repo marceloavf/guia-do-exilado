@@ -1,4 +1,5 @@
 import type { ApplyResult, CraftClassData, CraftItem, CraftMod, CraftRow, Material } from './craft-types';
+import { MAX_CORRUPTED_QUALITY } from './craft-quality';
 import { addRandom, clone, decimalsOf, fail, makeMod, rangesOf, removeOne, roundTo, sourceRows, variantOf } from './craft-core';
 
 // Vaal Orb, Architect's Orb and the Orbs of Sacrifice. The odds are not published: every outcome counts the same.
@@ -14,8 +15,6 @@ export function sacrificeMaterial(data: CraftClassData): Material {
 }
 
 const CASTER = new Set(['wand', 'staff', 'sceptre']);
-const MAX_CORRUPTED_QUALITY = 23;
-const MAX_QUALITY = 20;
 
 type Outcome = 'nothing' | 'reroll' | 'enchant' | 'special' | 'values';
 const OUTCOMES: Record<'jewel' | 'gear', Outcome[]> = { gear: ['nothing', 'reroll', 'enchant', 'special'], jewel: ['nothing', 'enchant', 'values', 'nothing'] };
@@ -62,7 +61,7 @@ export function vaal(src: CraftItem, data: CraftClassData, rnd: () => number, al
       m.vals = m.vals.map((v, i) => roundTo((v * (78 + int(45, rnd))) / 100, decimalsOf(v, ...(ranges[i] ?? []))));
     }
   } else if (outcome === 'special') {
-    if (caster) item.quality = { value: Math.min(MAX_CORRUPTED_QUALITY, Math.max(0, (src.quality?.value ?? MAX_QUALITY) + int(21, rnd) - 10)) };
+    if (caster) item.quality = { value: Math.min(MAX_CORRUPTED_QUALITY, Math.max(0, (src.quality?.value ?? 0) + int(21, rnd) - 10)) };
     else item.sockets++;
   }
   return { ok: true, item, added, removed, rerolled: outcome === 'values', outcome };

@@ -62,8 +62,8 @@ export function demoFollowBuild(en: boolean): FollowBuild {
       ],
       tree: tree(TREE_3),
       items: [
-        item('weapon', 'Gale Fletch', 'Recurve Bow', 'rare', ['Adds 11 to 19 Cold Damage', '+16% increased Attack Speed', '+1 to Level of all Projectile Skills']),
-        item('body', 'Dusk Shell', 'Quilted Vest', 'rare', ['+64 to maximum Life', '+24% to Fire Resistance']),
+        { ...item('weapon', 'Gale Fletch', 'Recurve Bow', 'rare', ['Adds 11 to 19 Cold Damage', '+16% increased Attack Speed', '+1 to Level of all Projectile Skills']), sockets: ['Greater Glacial Rune', 'Greater Glacial Rune'] },
+        { ...item('body', 'Dusk Shell', 'Quilted Vest', 'rare', ['+64 to maximum Life', '+24% to Fire Resistance']), sockets: ['Greater Body Rune', ''] },
         item('gloves', 'Suede Bracers', 'Suede Bracers', 'magic', ['+12% increased Attack Speed']),
         item('ring1', 'Glacier Coil', 'Sapphire Ring', 'rare', ['+18% to Cold Resistance', '+14% to Fire Resistance', '+31 to maximum Life'], 1),
         item('ring2', 'Ruby Ring', 'Ruby Ring', 'normal', ['+20% to Fire Resistance'], 1),

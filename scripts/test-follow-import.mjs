@@ -1081,6 +1081,29 @@ same(busy?.code, 'cancelled', 'importação em andamento usa o código "cancelle
   else delete require.cache[at];
   same(err?.code, 'network', 'página do site travou: a importação termina com um aviso');
 }
+// --- runes of the items ---
+{
+  const { buildFromPlan } = require('../main/src/follow/import-poevault.cjs');
+  const { buildFromPobXml } = require('../main/src/follow/pob-follow.cjs');
+  const { lacksRunes } = require('../main/src/follow/follow-pob.cjs');
+  const runes = (build) => build.stages[0].items.map((i) => i.sockets);
+  const bow = (item) => maxroll.buildFromMaxrollPlanner({ data: JSON.stringify({ items: { 1: { rarity: 'rare', name: 'Arco', ...item } }, profiles: [{ name: 'E', equipment: { variants: [{ name: 'E', items: { Weapon: 1 } }] } }] }) });
+  same(runes(bow({ sockets: ['Metadata/Items/SoulCores/RuneLightningGreater', null, 'Metadata/Items/SoulCores/RuneNewOne'] })), [['Greater Storm Rune', '', 'Rune New One']], 'Maxroll: runas pelo código do jogo, encaixe vazio e runa nova');
+  same(runes(bow({ sockets: [] })), [undefined], 'Maxroll: item sem encaixe');
+  const helm = { n: 'Coroa', b: 'Twilight Tiara', r: 'rare', rs: ['idol-of-ralakesh', 'tzamotos-soul-core-of-ferocity'], m: {} };
+  same(runes(buildFromPlan({ cls: 'witch', vs: [{ n: 'v', g: { s: { helmet: helm } } }] }, new Map())), [['Idol of Ralakesh', "Tzamoto's Soul Core of Ferocity"]], 'PoE Vault: runas do item');
+  const commonItem = { name: 'Gemini Bow', isUnique: false, explicitDescriptions: [] };
+  const moba = (equipment) => mobalytics.buildFromMobalyticsDoc({ data: { name: 'b', buildVariants: { values: [{ id: '1', equipment }] } } }, { id: 'm' });
+  same(runes(moba({ mainHand: { set1: { commonItem, runes: [{ slug: 'storm-rune' }, { slug: 'rune-of-acrobatics' }] } }, boots: { commonItem, runes: null } })), [['Storm Rune', 'Rune of Acrobatics'], undefined], 'Mobalytics: runas da arma e item sem runas');
+  const item = (lines) => `<PathOfBuilding2><Build level="90" className="Witch"/><Items activeItemSet="1"><Item id="1">\n${lines.join('\n')}\n</Item><ItemSet id="1"><Slot name="Weapon 1" itemId="1"/></ItemSet></Items></PathOfBuilding2>`;
+  const pob = buildFromPobXml(item(['Rarity: RARE', 'Teste', 'Gemini Bow', 'Sockets: S S S', 'Rune: Perfect Iron Rune', 'Rune: None', 'Implicits: 0', '10% increased Attack Speed']), { id: 'p' });
+  same(runes(pob), [['Perfect Iron Rune', '', '']], 'PoB: runas e encaixes vazios');
+  same(store.cleanBuild(pob)?.stages[0].items[0].sockets, ['Perfect Iron Rune', '', ''], 'runas ficam salvas');
+  const before = { ...pob, stages: pob.stages.map((s) => ({ ...s, items: s.items.map(({ sockets: _, ...i }) => i) })) };
+  same([lacksRunes(before), lacksRunes(pob), lacksRunes({ ...before, source: { kind: 'maxroll', url: 'x' } })], [true, false, false], 'build colada antes das runas: lida de novo uma vez');
+  const plain = buildFromPobXml(item(['Rarity: RARE', 'Teste', 'Gemini Bow', 'Implicits: 0', '10% increased Attack Speed']), { id: 'p' });
+  same(lacksRunes(store.cleanBuild(plain)), false, 'build sem encaixe nenhum não é lida de novo toda vez');
+}
 // --- saved builds ---
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'gde-follow-'));
 try {

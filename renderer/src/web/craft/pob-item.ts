@@ -1,14 +1,14 @@
 // A Path of Building item in the text the game copies, so the simulator opens it like any other item. Pure.
 import { parseItem } from '../../parser/item-parser';
-import { dataFor, essenceRow, tierMap, tierOf } from './craft-engine';
+import { dataFor, essenceRow, rareCap, sideMax, tierMap, tierOf } from './craft-engine';
+import { catalystLabel } from './craft-quality';
 import { importItem, type ImportResult } from './craft-import';
-import type { CraftBase, CraftClassData, CraftRow } from './craft-types';
+import type { CraftBase, CraftClassData, CraftRow, CraftSocket } from './craft-types';
 
 const TAGS = /^(?:\{[^}]*\}\s*)+/;
 const RANGE = /([+-]?)\((-?\d+(?:\.\d+)?)[-–—](-?\d+(?:\.\d+)?)\)/g;
 const NUMBER = /([+-]?)(?:\((-?\d+(?:\.\d+)?)[-–—](-?\d+(?:\.\d+)?)\)|(\d+(?:\.\d+)?))/g;
 const FLAG = /^(?:Twice )?Corrupted$|^Mirrored$|^Sanctified$/;
-const SIDE_MAX = 3;
 // A modifier that matches nothing costs more than any difference in the rolls.
 const LOST = 1000;
 
@@ -117,7 +117,7 @@ function matches(lines: Line[], rows: RowsByText): Match[] {
 }
 
 // PoB splits a modifier of two lines and older codes do not say the side: tries the ways to read the item and keeps the closest one.
-function readMods(lines: readonly Line[], data: CraftClassData): Match[] {
+function readMods(lines: readonly Line[], data: CraftClassData, sideCap: (gen: number) => number): Match[] {
   const rows = rowsByText(data);
   let best: Match[] = [];
   let bestCost = Infinity;
@@ -131,7 +131,7 @@ function readMods(lines: readonly Line[], data: CraftClassData): Match[] {
     }
     const fits = (m: Match): boolean => {
       const row = m.known!.row;
-      return !done.some((d) => d.known?.row.fam === row.fam) && done.filter((d) => d.known?.row.gen === row.gen).length < SIDE_MAX;
+      return !done.some((d) => d.known?.row.fam === row.fam) && done.filter((d) => d.known?.row.gen === row.gen).length < sideCap(row.gen);
     };
     const next = (options: Match[], after: readonly Line[]): void => {
       // Rows of the same family and side only differ in the tier: the closest one stands for them.
@@ -204,10 +204,15 @@ function pobToGameText(raw: string, data: CraftClassData): string {
   const isEnchant = (l: Line): boolean => l.tags.includes('{enchant}');
   const implicits = fixed.filter((l) => !isEnchant(l));
   const enchantRows = byText((add) => add(sourcesOf(data, true), ''));
-  const tiers = tierMap(dataFor(data, base));
-  const mods = readMods(after.slice(count).filter((l) => !FLAG.test(l)).map(readLine), data);
+  const scoped = dataFor(data, base);
+  const tiers = tierMap(scoped);
+  const sideCap = (gen: number): number => sideMax({ slug: scoped.slug, base, ilvl: 82, rarity: 'rare', mods: [], sockets: 0, socketed: runesOf(raw, scoped), cap: rareCap(scoped) }, gen as 1 | 2);
+  const mods = readMods(after.slice(count).filter((l) => !FLAG.test(l)).map(readLine), data, sideCap);
   const sections = [
     [`Item Class: ${data.title.en}`, `Rarity: ${rarity[0].toUpperCase()}${rarity.slice(1)}`, ...(rarity === 'rare' ? [lines[1]] : []), base.name].join('\n'),
+    catalystLabel(field('Catalyst')) && Number(field('CatalystQuality')) > 0
+      ? `${catalystLabel(field('Catalyst'))}: +${field('CatalystQuality')}%`
+      : Number(field('Quality')) > 0 && `Quality: +${field('Quality')}%`,
     field('Sockets') && `Sockets: ${field('Sockets')}`,
     `Item Level: ${field('Item Level') || 82}`,
     own.filter(isRune).map((l) => `${l.text} (rune)`).join('\n'),
@@ -219,12 +224,21 @@ function pobToGameText(raw: string, data: CraftClassData): string {
   return sections.filter(Boolean).join('\n--------\n');
 }
 
+// The game's text does not name what is in the sockets; PoB writes one "Rune:" line for each, "None" when empty.
+const runeNames = (raw: string): string[] => linesOf(raw).flatMap((l) => (l.startsWith('Rune: ') && l !== 'Rune: None' ? [l.slice(6)] : []));
+const runesOf = (raw: string, data: CraftClassData): CraftSocket[] => runeNames(raw).flatMap((name) => data.sockets.find((s) => s.name.en === name) ?? []);
+
 // The class with the item's base; of several, the longest base name (magic items) and then the one that keeps the most modifiers.
 export function openPobItem(raw: string, classes: readonly CraftClassData[]): Opened | null {
   const found = classes.flatMap((d) => {
     const p = parseItem(pobToGameText(raw, d));
-    const r = p && importItem(p, d);
+    // With no "Rune:" lines, the augments are told from their effects.
+    const r = p && importItem(p, d, runeNames(raw).length ? runesOf(raw, d) : undefined);
     return r ? [{ d, r }] : [];
   });
-  return found.sort((a, b) => b.r.item.base.name.length - a.r.item.base.name.length || a.r.missed - b.r.missed || a.r.off - b.r.off)[0] ?? null;
+  const best = found.sort((a, b) => b.r.item.base.name.length - a.r.item.base.name.length || a.r.missed - b.r.missed || a.r.off - b.r.off)[0];
+  if (!best) return null;
+  // A rune this class does not have, or with no socket for it, is reported too.
+  const lost = Math.max(0, runeNames(raw).length - best.r.item.socketed.length);
+  return { d: best.d, r: { ...best.r, left: best.r.left + lost } };
 }

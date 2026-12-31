@@ -1691,6 +1691,16 @@ local function build_item_card(parsed_item, api_item)
 		icon = api_item.icon
 	end
 
+	-- What the site says is in each socket; "" when empty.
+	local runes = {}
+	if type(api_item.sockets) == "table" then
+		for i = 1, #api_item.sockets do runes[i] = "" end
+		for n, inside in ipairs(type(api_item.socketedItems) == "table" and api_item.socketedItems or {}) do
+			local at = (tonumber(inside.socket) or n - 1) + 1
+			if runes[at] then runes[at] = tostring(inside.typeLine or inside.baseType or "") end
+		end
+	end
+
 	local sockets_count = type(parsed_item.sockets) == "table" and #parsed_item.sockets or 0
 
 	return {
@@ -1702,6 +1712,7 @@ local function build_item_card(parsed_item, api_item)
 		ilvl = api_item.ilvl or parsed_item.itemLevel or nil,
 		req_level = requirement_level(api_item),
 		sockets = sockets_count,
+		runes = #runes > 0 and runes or nil,
 		properties = props,
 		requirements = table.concat(reqs, ", "),
 		enchant_mods = mod_lines_text(parsed_item.enchantModLines),

@@ -114,6 +114,8 @@ export interface FollowItem {
   implicitCount: number;
   // Item art the source gives (poe.ninja, web.poecdn.com); the app's own art otherwise.
   icon?: string;
+  // What is in each socket (English name), '' when empty; missing when the source doesn't say.
+  sockets?: string[];
   // Text of the item in Path of Building; only on the pasted character.
   raw?: string;
 }

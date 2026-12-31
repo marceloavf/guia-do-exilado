@@ -136,7 +136,7 @@ export class ShellComponent {
     const craft = inject(CraftDataService);
     const unsubCraft = bridge.item.onOpenInSimulator((payload) => {
       if (!payload?.raw) return;
-      craft.pendingImport.set(payload.raw);
+      craft.pendingImport.set({ raw: payload.raw, confirm: false });
       void this.router.navigateByUrl('/ferramentas?tab=craft');
     });
     inject(DestroyRef).onDestroy(() => {

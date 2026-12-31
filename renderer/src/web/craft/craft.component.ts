@@ -1,6 +1,8 @@
-import { ChangeDetectionStrategy, Component, ElementRef, HostListener, OnInit, effect, inject, signal, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, HostListener, OnInit, effect, inject, signal, untracked, viewChild } from '@angular/core';
 import { I18n, TPipe } from '../i18n/i18n';
 import { IconComponent } from '../ui/icon.component';
+import { ModalComponent } from '../ui/modal.component';
+import { CraftCharacterDialogComponent } from './craft-character-dialog.component';
 import { CraftDataService } from './craft-data.service';
 import { firstUnrevealed } from './craft-engine';
 import { CraftHistoryComponent } from './craft-history.component';
@@ -15,7 +17,7 @@ import { CraftState, DEFAULT_SLUG } from './craft.state';
 
 @Component({
   selector: 'app-craft',
-  imports: [TPipe, IconComponent, CraftMaterialsComponent, CraftSetupComponent, CraftItemComponent, CraftPoolComponent, CraftSpendingComponent, CraftHistoryComponent, CraftPriceComponent],
+  imports: [TPipe, IconComponent, ModalComponent, CraftCharacterDialogComponent, CraftMaterialsComponent, CraftSetupComponent, CraftItemComponent, CraftPoolComponent, CraftSpendingComponent, CraftHistoryComponent, CraftPriceComponent],
   providers: [CraftState],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './craft.component.html',
@@ -33,11 +35,12 @@ export class CraftComponent implements OnInit {
 
   constructor() {
     effect(() => {
-      const raw = this.cd.pendingImport();
-      if (!raw || !this.ready()) return;
+      const sent = this.cd.pendingImport();
+      if (!sent || !this.ready()) return;
       this.cd.pendingImport.set(null);
       // A failed import must not leave the screen without a class.
-      void this.state.importText(raw).then((ok) => (ok || this.state.data() ? undefined : this.state.pickClass(DEFAULT_SLUG)));
+      const opened = untracked(() => (sent.confirm ? this.state.requestImport(sent.raw) : this.state.importText(sent.raw)));
+      void opened.then((ok) => (ok || this.state.data() ? undefined : this.state.pickClass(DEFAULT_SLUG)));
     });
     effect(() => {
       const item = this.state.item();
@@ -89,6 +92,11 @@ export class CraftComponent implements OnInit {
     this.state.restored = true;
     if (!this.cd.pendingImport()) await this.state.pickClass(DEFAULT_SLUG);
     this.ready.set(true);
+  }
+
+  protected pickItem(raw: string): void {
+    this.state.picking.set(false);
+    void this.state.requestImport(raw);
   }
 
   protected desc(m: Material): string {
@@ -144,6 +152,8 @@ export class CraftComponent implements OnInit {
 
   @HostListener('window:keydown', ['$event'])
   protected onKey(ev: KeyboardEvent): void {
+    // A dialog is over the page: Ctrl+Z would undo the craft behind it.
+    if (this.state.picking() || this.state.replaceAsk()) return;
     if (ev.key === 'Escape' && this.state.openReveal()) {
       ev.preventDefault();
       this.state.closeReveal();

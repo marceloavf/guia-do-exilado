@@ -22,9 +22,11 @@
       [class]="'slot r-' + d.view.rarity"
       [class.charm]="d.view.charm"
       [class.new]="d.view.isNew"
+      [class.locked]="d.view.locked"
       [class.on]="tip()?.slot === d.view.slot || opened() === d.view.slot"
       [style.grid-area]="d.view.area || null"
-      [attr.aria-label]="(d.view.label | t) + ': ' + d.view.name"
+      [attr.aria-label]="(d.view.label | t) + ': ' + d.view.name + (d.view.locked ? '. ' + (d.view.locked | t) : '')"
+      [attr.aria-disabled]="d.view.locked ? true : null"
       [attr.aria-describedby]="tip()?.slot === d.view.slot ? 'follow-item-tip' : null"
       (mouseenter)="showTip(d.view, $event)"
       (mouseleave)="hideTip()"
@@ -32,14 +34,16 @@
       (blur)="hideTip()"
       (keydown.escape)="hideTip()"
       (click)="pick(d.view, $event)"
-      [attr.aria-haspopup]="clickable() ? 'menu' : null"
-      [attr.aria-expanded]="clickable() ? opened() === d.view.slot : null"
+      (contextmenu)="onRightClick(d.view, $event)"
+      [attr.aria-haspopup]="action() === 'menu' ? 'menu' : null"
+      [attr.aria-expanded]="action() === 'menu' ? opened() === d.view.slot : null"
     >
       @if (d.view.icon) {
         <img [src]="d.view.icon" alt="" loading="lazy" />
       } @else {
         <app-icon [name]="d.view.fallback" [size]="24" [stroke]="1.3" />
       }
+      <app-item-sockets [sockets]="d.view.item.sockets" [base]="d.view.item.base" />
       @if (d.view.isNew) {
         <span class="swap">{{ 'follow.items.swap' | t }}</span>
       }
@@ -89,12 +93,15 @@
         <ng-container *ngTemplateOutlet="rowTpl; context: { $implicit: r }" />
       }
     </ul>
-    <p class="hint">{{ (clickable() ? 'follow.items.hintMenu' : 'follow.items.hint') | t }}</p>
+    <p class="hint">{{ hint() | t }}</p>
   </div>
 </div>
 
 @if (tipItem(); as ti) {
   <div #tipEl id="follow-item-tip" class="tip-pop" role="tooltip" popover="manual" [style.left.px]="tip()?.left" [style.top.px]="tip()?.top">
     <app-item-box [tip]="ti" />
+    @if (tipView()?.locked; as why) {
+      <p class="why">{{ why | t }}</p>
+    }
   </div>
 }

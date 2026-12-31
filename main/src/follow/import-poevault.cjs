@@ -96,7 +96,7 @@ function itemOf(slot, it) {
   const mods = it?.m || {};
   const implicits = ['enchant', 'implicit'].flatMap((g) => arr(mods[g]).map(modText));
   const explicits = ['fractured', 'explicit', 'crafted'].flatMap((g) => arr(mods[g]).map(modText));
-  return {
+  const item = {
     slot,
     name: String(it?.n || ''),
     base: String(it?.b || ''),
@@ -104,6 +104,7 @@ function itemOf(slot, it) {
     mods: [...implicits, ...explicits].filter(Boolean),
     implicitCount: implicits.length,
   };
+  return common.withSockets(item, arr(it?.rs).map(common.runeBySlug));
 }
 
 // Gear of weapon set 1 only (like PoB and Maxroll); flasks and charms have no slot here.

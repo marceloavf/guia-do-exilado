@@ -45,6 +45,9 @@ class IconsService {}
 class ItemLangService {}
 class MapInfoService {}
 class ItemArtService {}
+class PriceDataService {
+  augments = async () => ({ 'Perfect Iron Rune': { name: 'Perfect Iron Rune', kind: 'rune', effects: [] } });
+}
 installTsHarness({
   virtual: {
     './bridge': { bridge },
@@ -56,6 +59,7 @@ installTsHarness({
     '../item-check/item-lang.service': { ItemLangService },
     './map-info.service': { MapInfoService },
     '../item-check/item-art.service': { ItemArtService },
+    '../price-check/trade/price-data.service': { PriceDataService },
     '@angular/common': { NgTemplateOutlet: class {} },
     './compare-medal.component': { CompareMedalComponent: class {} },
     '../compare/compare-result.component': { CompareResultComponent: class {} },
@@ -94,6 +98,7 @@ const PT_ITEM = 'Classe do Item: Capacetes';
 const PT_RARE = 'Classe do Item: Capacetes\nRaridade: Raro\nFronte Vingança\nCoroa de Ferro\n--------\nNível do Item: 80';
 let dictionaries = null;
 provide(ItemLangService, { isPt: (raw) => raw.startsWith('Classe'), load: async () => dictionaries, translate: (raw) => (raw === PT_ITEM ? 'Item Class: Helmets' : raw) });
+provide(PriceDataService, new PriceDataService());
 provide(DataService, { namesMode: () => 'en', gameName: (en) => en, mapMods: () => [] });
 provide(IconsService, { get: () => '' });
 provide(MapInfoService, {});

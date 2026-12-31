@@ -143,7 +143,7 @@ const web = '../renderer/src/web/';
 
 // ---------- My character: what is missing in the tree ----------
 {
-  provide(CharacterService, { active: () => true, info: () => ({ pastedAt: 1, className: 'Witch', ascendancy: 'Lich' }), pastedDate: () => '' });
+  provide(CharacterService, { shown: () => true, info: () => ({ pastedAt: 1, className: 'Witch', ascendancy: 'Lich' }), pastedDate: () => '' });
   provide(FollowService, { current: () => 0, build: () => ({ source: { kind: 'pob' }, stages: [{ groups: [], tree: { nodes: [10, 11, 12] } }] }) });
   provide(FollowGemData, { load: () => undefined, icon: () => '' });
   for (const service of [Router, CraftDataService, UpgraderGearService]) provide(service, {});
@@ -179,13 +179,13 @@ const web = '../renderer/src/web/';
   const weapon = (c) => c.worn().items.find((i) => i.slot === 'weapon');
   const c = await page(stage);
   c.craft(weapon(c));
-  t.same(went.splice(0), [wand('A').raw, ['/ferramentas', { tab: 'craft' }]], 'meu personagem: o item vai para o Craft com o texto dele');
+  t.same(went.splice(0), [{ raw: wand('A').raw, confirm: true }, ['/ferramentas', { tab: 'craft' }]], 'meu personagem: o item vai para o Craft com o texto dele');
   c.better(weapon(c));
   t.same(went.splice(0), [['weapon', 1], ['/upgrader', { sub: 'gear' }]], 'meu personagem: Achar um melhor abre com as armas 1');
   c.switchWeapons(2);
   c.craft(weapon(c));
   c.better(weapon(c));
-  t.same(went.splice(0), [wand('B').raw, ['/ferramentas', { tab: 'craft' }], ['weapon', 2], ['/upgrader', { sub: 'gear' }]], 'meu personagem: com as armas 2 na tela, vai a arma 2 e o Upgrader abre nela');
+  t.same(went.splice(0), [{ raw: wand('B').raw, confirm: true }, ['/ferramentas', { tab: 'craft' }], ['weapon', 2], ['/upgrader', { sub: 'gear' }]], 'meu personagem: com as armas 2 na tela, vai a arma 2 e o Upgrader abre nela');
   const one = await page({ ...stage, otherWeapons: [] });
   one.better(weapon(one));
   t.same(went[0], ['weapon', 0], 'meu personagem: com um conjunto só, o Upgrader fica como está');

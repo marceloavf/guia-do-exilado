@@ -22,11 +22,10 @@ header {
   background: #0f0d0b;
   color: var(--copper-2);
 
-  img {
-    max-width: 56px;
-    max-height: 74px;
-    object-fit: contain;
-    filter: brightness(1.35) drop-shadow(0 2px 4px #000);
+  app-item-art {
+    --art-w: 56px;
+    --art-h: 74px;
+    --art-filter: brightness(1.35) drop-shadow(0 2px 4px #000);
   }
 }
 

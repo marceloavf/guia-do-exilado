@@ -16,6 +16,9 @@
       @if (v.sanctified) {
         · <span class="san">{{ 'craft.sanctified' | t }}</span>
       }
+      @if (v.quality) {
+        · <span class="qual">{{ v.quality }}</span>
+      }
     </div>
   </div>
   <div class="cbody">
@@ -24,12 +27,10 @@
         <div class="pic" [class.small]="v.small">
           <img [src]="v.img" [alt]="v.base" draggable="false" referrerpolicy="no-referrer" loading="lazy" />
           @if (v.sockets.length) {
-            <div class="socks" [class.tall]="v.narrow">
+            <div class="socks" [class.tall]="v.column" [style.--rows]="v.socketRows">
               @for (s of v.sockets; track s.i) {
                 <button class="sock" [class.full]="s.rune" (click)="onSocketClick(s.i, $event)" [title]="s.rune ? socketName(s.rune) + ' — ' + socketText(s.rune) : ('craft.socketEmpty' | t)">
-                  @if (s.rune && socketIcon(s.rune)) {
-                    <img [src]="socketIcon(s.rune)" alt="" draggable="false" />
-                  }
+                  <app-rune-socket [name]="s.rune?.name?.en ?? ''" />
                 </button>
               }
             </div>
@@ -45,17 +46,17 @@
         @let part = pair(p);
         <div>{{ part.label }} <b>{{ part.value }}</b></div>
       }
-      @if (v.quality) {
-        <div class="qual">{{ v.quality }}</div>
+      @if (v.catalyst) {
+        <div class="qual">{{ v.catalyst }}</div>
       }
       @if (v.req) {
         <div class="req">{{ v.req }}</div>
       }
     </div>
-    @for (s of v.sockets; track s.i) {
-      @if (s.rune) {
-        <div class="runefx">{{ socketText(s.rune) }} <em class="org r">{{ socketName(s.rune) }}</em></div>
-      }
+    @for (r of v.runes; track $index) {
+      <div class="runefx">
+        {{ r.text }} <em class="org r">{{ r.count > 1 ? r.count + '× ' : '' }}{{ state.shown(r.name) }}</em>
+      </div>
     }
     @if (v.enchants.length || v.implicit.length) {
       <div class="sep"></div>

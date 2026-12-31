@@ -274,6 +274,14 @@ function modText(line, scaleOf) {
   return range && rolledZero(shown) ? '' : shown;
 }
 
+// What is in each socket, by its English name; '' when empty.
+function socketsOf(lines) {
+  const field = (name) => lines.filter((l) => l.startsWith(`${name}: `)).map((l) => l.slice(name.length + 2).trim());
+  const count = (field('Sockets')[0] ?? '').split(/\s+/).filter((s) => s === 'S').length;
+  const runes = field('Rune').map((name) => (name === 'None' ? '' : name));
+  return Array.from({ length: count }, (_, i) => runes[i] ?? '');
+}
+
 function parseItem(body) {
   const lines = itemLines(body);
   const rarityLine = /^Rarity:\s*(\w+)/i.exec(lines[0] || '');
@@ -294,7 +302,7 @@ function parseItem(body) {
   const mods = (from, to, kind = 'explicit') => lines.slice(from, to).filter((l) => kept.has(l) && isMod(l)).map((l) => modText(l, scaleOf(kind))).filter(Boolean);
   const start = at < 0 ? i : at + 1;
   const implicits = mods(start, start + count, 'implicit');
-  return { name, base, rarity, mods: [...implicits, ...mods(start + count)], implicitCount: implicits.length };
+  return { name, base, rarity, mods: [...implicits, ...mods(start + count)], implicitCount: implicits.length, sockets: socketsOf(lines) };
 }
 
 // The item as PoB wrote it, with the tags and rolls the simulator needs.

@@ -38,8 +38,8 @@ export class CraftDataService {
   session: CraftSession | null = null;
   // Rolled once per hidden modifier, as in the game: closing, undoing, changing the sockets or the tab shows the same options.
   readonly reveals = new Map<string, Reveal>();
-  // Item text sent by the CapsLock menu, taken by the simulator once it is open.
-  readonly pendingImport = signal<string | null>(null);
+  // Item text sent by the CapsLock menu or My character, taken by the simulator once it is open. confirm = asks before replacing a craft in progress.
+  readonly pendingImport = signal<{ raw: string; confirm: boolean } | null>(null);
   // Bumped when the local icon map arrives so the screen rereads the icons.
   readonly localReady = signal(0);
   private readonly classes = new Map<string, Promise<CraftClassData>>();

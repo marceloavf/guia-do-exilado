@@ -103,6 +103,20 @@
     cursor: default;
     opacity: 0.4;
   }
+  // Can't be picked here.
+  &.locked {
+    cursor: default;
+    img,
+    app-icon,
+    app-item-sockets {
+      opacity: 0.35;
+      filter: grayscale(0.7);
+    }
+    &:hover,
+    &:focus-visible {
+      border-color: var(--line-2);
+    }
+  }
   // Item that changes in this stage.
   &.new::before {
     content: '';
@@ -226,6 +240,16 @@
   width: max-content;
   max-width: min(30rem, calc(100vw - 16px));
   pointer-events: none;
+}
+
+.why {
+  margin: 4px 0 0;
+  padding: 5px 10px;
+  border: 1px solid var(--line-2);
+  border-radius: 8px;
+  background: var(--panel-2);
+  color: var(--muted);
+  font-size: var(--fs-xs);
 }
 
 .hint {

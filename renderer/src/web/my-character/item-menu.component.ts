@@ -1,10 +1,10 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterNextRender, computed, inject, input, output, viewChild } from '@angular/core';
 import type { FollowItem } from '../../../../ipc/models';
 import { FollowItemTips, followRarity } from '../builds/follow/follow-item-tip.service';
-import { slotKind } from '../builds/follow/follow-doll-layout';
 import { TPipe } from '../i18n/i18n';
 import { ClickOutsideDirective } from '../ui/click-outside.directive';
 import { IconComponent } from '../ui/icon.component';
+import { craftBlock, isFlaskOrCharm } from './craft-block';
 
 const GAP = 8;
 const EDGE = 8;
@@ -44,12 +44,8 @@ export class ItemMenuComponent {
 
   protected readonly name = computed(() => this.tips.name(this.item()));
   protected readonly rarity = computed(() => followRarity(this.item()));
-  protected readonly small = computed(() => ['flask', 'charm'].includes(slotKind(this.item().slot)));
-  protected readonly blocked = computed(() => {
-    if (this.small()) return 'character.item.flask';
-    if (this.rarity() === 'unique') return 'character.item.unique';
-    return this.item().raw ? '' : 'character.item.jewel';
-  });
+  protected readonly small = computed(() => isFlaskOrCharm(this.item()));
+  protected readonly blocked = computed(() => craftBlock(this.item()));
 
   constructor() {
     // Placed once beside the item: it does not follow the page.

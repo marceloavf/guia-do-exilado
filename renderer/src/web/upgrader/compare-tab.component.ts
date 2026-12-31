@@ -1,11 +1,14 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, output, signal, untracked } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { parseItem } from '../../parser/item-parser';
 import type { CompareSlotEntry } from '../background/bridge';
 import { PobService } from '../background/pob.service';
 import { CompareResultComponent } from '../compare/compare-result.component';
 import { readItemText, slotIcon } from '../compare/item-text';
 import { TPipe } from '../i18n/i18n';
 import { ItemLangService } from '../item-check/item-lang.service';
+import { socketNames } from '../price-check/item-editor/empty-sockets';
+import { type Augment, PriceDataService } from '../price-check/trade/price-data.service';
 import { BusyDirective } from '../ui/busy.directive';
 import { IconComponent } from '../ui/icon.component';
 import { CompareTabStore } from './compare-tab.store';
@@ -55,14 +58,20 @@ export class CompareTabComponent {
     return it ? cardOfText(it) : EMPTY_CARD;
   });
   // Art and icon are looked up by the English base.
-  private readonly itemBase = computed(() => {
+  protected readonly itemBase = computed(() => {
     const en = readItemText(this.lang.translate(this.raw()));
     return { name: en?.name ?? '', base: en?.base || en?.name || '', rarity: en?.rarity ?? '' };
   });
   protected readonly itemImage = computed(() => this.gear.imageOf(this.itemBase()));
+  private readonly augments = signal<Augment[]>([]);
+  protected readonly itemSockets = computed(() => {
+    const it = parseItem(this.lang.translate(this.raw()));
+    return it ? socketNames(it, this.augments()) : [];
+  });
   protected readonly itemIcon = computed(() => slotIcon(this.slot(), this.itemBase().base));
 
   constructor() {
+    void inject(PriceDataService).augments().then((a) => this.augments.set(a));
     // Another character, Map/Boss or set: the comparison on screen is worked out again.
     let first = true;
     effect(() => {

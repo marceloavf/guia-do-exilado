@@ -201,9 +201,9 @@ kbd {
   &:focus-visible .box {
     border-color: #a06a3c;
   }
-  img {
-    max-width: 48px;
-    max-height: 54px;
+  app-item-art {
+    --art-w: 48px;
+    --art-h: 54px;
   }
   small {
     color: #a99c8a;
