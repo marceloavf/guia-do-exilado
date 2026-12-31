@@ -16,6 +16,8 @@ import { PobService } from '../background/pob.service';
 export type SortMode = 'statValue' | 'statValuePrice' | 'price' | 'dps' | 'ehp' | 'weight';
 export type TradeType = PobTraderSearchOpts['tradeType'];
 export type Behaviour = 'Copy Current' | 'Keep' | 'Remove';
+// 'rare' = anything that is not unique; 'worn' = copies of the unique in the slot.
+export type Rarity = 'rare' | 'unique' | 'worn';
 
 // PoB2's default: damage counts twice as much as the effective hit pool.
 export const DEFAULT_WEIGHTS: PobTraderStatWeight[] = [
@@ -75,19 +77,26 @@ export class PobUpgradeStore {
   readonly includeCorrupted = signal(true);
   readonly includeMirrored = signal(false);
   private readonly slotPicked = computed(() => `${this.pob.activeProfile()?.id ?? ''}|${this.pastedAt()}|${this.selectedSlot()}|${this.selectedNodeId() ?? ''}`);
+  readonly uniques = signal(false);
   // Off again whenever the slot or the character changes.
-  readonly onlyUnique = linkedSignal({
+  readonly onlyWorn = linkedSignal({
     source: this.slotPicked,
     computation: () => false,
   });
-  // Listings are measured as sold, with their own runes and anoint, like the in-game card.
-  readonly augmentBehaviour = signal<Behaviour>('Keep');
-  readonly anointBehaviour = signal<Behaviour>('Keep');
+  // A rare is measured as sold, with its own runes and anoint, like the in-game card. Uniques are sold with the sockets empty,
+  // so they borrow the ones of the item they would replace.
+  private readonly ownRunes = computed(() => this.uniques() || this.onlyWorn());
+  readonly augmentBehaviour = linkedSignal<boolean, Behaviour>({ source: this.ownRunes, computation: (own) => (own ? 'Copy Current' : 'Keep') });
+  readonly anointBehaviour = linkedSignal<boolean, Behaviour>({ source: this.ownRunes, computation: (own) => (own ? 'Copy Current' : 'Keep') });
   readonly jewelType = signal<'Base' | 'Radius'>('Base');
   readonly requiredMods = signal<PobTraderModConstraint[]>([]);
   readonly blockedMods = signal<PobTraderModConstraint[]>([]);
   readonly pasteUrl = signal('');
   readonly result = signal<PobTraderSearchResult | null>(null);
+  // What the ranking of uniques on screen was asked with: more copies come with the same filters.
+  readonly uniquesAsked = signal<PobTraderSearchOpts | null>(null);
+  // Unique picked in the ranking; empty = the copies of all of them.
+  readonly uniquePicked = signal('');
   // Slot and temporary item the result is for.
   readonly resultKey = signal('');
   readonly selectedId = signal('');

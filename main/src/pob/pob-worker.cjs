@@ -21,6 +21,7 @@ const HEAVY_METHODS = new Set([
   'trader_list_slot_mods',
   'trader_generate_query',
   'trader_evaluate_results',
+  'trader_rank_uniques',
   'trader_parse_url',
 ]);
 const STDERR_TAIL_LIMIT = 50;
@@ -418,7 +419,7 @@ class PobWorker {
       max_price_type: opts.maxPriceType ?? undefined,
       max_level: opts.maxLevel ?? undefined,
       sockets: opts.sockets ?? undefined,
-      only_unique: opts.onlyUnique === true,
+      unique_name: opts.uniqueName || undefined,
       min_weight: opts.minWeight ?? undefined,
       required_mods: Array.isArray(opts.requiredMods) ? opts.requiredMods : [],
       blocked_mods: Array.isArray(opts.blockedMods) ? opts.blockedMods : [],
@@ -439,6 +440,19 @@ class PobWorker {
       league: opts.league || 'Standard',
       is_anonymous: !!opts.isAnonymous,
       currency_rates: opts.currencyRates ?? undefined,
+      baseline_item_raw: opts.baselineItemRaw || undefined,
+    });
+  }
+
+  traderRankUniques(opts = {}) {
+    return this.request('trader_rank_uniques', {
+      ...buildParams(opts),
+      slot_name: opts.slotName || 'Weapon 1',
+      node_id: opts.nodeId ?? undefined,
+      stat_weights: Array.isArray(opts.statWeights) ? opts.statWeights : undefined,
+      max_level: opts.maxLevel ?? undefined,
+      augment_behaviour: opts.augmentBehaviour || 'Keep',
+      anoint_behaviour: opts.anointBehaviour || 'Keep',
       baseline_item_raw: opts.baselineItemRaw || undefined,
     });
   }

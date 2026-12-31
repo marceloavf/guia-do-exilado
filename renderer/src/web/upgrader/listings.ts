@@ -1,4 +1,4 @@
-import type { PobTraderResultItem } from '../background/bridge';
+import type { PobTraderResultItem, PobTraderSearchResult } from '../background/bridge';
 import type { FetchedItem } from '../price-check/trade/price.models';
 import type { SortMode } from './pob-upgrade.store';
 
@@ -9,7 +9,8 @@ const forTheMoney = (x: PobTraderResultItem): number =>
   x.price_div && x.price_div > 0 ? x.stat_value - 0.1 * Math.log10(Math.max(x.price_div, 1e-4)) : x.stat_value - 10;
 
 type Order = (a: PobTraderResultItem, b: PobTraderResultItem) => number;
-const best: Order = (a, b) => b.stat_value - a.stat_value;
+// PoB2 stops counting a stat at twice what it was: past that, the bigger gain comes first instead of any of them.
+const best: Order = (a, b) => b.stat_value - a.stat_value || b.dps_pct + b.ehp_pct - (a.dps_pct + a.ehp_pct);
 const ORDER: Record<Exclude<SortMode, 'weight'>, Order> = {
   statValue: best,
   statValuePrice: (a, b) => forTheMoney(b) - forTheMoney(a),
@@ -32,4 +33,13 @@ export function repriced(items: readonly PobTraderResultItem[], id: string, { li
   const like = items.find((x) => x.price_currency === currency && x.price_div && x.price_amount);
   const price_div = currency === 'divine' ? amount : like ? (like.price_div! / like.price_amount!) * amount : null;
   return items.map((x) => (x.id === id ? { ...x, price_amount: amount, price_currency: currency, price_div, whisper: listing.whisper ?? '', hideout_token: listing.hideout_token } : x));
+}
+
+// More copies of a unique of the ranking: the new ones replace the same listings already on screen.
+export function joinCopies(shown: PobTraderSearchResult, more: PobTraderSearchResult): PobTraderSearchResult {
+  const fresh = new Set(more.items.map((x) => x.id));
+  const items = [...shown.items.filter((x) => !fresh.has(x.id)), ...more.items];
+  const uniquesFound = { ...shown.uniquesFound, ...more.uniquesFound };
+  const total = Object.values(uniquesFound).reduce((sum, f) => sum + f.total, 0);
+  return { ...shown, items, uniquesFound, total, evaluatedCount: items.length, partial: shown.partial || more.partial };
 }

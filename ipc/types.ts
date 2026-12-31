@@ -531,6 +531,37 @@ export interface PobTraderResultItem {
   card: PobTraderItemCard;
   item_raw: string;
   exact_search_url: string;
+  // Search for uniques: the name in the ranking.
+  unique?: string;
+}
+
+/** One unique of the slot in the ranking of PoB2: an average copy of it worn on the build. */
+export interface PobTraderUnique {
+  name: string;
+  base_name: string;
+  item_type: string;
+  level: number;
+  stat_value: number;
+  score_percent: number;
+  // With every roll at its best.
+  top_percent: number;
+  dps_pct: number;
+  ehp_pct: number;
+  // Copies come with different modifiers; `version` names the best ones, empty when PoB2 cannot tell.
+  varies: boolean;
+  version: string;
+  worn: boolean;
+  // counted: false = PoB2 leaves that line out of the numbers.
+  lines: { text: string; counted: boolean }[];
+  spirit_short?: { missing: number; unverified: boolean } | null;
+  wear_warnings?: CompareWarning[];
+  cap_warnings?: CompareWarning[];
+  // Cheapest version in poe.ninja, in Divine Orbs; null = no price there.
+  price_div: number | null;
+  // Far above the maximum price of the search.
+  over_price: boolean;
+  // Not in the list of the trade site (old copies only).
+  on_site: boolean;
 }
 
 export interface PobTraderSearchResult {
@@ -555,10 +586,15 @@ export interface PobTraderSearchResult {
   filteredOutCount: number;
   items: PobTraderResultItem[];
   currencyRates: Record<string, number>;
+  // Search for uniques: the ranking (only when it was asked again), those above the level limit and the copies seen of each one.
+  uniques?: PobTraderUnique[];
+  uniquesAboveLevel?: number;
+  uniquesFound?: Record<string, { total: number; shown: number }>;
 }
 
 export interface PobTraderProgress {
-  stage: 'weights' | 'searching' | 'fetching' | 'evaluating';
+  stage: 'weights' | 'ranking' | 'searching' | 'copies' | 'fetching' | 'evaluating';
+  name?: string;
   page?: number;
   pages?: number;
   fetched?: number;
@@ -597,8 +633,12 @@ export interface PobTraderSearchOpts {
   maxPriceType?: string | null;
   maxLevel?: number | null;
   sockets?: number | null;
-  // Searches only copies of the unique in the slot (ignored when the slot item isn't unique).
-  onlyUnique?: boolean;
+  // 'unique': PoB2 ranks the uniques of the slot and the best ones are searched. Without it, items that are not unique.
+  rarity?: 'unique';
+  // With rarity 'unique': only these, without ranking again.
+  uniqueNames?: string[];
+  // Without rarity: only copies of this unique, with the weights of the build.
+  uniqueName?: string;
   minWeight?: number | null;
   requiredMods?: PobTraderModConstraint[];
   blockedMods?: PobTraderModConstraint[];

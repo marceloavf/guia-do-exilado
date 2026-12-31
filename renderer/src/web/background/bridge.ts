@@ -554,7 +554,7 @@ function browserFallback(): ExiladoBridge {
       getMeta: async () => (upgraderDemo() ? { ok: true, data: demoMeta() } : { ok: false, error: appOnly() }),
       detectSlot: async () => ({ ok: false, error: appOnly() }),
       listSlotMods: async () => ({ ok: false, error: appOnly() }),
-      searchUpgrades: async () => (upgraderDemo() ? { ok: true, data: demoSearch() } : { ok: false, error: appOnly() }),
+      searchUpgrades: async (o) => (upgraderDemo() ? { ok: true, data: demoSearch(o) } : { ok: false, error: appOnly() }),
       evaluateUrl: async () => ({ ok: false, error: appOnly() }),
       onProgress: noop,
       openFromItem: () => {},

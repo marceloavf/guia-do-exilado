@@ -4,6 +4,7 @@ const fs = require('node:fs');
 const { PobWorker } = require('./pob-worker.cjs');
 const { parseBuildData, isPobXml, MAX_POB_BYTES } = require('./pob-build-data.cjs');
 const pob2Data = require('./pob2-data.cjs');
+const { searchUniques, siteUniqueName } = require('./unique-search.cjs');
 const shared = require('../app/shared.cjs');
 const { tr } = require('../app/lang.cjs');
 const { dlog } = require('../app/debug-log.cjs');
@@ -170,7 +171,9 @@ function registerTraderIpc() {
     const o = asObj(opts);
     const emit = progressSender(e);
     try {
+      if (o.rarity === 'unique') return await searchUniques(o, { worker: shared.pobWorker, trade: shared.trade, emit, ratesOf: currencyRates });
       emit({ stage: 'weights' });
+      if (o.uniqueName) o.uniqueName = await siteUniqueName(shared.trade, o.uniqueName);
       const genRes = await shared.pobWorker.traderGenerateQuery(o);
       if (!genRes.ok) return genRes;
       const g = genRes.data;

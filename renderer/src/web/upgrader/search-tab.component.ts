@@ -15,12 +15,13 @@ import { PobUpgradeStore } from './pob-upgrade.store';
 import { SearchFiltersComponent } from './search-filters.component';
 import { SearchOptionsComponent } from './search-options.component';
 import { SearchStatusComponent } from './search-status.component';
+import { UniqueRankingComponent } from './unique-ranking.component';
 import { UpgradeSearchService } from './upgrade-search.service';
 import { UpgraderGearService } from './upgrader-gear.service';
 
 @Component({
   selector: 'app-search-tab',
-  imports: [BusyDirective, TPipe, IconComponent, SelectComponent, GearStripComponent, ListingPanelComponent, SearchFiltersComponent, SearchOptionsComponent, SearchStatusComponent],
+  imports: [BusyDirective, TPipe, IconComponent, SelectComponent, GearStripComponent, ListingPanelComponent, SearchFiltersComponent, SearchOptionsComponent, SearchStatusComponent, UniqueRankingComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './search-tab.component.html',
   styleUrl: './search-tab.component.scss',
@@ -44,7 +45,11 @@ export class SearchTabComponent {
   protected readonly sortMode = this.store.sortMode;
   protected readonly sortOptions = computed<SelectOption[]>(() => SORT_MODES.map((v) => ({ value: v, label: this.i18n.t('pob.up.sort.' + v) })));
 
-  protected readonly items = computed(() => sortListings(this.search.result()?.items ?? [], this.sortMode()));
+  protected readonly items = computed(() => {
+    const r = this.search.result();
+    const only = r?.uniques ? this.store.uniquePicked() : '';
+    return sortListings((r?.items ?? []).filter((x) => !only || x.unique === only), this.sortMode());
+  });
   protected readonly active = computed(() => this.items().find((x) => x.id === this.store.selectedId()) ?? this.items()[0] ?? null);
 
   constructor() {

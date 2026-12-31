@@ -10,6 +10,7 @@ local m_floor = math.floor
 local m_abs = math.abs
 local s_format = string.format
 local t_insert = table.insert
+local t_remove = table.remove
 local t_sort = table.sort
 
 local M = {}
@@ -555,15 +556,12 @@ local function build_item_summary(item)
 end
 
 -- unique search: begin
--- Only when the slot's own item is a unique: a rare in the slot has no copy to look for.
-local function unique_search_target(only_unique, item)
-	if only_unique ~= true or not item or item.rarity ~= "UNIQUE" then
+-- By name only: the same unique can come on more than one base (the Runemastered one too).
+local function unique_search_target(name)
+	if type(name) ~= "string" or name == "" then
 		return nil
 	end
-	if type(item.title) ~= "string" or item.title == "" then
-		return nil
-	end
-	return { name = item.title, type = item.baseName }
+	return { name = name }
 end
 
 local function search_rarity(target)
@@ -576,9 +574,6 @@ local function apply_unique_target(query, target, keep_min)
 		return false
 	end
 	query.name = target.name
-	if type(target.type) == "string" and target.type ~= "" then
-		query.type = target.type
-	end
 	local dropped = false
 	local kept = {}
 	for _, group in ipairs(query.stats or {}) do
@@ -1198,7 +1193,7 @@ function M.generate_query(params)
 		local required_mods = type(params.required_mods) == "table" and params.required_mods or {}
 		local blocked_mods = type(params.blocked_mods) == "table" and params.blocked_mods or {}
 
-		local unique_target = unique_search_target(params.only_unique, active_item)
+		local unique_target = unique_search_target(params.unique_name)
 
 		local function build_base_filters()
 			local filters = {
@@ -1221,6 +1216,11 @@ function M.generate_query(params)
 			if params.include_corrupted == false then
 				budget = budget - 3
 				misc.corrupted = { option = "false" }
+			end
+			-- An unidentified copy has no mods to measure.
+			if unique_target then
+				budget = budget - 3
+				misc.identified = { option = "true" }
 			end
 			if next(misc) then
 				filters.misc_filters = { disabled = false, filters = misc }
@@ -1301,10 +1301,10 @@ function M.generate_query(params)
 		end
 
 		-- What is left without the type's own mods (runes, the few PoB2 0.28 has) would pass for a complete answer.
-		if incomplete and #and_filters == 0 then
+		if incomplete and #and_filters == 0 and not unique_target then
 			error({ code = "TYPE_MODS_FAILED", message = "Could not read the mods of " .. item_category .. " from PoB2: " .. incomplete })
 		end
-		if #weight_filters == 0 and #and_filters == 0 then
+		if #weight_filters == 0 and #and_filters == 0 and not unique_target then
 			error({ code = "NO_MODS", message = "Could not generate search, found no positive-weight modifiers for this build/slot." })
 		end
 
@@ -1404,6 +1404,12 @@ function M.generate_query(params)
 		end
 
 		apply_unique_target(full_query, unique_target, type(params.min_weight) == "number")
+		-- With no mod to weigh there is no sum to sort by either.
+		local full_sort = { ["statgroup.0"] = "desc" }
+		if unique_target and #weight_filters == 0 then
+			t_remove(full_query.stats, 1)
+			full_sort = { price = "asc" }
+		end
 		if apply_unique_target(anon_query, unique_target) then
 			anon_sort = { price = "asc" }
 			anon_included_ids = {}
@@ -1438,13 +1444,13 @@ function M.generate_query(params)
 			equipped_item = build_item_summary(active_item),
 			post_body = {
 				query = full_query,
-				sort = { ["statgroup.0"] = "desc" },
+				sort = full_sort,
 			},
 			anonymous_post_body = {
 				query = anon_query,
 				sort = anon_sort,
 			},
-			full_trade_url = encode_trade_url(league, { query = full_query, sort = { ["statgroup.0"] = "desc" } }),
+			full_trade_url = encode_trade_url(league, { query = full_query, sort = full_sort }),
 			mod_weights = preview_weights,
 		}
 	end)
@@ -1810,7 +1816,9 @@ local function build_exact_search_url(entry, parsed_item, last_query, league)
 			q_obj.type = parsed_item.baseName
 		end
 		if parsed_item.rarity == "UNIQUE" and parsed_item.title and parsed_item.title ~= "" then
-			q_obj.name = parsed_item.title
+			-- PoB2 writes the name without accents, and the site only knows it with them.
+			local site_name = entry.api_item and entry.api_item.name
+			q_obj.name = type(site_name) == "string" and site_name ~= "" and site_name or parsed_item.title
 		end
 		if entry.currency and entry.amount then
 			q_obj.filters.trade_filters.filters.price = {
@@ -2002,6 +2010,206 @@ function M.evaluate_results(params)
 	end)
 end
 
+-- uniques of a slot: begin
+-- Tries of other versions (variants) per unique choice and per search: each one takes PoB2 about 10 ms.
+local MAX_VERSIONS = 40
+local MAX_VERSION_TRIES = 200
+local NOT_SOLD = { ["No longer obtainable"] = true, ["Race Events"] = true }
+
+-- PoB2 takes over a second to read its whole list of uniques: those of another item type are left out by the base in the second line.
+local function base_fits_slot(raw, phys_slot)
+	local base_name = raw:match("^[^\n]*\n([^\n]+)")
+	local base = base_name and data.itemBases[base_name]
+	if not base then return true end
+	return build.itemsTab:IsItemValidForSlot({ rarity = "UNIQUE", baseName = base_name, base = base, type = base.type }, phys_slot)
+end
+
+-- As PoB2's own list shows it: middle rolls, newest version and the usual quality.
+local function read_unique(raw)
+	local item = new("Item")
+	item:ParseRaw(sanitiseText and sanitiseText(raw) or raw, "UNIQUE", true)
+	return item
+end
+
+-- What can come different in each copy of a unique ("Has Alt Variant", groups). Old versions of the game are not a choice.
+local function version_choices(item)
+	local choices = {}
+	local function of_the_game(id)
+		local name = tostring(id and item.variantList[id] or "")
+		return name == "Current" or name:match("^%(?Pre ") ~= nil or name:match("%(Pre ") ~= nil
+	end
+	local function add(options, get, set)
+		if of_the_game(get()) then return end
+		local kept = {}
+		for _, id in ipairs(options) do
+			if not of_the_game(id) then t_insert(kept, id) end
+		end
+		if #kept > 1 then t_insert(choices, { options = kept, get = get, set = set }) end
+	end
+	if item.HasVariantGroups and item:HasVariantGroups() then
+		local groups = {}
+		for group_id in pairs(item.variantGroups) do t_insert(groups, group_id) end
+		t_sort(groups)
+		for _, group_id in ipairs(groups) do
+			add(item:GetVariantGroupOptions(group_id, false), function() return item.variantGroupSelections[group_id] end, function(id) item.variantGroupSelections[group_id] = id end)
+		end
+	elseif item.variantList then
+		local all = {}
+		for id = 1, #item.variantList do all[id] = id end
+		for _, suffix in ipairs({ "", "Alt", "Alt2", "Alt3", "Alt4", "Alt5" }) do
+			local field = "variant" .. suffix
+			if suffix == "" or item["hasAltVariant" .. suffix:sub(4)] then
+				add(all, function() return item[field] end, function(id) item[field] = id end)
+			end
+		end
+	end
+	return choices
+end
+
+-- PoB2 stops counting a stat at twice what it was: past that, the bigger gain comes first instead of any of them.
+local function beats(a, b)
+	if a.value == b.value then return a.gain > b.gain end
+	return a.value > b.value
+end
+
+-- One choice at a time, keeping the best: all the combinations would take minutes. The names are of the choices that change something.
+local function best_version(item, measure, tries)
+	local best = measure()
+	local choices, names = version_choices(item), {}
+	for _, choice in ipairs(choices) do
+		if #choice.options <= MAX_VERSIONS and tries.left >= #choice.options then
+			local start, kept, matters = choice.get(), choice.get(), false
+			tries.left = tries.left - #choice.options
+			for _, id in ipairs(choice.options) do
+				if id ~= start then
+					choice.set(id)
+					item:BuildAndParseRaw()
+					local got = measure()
+					matters = matters or got.value ~= best.value or got.gain ~= best.gain
+					if beats(got, best) then best, kept = got, id end
+				end
+			end
+			choice.set(kept)
+			item:BuildAndParseRaw()
+			if matters then t_insert(names, item.variantList[kept]) end
+		end
+	end
+	return best, #choices > 0, table.concat(names, ", ")
+end
+
+-- What is written on the item, with the ranges of each roll, and which lines PoB2 leaves out of the numbers.
+local function unique_lines(item)
+	local lines = {}
+	for _, list_name in ipairs({ "implicitModLines", "explicitModLines" }) do
+		for _, ml in ipairs(item[list_name] or {}) do
+			local shown = ml.line ~= "" and (not item.CheckModLineVariant or item:CheckModLineVariant(ml)) and itemLib.formatModLine(ml, true, true)
+			if shown then
+				for part in strip_pob_colors(shown):gmatch("[^\n]+") do t_insert(lines, { text = part, counted = not ml.extra }) end
+			end
+		end
+	end
+	return lines
+end
+
+-- Every unique PoB2 knows for the slot, worn on this build, best first. The trade site is not asked.
+function M.rank_uniques(params)
+	local slot, phys_slot, existing_item = resolve_slot_and_item(params.slot_name, params.node_id)
+	return with_temporary_baseline(slot, phys_slot, existing_item, params.baseline_item_raw, true, function(active_item)
+		local it = build.itemsTab
+		local stat_weights = resolve_stat_weights(params.stat_weights)
+		local calc_func, base_output = build.calcsTab:GetMiscCalculator()
+		local base_dps, base_ehp = dps_of(base_output), num(base_output.TotalEHP)
+		local worn = active_item and active_item.rarity == "UNIQUE" and normalize_ws(active_item.title) or nil
+		local max_level = num(params.max_level)
+		local copies_runes, copies_anoint = params.augment_behaviour == "Copy Current", params.anoint_behaviour == "Copy Current"
+		local tries = { left = MAX_VERSION_TRIES }
+		local by_name = {}
+		local above_level = 0
+
+		local function score_of(output)
+			return get_result_score_percent(compute_stat_details(base_output, output, stat_weights))
+		end
+
+		local function rank(raw)
+			local item = read_unique(raw)
+			if not item.base or NOT_SOLD[item.source or ""] or not it:IsItemValidForSlot(item, phys_slot) then return end
+			local level = num(item.requirements and item.requirements.level)
+			if max_level > 0 and level > max_level then
+				above_level = above_level + 1
+				return
+			end
+			if copies_runes or copies_anoint then
+				local own_enchants = copyTable(item.enchantModLines or {}, true)
+				pcall(function() it:CopyAnointsAndAugments(item, copies_runes, true, phys_slot) end)
+				if not copies_anoint then item.enchantModLines = own_enchants end
+				item:BuildAndParseRaw()
+			end
+			local function change(now, before)
+				return before > 0 and sanitize_number((now / before - 1) * 100) or 0
+			end
+			local function measure()
+				local output = with_granted_groups(phys_slot, item, function() return calc_func({ repSlotName = phys_slot, repItem = item }) end)
+				local dps_pct, ehp_pct = change(dps_of(output), base_dps), change(num(output.TotalEHP), base_ehp)
+				return { value = weighted_ratio_outputs(base_output, output, stat_weights), gain = dps_pct + ehp_pct, dps_pct = dps_pct, ehp_pct = ehp_pct, output = output }
+			end
+			local best, varies, version = best_version(item, measure, tries)
+			local known = by_name[item.title]
+			if known and not beats(best, known.best) then return end
+			local lines = unique_lines(item)
+			local requirements = gde_item_requirements(item)
+			-- Every roll at its best, for how far a good copy can go.
+			for _, list_name in ipairs({ "implicitModLines", "explicitModLines" }) do
+				for _, ml in ipairs(item[list_name] or {}) do
+					if ml.range then ml.range = 1 end
+				end
+			end
+			item:BuildAndParseRaw()
+			local top = measure()
+			by_name[item.title] = { best = best, entry = {
+				name = item.title,
+				base_name = item.baseName or "",
+				item_type = item.type or "",
+				level = level,
+				stat_value = best.value,
+				score_percent = score_of(best.output),
+				-- Some rolls are better low: the middle one stays then.
+				top_percent = m_max(score_of(top.output), score_of(best.output)),
+				dps_pct = best.dps_pct,
+				ehp_pct = best.ehp_pct,
+				varies = varies,
+				version = version,
+				worn = worn ~= nil and normalize_ws(item.title) == worn,
+				lines = lines,
+				requirements = requirements,
+				metrics = wear_metrics(best.output),
+			} }
+		end
+
+		for _, raws in pairs(data.uniques or {}) do
+			for _, raw in pairs(raws) do
+				-- One unique PoB2 cannot read or measure does not take the others away.
+				if type(raw) == "string" and base_fits_slot(raw, phys_slot) then
+					local ok, err = pcall(rank, raw)
+					if not ok then ConPrintf("[upgrader] unique " .. tostring(raw:match("^[^\n]*")) .. ": " .. tostring(type(err) == "table" and err.message or err)) end
+				end
+			end
+		end
+
+		local ranked, uniques = {}, {}
+		for _, each in pairs(by_name) do t_insert(ranked, each) end
+		t_sort(ranked, function(a, b) return beats(a.best, b.best) end)
+		for i, each in ipairs(ranked) do uniques[i] = each.entry end
+		return {
+			slot_name = phys_slot,
+			above_level = above_level,
+			equipped_requirements = gde_item_requirements(active_item),
+			metrics = wear_metrics(base_output),
+			uniques = uniques,
+		}
+	end)
+end
+-- uniques of a slot: end
+
 function M.parse_url(params)
 	local url = tostring(params.url or ""):gsub("^%s+", ""):gsub("%s+$", "")
 	local subpath = url:match("https?://[^/]+/trade2?/search/(.+)$") or url:match("https?://[^/]+/%a%a/trade/search/(.+)$")
@@ -2119,6 +2327,7 @@ function M.handle_json(json_text)
 		if method == "list_slot_mods" then return M.list_slot_mods(params) end
 		if method == "generate_query" then return M.generate_query(params) end
 		if method == "evaluate_results" then return M.evaluate_results(params) end
+		if method == "rank_uniques" then return M.rank_uniques(params) end
 		if method == "parse_url" then return M.parse_url(params) end
 		if method == "compare_lines" then return M.compare_lines(params) end
 		error({ code = "UNKNOWN_TRADER_METHOD", message = "Unknown trader method: " .. tostring(method) })

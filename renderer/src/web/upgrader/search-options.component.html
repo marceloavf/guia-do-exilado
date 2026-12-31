@@ -27,10 +27,12 @@
       <span class="lbl">{{ 'pob.up.pages' | t }}</span>
       <input type="number" min="1" max="10" #pages [value]="s.fetchPages()" (change)="s.typedPages(pages)" />
     </label>
-    <label class="field" [title]="'pob.up.o.minWeight.d' | t">
-      <span class="lbl">{{ 'pob.up.o.minWeight' | t }}</span>
-      <input type="number" min="0" step="0.1" [placeholder]="'pob.up.o.auto' | t" [ngModel]="s.minWeight()" (ngModelChange)="s.minWeight.set(s.numOrNull($event))" (change)="s.tidyLimits()" />
-    </label>
+    @if (s.rarity() !== 'unique') {
+      <label class="field" [title]="'pob.up.o.minWeight.d' | t">
+        <span class="lbl">{{ 'pob.up.o.minWeight' | t }}</span>
+        <input type="number" min="0" step="0.1" [placeholder]="'pob.up.o.auto' | t" [ngModel]="s.minWeight()" (ngModelChange)="s.minWeight.set(s.numOrNull($event))" (change)="s.tidyLimits()" />
+      </label>
+    }
     <div class="field" [title]="'pob.up.o.maxLevel.d' | t">
       <span class="lbl">{{ 'pob.up.o.maxLevel' | t }}</span>
       <div class="pair">
@@ -65,9 +67,6 @@
   <div class="checks">
     <label class="check"><input type="checkbox" [ngModel]="s.includeCorrupted()" (ngModelChange)="s.includeCorrupted.set($event)" /> {{ 'pob.up.o.corrupted' | t }}</label>
     <label class="check"><input type="checkbox" [ngModel]="s.includeMirrored()" (ngModelChange)="s.includeMirrored.set($event)" /> {{ 'pob.up.o.mirrored' | t }}</label>
-    @if (s.slotUnique()) {
-      <label class="check" [title]="s.itemName(s.slotUnique())"><input type="checkbox" [ngModel]="s.onlyUnique()" (ngModelChange)="s.onlyUnique.set($event)" /> {{ 'pob.up.o.onlyUnique' | t }}</label>
-    }
   </div>
 </div>
 

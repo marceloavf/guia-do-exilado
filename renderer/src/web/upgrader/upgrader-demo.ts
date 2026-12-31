@@ -1,5 +1,5 @@
 // Browser test only: #/upgrader?demo=1 (&mute=1: main skill without damage; &unused=1: no skill uses the second weapons). Pasting any text saves the sample character; the numbers are made up.
-import type { CharacterImportResult, ComparePresentation, PobDamageSkill, PobEvaluateData, PobLoadBuildData, PobTraderMetaData, PobTraderResultItem, PobTraderSearchResult } from '../background/bridge';
+import type { CharacterImportResult, ComparePresentation, PobDamageSkill, PobEvaluateData, PobLoadBuildData, PobTraderMetaData, PobTraderResultItem, PobTraderSearchOpts, PobTraderSearchResult, PobTraderUnique } from '../background/bridge';
 import { DEMO_CHARACTER, demoCharacterStage } from '../my-character/character-demo';
 import { gearSlots } from './gear-slots';
 
@@ -138,7 +138,60 @@ function listing([name, score, dps, ehp, price]: (typeof LISTED)[number], i: num
   };
 }
 
-export function demoSearch(): PobTraderSearchResult {
+const UNIQUES: [string, string, number, Partial<PobTraderUnique>][] = [
+  ["Adonia's Ego", 'Siphoning Wand', 14.8, { price_div: 0.9, worn: true }],
+  ['The Unborn Lich', 'Ashen Staff', 11.2, { price_div: 6.4, varies: true, version: 'Elemental Damage and Ailment Duration' }],
+  ['Sire of Shards', 'Gelid Staff', 6.1, { price_div: 0.02, lines: [{ text: '(80-120)% increased Spell Damage', counted: true }, { text: '+4 Projectiles in a circle', counted: false }] }],
+  ['Cursecarver', 'Acrid Wand', 1.9, { price_div: 0.01, varies: true }],
+  ['Dusk Vigil', 'Ashen Staff', -4.2, {}],
+  ['Mjolner', 'Torment Club', -9.6, { price_div: 38, wear_warnings: [{ code: 'EQUIP_REQUIREMENT_NOT_MET', metric: 'strength', values: { cand: 134, cap: 60 } }] }],
+  ['Guiding Palm', 'Shrine Sceptre', -21.3, { on_site: false }],
+];
+
+const unique = ([name, base_name, score, extra]: (typeof UNIQUES)[number]): PobTraderUnique => ({
+  name,
+  base_name,
+  item_type: 'Wand',
+  level: 65,
+  stat_value: 1.5 + score / 100,
+  score_percent: score,
+  top_percent: score + 5,
+  dps_pct: score * 1.3,
+  ehp_pct: score * 0.4,
+  varies: false,
+  version: '',
+  worn: false,
+  lines: [{ text: '(60-90)% increased Spell Damage', counted: true }, { text: '(10-20)% increased Cast Speed', counted: true }],
+  price_div: null,
+  over_price: false,
+  on_site: true,
+  ...extra,
+});
+
+// The first three were searched; picking another one brings its copies.
+function demoUniqueSearch(names?: string[]): PobTraderSearchResult {
+  const searched = names ?? UNIQUES.slice(0, 3).map(([name]) => name);
+  const items = UNIQUES.filter(([name]) => searched.includes(name)).flatMap(([name, base, score], u) =>
+    [2, -1, -6].map((better, i) => {
+      const it = listing([name, score + better, (score + better) * 1.3, (score + better) * 0.4, 1 + u * 2 + 2 - i], i + 1);
+      return { ...it, id: `${name}${i}`, base_name: base, rarity: 'UNIQUE', unique: name, card: { ...it.card, base_name: base, rarity: 'UNIQUE' }, spirit_short: null, wear_warnings: [] };
+    }),
+  );
+  return {
+    ...demoSearch(),
+    total: 412 * searched.length,
+    evaluatedCount: items.length,
+    fullTradeUrl: '',
+    modWeights: [],
+    items,
+    currencyRates: { divine: 1, exalted: 0.005 },
+    ...(!names && { uniques: UNIQUES.map(unique), uniquesAboveLevel: 2 }),
+    uniquesFound: Object.fromEntries(searched.map((name) => [name, { total: 412, shown: 3 }])),
+  };
+}
+
+export function demoSearch(o?: PobTraderSearchOpts): PobTraderSearchResult {
+  if (o?.rarity === 'unique') return demoUniqueSearch(o.uniqueNames);
   return {
     queryId: 'demo',
     total: 1284,

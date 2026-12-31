@@ -162,19 +162,24 @@ function handleTraderGenerateQuery(state, params) {
   return normalizeAnonymousQuery(dispatchTrader(state, 'generate_query', params));
 }
 
+const withWearChecks = (list, current, equipped) =>
+  (Array.isArray(list) ? list : []).map(({ metrics, requirements, ...item }) => ({
+    ...item,
+    spirit_short: spiritShortage(current, metrics),
+    wear_warnings: wearWarnings(requirements, current, metrics, equipped),
+    cap_warnings: capLossWarnings(current, metrics),
+  }));
+
 function handleTraderEvaluateResults(state, params) {
   ensureBuildFromParams(state, params);
   const { metrics: current, equipped_requirements: equipped, ...result } = dispatchTrader(state, 'evaluate_results', params);
-  const items = Array.isArray(result.items) ? result.items : [];
-  return {
-    ...result,
-    items: items.map(({ metrics, requirements, ...item }) => ({
-      ...item,
-      spirit_short: spiritShortage(current, metrics),
-      wear_warnings: wearWarnings(requirements, current, metrics, equipped),
-      cap_warnings: capLossWarnings(current, metrics),
-    })),
-  };
+  return { ...result, items: withWearChecks(result.items, current, equipped) };
+}
+
+function handleTraderRankUniques(state, params) {
+  ensureBuildFromParams(state, params);
+  const { metrics: current, equipped_requirements: equipped, ...result } = dispatchTrader(state, 'rank_uniques', params);
+  return { ...result, uniques: withWearChecks(result.uniques, current, equipped) };
 }
 
 function handleTraderParseUrl(state, params) {
@@ -189,5 +194,6 @@ module.exports = {
   handleTraderListSlotMods,
   handleTraderGenerateQuery,
   handleTraderEvaluateResults,
+  handleTraderRankUniques,
   handleTraderParseUrl,
 };

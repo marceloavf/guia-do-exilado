@@ -2,8 +2,10 @@
   <app-gear-strip />
   <div class="bar">
     <app-search-filters />
-    <button type="button" class="btn" [attr.aria-expanded]="options()" (click)="toggleOptions()"><app-icon name="sliders" [size]="15" /> {{ 'upg.more' | t }}</button>
-    <button type="button" class="btn primary" [disabled]="!search.canSearch()" (click)="search.runSearch()"><app-icon name="search" [size]="15" /> {{ (search.searching() ? 'pob.up.searching' : 'upg.search') | t }}</button>
+    <div class="acts">
+      <button type="button" class="btn" [attr.aria-expanded]="options()" (click)="toggleOptions()"><app-icon name="sliders" [size]="15" /> {{ 'upg.more' | t }}</button>
+      <button type="button" class="btn primary" [disabled]="!search.canSearch()" (click)="search.runSearch()"><app-icon name="search" [size]="15" /> {{ (search.searching() ? 'pob.up.searching' : 'upg.search') | t }}</button>
+    </div>
   </div>
   @if (options()) {
     <app-search-options class="opts" (linkSearch)="search.runUrlSearch()" />
@@ -43,6 +45,10 @@
         </div>
       }
     </div>
+  }
+
+  @if (r.uniques) {
+    <app-unique-ranking class="card" [result]="r" />
   }
 
   @if (items().length) {
@@ -104,7 +110,7 @@
       }
     </div>
   } @else {
-    <p class="none">{{ 'pob.up.r.empty' | t }}</p>
+    <p class="none">{{ (r.uniques ? 'upg.uniq.none' : 'pob.up.r.empty') | t }}</p>
   }
 } @else if (!search.searching()) {
   <p class="none">{{ 'upg.search.wait' | t }}</p>

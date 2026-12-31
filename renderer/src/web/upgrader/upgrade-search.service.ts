@@ -12,11 +12,15 @@ import { WaystoneTradeService } from '../map-check/waystone-trade.service';
 import { siteErrorKey } from '../price-check/trade/site-error';
 import type { SelectOption } from '../ui/select.component';
 import { screenSlot, slotKey } from './gear-slots';
-import { DEFAULT_WEIGHTS, MAX_LEVEL, MAX_PAGES, MAX_SOCKETS, PobUpgradeStore } from './pob-upgrade.store';
+import { joinCopies } from './listings';
+import { DEFAULT_WEIGHTS, MAX_LEVEL, MAX_PAGES, MAX_SOCKETS, PobUpgradeStore, type Rarity } from './pob-upgrade.store';
 
 // Same limit as PoB2.
 const MAX_CONSTRAINTS = 5;
 const FIRST_SLOT = 'Weapon 1';
+
+type SearchCall = () => Promise<{ ok: true; data: PobTraderSearchResult } | { ok: false; error: string }>;
+type JoinResult = (more: PobTraderSearchResult) => PobTraderSearchResult;
 
 // The upgrade search as the Upgrader screens use it (item card, search tab, options). Its state is in PobUpgradeStore.
 @Injectable({ providedIn: 'root' })
@@ -66,7 +70,6 @@ export class UpgradeSearchService {
   readonly minSockets = this.store.minSockets;
   readonly includeCorrupted = this.store.includeCorrupted;
   readonly includeMirrored = this.store.includeMirrored;
-  readonly onlyUnique = this.store.onlyUnique;
   readonly augmentBehaviour = this.store.augmentBehaviour;
   readonly anointBehaviour = this.store.anointBehaviour;
   readonly jewelType = this.store.jewelType;
@@ -98,6 +101,9 @@ export class UpgradeSearchService {
     const eq = this.activeSlot()?.equipped;
     return !this.tempBaselineRaw() && eq && /^unique$/i.test(eq.rarity) && eq.name ? eq.name : '';
   });
+
+  readonly rarities = computed<Rarity[]>(() => (this.slotUnique() ? ['rare', 'unique', 'worn'] : ['rare', 'unique']));
+  readonly rarity = computed<Rarity>(() => (this.store.onlyWorn() && this.slotUnique() ? 'worn' : this.store.uniques() ? 'unique' : 'rare'));
 
   readonly leagueOptions = computed<SelectOption[]>(() => {
     const cur = this.league();
@@ -139,13 +145,16 @@ export class UpgradeSearchService {
     if (p?.stage === 'fetching') return this.i18n.t('pob.up.prog.fetching', { page: p.page ?? 1, pages: p.pages ?? 1 });
     if (p?.stage === 'evaluating') return this.i18n.t('pob.up.prog.evaluating', { n: p.count ?? 0 });
     if (p?.stage === 'searching') return this.i18n.t('pob.up.prog.searching');
+    if (p?.stage === 'ranking') return this.i18n.t('upg.uniq.prog.ranking');
+    if (p?.stage === 'copies') return this.i18n.t('upg.uniq.prog.copies', { name: this.itemName(p.name ?? ''), page: p.page ?? 1, pages: p.pages ?? 1 });
     return this.i18n.t('pob.up.prog.weights');
   });
 
   readonly progressRatio = computed(() => {
     const p = this.progress();
     if (!p) return 0;
-    if (p.stage === 'weights') return 0.08;
+    if (p.stage === 'weights' || p.stage === 'ranking') return 0.08;
+    if (p.stage === 'copies') return 0.2 + 0.7 * (((p.page ?? 1) - 1) / Math.max(1, p.pages ?? 1));
     if (p.stage === 'searching') return 0.2;
     if (p.stage === 'fetching') return 0.2 + 0.7 * ((p.page ?? 1) / Math.max(1, p.pages ?? 1));
     return 0.95;
@@ -436,6 +445,11 @@ export class UpgradeSearchService {
     void this.loadSlotMods();
   }
 
+  setRarity(v: Rarity): void {
+    this.store.onlyWorn.set(v === 'worn');
+    if (v !== 'worn') this.store.uniques.set(v === 'unique');
+  }
+
   setJewelType(val: 'Base' | 'Radius'): void {
     this.jewelType.set(val);
     this.store.lastModsKey = '';
@@ -511,6 +525,7 @@ export class UpgradeSearchService {
     const slot = this.activeSlot();
     if (!this.pob.activeProfile()?.xmlPath || !slot?.supported || this.searching() || this.pob.weaponsUnused()) return;
     const positive = (v: number | null) => (v && v > 0 ? v : null);
+    const rarity = this.rarity();
     // Read now: the league may still have to be asked, and the player can change slot meanwhile.
     const opts = {
       ...this.buildOpts(),
@@ -532,7 +547,8 @@ export class UpgradeSearchService {
       maxLevel: positive(this.maxLevel()),
       // The field is hidden for jewels, but keeps what was typed for the last slot.
       sockets: slot.is_jewel ? null : positive(this.minSockets()),
-      onlyUnique: this.onlyUnique() && !!this.slotUnique(),
+      rarity: rarity === 'unique' ? rarity : undefined,
+      uniqueName: rarity === 'worn' ? this.slotUnique() : undefined,
       minWeight: this.minWeight(),
       requiredMods: this.requiredMods(),
       blockedMods: this.blockedMods(),
@@ -546,8 +562,22 @@ export class UpgradeSearchService {
         const err = await this.trade.load();
         if (err && !this.trade.leagueKnown()) return { ok: false, error: err };
       }
-      return bridge.pobTrader.searchUpgrades({ ...opts, league: this.league() });
+      const asked = { ...opts, league: this.league() };
+      const res = await bridge.pobTrader.searchUpgrades(asked);
+      if (res.ok) {
+        this.store.uniquesAsked.set(asked);
+        this.store.uniquePicked.set('');
+      }
+      return res;
     });
+  }
+
+  // Copies of one unique of the ranking, with the filters it was made with: they join the ones on screen.
+  async searchCopies(name: string, pages = 1): Promise<void> {
+    const asked = this.store.uniquesAsked();
+    const shown = this.result();
+    if (!asked || !shown?.uniques || this.searching()) return;
+    await this.run(() => bridge.pobTrader.searchUpgrades({ ...asked, uniqueNames: [name], fetchPages: pages }), (more) => joinCopies(shown, more));
   }
 
   async runUrlSearch(): Promise<void> {
@@ -574,14 +604,14 @@ export class UpgradeSearchService {
     );
   }
 
-  private async run(call: () => Promise<{ ok: true; data: PobTraderSearchResult } | { ok: false; error: string }>): Promise<void> {
-    await this.runOnce(call);
+  private async run(call: SearchCall, join?: JoinResult): Promise<void> {
+    await this.runOnce(call, join);
     if (!this.searchQueued) return;
     this.searchQueued = false;
     await this.runSearch();
   }
 
-  private async runOnce(call: () => Promise<{ ok: true; data: PobTraderSearchResult } | { ok: false; error: string }>): Promise<void> {
+  private async runOnce(call: SearchCall, join?: JoinResult): Promise<void> {
     this.searching.set(true);
     this.error.set('');
     this.progress.set({ stage: 'weights' });
@@ -596,7 +626,7 @@ export class UpgradeSearchService {
         return;
       }
       if (res.data.sessionExpired) void this.loadAuth(true);
-      this.store.result.set(res.data);
+      this.store.result.set(join ? join(res.data) : res.data);
       this.store.resultKey.set(slot);
       this.store.selectedId.set('');
     } catch (err) {

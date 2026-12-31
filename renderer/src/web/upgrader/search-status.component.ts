@@ -11,7 +11,7 @@ import { UpgradeSearchService } from './upgrade-search.service';
   template: `
     @if (!s.auth().loggedIn) {
       <p class="line">
-        <app-icon name="info" [size]="15" /> {{ 'pob.up.auth.hint' | t }}
+        <app-icon name="info" [size]="15" /> {{ (s.rarity() === 'rare' ? 'pob.up.auth.hint' : 'upg.uniq.auth') | t }}
         <button type="button" class="link-btn" [disabled]="s.authBusy()" [attr.aria-busy]="s.authBusy() || null" (click)="s.login()">{{ (s.authBusy() ? 'set.price.login.waiting' : 'set.price.login.login') | t }}</button>
       </p>
     }
