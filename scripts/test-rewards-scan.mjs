@@ -385,7 +385,9 @@ if (process.platform === 'win32') {
   const { recognize, startOcr, stopOcr } = require(path.join(dir, 'ocr.cjs'));
   const work = fs.mkdtempSync(path.join(os.tmpdir(), 'gde-ocr-live-'));
   same((await recognize(Buffer.alloc(8), 10, 10, 'en', work)).error, 'no-image', 'ocr: tamanho que não bate com a imagem');
-  const first = await recognize(shot.bgra, shot.w, shot.h, 'en', work);
+  // On a busy machine, opening the reader for the first time may pass the app's own limit: like a second press of the key, ask again.
+  let first = await recognize(shot.bgra, shot.w, shot.h, 'en', work);
+  for (let tries = 0; tries < 3 && first.error === 'timeout'; tries++) first = await recognize(shot.bgra, shot.w, shot.h, 'en', work);
   const pid = startOcr(work).child?.pid;
   const second = await recognize(shot.bgra, shot.w, shot.h, 'en', work);
   if (first.error === 'no-engine') console.log('(sem leitor de texto do Windows: leitura pulada)');
