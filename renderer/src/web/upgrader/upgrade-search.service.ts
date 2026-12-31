@@ -3,6 +3,7 @@ import { TRADE_SEARCH_LINK_RE } from '../background/trade-site';
 import { bridge, type PobTraderMetaData, type PobTraderSearchResult, type PobTraderSlotInfo, type TradeAuthState } from '../background/bridge';
 import { DataService } from '../background/data.service';
 import { PobService } from '../background/pob.service';
+import { weaponSetOf } from '../builds/follow/weapon-sets';
 import { slotLabel } from '../compare/compare-text';
 import { readItemText } from '../compare/item-text';
 import { I18n } from '../i18n/i18n';
@@ -303,6 +304,10 @@ export class UpgradeSearchService {
       this.showSlot(FIRST_SLOT, null);
       this.clearSlotChoices();
     }
+    // The other weapon set has another weapon in the same slot: what was asked of the bow makes no sense for the staff.
+    const set = this.pob.weaponSet();
+    if (set !== this.store.choicesSet && weaponSetOf(this.activeSlot()?.slot_name ?? '')) this.clearSlotChoices();
+    this.store.choicesSet = set;
     this.store.lastModsKey = '';
     if (this.optionsUsed) void this.loadSlotMods();
   }

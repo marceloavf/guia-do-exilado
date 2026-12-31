@@ -244,8 +244,8 @@ function onFound(searchId, listings) {
   const s = getLive().get(searchId);
   if (!s) return;
   const at = Date.now();
-  // Two searches can find the same item: the second one says nothing new.
-  const rows = listings.map((r) => toRow(s, r, at)).filter((r) => r.key && !found.some((f) => f.key === r.key && samePrice(f.price, r.price)));
+  // Two searches can find the same item: the second one says nothing new, unless the trip of the first has expired.
+  const rows = listings.map((r) => toRow(s, r, at)).filter((r) => r.key && !found.some((f) => f.key === r.key && samePrice(f.price, r.price) && !(f.tokenExp && f.tokenExp <= at)));
   if (!rows.length) return;
   const keys = new Set(rows.map((r) => r.key));
   for (const k of keys) dismissed.delete(k);

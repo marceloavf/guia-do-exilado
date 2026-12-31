@@ -488,7 +488,7 @@ if (!translate) {
   const helmet = (rarity, name, ...rest) => parseItem(lang.translateItemText(['Classe do Item: Elmos', `Raridade: ${rarity}`, name, '--------', 'Nível do Item: 80', '--------', ...rest].join('\n'), own));
 
   test('PT: "Coroa Divina Superior" e "Excepcional" viram a base que o site conhece', () => {
-    for (const name of ['Coroa Divina', 'Coroa Divina Superior', 'Coroa Divina Excepcional']) {
+    for (const name of ['Coroa Divina', 'Coroa Divina Superior', 'Coroa Divina de Qualidade Superior', 'Coroa Divina Excepcional']) {
       assert.equal(helmet('Normal', name).base, 'Divine Crown', name);
       assert.equal(helmet('Raro', name, 'Não identificado').base, 'Divine Crown', name + ' não identificado');
     }
@@ -496,6 +496,14 @@ if (!translate) {
     const mail = lang.buildDicts({ bases: { 'Runefathers Mail': 'Malha do Pai das Runas' }, classes: names.classes }, lang.buildStatMap([], []), new Map([["Runefather's Mail", "Runefather's Mail"]]));
     assert.match(lang.translateItemText(['Classe do Item: Elmos', 'Raridade: Normal', 'Malha do Pai das Runas Superior'].join('\n'), mail), /\nSuperior Runefather's Mail$/, 'com o apóstrofo do site');
     assert.equal(helmet('Normal', 'Coroa Desconhecida Superior').base, 'Coroa Desconhecida Superior', 'nome que o app não conhece fica como veio');
+  });
+
+  test('PT: "5 s" e "5 segundos" são a mesma linha', () => {
+    const keys = PT_WORDINGS.map(([pt]) => pt);
+    const short = PT_WORDINGS.filter(([pt]) => /# s(?= |$)/.test(pt));
+    assert.ok(short.length);
+    for (const s of ['s', 'segundos']) assert.match(helmet('Raro', 'Coroa Divina', `Fendas Instáveis levam 5 ${s} a mais para colapsar após o cronômetro ser completado`).mods.map((m) => JSON.stringify(m)).join(), /Unstable Breaches take 5 additional seconds/, s);
+    assert.ok(keys.includes('A névoa de Delírio em seus mapas dura # segundos adicionais antes de se dissipar'));
   });
 
   test('PT: duas bases com o mesmo nome em português são separadas pelo que o item pede', () => {
@@ -515,6 +523,7 @@ if (!translate) {
       const base = (...head) => lang.translateItemText([classPt, ...head, ...rest].join('\n'), dicts).split('\n')[head.length];
       assert.equal(base('Raridade: Normal', pt), b.name);
       assert.equal(base('Raridade: Normal', `${pt} Superior`), `Superior ${b.name}`);
+      assert.equal(base('Raridade: Normal', `${pt} de Qualidade Superior`), `Superior ${b.name}`);
       assert.equal(base('Raridade: Raro', 'Punho da Ruína', pt), b.name);
       assert.equal(base('Raridade: Mágico', `${pt} da Raposa`), b.name);
       // With the modifier that lowers it, a good base asks as little as its twin.

@@ -74,7 +74,7 @@ for (const file of fs.readdirSync(dir)) {
 }
 
 // Quality words of a name ("Exceptional Sapphire", "Safira Excepcional") never light up a modifier or another base.
-const QUALITY = { en: (n) => [`Exceptional ${n}`, `Superior ${n}`], pt: (n) => [`${n} Excepcional`, `${n} Superior`] };
+const QUALITY = { en: (n) => [`Exceptional ${n}`, `Superior ${n}`], pt: (n) => [`${n} Excepcional`, `${n} Superior`, `${n} de Qualidade Superior`] };
 for (const id of BASE_CLASS_IDS) {
   const data = JSON.parse(fs.readFileSync(path.join(dir, `${id}.json`), 'utf8'));
   for (const lang of ['en', 'pt']) {

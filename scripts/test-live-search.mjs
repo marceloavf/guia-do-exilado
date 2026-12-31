@@ -405,11 +405,13 @@ await test('desligar cancela o que esperava vaga e não conta como erro', async 
 
 await test('o site pede para esperar: a conexão tenta de novo sem gastar as tentativas', async () => {
   let held = true;
-  const { live, sockets, clock, stopped } = setup({ openFails: () => { if (held) throw Object.assign(new Error('x'), { code: 'limited', waitMs: 20 * 60_000 }); } });
+  let tries = 0;
+  const { live, sockets, clock, stopped } = setup({ openFails: () => { tries++; if (held) throw Object.assign(new Error('x'), { code: 'limited', waitMs: 20 * 60_000 }); } });
   await live.add({ league: 'Standard', searchId: 'Ab12Cd34Ef' });
   assert.equal(live.list()[0].heldUntil - clock.now(), 20 * 60_000, 'ligada durante a espera, já diz quando volta');
   await clock.advance(20 * 60_000);
   assert.deepEqual([live.list()[0].status, stopped], ['retrying', []]);
+  assert.ok(tries <= 45, `espera longa não enche o registro: ${tries} tentativas em 20 min`);
   held = false;
   await clock.advance(60_000);
   assert.equal(sockets.length, 1);

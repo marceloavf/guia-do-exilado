@@ -188,6 +188,22 @@ for (const [lang, where] of [['pt-BR', 'Configurações → Preço'], ['en', 'Se
   same([calls('searchUpgrades')[2].onlyUnique, s.onlyUnique()], [true, false], '"Buscar só este único" vale para o anel escolhido e desliga em outro espaço');
 }
 
+// ---------- What was asked of a weapon, in the other pair ----------
+{
+  const s = await open({ getMeta: (o) => good(metaOf(92, o.weaponSet === 2 ? [slot('Weapon 1 Swap'), ...SLOTS.slice(1)] : SLOTS)) });
+  const picks = () => [s.requiredMods().length, s.blockedMods().length];
+  const pick = () => (s.requiredMods.set([{ id: 'bow-1' }]), s.blockedMods.set([{ id: 'bow-2' }]));
+  pick();
+  await s.pob.useWeaponSet(2);
+  await update();
+  same(picks(), [0, 0], 'Armas 2: o que foi exigido do arco não vai para a busca do cajado');
+  s.pickSlot('Helmet', null);
+  pick();
+  await s.pob.useWeaponSet(1);
+  await update();
+  same(picks(), [1, 1], 'com o capacete escolhido, trocar de armas mantém os filtros dele');
+}
+
 // ---------- The second pair of weapons ----------
 {
   const s = await open({ getMeta: (o) => good(metaOf(92, o.weaponSet === 2 ? [slot('Weapon 1 Swap'), ...SLOTS.slice(1)] : SLOTS)) });

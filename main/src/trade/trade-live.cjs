@@ -12,6 +12,8 @@ const MAX_SAVED = 30;
 const RUN_MS = 60 * 60 * 1000;
 const WARN_MS = 2 * 60 * 1000;
 const RETRY_MS = [5_000, 15_000, 30_000, 60_000];
+// Between looks while the site's limit holds the connection.
+const WAITING_MS = 30_000;
 const MAX_RETRIES = 6;
 // A socket open this long counts as healthy: the next drop starts the retries again.
 const STABLE_MS = 2 * 60 * 1000;
@@ -316,7 +318,7 @@ class LiveSearches {
       this.log('busca ao vivo: conexão não abriu', { msg: String(err?.message || err) });
       const limited = err?.code === 'limited';
       if (limited && err.waitMs >= HELD_MS) this.hold(err.waitMs);
-      return this.retry(s, limited);
+      return this.retry(s, limited, err?.waitMs);
     }
     // Removed or paused while the socket was opening.
     if (!this.searches.has(s.id) || s.gen !== gen || s.status !== 'connecting') return closeQuietly(socket);
@@ -341,11 +343,14 @@ class LiveSearches {
   }
 
   // waiting = the site's limit holds the connection: that is not a failed try.
-  retry(s, waiting = false) {
+  retry(s, waiting = false, waitMs = 0) {
     if (!this.searches.has(s.id) || s.status === 'paused') return;
     if (!waiting && s.retries >= MAX_RETRIES) return this.stopped(s, 'failed');
     // Up to 20% more, so several searches do not reconnect at the same moment.
-    const wait = Math.round(RETRY_MS[Math.min(s.retries, RETRY_MS.length - 1)] * (1 + 0.2 * this.jitter()));
+    const step = RETRY_MS[Math.min(s.retries, RETRY_MS.length - 1)];
+    // A long wait is checked now and then: every try goes to the log.
+    const base = waiting ? Math.max(step, Math.min(waitMs || 0, WAITING_MS)) : step;
+    const wait = Math.round(base * (1 + 0.2 * this.jitter()));
     if (!waiting) s.retries++;
     s.status = 'retrying';
     this.changed();

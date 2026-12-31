@@ -209,7 +209,7 @@ const MAX_NAME_LINES = 5000;
 const genders = (phrase: string): string[] => [phrase, phrase.replace(/(\p{L}{3,})o\b/gu, '$1a')];
 
 // The game puts these around the base name of any equipment.
-const QUALITY_WORDS: Record<ModLang, string[]> = { en: ['exceptional', 'superior'], pt: ['excepcional', 'superior'] };
+const QUALITY_WORDS: Record<ModLang, string[]> = { en: ['exceptional', 'superior'], pt: ['excepcional', 'superior', 'de qualidade superior'] };
 
 // Item names have lines of their own: the rare name ("Carrion Slicer") and the magic name, with the base between affix names.
 // A piece hits a name when it is inside a name part or crosses the space between two of them ("ed p": "Honed Profane Cleaver").
@@ -274,7 +274,7 @@ function notEdge(bad: string[], good: string[], atEnd: boolean): string {
 }
 
 // A base whose whole name is inside other bases ("Stocky Mitts" in "Runeforged Stocky Mitts", "Ring Flail" in "Tearing Flail").
-function guardedName(name: string, holders: string[], affixes: string[]): string {
+function guardedName(name: string, holders: string[], affixes: string[], lang: ModLang): string {
   const before = new Set<string>();
   const after = new Set<string>();
   let gluedBefore = false;
@@ -294,7 +294,10 @@ function guardedName(name: string, holders: string[], affixes: string[]): string
   const edge = (bad: Set<string>, good: string[], atEnd: boolean) => {
     const alts = notEdge([...bad], good, atEnd);
     if (!alts) return atEnd ? '^' : '$';
-    return atEnd ? `(^|(${alts}) )` : `($| (${alts}))`;
+    if (atEnd) return `(^|(${alts}) )`;
+    // "Capuz de Caçador de Qualidade Superior" starts like the longer bases do.
+    const missed = lang === 'pt' && !new RegExp(`^(${alts})`).test('de qualidade superior');
+    return `($| (${alts}${missed ? '|de q' : ''}))`;
   };
   const lead = before.size ? edge(before, ending, true) : gluedBefore ? '\\b' : '';
   const trail = after.size ? edge(after, starting, false) : gluedAfter ? '\\b' : '';
@@ -388,7 +391,7 @@ export function modTokens(data: RegexModData, lang: ModLang): ModTokens {
       if (i < 0) return '';
       const name = dotted(names[i], lang);
       const holders = names.filter((o, j) => j !== i && o !== names[i] && o.includes(names[i]));
-      if (holders.length) return guardedName(name, holders.map((h) => dotted(h, lang)), (data.affixes?.[lang] ?? []).map((a) => dotted(clean(a), lang)));
+      if (holders.length) return guardedName(name, holders.map((h) => dotted(h, lang)), (data.affixes?.[lang] ?? []).map((a) => dotted(clean(a), lang)), lang);
       const others = wrap([...names.filter((_, j) => j !== i), ...all, ...extra]);
       const rivals = names.filter((o) => o !== names[i]);
       const token = shortestToken(name, others, 4, false, { must: data.word?.[lang], hitsName: (piece) => baseGuard(piece) || besideAffix(piece, rivals) });

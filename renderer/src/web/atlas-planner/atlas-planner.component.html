@@ -10,7 +10,7 @@
       <button type="button" class="btn" [disabled]="!store.activeAlloc().nodes.length" [title]="'atlas.clearTree' | t" [attr.aria-label]="'atlas.clearTree' | t" (click)="store.clearActiveTree()"><app-icon name="trash" [size]="17" /></button>
     }
     <button type="button" class="btn" [title]="'atlas.new' | t" [attr.aria-label]="'atlas.new' | t" (click)="store.clearAll()"><app-icon name="plus" [size]="17" /></button>
-    <button type="button" class="btn" [title]="'atlas.import' | t" [attr.aria-label]="'atlas.import' | t" (click)="openImport()"><app-icon name="download" [size]="17" /></button>
+    <button type="button" class="btn" [disabled]="!store.dataset()" [title]="'atlas.import' | t" [attr.aria-label]="'atlas.import' | t" (click)="openImport()"><app-icon name="download" [size]="17" /></button>
     <button type="button" class="btn" [disabled]="!store.dataset()" [title]="'atlas.copy' | t" [attr.aria-label]="'atlas.copy' | t" (click)="store.copyCode()"><app-icon name="copy" [size]="17" /></button>
     <button type="button" class="btn primary" [disabled]="!store.dataset()" (click)="openSave()"><app-icon name="bookmark" [size]="16" />{{ 'atlas.save' | t }}</button>
   </div>

@@ -37,6 +37,8 @@ export class PobUpgradeStore {
   // Build whose level already filled "Max level": a value the player typed for it is kept.
   maxLevelFor = '';
   lastModsKey = '';
+  // Weapon set the required and blocked modifiers were picked for.
+  choicesSet = 0;
 
   // Slots already read, by the choices they are of: going back to them does not wait for PoB2.
   readonly metas = new Map<string, PobTraderMetaData>();
