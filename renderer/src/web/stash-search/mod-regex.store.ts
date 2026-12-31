@@ -1,15 +1,15 @@
 import { Injectable, signal } from '@angular/core';
 import { mergeModData, type RegexModData } from './mod-regex';
-import { type ModKind, type ModSelection, type RegexCategory, emptySelection, pruneSelection, selectionFromSaved } from './mod-selection';
+import { type ModKind, type ModSelection, type RegexCategory, pruneSelection, selectionFromSaved, startSelection } from './mod-selection';
 import type { SavedModSel } from '../background/models';
 
 export type { ModKind, ModSelection, RegexCategory } from './mod-selection';
-export { emptySelection, selectionFromSaved } from './mod-selection';
+export { defaultMinUses, selectionFromSaved, startSelection } from './mod-selection';
 
 @Injectable({ providedIn: 'root' })
 export class ModRegexStore {
   readonly category = signal<RegexCategory>('vendor');
-  readonly selections = signal<Record<ModKind, ModSelection>>({ tablet: emptySelection(), relic: emptySelection(), base: emptySelection() });
+  readonly selections = signal<Record<ModKind, ModSelection>>({ tablet: startSelection('tablet'), relic: startSelection('relic'), base: startSelection('base') });
 
   private readonly files = signal<Record<string, RegexModData>>({});
   private readonly loading = new Set<string>();

@@ -1,0 +1,321 @@
+// The path taken in the middle and its choices around it; everything floats over the drawing.
+:host {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+canvas,
+svg,
+.obs-frame {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+svg,
+.glow {
+  pointer-events: none;
+}
+.obs-frame {
+  display: none;
+  pointer-events: none;
+}
+
+path {
+  fill: none;
+  stroke: #f1c97c;
+  stroke-width: 1.3;
+  opacity: 0.5;
+  &.on {
+    stroke-width: 2.2;
+    opacity: 1;
+  }
+}
+
+.title {
+  position: absolute;
+  z-index: 2;
+  top: 12px;
+  left: 0;
+  right: 0;
+  text-align: center;
+  pointer-events: none;
+  text-shadow: 0 2px 10px #000;
+  h2 {
+    max-width: max(200px, calc(100% - 650px));
+    margin: 0 auto;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font: 600 var(--fs-xl) / 1.2 var(--font-title);
+    color: var(--title);
+  }
+  p {
+    min-height: 1.4em;
+    margin: 0;
+    font-weight: 600;
+    line-height: 1.4;
+    color: #f1c97c;
+  }
+}
+.title:not(:has(h2)) {
+  padding-top: 24px;
+}
+em {
+  margin-left: 5px;
+  font-style: normal;
+  color: var(--ok);
+}
+
+.stages {
+  display: inline-flex;
+  gap: 3px;
+  max-width: calc(100% - 36px);
+  margin-top: 7px;
+  padding: 3px;
+  overflow-x: auto;
+  border: 1px solid var(--line-2);
+  border-radius: 11px;
+  background: rgba(22, 18, 15, 0.9);
+  text-shadow: none;
+  scrollbar-width: none;
+  pointer-events: auto;
+  button {
+    flex: none;
+    max-width: 170px;
+    padding: 5px 13px;
+    overflow: hidden;
+    border: 0;
+    border-radius: 8px;
+    background: none;
+    font: 400 var(--fs-sm) var(--font-body);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--text-2);
+    cursor: pointer;
+    &:hover {
+      color: var(--title);
+    }
+    &.on {
+      background: #5a3820;
+      font-weight: 600;
+      color: var(--title);
+    }
+  }
+}
+
+.note {
+  position: absolute;
+  z-index: 2;
+  left: 18px;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 8px 12px;
+  border: 1px solid #5b4630;
+  border-radius: 12px;
+  background: rgba(21, 17, 15, 0.94);
+  font: 400 var(--fs-sm) / 1.25 var(--font-body);
+  text-align: left;
+  color: var(--text);
+  transform: translateY(-50%);
+  cursor: pointer;
+  &.right {
+    left: auto;
+    right: 18px;
+  }
+  &.slim {
+    gap: 7px;
+    padding: 1px 8px;
+    border-radius: 7px;
+    span {
+      display: flex;
+      flex: 1;
+      align-items: center;
+      gap: 6px;
+    }
+  }
+  &.slim small {
+    flex-shrink: 0;
+    max-width: 45%;
+    &:empty {
+      display: none;
+    }
+  }
+  &:hover,
+  &:focus-visible {
+    border-color: #f1c97c;
+  }
+  span {
+    min-width: 0;
+  }
+  small {
+    display: flex;
+    font-size: var(--fs-xs);
+    white-space: nowrap;
+    color: var(--muted);
+  }
+  i {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-style: normal;
+  }
+  b {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: var(--lines);
+    font-weight: 600;
+    color: #ffe0a8;
+  }
+}
+
+.medals {
+  position: absolute;
+  z-index: 3;
+  left: 0;
+  right: 0;
+  bottom: 12px;
+  display: flex;
+  justify-content: center;
+  align-items: flex-end;
+  pointer-events: none;
+  &.wide {
+    left: 18px;
+    right: 150px;
+  }
+  button {
+    display: flex;
+    flex: 0 1 82px;
+    flex-direction: column;
+    align-items: center;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    font: 400 var(--fs-sm) / 1.2 var(--font-body);
+    color: var(--text-2);
+    text-shadow: 0 1px 6px #000;
+    cursor: pointer;
+    pointer-events: auto;
+    &.long {
+      flex-basis: 128px;
+    }
+  }
+  b {
+    margin-top: 3px;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  small {
+    font-size: var(--fs-xs);
+    color: var(--muted);
+  }
+  app-atlas-medal {
+    filter: saturate(0.6) brightness(0.75);
+  }
+  button:hover app-atlas-medal,
+  .on app-atlas-medal {
+    filter: none;
+  }
+  .on {
+    color: var(--title);
+    app-atlas-medal {
+      box-shadow: 0 0 22px rgba(var(--c), 0.6);
+    }
+  }
+}
+
+.open {
+  position: absolute;
+  z-index: 4;
+  right: 18px;
+  bottom: 18px;
+}
+
+.drawer {
+  position: absolute;
+  z-index: 6;
+  inset: 0 0 0 auto;
+  box-sizing: border-box;
+  width: min(420px, 100%);
+  padding: 16px 20px;
+  overflow-y: auto;
+  border-left: 1px solid #7a5632;
+  outline: none;
+  background: rgba(21, 17, 15, 0.98);
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 10px;
+  }
+  h2 {
+    margin: 0;
+    font: 600 var(--fs-lg) var(--font-title);
+    color: var(--title);
+  }
+}
+.x {
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  font: 400 var(--fs-xl) / 1 var(--font-body);
+  color: var(--muted);
+  cursor: pointer;
+  &:hover {
+    background: #3a2a1b;
+    color: var(--title);
+  }
+}
+.text {
+  margin: 0 0 14px;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  line-height: 1.4;
+  color: var(--text-2);
+}
+
+.none {
+  position: absolute;
+  inset: 45% 0 auto;
+  margin: 0;
+  text-align: center;
+  color: var(--muted);
+}
+
+.less,
+.title .bad,
+.medals .bad {
+  color: var(--danger);
+}
+
+@container atlas (max-width: 1230px) {
+  .title h2 {
+    font-size: var(--fs-lg);
+  }
+}
+@container atlas (max-width: 1080px) {
+  // The tabs take more room than the buttons at the other end.
+  .title h2,
+  .title p {
+    max-width: 260px;
+    margin-inline: auto;
+    translate: 55px;
+  }
+  .medals {
+    button,
+    button.long:not(.on) {
+      flex-basis: 62px;
+    }
+    small {
+      white-space: nowrap;
+    }
+    button:not(.on) b {
+      display: none;
+    }
+  }
+}

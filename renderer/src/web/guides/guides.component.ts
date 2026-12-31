@@ -1,13 +1,13 @@
-import { ChangeDetectionStrategy, Component, computed, effect, inject, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, Injector, afterNextRender, computed, effect, inject, untracked } from '@angular/core';
 import { TPipe } from '../i18n/i18n';
 import { IconComponent } from '../ui/icon.component';
 import { GuideCardComponent } from './guide-card.component';
 import { GuideChapterComponent } from './guide-chapter.component';
 import { GuideFiltersComponent } from './guide-filters.component';
 import { GuideIconsService } from './guide-icons.service';
+import { GuideSearchesComponent } from './guide-searches.component';
 import { GuideTocComponent } from './guide-toc.component';
 import { type Guide, type GuideBlock } from './guide-types';
-import { TWITCH_PATH, YOUTUBE_PATH } from '../ui/brand-paths';
 import { GuidesState, KEY, KEY2 } from './guides.state';
 import { DataService } from '../background/data.service';
 import { plainText } from '../background/plain-text';
@@ -42,26 +42,24 @@ function blockText(b: GuideBlock): string {
 
 @Component({
   selector: 'app-guides',
-  imports: [TPipe, IconComponent, ContentShellComponent, GuideFiltersComponent, GuideCardComponent, GuideTocComponent, GuideChapterComponent],
+  imports: [TPipe, IconComponent, ContentShellComponent, GuideFiltersComponent, GuideCardComponent, GuideTocComponent, GuideChapterComponent, GuideSearchesComponent],
   providers: [GuidesState],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './guides.component.html',
-  styleUrls: ['../ui/library.scss', './shared.scss', './guides.component.scss'],
+  styleUrls: ['../ui/library.scss', './guides.component.scss'],
 })
 export class GuidesComponent {
   protected icons = inject(GuideIconsService);
   protected readonly state = inject(GuidesState);
   private readonly game = inject(DataService);
-
-  protected readonly youtubePath = YOUTUBE_PATH;
-  protected readonly twitchPath = TWITCH_PATH;
+  private readonly injector = inject(Injector);
 
   // The guide opened last that was not finished.
   protected readonly reading = computed(() => {
     for (const id of this.state.saved().recent) {
       const g = this.state.all().find((x) => x.id === id);
       const at = g ? this.state.stoppedAt(g) : -1;
-      if (g && at > 0) return { g, at };
+      if (g && at >= 0) return { g, at };
     }
     return null;
   });
@@ -132,7 +130,10 @@ export class GuidesComponent {
     });
   }
 
+  // Back to the card it was opened from: the focus also brings it into view.
   protected back(): void {
+    const id = this.state.openId();
     this.state.openId.set(null);
+    afterNextRender(() => document.querySelector<HTMLElement>(`[data-guide="${CSS.escape(id ?? '')}"]`)?.focus(), { injector: this.injector });
   }
 }

@@ -3,15 +3,16 @@ import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { DataService } from '../background/data.service';
 import { I18n, TPipe } from '../i18n/i18n';
 import { CraftDataService } from './craft-data.service';
-import { apply, essenceType, firstUnrevealed, isBound, markTargets, revealOptions } from './craft-engine';
+import { apply, firstUnrevealed, isBound, markTargets, revealOptions } from './craft-engine';
 import type { CraftSocket, Rarity } from './craft-types';
 import { CraftSlotsComponent } from './craft-slots.component';
 import { CraftState, MAX_HISTORY } from './craft.state';
+import { RuneSocketComponent } from '../ui/rune-socket.component';
 
 @Component({
   selector: 'app-craft-card',
   host: { style: 'display: contents' },
-  imports: [TPipe, NgTemplateOutlet, CraftSlotsComponent],
+  imports: [TPipe, NgTemplateOutlet, CraftSlotsComponent, RuneSocketComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './craft-card.component.html',
   styleUrls: ['./shared.scss', './craft-card.component.scss'],
@@ -121,16 +122,6 @@ export class CraftCardComponent {
 
   protected socketName(s: CraftSocket): string {
     return this.state.shown(s.name.en);
-  }
-
-  protected socketIcon(s: CraftSocket): string {
-    this.cd.info();
-    return this.cd.iconAny([s.name.en, essenceType(s.name.en)]);
-  }
-
-  // The rows show what was rolled; in the game the quality raises the modifiers of its kind.
-  protected qualityNote(): string {
-    return this.state.item()?.quality?.kind ? this.i18n.t('craft.quality.raw') : '';
   }
 
   protected openReveal(): void {

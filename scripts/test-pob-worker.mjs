@@ -57,6 +57,20 @@ await test('a host that really crashes still fails its request', async () => {
   stopIdle(w);
 });
 
+await test('of several quick choices, only the one running and the newest are worked out', async () => {
+  const w = fakeWorker(() => true);
+  const sent = [];
+  const send = w._sendToChild.bind(w);
+  w._sendToChild = (child, msg) => (sent.push(msg.params.weapon_set), send(child, msg));
+  w.pobPath = 'PoB2';
+  const first = w.setPreset({ weaponSet: 1 });
+  await new Promise((r) => setTimeout(r, 5));
+  const replies = await Promise.all([first, w.setPreset({ weaponSet: 2 }), w.setPreset({ weaponSet: 0 }), w.setPreset({ weaponSet: 2 })]);
+  assert.deepEqual(sent, [1, 2]);
+  assert.deepEqual(replies.map((r) => r.code ?? 'ok'), ['ok', 'SUPERSEDED', 'SUPERSEDED', 'ok']);
+  stopIdle(w);
+});
+
 await test('a network path never reaches the host', async () => {
   let asked = 0;
   const w = fakeWorker(() => ++asked);

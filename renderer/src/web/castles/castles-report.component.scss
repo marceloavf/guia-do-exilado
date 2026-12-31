@@ -34,19 +34,22 @@
 
 .mp {
   display: grid;
+  // The buttons under the map must not make it wider than the frame.
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: minmax(0, 1fr) auto;
   overflow: hidden;
 }
 
 .play {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 14px;
   padding: 9px 14px;
   border-top: 1px solid var(--glass-line);
   input {
     flex: 1;
-    min-width: 0;
+    min-width: 7rem;
   }
   .btn {
     justify-content: center;
@@ -54,6 +57,7 @@
   }
   b {
     min-width: 6.4rem;
+    margin-left: auto;
     color: var(--title);
     font-weight: 600;
     text-align: right;

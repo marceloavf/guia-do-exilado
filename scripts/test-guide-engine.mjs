@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { runInInjectionContext } from '@angular/core';
 import { createApp, clock, defaultConfig, realAreas, realGuide } from './leveling-harness.mjs';
 
 const bonuses = JSON.parse(fs.readFileSync(path.join(import.meta.dirname, '../renderer/public/data/campaign-bonuses.json'), 'utf8')).bonuses;
@@ -214,8 +215,6 @@ test('Act 5 notes read right with the game names in Portuguese, in the app in Po
   const [pt, en] = ['pt-BR', 'en'].map(notes);
   assert.match(pt['a5-09b'], /^A entrada de Propriedade do Sumo Templário fica em Propriedades Caídas\./);
   assert.match(en['a5-09b'], /^The entrance to Propriedade do Sumo Templário is in Propriedades Caídas\./);
-  // The same words as the bonus right below it.
-  assert.equal(pt['a5-07'], 'Cripta Infestada dá +40 de espírito.');
   assert.match(pt['a5-07b'], /fale com Elwynian no Refúgio para receber a recompensa\./);
   assert.match(en['a5-07b'], /talk to Elwynian in O Refúgio to get the reward\./);
 });
@@ -976,6 +975,39 @@ test('style: untagged optionals and plain strings show only in Complete', () => 
 test('style: league rewards hidden only in Rush; unknown values act as Complete', () => {
   assert.deepEqual(['complete', 'basic', 'rush'].map(showsLeague), [true, true, false]);
   assert.deepEqual([guideStyleOf('rush'), guideStyleOf('fast'), guideStyleOf(undefined), guideStyleOf(true)], ['rush', 'complete', 'complete', 'complete']);
+});
+
+// The sentence as the screen shows it: "[npc]" stands for the sign before a word.
+const { GuideTextComponent } = await import(pathToFileURL(path.resolve('renderer/src/web/ui/guide-text.component.ts')).href);
+const namesPt = JSON.parse(fs.readFileSync('renderer/public/data/names-pt.json', 'utf8'));
+function shownText(text, { lang = 'pt-BR', gameNames = 'en', localized = false } = {}) {
+  const app = createApp({ config: { ...defaultConfig(), ui: { lang, gameNames } } });
+  app.data.namesPt.set(namesPt);
+  const line = runInInjectionContext(app.injector, () => new GuideTextComponent());
+  line.text = () => (localized ? app.data.localize(text) : text);
+  line.localized = () => localized;
+  return line.parts().map((p) => (p.icon ? `[${p.icon}]` : '') + p.text).join('');
+}
+const noteOf = (id, i = 0) => realGuide.acts.flatMap((a) => a.steps).find((s) => s.id === id).notes[i];
+
+test('guide text: the NPC sign stays out of area and boss names', () => {
+  const pt = { gameNames: 'pt' };
+  assert.equal(shownText('Atravesse Halani Gates e enfrente Jamanra', pt), 'Atravesse Os Portões Halani e enfrente Jamanra');
+  assert.equal(shownText('Cross Halani Gates and face Jamanra', { ...pt, lang: 'en' }), 'Cross Os Portões Halani and face Jamanra');
+  assert.equal(shownText('Atravesse Halani Gates e enfrente Jamanra'), 'Atravesse Halani Gates e enfrente Jamanra');
+  assert.equal(shownText("Asala's Dream e Doryani's Dream", pt), 'Sonho de Asala e Sonho de Doryani');
+  for (const line of ['Derrote Doryani', 'Defeat Doryani']) assert.equal(shownText(line), line);
+  assert.equal(shownText('Chefes: Asala, the Divine Sekhema; Doryani, the Prodigium.'), 'Chefes: Asala, the Divine Sekhema; Doryani, the Prodigium.');
+  assert.equal(shownText("Vá até Asala's Dream e fale com Asala.", pt), 'Vá até Sonho de Asala e fale com [npc]Asala.');
+  assert.equal(shownText('Fale com Una, depois use o waypoint'), 'Fale com [npc]Una, depois use o [waypoint]waypoint');
+});
+
+test('guide text: bonuses inside a sentence follow the game language', () => {
+  assert.equal(shownText(noteOf('a5-07')), 'Blighted Crypt dá +40 Spirit.');
+  assert.equal(shownText(noteOf('a5-07'), { gameNames: 'pt' }), 'Cripta Infestada dá +40 de espírito.');
+  assert.ok(!/Resistance/.test(shownText(noteOf('a5-15'), { gameNames: 'pt' })));
+  const { bonuses } = JSON.parse(fs.readFileSync('renderer/public/data/campaign-bonuses.json', 'utf8'));
+  for (const b of bonuses) assert.ok(!/Sun Clan|Charm Slot|Spirit\b/.test(shownText(b.how, { gameNames: 'pt', localized: true })), b.how);
 });
 
 console.log(errors ? `\n${errors} de ${checked} testes falharam.` : `guia da campanha: ${checked} testes OK`);

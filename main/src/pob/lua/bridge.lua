@@ -2179,6 +2179,46 @@ function M.set_main_skill(wanted)
 	return { id = STATE.choice.id }
 end
 
+-- Mirrors PoB's weapon swap buttons minus AddUndoState (UI history only).
+local function apply_weapon_set(target)
+	local want_second = (target == 2)
+	local it = build.itemsTab
+	if weapon_set_number() == target then
+		return false
+	end
+	if it.activeItemSet.weaponSet then
+		it.activeItemSet.weaponSet = target
+	else
+		it.activeItemSet.useSecondWeaponSet = want_second
+	end
+	STATE.weapon_set = target
+	build.buildFlag = true
+	local main = build.skillsTab.socketGroupList[build.mainSocketGroup]
+	if main and main.slot and it.slots[main.slot] and it.slots[main.slot].weaponSet
+		and it.slots[main.slot].weaponSet ~= target then
+		for index, grp in ipairs(build.skillsTab.socketGroupList) do
+			if grp.slot and it.slots[grp.slot] and it.slots[grp.slot].weaponSet == target then
+				build.mainSocketGroup = index
+				break
+			end
+		end
+	end
+	return true
+end
+
+-- The set the player asked for; the main skill decides whether PoB calculates with it, so the one in use comes back.
+function M.use_weapon_set(target)
+	local items = build.itemsTab
+	local suffix = WEAPON_SET_SUFFIX[tonumber(target) or 0]
+	if not suffix or not items.slots["Weapon 1" .. suffix] then
+		error({ code = "CALC_FAILED", message = "unknown weapon set", details = { weapon_set = target } })
+	end
+	if not apply_weapon_set(target) and items.activeItemSet.weaponSet then items.activeItemSet.weaponSet = target end
+	recalc()
+	STATE.weapon_set = nil
+	return { weapon_set = weapon_set_number() }
+end
+
 -- Makes every skill of the build the main one in turn, as picking it would, and puts the build back.
 function M.measure_skills()
 	local snap = snapshot_skill_state()
@@ -2192,7 +2232,7 @@ function M.measure_skills()
 		if seen[id] then return end
 		seen[id] = true
 		if pcall(select_skill, index, selector) then
-			rows[#rows + 1] = { id = id, part = part, identity = main_skill_identity(), metrics = collect_metrics() }
+			rows[#rows + 1] = { id = id, part = part, identity = main_skill_identity(), metrics = collect_metrics(), weapon_set = current_weapon_set() }
 		else
 			-- One skill PoB cannot calculate does not take the others with it.
 			STATE.healthy = true
@@ -2909,6 +2949,10 @@ function M.dispatch(req)
 
 	if method == "set_main_skill" then
 		return M.set_main_skill(tostring(params.id or ""))
+	end
+
+	if method == "use_weapon_set" then
+		return M.use_weapon_set(tonumber(params.weapon_set))
 	end
 
 	if method == "measure_skills" then

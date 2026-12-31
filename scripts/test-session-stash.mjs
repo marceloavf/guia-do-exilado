@@ -216,6 +216,44 @@ site.stash = [];
 shared.gameMissing = false;
 await step();
 same([state().noTabs, state().last], [true, null], 'nenhuma aba pública com moedas');
+{
+  const first = site.asked;
+  site.stash = [['Divine Orb', 5]];
+  await step(90 * MIN);
+  same(site.asked, first, 'sem aba pública não pergunta a cada 30 min');
+  await step(30 * MIN);
+  same([state().noTabs, state().last?.items[0].qty], [false, 5], 'depois de 2 h acha a aba que ficou pública');
+}
+
+// The timer asks only for the kinds that found something; opening, closing and Update ask for all.
+{
+  openApp();
+  shared.gameMissing = false;
+  const kinds = [];
+  site.stash = [['Divine Orb', 5]];
+  const { search } = trade;
+  const order = [];
+  let onSale = 0;
+  shared.trade = { ...trade, search: async (...a) => {
+    const kind = JSON.stringify(a[1]);
+    if (!order.includes(kind)) order.push(kind);
+    kinds.push(order.indexOf(kind));
+    return order.indexOf(kind) === onSale ? search(...a) : { id: 'q', total: 0, result: [] };
+  } };
+  await step();
+  const asks = () => kinds.splice(0);
+  same(asks(), [0, 1], 'a primeira leitura pergunta tudo');
+  await step(30 * MIN);
+  same(asks(), [0], 'a dos 30 min só o que tinha algo à venda');
+  onSale = 1;
+  await step(30 * MIN);
+  same([asks(), state().last.items[0]?.qty, state().problem], [[0, 1], 5, ''], 'o que mudou de tipo não parece perdido');
+  await step(30 * MIN);
+  same(asks(), [1], 'e a seguinte já sabe onde está');
+  await step(5 * MIN);
+  await handlers['session-stash:refresh']();
+  same(asks(), [0, 1], 'Atualizar pergunta tudo');
+}
 
 // The site asks for a long wait: no reading of any kind before it.
 openApp();
@@ -267,7 +305,7 @@ await step(30 * MIN);
 same([state().last.items[0].qty, state().problem], [7, 'error'], 'troca fora do ar: fica a leitura anterior');
 site.fail = '';
 site.tracked = [['divine', 9, 3], ...Array.from({ length: 400 }, (_, i) => [`rune-${i}`, 1, 9])];
-await step(30 * MIN);
+await step(120 * MIN);
 same([[...new Set(state().last.items.map((i) => i.tab))], state().last.approx], [['Currency', 'Moedas'], true], 'baú que não coube inteiro fica fora da conta');
 
 done();

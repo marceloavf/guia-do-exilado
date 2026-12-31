@@ -6,6 +6,7 @@ import { PobService } from '../../background/pob.service';
 import { I18n, TPipe } from '../../i18n/i18n';
 import { BusyDirective } from '../../ui/busy.directive';
 import { IconComponent } from '../../ui/icon.component';
+import { FollowImportStore } from './follow-import.store';
 import { FollowService } from './follow.service';
 
 // Builds kept by the app: follow or delete one, rename the PoB ones, or open another PoB file.
@@ -71,6 +72,7 @@ import { FollowService } from './follow.service';
 export class SavedBuildsComponent {
   protected readonly pob = inject(PobService);
   protected readonly follow = inject(FollowService);
+  private readonly page = inject(FollowImportStore);
   private readonly data = inject(DataService);
   private readonly i18n = inject(I18n);
   private readonly injector = inject(Injector);
@@ -109,6 +111,7 @@ export class SavedBuildsComponent {
   private async pick(follow: () => Promise<{ ok: boolean }>): Promise<void> {
     this.busy.set(true);
     this.failed.set(false);
+    this.page.clearError();
     try {
       this.failed.set(!(await follow()).ok);
     } catch {

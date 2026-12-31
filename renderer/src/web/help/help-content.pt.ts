@@ -291,7 +291,7 @@ export const HELP_PT: HelpSection[] = [
         t: 'p',
         text: 'O Upgrader compara sempre com o **seu personagem**. Importe ele no Path of Building 2, copie o código e cole no **Upgrader** ou em **Meu personagem**: é o mesmo nos dois. Cole de novo quando subir de nível ou trocar de item.',
       },
-      { t: 'tip', text: '**Dica:** a tela **Meu personagem** também mostra o que falta para chegar na etapa atual da build que você segue. Na barra de cima do Upgrader você escolhe se quer avaliar o item para **Mapa** ou para **Chefe**.' },
+      { t: 'tip', text: '**Dica:** a tela **Meu personagem** também mostra o que falta para chegar na etapa atual da build que você segue. Clique num item dela, com o botão esquerdo ou o direito, para simular no Craft ou achar um melhor. No Craft, o botão ao lado de **Tipo de item** abre os mesmos itens. Na barra de cima do Upgrader você escolhe se quer avaliar o item para **Mapa** ou para **Chefe**.' },
       { t: 'goto', label: 'Abrir o Upgrader', route: '/upgrader' },
       { t: 'goto', label: 'Abrir Meu personagem', route: '/meu-personagem' },
     ],
@@ -328,6 +328,10 @@ export const HELP_PT: HelpSection[] = [
       {
         t: 'p',
         text: 'Cada modificador pode ser marcado ou desmarcado, com valor mínimo e máximo. Use **Exata** para buscar itens com os mesmos valores do seu ou **Amplo** para ver itens um pouco mais fracos. Você também pode trocar a liga no topo da janela.',
+      },
+      {
+        t: 'p',
+        text: 'Quer saber quanto custaria com um modificador que o seu item não tem? Clique em **Adicionar modificador**, no fim da lista, escolha um e clique em **Pesquisar**. No selo do tier você escolhe um valor maior ou menor.',
       },
       { t: 'h', text: 'Conta do trade' },
       {
@@ -402,7 +406,7 @@ export const HELP_PT: HelpSection[] = [
           '**Cotações**: quanto cada moeda vale agora e quanto foi trocado por hora.',
           '**Começo de liga**: o que mais subiu e o que mais caiu na primeira semana das últimas ligas.',
           '**Flip**: o que dá para comprar e vender com ganho nas trocas do jogo.',
-          '**Pelo nome**: procure um único, gema, moeda ou base e veja o preço médio.',
+          '**Altas e quedas**: o que mais subiu e caiu em 7 dias. Também dá para procurar um único, gema, moeda ou base e ver o preço médio.',
           '**Gamble**: bases que valem um Orb of Chance.',
           '**Conversor**: converte valores entre moedas, por exemplo quantos Exalted valem um Divine.',
         ],

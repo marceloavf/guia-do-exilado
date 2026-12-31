@@ -101,6 +101,9 @@ const whiteboardWindow = require('./windowing/whiteboard-window.cjs');
 // --- slot: rewards ---
 const rewardsScan = require('./rewards-scan/rewards-scan.cjs');
 
+// --- slot: discord ---
+const discordIpc = require('./discord/discord-ipc.cjs');
+
 // Test-only switches that loosen the focus and clipboard checks never apply to a release build.
 if (app.isPackaged) security.stripTestEnv(process.env);
 
@@ -199,6 +202,9 @@ function registerIpc() {
 
   // --- slot: rewards ---
   rewardsScan.registerRewardsIpc();
+
+  // --- slot: discord ---
+  discordIpc.registerDiscordIpc();
 }
 
 app.on('second-instance', () => mainWindow.showMain());
@@ -242,6 +248,8 @@ let heldForClipboard = false;
 app.on('before-quit', (e) => {
   shared.quitting = true;
   shared.stateStore?.flush();
+  shared.configStore?.flush();
+  shared.trade?.limits.flush();
   void pobIpc.shutdownPobWorker();
   const writing = heldForClipboard ? null : chat.giveBackNow();
   if (!writing) return;
@@ -374,6 +382,7 @@ app.on('will-quit', () => {
   castlesIpc.stopCastles();
   logSession.stopWatcher();
   rewardsScan.stopRewardsScan();
+  discordIpc.stopDiscord();
   // Windows does not send this event when it shuts down: the install then waits for the next start.
   shared.updater?.installOnQuit();
   dlog('fim');

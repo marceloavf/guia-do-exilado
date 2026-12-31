@@ -1,6 +1,7 @@
 // Usage: npm run test:trade-login
 // The trade site account: signing in, staying signed in, a session the site refuses and signing out, and what the price check shows
 // right after. The real trade client against a fake site and a fake browser.
+import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { EventEmitter } from 'node:events';
@@ -51,12 +52,16 @@ async function answer(url, cookie, body) {
   const isSearch = url.includes('/search/');
   if (isSearch) site.searches++;
   if (isSearch && site.noSearch) return new Response(JSON.stringify({ error: { code: 2, message: site.noSearch } }), { status: 400 });
+  if (isSearch && site.broken) return new Response(JSON.stringify({ error: { message: site.broken[1] } }), { status: site.broken[0] });
   // The site only sends the hideout invite to who is signed in.
   const [, id, query] = /\/fetch\/(\w+)\?query=(\w+)/.exec(url) ?? [];
   if (id) site.trips.push(`leu ${id} de ${query}`);
   const listing = { price: { amount: site.price, currency: 'divine' }, ...(signed ? { hideout_token: invite(++site.invites) } : {}) };
   return new Response(JSON.stringify(isSearch ? { id: 'q1', total: 1, result: ['aa'] } : { result: [site.price && { id, item: { name: 'Astramentis' }, listing }] }));
 }
+// A new folder each run: the app keeps the searches it made, and an old run would use up the limit.
+const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'gde-trade-login-'));
+process.on('exit', () => fs.rmSync(profile, { recursive: true, force: true }));
 // The cookies on the disk: they outlive the app, except the ones with no expiry. `sealed`: written with encryption on.
 let disk = [];
 const inSite = (c, url) => new URL(url).hostname.endsWith(c.domain.replace(/^\./, ''));
@@ -122,7 +127,7 @@ function openApp(lang = 'pt-BR') {
   handlers = {};
   player = new Session();
   const electron = {
-    app: { getPath: () => path.join(os.tmpdir(), 'gde-trade-login') },
+    app: { getPath: () => profile },
     net: {},
     ipcMain: { handle: (channel, fn) => (handlers[channel] = fn), on() {} },
     session: { fromPartition: () => player },
@@ -130,7 +135,7 @@ function openApp(lang = 'pt-BR') {
     BrowserWindow,
   };
   const trade = ['trade-ipc', 'trade', 'trade-upgrade', 'trade-auth', 'trade-site', 'trade-live', 'request-item', 'hideout-token'].map((name) => `trade/${name}.cjs`);
-  const real = ['app/shared.cjs', 'app/lang.cjs', 'app/security.cjs', ...trade];
+  const real = ['app/shared.cjs', 'app/lang.cjs', 'app/security.cjs', 'host-files/store.cjs', 'trade/rate-gate.cjs', ...trade];
   const stubs = { 'trade/trade-check-window.cjs': { siteSession: () => ({ fetch: (url) => answer(url, '') }), siteUserAgent: () => 'x' }, 'app/win32.cjs': { foregroundInfo: () => ({ poeFocused: true }) } };
   live = requireMain('trade/trade-live-ipc.cjs', { electron, real, stubs });
   require('../main/src/trade/trade-ipc.cjs').registerTradeIpc();
@@ -208,6 +213,18 @@ await settle();
 same([disk.map((c) => c.sealed), await signedIn()], [[true, true], true], 'sessão guardada sem cifra por uma versão antiga: é gravada de novo cifrada e continua valendo');
 
 // ---------- The site does not say, or says no ----------
+{
+  const said = async (status, message) => {
+    site.broken = [status, message];
+    await pass(6);
+    const text = await ask('price:search', 'Standard', { query: { name: `x${status}${message}` } }).then(() => 'achou', (err) => String(err?.message ?? err));
+    site.broken = null;
+    return text;
+  };
+  const texts = [await said(500, 'Internal error'), await said(404, 'Resource not found'), await said(400, 'Query is too complex')];
+  same(texts.map((x) => [/fora do ar/, /não encontrou esta busca/, /too complex/].map((re) => re.test(x))), [[true, false, false], [false, true, false], [false, false, true]], 'recusa do site: frase do app, e o motivo dele só quando ajuda a mudar a busca');
+  await signedIn();
+}
 {
   const before = site.checks;
   await signedIn();
@@ -311,12 +328,12 @@ await ask('live:add-link', `${SITE}/trade/search/poe2/Standard/abcd1234`, 'Arco'
   site.noSearch = '';
   const big = 'O site achou essa busca grande demais. Confira se está com a conta do trade conectada ou tire alguns filtros da busca.';
   const unknown = 'O site de trade não conhece este item. Ele pode ter mudado de nome.';
-  const other = 'O site de trade não aceitou esta busca. Mude os filtros e tente de novo.';
+  const other = 'O site não aceitou esta busca. Confira o link ou mude os filtros.';
   same(refused, [big, big, unknown, unknown, other, other], 'busca ao vivo: busca que o site recusa diz o motivo em português');
 
   const [{ listing }] = await ask('price:fetch', ['dd'], 'q1');
   site.session = 'S3';
-  same(await clickHideout(() => handlers['price:travel']({}, listing.hideout_token, 'dd', 'q1')), ['Entre na sua conta do trade em Configurações → Preço.', []], 'viagem com o login vencido: pede para entrar de novo, em português');
+  same(await clickHideout(() => handlers['price:travel']({}, listing.hideout_token, 'dd', 'q1')), ['O site de trade pediu login. Entre na sua conta em Configurações → Preço.', []], 'viagem com o login vencido: pede para entrar de novo, em português');
   site.session = 'S2';
 }
 

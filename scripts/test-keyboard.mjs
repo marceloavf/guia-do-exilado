@@ -6,6 +6,10 @@ import { ROOT, collector, installTsHarness, provide, signal } from './fixtures/t
 
 const t = collector('teclado');
 globalThis.window = globalThis;
+// `bar` and `topbar`: height of the bars of the main window.
+let bar = 0;
+let topbar = 0;
+globalThis.document = { activeElement: null, querySelector: (css) => { const height = css === '.statusbar' ? bar : css === '.topbar' ? topbar : 0; return height ? { getBoundingClientRect: () => ({ height }) } : null; } };
 // Timers and "after the screen is drawn" callbacks run only when the test says so.
 const later = [];
 globalThis.setTimeout = (fn) => later.push(fn);
@@ -17,6 +21,7 @@ class CraftDataService {}
 class DataService {}
 class I18n {}
 class ServicesState {}
+class CharacterService {}
 installTsHarness({
   virtual: {
     '@angular/common': { NgTemplateOutlet: class {} },
@@ -25,6 +30,8 @@ installTsHarness({
     '../ui/busy.directive': { BusyDirective: class {} },
     './craft-data.service': { CraftDataService },
     './services.state': { ServicesState },
+    '../my-character/character.service': { CharacterService },
+    '../ui/icon.component': { IconComponent: class {} },
   },
 });
 class Injector {}
@@ -35,6 +42,7 @@ const output = () => {
 Object.assign(globalThis.__harnessModules['@angular/core'], { Injector, output, HostListener: null, afterNextRender: (fn) => later.push(fn) });
 const { ElementRef } = await import('@angular/core');
 provide(Injector, {});
+provide(CharacterService, { shown: () => false });
 provide(I18n, { t: (k) => k, lang: () => 'pt-BR' });
 provide(DataService, { gameName: (n) => n, namesMode: () => 'pt' });
 // Name of what has the focus; the components move it with focus().
@@ -76,6 +84,40 @@ const web = '../renderer/src/web/';
   long.onQuery('lu');
   t.same([press(long, 'Enter'), long.valueChange.sent], [[false, 'botão'], ['Luvas']], 'Enter escolhe o que a busca achou');
 
+  // A button near the bottom: with the bar in the way the list opens upwards.
+  globalThis.innerHeight = 547;
+  const opensUp = (height) => {
+    bar = height;
+    provide(ElementRef, { nativeElement: { querySelector: (css) => (/^button/.test(css) ? { getBoundingClientRect: () => ({ top: 300, bottom: 340, left: 0, width: 100 }), focus: () => undefined } : null) } });
+    const low = new SelectComponent();
+    low.options.set(classes.slice(0, 4).map((label) => ({ value: label, label })));
+    press(low, 'Enter');
+    return low.pos().top === null;
+  };
+  t.same([opensUp(0), opensUp(45)], [false, true], 'lista perto da barra de baixo abre para cima, sem ficar atrás dela');
+  // Opening upwards, the list ends below the bar at the top.
+  const heightWith = (height) => {
+    topbar = height;
+    const low = new SelectComponent();
+    low.options.set(Array.from({ length: 20 }, (_, i) => ({ value: `${i}`, label: `${i}` })));
+    press(low, 'Enter');
+    return low.pos().maxH;
+  };
+  t.same([heightWith(0), heightWith(52)], [288, 236], 'lista que abre para cima não passa por trás da barra do topo');
+  bar = topbar = 0;
+
+  // The wheel scrolls the page unless it is over this list: cards of the Craft page are ".panel" too.
+  const list = { contains: (el) => el === 'opção' };
+  provide(ElementRef, { nativeElement: { querySelector: (css) => (css === '.panel' ? list : /^button/.test(css) ? focusable('botão') : null) } });
+  const rolled = (target) => {
+    const el = new SelectComponent();
+    el.options.set(classes.slice(0, 3).map((label) => ({ value: label, label })));
+    press(el, 'Enter');
+    el.wheelOutside({ target });
+    return el.open();
+  };
+  t.same([rolled('opção'), rolled({ closest: () => ({}) })], [true, false], 'rolar a página fecha a lista; rolar a lista, não');
+
   const short = make(classes.slice(0, 3));
   t.same(press(short, 'Enter'), [true, 'botão'], 'lista curta abre sem busca');
   t.same(press(short, 'Tab'), [false, 'próximo campo'], 'Tab na lista curta fecha e segue para o próximo campo');
@@ -111,6 +153,36 @@ const web = '../renderer/src/web/';
     state.resetItem();
     t.same([first, again, clickedAgain, ...other], ['roll 1', 'roll 1', 'roll 1', 'roll 2', 'roll 3'], 'revelar: fechar e abrir, ou clicar de novo, mostra as mesmas opções');
     t.same([undone, socketed], [['echoes', true], 'echoes'], 'revelar: depois do segundo sorteio, desfazer ou mexer nos encaixes mantém as opções do segundo');
+  }
+  // Every change to an item with runes can be undone: the Sockets field never takes a full one away.
+  {
+    const { CraftSetupComponent } = await import(web + 'craft/craft-setup.component.ts');
+    const setup = new CraftSetupComponent();
+    const type = (value) => {
+      const field = { value };
+      setup.setSockets(field);
+      return [field.value, state.item().sockets, state.item().socketed.length];
+    };
+    const rune = state.socketMats().find((m) => !m.socket.limit).socket;
+    state.item.set({ ...state.item(), sockets: 3, socketed: [rune, rune] });
+    t.same([type('0'), type('3'), type('9')], [['2', 2, 2], ['3', 3, 2], ['4', 4, 2]], 'encaixes: diminuir para no que está ocupado, sem apagar runa');
+    state.resetItem();
+    t.same(type('0'), ['0', 0, 0], 'encaixes: sem runa dá para tirar todos');
+    state.resetItem();
+  }
+  // An item brought in says when a part of it was left out.
+  {
+    const said = async (file) => {
+      const read = (slug) => JSON.parse(fs.readFileSync(path.join(ROOT, 'renderer/public/data/craft', slug + '.json'), 'utf8'));
+      provide(CraftDataService, { reveals: new Map(), loadIndex: async () => undefined, index: () => read('index'), loadClass: async (slug) => read(slug) });
+      const other = new CraftState();
+      await other.importText(fs.readFileSync(path.join(ROOT, 'scripts/fixtures/items', file), 'utf8'));
+      return other.toast();
+    };
+    t.same(await said('behemoth-suit-rune-res.txt'), { text: 'craft.import.ok', kind: 'ok' }, 'item trazido com runa: a runa vem junto, sem aviso');
+    t.same(await said('amulet-anointed-normal.txt'), { text: 'craft.import.missed', kind: 'err' }, 'item trazido com unção: avisa que ficou de fora');
+    t.same(await said('trarthan-cannon.txt'), { text: 'craft.import.ok', kind: 'ok' }, 'item trazido inteiro: não avisa nada');
+    later.length = 0;
   }
   // What the browser does: the key goes up to the card, and on a socket (a real button) it then becomes a click, which goes up too.
   const press = (on) => {
@@ -168,6 +240,7 @@ const web = '../renderer/src/web/';
   provide(ElementRef, { nativeElement: { querySelector: (css) => (css === '.modal' ? focusable('janela') : null) } });
   const { ServicesCreateComponent } = await import(web + 'services/services-create.component.ts');
   focused = 'botão da página';
+  document.activeElement = { isConnected: true, focus: () => (focused = 'botão da página') };
   const dialog = new ServicesCreateComponent();
   drawn();
   t.same(focused, 'janela', 'novo anúncio: o foco entra na janela, e Tab não anda pela página de trás');
@@ -177,6 +250,8 @@ const web = '../renderer/src/web/';
   busy.set(false);
   dialog.escape();
   t.same(dialog.closed.sent, [false], 'novo anúncio: Esc fecha a janela');
+  dialog.ngOnDestroy();
+  t.same(focused, 'botão da página', 'novo anúncio: ao fechar, o foco volta para o botão que abriu');
 }
 
 t.done();

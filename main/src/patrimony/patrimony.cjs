@@ -266,9 +266,10 @@ function withoutTracked(listings, rows) {
 // `pages` = poe.ninja pages, for the names and prices of the tabs set up for the app; `hasTracked` = the last reading had some.
 // `names` = the site's own item list.
 // `others` = the searches when there are any.
+// `skip` = { tracked, ids }: searches known to find nothing, for a reading with (or without) tabs set up.
 // Never repeats a request. Cancel throws; any other error (429 included) ends the reading and returns what was read,
 // marked `partial`; an error before any item was read still throws, so an empty reading never replaces a good one.
-async function readStash({ trade, league, account, signal, onProgress = () => {}, now = () => Date.now(), budget = MAX_REQUESTS, reserve = RESERVE, waitMs = WAIT_MS, trackedWaitMs = tracked.WAIT_MS, pages: prices = {}, names = [], hasTracked = false, searches = SEARCHES, others = OTHER_TABS }) {
+async function readStash({ trade, league, account, signal, onProgress = () => {}, now = () => Date.now(), budget = MAX_REQUESTS, reserve = RESERVE, waitMs = WAIT_MS, trackedWaitMs = tracked.WAIT_MS, pages: prices = {}, names = [], hasTracked = false, searches = SEARCHES, others = OTHER_TABS, skip = null }) {
   const acc = cleanAccount(account);
   if (!acc) throw new PatrimonyError('account');
   let used = 0;
@@ -299,6 +300,7 @@ async function readStash({ trade, league, account, signal, onProgress = () => {}
   const listings = [];
   let rows = [];
   let list = searches;
+  let left = [];
   let missing = [];
   // Why the exchange was left out: there may be tabs set up that this reading does not know about.
   let skipped = null;
@@ -329,7 +331,7 @@ async function readStash({ trade, league, account, signal, onProgress = () => {}
     keep(await trade.search(league, buildQuery(s, acc, 'asc'), opts));
   };
 
-  const leftOut = (kind) => totals[kind] > (kind === 'all' ? every : byKind[kind]).size;
+  const leftOut = (kind) => totals[kind] > (kind === 'all' ? every : byKind[kind])?.size;
 
   try {
     check();
@@ -356,11 +358,19 @@ async function readStash({ trade, league, account, signal, onProgress = () => {}
     }
     if (error) throw error;
     if (rows.length) list = others;
-    const steps = list.length + 1;
-    for (let i = 0; i < list.length && !capped; i++) await lookUp(list[i], i + 2, steps);
+    const whole = list === SEARCHES;
+    left = skip && skip.tracked === rows.length > 0 ? list.filter((s) => skip.ids.includes(s.id)) : [];
+    list = list.filter((s) => !left.includes(s));
+    for (let i = 0; !capped; i++) {
+      // A kind with fewer than before may have moved to a skipped one (a price put on it): without looking there it would seem lost.
+      if (i === list.length && list.some((s) => totals[s.id] === 0 || totals[s.id] < skip?.totals?.[s.id])) [list, left] = [[...list, ...left], []];
+      if (i >= list.length) break;
+      await lookUp(list[i], i + 2, list.length + 1);
+    }
     const main = batches(ids);
+    const steps = list.length + 1;
     try {
-      for (const s of list === SEARCHES ? EXTRA : []) {
+      for (const s of whole ? EXTRA : []) {
         if (leftOut(s.of) && budget - used - main.length >= EXTRA_COST) await lookUp(s, steps, steps);
       }
     } catch (err) {
@@ -377,8 +387,7 @@ async function readStash({ trade, league, account, signal, onProgress = () => {}
         capped = done < main.length;
         break;
       }
-      const left = pages.length - done;
-      const etaS = done ? Math.ceil(((now() - t0) / done) * left / 1000) : 0;
+      const etaS = done ? Math.ceil(((now() - t0) / done) * (pages.length - done) / 1000) : 0;
       onProgress({ stage: 'fetch', cat: '', step: done + 1, steps: pages.length, items: listings.length, itemsTotal: every.size, etaS });
       const results = await trade.fetchListings(page.ids, page.queryId, opts);
       for (const id of page.ids) asked.add(id);
@@ -394,12 +403,15 @@ async function readStash({ trade, league, account, signal, onProgress = () => {}
     error = err;
   }
   const everything = totals.all == null ? Object.values(totals).reduce((a, b) => a + b, 0) : totals.all + (totals.priced ?? 0);
+  const none = Object.keys(totals).filter((id) => totals[id] === 0);
+  // Nothing found anywhere says nothing about which kinds to skip.
+  const empty = rows.length || none.length < Object.keys(totals).length ? none : [];
   // What only the `extra` searches found is not in those totals.
   const found = Math.max(everything, counted.size) + (every.size - counted.size);
   const unread = Math.max(0, found - listings.length);
   // The ones that have a price; the rest is mostly rares, which have none.
   const missed = list.filter((s) => !isRest(s)).reduce((n, { id }) => n + Math.max(0, (totals[id] || 0) - [...(byKind[id] ?? [])].filter((x) => asked.has(x)).length), 0);
-  return { listings: withoutTracked(listings, rows), rows, unread, missed: Math.min(missed, unread), requests: used, skipped, capped: capped || !!skipped || missing.length > 0, missing: missing.map((n) => tracked.STASHES[n - 1]), partial: !!error, error };
+  return { listings: withoutTracked(listings, rows), rows, empty, totals, searchedAll: !left.length, unread, missed: Math.min(missed, unread), requests: used, skipped, capped: capped || !!skipped || missing.length > 0, missing: missing.map((n) => tracked.STASHES[n - 1]), partial: !!error, error };
 }
 
 const GEMS = tracked.STASHES.indexOf('Gems') + 1;

@@ -28,10 +28,6 @@ const NUDGE = 1;
 const NUDGE_FAST = 10;
 // The main process saves after a short pause, so a config broadcast this recent still has the old place: ignored so the drawing does not jump back.
 const LOCAL_VIEW_WINS_MS = 600;
-// OBS copy of the drawing: at most this often while panning, at most this wide (OBS rarely shows the tree bigger).
-const OBS_FRAME_MS = 250;
-const OBS_FRAME_MAX_W = 1600;
-const OBS_FRAME_QUALITY = 0.85;
 
 const ARROWS: Partial<Record<TreeKey, Point>> = {
   up: { x: 0, y: -NUDGE },
@@ -65,7 +61,6 @@ export class TreeOverlayComponent implements AfterViewInit, OnDestroy {
   private data = inject(DataService);
   private pob = inject(PobService);
   private i18n = inject(I18n);
-  private obs = inject(ObsAppViewService);
 
   protected readonly keys = computed(() => {
     const hk = this.cfg.config().hotkeys;
@@ -116,9 +111,7 @@ export class TreeOverlayComponent implements AfterViewInit, OnDestroy {
   private localViewAt = 0;
   private raf = 0;
   private rectsRaf = 0;
-  private obsTimer = 0;
-  private obsCanvas: HTMLCanvasElement | null = null;
-  protected readonly obsFrame = signal('');
+  protected readonly obsCopy = inject(ObsAppViewService).copyCanvas(() => this.canvas().nativeElement);
   private subs: (() => void)[] = [];
   private ro: ResizeObserver | null = null;
   private viewReady = false;
@@ -206,10 +199,6 @@ export class TreeOverlayComponent implements AfterViewInit, OnDestroy {
       const sc = this.scene();
       untracked(() => this.queuePaint(sc, vp));
     });
-    effect(() => {
-      const on = this.obs.recording();
-      untracked(() => (on ? this.queueObsFrame() : this.obsFrame.set('')));
-    });
     window.addEventListener('resize', this.onResize);
   }
 
@@ -241,7 +230,6 @@ export class TreeOverlayComponent implements AfterViewInit, OnDestroy {
     window.removeEventListener('resize', this.onResize);
     cancelAnimationFrame(this.raf);
     cancelAnimationFrame(this.rectsRaf);
-    clearTimeout(this.obsTimer);
   }
 
   private readonly onResize = () => {
@@ -434,30 +422,8 @@ export class TreeOverlayComponent implements AfterViewInit, OnDestroy {
     this.raf = requestAnimationFrame(() => {
       const cv = this.canvas().nativeElement;
       paintScene(cv, sc, vp);
-      this.queueObsFrame();
+      this.obsCopy.update();
     });
-  }
-
-  // OBS cannot replay a canvas: while it records, the drawing is copied into an image that only OBS shows.
-  private queueObsFrame(): void {
-    if (!this.obs.recording() || this.obsTimer) return;
-    this.obsTimer = window.setTimeout(() => {
-      this.obsTimer = 0;
-      if (this.obs.recording()) this.obsFrame.set(this.obsSnapshot());
-    }, OBS_FRAME_MS);
-  }
-
-  private obsSnapshot(): string {
-    const cv = this.canvas().nativeElement;
-    // A canvas not sized yet gives "data:,", a broken image in OBS.
-    if (!cv.width || !cv.height) return '';
-    const k = Math.min(1, OBS_FRAME_MAX_W / Math.max(1, cv.width));
-    if (k === 1) return cv.toDataURL('image/webp', OBS_FRAME_QUALITY);
-    const out = (this.obsCanvas ??= document.createElement('canvas'));
-    out.width = Math.max(1, Math.round(cv.width * k));
-    out.height = Math.max(1, Math.round(cv.height * k));
-    out.getContext('2d')?.drawImage(cv, 0, 0, out.width, out.height);
-    return out.toDataURL('image/webp', OBS_FRAME_QUALITY);
   }
 
   private sendRects(): void {

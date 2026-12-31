@@ -21,6 +21,24 @@ function fakeClient(loggedIn = true) {
   return c;
 }
 
+// The site's bare "Unauthorized" becomes the app's own text, on a dead login and signed out alike.
+{
+  const auth = require('../main/src/trade/trade-auth.cjs');
+  const check = require('../main/src/trade/trade-check-window.cjs');
+  const asked = [];
+  const site = (who) => ({ getUserAgent: () => 'ua', fetch: async () => (asked.push(who), new Response(JSON.stringify({ error: { code: 8, message: 'Unauthorized' } }), { status: 401 })) });
+  let dropped = 0;
+  Object.assign(auth, { authSession: () => site('conta'), markExpired: () => dropped++ });
+  Object.assign(check, { siteSession: () => site('sem conta'), siteUserAgent: () => 'ua' });
+  const c = Object.create(TradeClient.prototype);
+  Object.assign(c, { log: () => {}, hostBlockedUntil: new Map(), hasLogin: async () => dropped === 0 });
+  const own = (err) => err.status === 401 && /pediu login|asked you to sign in/.test(err.message);
+  await assert.rejects(() => c.http('https://pathofexile2.com/api/trade/whisper', { method: 'POST' }), (err) => own(err) && err.authExpired, 'login vencido');
+  assert.equal(dropped, 1, 'o login recusado deixa de ser usado');
+  await assert.rejects(() => c.httpOrAnonymous('https://pathofexile2.com/api/trade/exchange/poe2/Standard', { method: 'POST' }), (err) => own(err) && !err.authExpired, 'moedas sem login');
+  assert.deepEqual(asked, ['conta', 'sem conta']);
+}
+
 const TOKEN = 'eyJhbGciOiJIUzI1NiJ9.abc_DEF-123.sig';
 
 {
@@ -69,7 +87,7 @@ for (const bad of ['', 'curto', 'tem espaço no meio do token', '<script>alert(1
   c.http = async () => {
     throw Object.assign(new Error('Invalid query'), { status: 400 });
   };
-  await assert.rejects(() => c.travelToHideout(TOKEN), (err) => err.code !== 'league', 'outro 400 segue como antes');
+  await assert.rejects(() => c.travelToHideout(TOKEN), (err) => err.code !== 'league' && !/Invalid query/.test(err.message), 'outro 400: frase do app, não o texto do site');
 }
 
 {
@@ -151,9 +169,9 @@ const listing = (token) => ({ id: REF.id, listing: { hideout_token: token } });
   });
   await assert.rejects(() => c.travelToHideout(token, REF), (err) => err.status === 404);
   assert.equal(c.calls.length, 1, 'recusado: nenhuma nova tentativa sozinha');
-  for (const [lang, text] of [['pt-BR', /pode já ter sido vendido\. Clique de novo/], ['en', /may be sold already\. Click again/]]) {
+  for (const [lang, text] of [['pt-BR', /pode ter saído do ar\. Pesquise de novo/], ['en', /may be gone\. Search again/]]) {
     setLang(lang);
-    await assert.rejects(() => c.travelToHideout(jwt(lang, 300), REF), (err) => text.test(err.message) && err.detail === 'Resource not found', `recusado: diz o que houve e o que fazer (${lang})`);
+    await assert.rejects(() => c.travelToHideout(jwt(lang, 300), REF), (err) => text.test(err.message), `recusado: diz o que houve e o que fazer (${lang})`);
   }
   setLang('pt-BR');
   c.calls.length = 1;

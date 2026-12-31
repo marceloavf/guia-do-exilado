@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, input } from '@an
 import type { StashSetupCard } from '../../../../ipc/types';
 import { I18n, TPipe } from '../i18n/i18n';
 import { PatrimonyService } from './patrimony.service';
-import { type SetupLabel, type SetupMark, hasMissing, setupRows, setupText } from './stash-setup-view';
+import { type SetupLabel, type SetupMark, hasMissing, setupRows, setupText, withNames } from './stash-setup-view';
 
 // Words beside each stash; the other marks are only a sign.
 const MARK_TEXT: Partial<Record<SetupMark, string>> = { now: 'setup.now', found: 'setup.found', skipped: 'setup.skip', missing: 'setup.notFound', unchecked: 'setup.unchecked' };
@@ -24,13 +24,14 @@ export class StashSetupListComponent {
 
   protected readonly MARK_TEXT = MARK_TEXT;
   protected readonly setupProblem = this.svc.setupProblem;
-  protected readonly rows = computed(() => setupRows(this.card()));
+  private readonly named = computed(() => withNames(this.card(), (key) => this.i18n.t(key)));
+  protected readonly rows = computed(() => setupRows(this.named()));
   protected readonly missing = computed(() => hasMissing(this.card()));
   protected readonly title = computed(() => {
-    const { title } = setupText(this.card());
+    const { title } = setupText(this.named());
     return 'raw' in title ? title.raw : this.say(title);
   });
-  protected readonly sub = computed(() => this.say(setupText(this.card()).sub));
+  protected readonly sub = computed(() => this.say(setupText(this.named()).sub));
 
   protected toGame(): void {
     void this.svc.setUp();

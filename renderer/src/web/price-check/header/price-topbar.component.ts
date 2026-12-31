@@ -3,6 +3,7 @@ import { bridge } from '../../background/bridge';
 import { ConfigService } from '../../background/config.service';
 import { I18n, TPipe } from '../../i18n/i18n';
 import { closeKey } from '../../ui/hotkey-state';
+import { ignoreSecondClick } from '../../ui/second-click';
 import { PriceCheckState } from '../price-check.state';
 import { PriceService } from '../trade/price.service';
 import { divRateLines, pickDivRate } from './div-rate';
@@ -74,7 +75,8 @@ export class PriceTopbarComponent {
     if (open) void this.svc.loadLeagues();
   }
 
-  protected chooseLeague(id: string): void {
+  protected chooseLeague(id: string, ev?: Event): void {
+    ignoreSecondClick(ev);
     this.leagueMenu.set(false);
     this.state.changeLeague(id);
   }

@@ -1,7 +1,7 @@
 @if (state.plan(); as p) {
   @if (stats().length && !state.collapsed()) {
     <div class="srs">
-      @for (s of stats(); track s.key + s.text + $index) {
+      @for (s of stats(); track rowKey(s, $index)) {
         <div [class]="'sr k-' + (s.origin ?? s.tag)" [class.off]="!s.enabled" [class.hid]="s.hidden">
           <button class="rt" [class.on]="s.enabled" (click)="toggleStat(s)" [attr.aria-label]="game.filter(s)"></button>
           <div class="rx" (click)="toggleStat(s)" (mouseenter)="showFull($index, $event)" (mouseleave)="fullAt.set(-1)">
@@ -19,7 +19,9 @@
                     }
                   }
                 </span>
-                @if (s.tier != null) {
+                @if (s.added?.steps?.length) {
+                  <button class="tier pick" [class]="s.tier ? tierTone(s.tier) : ''" [attr.aria-expanded]="tierMenu() === s.key" [title]="'price.addMod.tier' | t" (click)="$event.stopPropagation(); tierMenu.set(tierMenu() === s.key ? '' : s.key)">{{ s.tier ? 'T' + s.tier : 'T…' }}</button>
+                } @else if (s.tier != null) {
                   <span class="tier" [class]="tierTone(s.tier)">T{{ s.tier }}</span>
                 }
               </div>
@@ -39,6 +41,14 @@
               <div class="roll"><i [style.width.%]="s.roll * 100"></i></div>
             }
           </div>
+          @if (s.added && tierMenu() === s.key) {
+            <div class="tiers" appMenuRoom (appClickOutside)="closeTiers(s.key)">
+              @for (st of s.added.steps; track st.at) {
+                <button [class.on]="s.tier === $index + 1" (click)="pickTier(s, $index + 1, $event)"><b>T{{ $index + 1 }}</b>{{ tierFrom(s, st.at) }}</button>
+              }
+              <button [class.on]="!s.tier" (click)="pickTier(s, null, $event)">{{ 'price.addMod.any' | t }}</button>
+            </div>
+          }
           @if (oilsOf(s); as an) {
             <span class="oils">
               @for (o of an.oils; track $index) {
@@ -57,6 +67,9 @@
                 <span class="gl">{{ statGlyph(s) }}</span>
               }
             </span>
+          }
+          @if (s.added) {
+            <button class="x" [title]="'price.addMod.remove' | t" [attr.aria-label]="'price.addMod.remove' | t" (click)="removeMod(s)">×</button>
           }
           @if (s.value !== null) {
             <span class="mm">

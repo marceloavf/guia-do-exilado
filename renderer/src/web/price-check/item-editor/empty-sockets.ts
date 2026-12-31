@@ -1,13 +1,10 @@
 import type { ParsedItem } from '../../../parser/item-parser';
+import { augmentFactor } from '../../craft/craft-runes';
 import { augCategoryOf } from '../filters/item-classes';
 import { lineText } from '../filters/util';
 import type { Augment } from '../trade/price-data.service';
-import { normalizeStat, statCandidates, tradeKey } from '../trade/stat-match';
-
-export interface RuneLine {
-  key: string;
-  values: number[];
-}
+import { socketedAugments } from './price-extraction';
+import { effectLine, runeLines } from './rune-lines';
 
 const MAX_RUNES = 6;
 const TOLERANCE = 0.01;
@@ -26,23 +23,6 @@ function fewest(line: number[], runes: number[][], from = 0, left = MAX_RUNES): 
     if (more !== null && (best === null || more + 1 < best)) best = more + 1;
   }
   return best;
-}
-
-// One value per "#" of the text (an effect without "#" has a number too).
-export const effectLine = (e: Augment['effects'][number]): RuneLine => ({ key: tradeKey(e.text), values: e.values.slice(0, (e.text.match(/#/g) ?? []).length) });
-
-// The rune lines of the item, written like the effects of `pool` ("20% less" is "#% more" with -20). An effect the game writes in two lines counts as one.
-export function runeLines(item: ParsedItem, pool: RuneLine[]): RuneLine[] {
-  const keys = new Set(pool.map((e) => e.key));
-  const known = (text: string) => statCandidates(text).find((c) => keys.has(c.key));
-  const texts = item.mods.filter((m) => m.kind === 'rune').flatMap((m) => m.lines.map(lineText));
-  const out: RuneLine[] = [];
-  for (let i = 0; i < texts.length; i++) {
-    const two = i + 1 < texts.length ? known(`${texts[i]}\n${texts[i + 1]}`) : undefined;
-    out.push(two ?? known(texts[i]) ?? normalizeStat(texts[i]));
-    if (two) i++;
-  }
-  return out;
 }
 
 // The game sums runes with the same effect in one line, and a rune with several effects fills several lines.
@@ -70,6 +50,16 @@ function socketedCount(item: ParsedItem, augments: Augment[]): number {
     count += (line.values.length ? fewest(turn(line.values), runes) : null) ?? 1;
   }
   return count;
+}
+
+// What is in each socket of a copied item, for the picture: the game only writes the effects. The ones nobody knows stay without a name.
+export function socketNames(item: ParsedItem, augments: Augment[]): string[] {
+  const total = (item.sockets?.match(/S/g) ?? []).length;
+  // "increased effect of Socketed Augment Items" is already in the numbers of the item.
+  const factor = augmentFactor(item.mods.filter((m) => m.kind !== 'rune').flatMap((m) => m.lines.map(lineText)));
+  const pool = factor === 1 ? augments : augments.map((a) => ({ ...a, effects: a.effects.map((e) => ({ ...e, values: e.values.map((v) => Math.trunc(v * factor + 1e-6)) })) }));
+  const known = socketedAugments(item, pool).flatMap(({ name, count }) => Array.from({ length: count }, () => name));
+  return Array.from({ length: total }, (_, i) => known[i] ?? '');
 }
 
 export function emptySockets(item: ParsedItem, augments: Augment[]): number {

@@ -1,9 +1,10 @@
-import { ApplicationConfig, inject, provideAppInitializer, provideBrowserGlobalErrorListeners } from '@angular/core';
+import { ApplicationConfig, Injector, inject, provideAppInitializer, provideBrowserGlobalErrorListeners } from '@angular/core';
 import { ActivatedRouteSnapshot, provideRouter, withHashLocation, withViewTransitions } from '@angular/router';
 import { routes } from './app.routes';
 import { bridge } from './background/bridge';
 import { ConfigService } from './background/config.service';
 import { CampaignCharactersService } from './leveling/campaign-characters.service';
+import { DiscordPresenceService } from './background/discord-presence.service';
 import { DataService } from './background/data.service';
 import { GuideEngine } from './leveling/guide-engine.service';
 import { LogWatcherService } from './background/log-watcher.service';
@@ -51,17 +52,19 @@ export const appConfig: ApplicationConfig = {
       const timer = inject(TimerService);
       const characters = inject(CampaignCharactersService);
       const log = inject(LogWatcherService);
+      const injector = inject(Injector);
       const updates = inject(UpdateService);
       const obsView = inject(ObsAppViewService);
       await Promise.all([data.load(), config.load(!isHudWindow() || !bridge.isElectron)]);
-      // Only the app has sensitive fields (Settings), so only it hides what is typed in OBS.
-      obsView.start(!isHudWindow());
+      obsView.start();
       if (isHudWindow()) return;
       await state.load();
       guide.init();
       timer.init();
       log.start();
       characters.init();
+      // Created only here: it brings the map tracker along, and one per overlay would add the saved map time again.
+      injector.get(DiscordPresenceService).init();
       updates.start();
     }),
   ],

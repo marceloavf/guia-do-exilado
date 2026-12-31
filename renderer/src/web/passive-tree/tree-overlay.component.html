@@ -1,7 +1,7 @@
 <div class="tree-root">
   <canvas #cv class="tree-canvas" [style.opacity]="opacity()" aria-hidden="true"></canvas>
   <!-- Always present: OBS replays a changed src reliably, an added node not always. -->
-  <img class="tree-canvas obs-frame" [attr.src]="obsFrame() || null" [style.opacity]="opacity()" alt="" aria-hidden="true" />
+  <img class="tree-canvas obs-frame" [attr.src]="obsCopy.src() || null" [style.opacity]="opacity()" alt="" aria-hidden="true" />
 
   <div
     #tb

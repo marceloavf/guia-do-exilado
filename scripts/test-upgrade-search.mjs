@@ -7,6 +7,9 @@ import path from 'node:path';
 
 const require = createRequire(import.meta.url);
 const { TradeClient, TradeError } = require('../main/src/trade/trade.cjs');
+const tradeAuth = require('../main/src/trade/trade-auth.cjs');
+let signedIn = false;
+tradeAuth.status = async () => ({ loggedIn: signedIn });
 
 let errors = 0;
 let checked = 0;
@@ -31,6 +34,7 @@ function fakeClient(site) {
   const c = Object.create(TradeClient.prototype);
   c.log = () => {};
   c.searches = [];
+  c.precheck = async () => {};
   c.search = async (_league, body, opts) => {
     c.searches.push({ body: structuredClone(body), anon: !!opts.forceAnonymous });
     return site(body, !!opts.forceAnonymous);
@@ -50,7 +54,7 @@ await test('sem login: usa a busca simples e baixa as páginas pedidas', async (
   assert.equal(r.authenticated, false);
 });
 
-await test('o site cai no meio da busca: fica com os anúncios já lidos e diz quantos faltaram', async () => {
+await test('o site cai no meio da busca: fica com os anúncios já lidos e avisa que a lista está incompleta', async () => {
   const run = async (failAt, err, site = () => ({ id: 'q1', total: 100, result: ids(100) }), body = countBody()) => {
     const c = fakeClient(site);
     let page = 0;
@@ -59,29 +63,82 @@ await test('o site cai no meio da busca: fica com os anúncios já lidos e diz q
       return batch.map((id) => listing(id, 50));
     };
     const r = await c.searchUpgradesPaginated({ league: 'Standard', anonymousPostBody: body }).catch((e) => e);
-    return r instanceof Error ? r : [r.items.length, r.fetchedCount, r.missedCount, page];
+    return r instanceof Error ? r : [r.items.length, r.fetchedCount, r.partial, page];
   };
   const down = new TradeError('fora do ar', { status: 502 });
   const check = new TradeError('verificação', { status: 403, blocked: true });
   const login = new TradeError('entre', { status: 401 });
-  assert.deepEqual(await run(8, down), [70, 70, 30, 8], 'e não insiste com o site fora do ar');
-  assert.deepEqual(await run(0, down), [100, 100, 0, 10]);
+  assert.deepEqual(await run(8, down), [70, 70, true, 8], 'e não insiste com o site fora do ar');
+  assert.deepEqual(await run(0, down), [100, 100, false, 10]);
   assert.equal(await run(1, down), down, 'nada lido: o erro aparece');
   assert.equal(await run(3, check), check, 'a verificação do site é o jogador que passa');
   assert.equal(await run(3, login), login);
   // Too many listings: the first page of the broad search completes a narrower one.
   const narrow = (body) => (body.query.stats[0].value.min > 10 ? { id: 'n', total: 100, result: ids(20, 'n') } : { id: 'w', total: 20000, result: ids(100) });
-  assert.deepEqual(await run(5, down, narrow, weightBody(10)), [40, 40, 60, 5], 'também quando falha ao completar com a busca larga');
+  assert.deepEqual(await run(5, down, narrow, weightBody(10)), [40, 40, true, 5], 'também quando falha ao completar com a busca larga');
 });
 
-await test('poucos anúncios com peso: a nota mínima cai pela metade', async () => {
+for (const [name, total, deny] of [['a segunda pesquisa', 30, 'search'], ['a segunda pesquisa, com anúncios demais', 10000, 'search'], ['as páginas da segunda pesquisa', 10000, 'fetch'], ['as páginas da segunda, ainda com anúncios demais', 20000, 'fetch']]) {
+  await test(`o limite acaba n${name}: mostra o que a primeira achou`, async () => {
+    const limit = new TradeError('limit', { retry: 60 });
+    const found = Math.min(100, total);
+    const c = fakeClient((body) => {
+      if (c.searches.length === 1) return { id: 'one', total, result: ids(found) };
+      if (deny === 'search') throw limit;
+      return { id: 'two', total: total === 20000 ? 10000 : 200, result: ids(100, 'y') };
+    });
+    let pages = 0;
+    c.fetchListings = async (page, queryId) => {
+      if (queryId === 'two') throw limit;
+      pages++;
+      return page.map((id) => listing(id, 50));
+    };
+    signedIn = true;
+    const r = await c.searchUpgradesPaginated({ league: 'Standard', postBody: weightBody(), anonymousPostBody: countBody() }).finally(() => (signedIn = false));
+    const all = deny === 'search' ? found : 10;
+    assert.deepEqual([r.partial, r.items.length, new Set(r.items.map((x) => x.id)).size, r.queryId, pages], [true, all, all, 'one', all / 10]);
+  });
+}
+
+await test('poucos anúncios com peso: a nota mínima cai de uma vez só', async () => {
   const c = fakeClient((body) => {
     const min = body.query.stats[0].value.min;
     return min >= 10 ? { id: 'a', total: 5, result: ids(5) } : { id: 'b', total: 200, result: ids(200) };
   });
   const r = await c._adjustUpgradeWeight('Standard', { res: { id: 'a', total: 5, result: ids(5) }, body: weightBody(10) }, 100, false, false);
-  assert.equal(r.body.query.stats[0].value.min, 5);
+  assert.equal(r.body.query.stats[0].value.min, 0.625);
   assert.equal(r.res.total, 200);
+  const few = fakeClient(() => ({ id: 'a', total: 5, result: ids(5) }));
+  await few._adjustUpgradeWeight('Standard', { res: { id: 'a', total: 5, result: ids(5) }, body: weightBody(500) }, 100, false, false);
+  assert.equal(few.searches.length, 1, 'continua com poucos: não pesquisa de novo');
+});
+
+await test('sem vaga para baixar os anúncios: a pesquisa nem sai', async () => {
+  const c = fakeClient(() => ({ id: 'q', total: 80, result: ids(80) }));
+  const asked = [];
+  c.precheck = async (...a) => {
+    asked.push(a);
+    throw new TradeError('limit', { retry: 600 });
+  };
+  await assert.rejects(c.searchUpgradesPaginated({ league: 'Standard', postBody: weightBody(), anonymousPostBody: countBody() }), (e) => e.retry === 600);
+  assert.deepEqual([asked, c.searches.length], [[[['search', 'fetch'], 15_000]], 0]);
+});
+
+await test('o limite acaba no meio: mostra o que já baixou e avisa', async () => {
+  const run = async (failAt, err) => {
+    const c = fakeClient(() => ({ id: 'q', total: 80, result: ids(80) }));
+    let page = 0;
+    c.fetchListings = async (list) => {
+      if (++page === failAt) throw err;
+      return list.map((id) => listing(id, 50));
+    };
+    return c.searchUpgradesPaginated({ league: 'Standard', postBody: weightBody(), anonymousPostBody: countBody(), fetchPages: 5 });
+  };
+  const limit = new TradeError('limit', { retry: 60 });
+  const cut = await run(3, limit);
+  assert.deepEqual([cut.items.length, cut.partial], [20, true]);
+  assert.deepEqual((({ items, partial }) => [items.length, partial])(await run(0)), [50, false]);
+  await assert.rejects(run(1, limit), (e) => e === limit);
 });
 
 await test('10000+ anúncios: a nota sobe até a metade do melhor e guarda a busca larga', async () => {
@@ -101,11 +158,16 @@ await test('busca por contagem: pede um mod a menos quando vem pouca coisa', asy
 
 await test('completa com a busca larga sem repetir anúncios', async () => {
   const c = fakeClient(() => ({}));
-  const { items: out } = await c._backfillUpgrades([listing('a'), listing('b')], { id: 'w', ids: ['a', 'c', 'd', 'e'], items: [listing('a'), listing('c')] }, 4, false);
+  const out = await c._backfillUpgrades([listing('a'), listing('b')], { id: 'w', ids: ['a', 'c', 'd', 'e'], items: [listing('a'), listing('c')] }, 4, false);
   assert.deepEqual(
     out.map((x) => x.id),
     ['a', 'b', 'c', 'd'],
   );
+  c.fetchListings = async () => {
+    throw new TradeError('limit', { retry: 60 });
+  };
+  const cut = await c._backfillUpgrades([listing('a')], { id: 'w', ids: ['a', 'c', 'd'], items: [listing('c')] }, 4, false);
+  assert.deepEqual([cut.map((x) => x.id), cut.cut], [['a', 'c'], true], 'o limite acabou aqui: fica o que já veio');
 });
 
 await test('sem busca nenhuma: erro claro', async () => {

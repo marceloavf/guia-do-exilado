@@ -1,12 +1,13 @@
 import { ChangeDetectionStrategy, Component, computed, inject, linkedSignal, signal, untracked } from '@angular/core';
 import type { ContentBlock, ContentChapter, ContentLanguage, GuideContent, GuideText } from '../background/bridge';
+import { withStep, pagesOf, withoutBlock } from '../guides/guide-layout';
 import { GUIDE_CATEGORIES, GUIDE_LEVELS } from '../guides/guide-types';
 import { GuidesState } from '../guides/guides.state';
 import { TPipe } from '../i18n/i18n';
 import { IconComponent } from '../ui/icon.component';
 import { ModalComponent } from '../ui/modal.component';
 import { BlockEditorComponent } from './block-editor.component';
-import { BLOCK_ICON, followed, inLang, langsOf, movedChapter, otherLang, ownChapters, sameInBoth, textOf, withoutLang } from './content-blocks';
+import { BLOCK_ICON, followed, inLang, langsOf, movedBlock, movedChapter, otherLang, ownChapters, sameInBoth, textOf, withoutLang } from './content-blocks';
 import { ContentCardComponent } from './content-card.component';
 import { GuideViewComponent } from './guide-view.component';
 import { COVER_WIDTH, IMAGE_TYPES, type ImageProblem, prepareImage, type PreparedImage } from './image-tools';
@@ -87,6 +88,8 @@ export class GuideEditorComponent {
   private dropTimer: ReturnType<typeof setTimeout> | null = null;
   protected readonly at = computed(() => Math.min(this.store.chapter(), (this.guide()?.chapters.length ?? 1) - 1));
   protected readonly chapter = computed(() => this.guide()?.chapters[this.at()] ?? null);
+  // Strategy the open chapter is part of; '' = none.
+  protected readonly plan = computed(() => pagesOf(this.guide()?.chapters ?? []).find((p) => p.items.some((i) => i.at === this.at()))?.title ?? '');
   protected readonly preview = computed(() => (this.pasted().trim() ? chaptersOf(this.pasted()) : null));
 
   // A block is replaced at every key typed; its key goes along, so its editor (and an image being prepared) stays with it when it moves.
@@ -156,12 +159,28 @@ export class GuideEditorComponent {
     this.setBlocks((l) => [...l, structuredClone(NEW_BLOCK[t])]);
   }
 
+  // A paragraph that starts with its number: the guide shows them as a list of steps.
+  protected addStep(): void {
+    this.setBlocks((l) => withStep<ContentBlock>(l));
+  }
+
+  // Blocks written again with another number keep their editor.
+  private keep(was: ContentBlock[], now: ContentBlock[]): ContentBlock[] {
+    now.forEach((b, i) => !this.keys.has(b) && this.keys.set(b, this.keyOf(was[i])));
+    return now;
+  }
+
   protected upBlock(i: number): void {
-    this.setBlocks((l) => [...l.slice(0, i - 1), l[i], l[i - 1], ...l.slice(i + 1)]);
+    const g = this.whole();
+    const was = this.chapter()?.blocks;
+    if (!g || !was) return;
+    this.badBlock.set('');
+    this.store.patch<GuideContent>(movedBlock(g, this.writing(), this.at(), i));
+    this.keep([...was.slice(0, i - 1), was[i], was[i - 1], ...was.slice(i + 1)], this.chapter()?.blocks ?? []);
   }
 
   protected dropBlock(i: number): void {
-    this.setBlocks((l) => l.filter((_, j) => j !== i));
+    this.setBlocks((l) => this.keep(l.filter((_, j) => j !== i), withoutBlock(l, i)));
   }
 
   protected addChapter(): void {
@@ -253,6 +272,6 @@ export class GuideEditorComponent {
     this.store.step.set(2);
     if (chapter) this.store.chapter.set(Number(chapter) - 1);
     this.badBlock.set(block ? `${chapter}:${block}` : '');
-    setTimeout(() => document.querySelector('app-guide-editor .bad')?.scrollIntoView({ block: 'center' }));
+    setTimeout(() => document.querySelector('app-guide-editor .blk.bad')?.scrollIntoView({ block: 'center' }));
   }
 }

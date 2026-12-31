@@ -29,6 +29,12 @@ export class MapInfoService {
     return MAP_MOD_LABELS[id] ?? id;
   }
 
+  /** Every name the player may look for, in both languages. */
+  names(id: string): string {
+    const def = this.data.mapMods().find((m) => m.id === id);
+    return [MAP_MOD_LABELS[id], MAP_PROPS.find((p) => p.key === def?.prop)?.label, ...(def?.patterns[0] ?? [])].filter(Boolean).join(' / ');
+  }
+
   rank(id: string): number {
     // A danger rating on a property (left by old versions) has no meaning.
     if (id.startsWith('p-')) return 0;

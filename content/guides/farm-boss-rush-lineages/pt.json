@@ -1,7 +1,7 @@
 {
   "format": 1,
   "order": 70,
-  "notes": "Restructured again on 12/06/2026 at the author's request into the same layout for all five farm guides: About (with all requirements: Atlas tree, mechanic tree picks, Atlas Master and nodes), Tablets, Waystones, How to run, Common mistakes. Data now comes mainly from the author's own Mobalytics page \"0.5.5 Estratégias de farm\" (v9, 09/13/2026), read in the browser on 12/06/2026, including the Atlas Master nodes shown in each variant's tree; gaps filled with the complementary Mobalytics atlas strats page (0.5, 09/10/2026) and the earlier text. No creators, sites or sources are named in the visible text. Written for patch 0.5.5 (Forbidden Rites); version 1.0 (Conquerors of Wraeclast) comes out on 12/11/2026 and may change the Atlas, the trees, the Tablets and the masters: review the whole guide after launch. The Regex searches were taken from the author's page and were not tested in game (English client); no Portuguese versions yet. From the author's page: run straight to the boss and skip other mechanics; targets The Jade Isles (Rakiata's Flow), Sacred Reservoir (Garukhan's Resolve), Patriarch Halls + Matriarch Halls (Arbiter of Divinity); Breach Strongholds optional (he skips them); 4 Tablets of any type with Waystone quantity for Citadels (regex \"es dles f\"); optional Lineage Tablets Mastered Domain (forest Irradiated Tablet) and Visions of Paradise; Waystone Drop Chance 100%+ (regex \"p c.*[1-9]..%\"); Jado with In The Wrong Hands, Unforeseen Threats, Partial Translations, Untold Histories. From the complementary page: Waystone Drop Chance raises the Rakiata's Flow / Garukhan's Resolve drop chance, and a forest Lineage Atlas node (\"50% increased chance to find lineage gems in forest\") is mandatory with the forest Tablet. Removed: Overseer Tablet (not on the author's page; ask the author if he wants it back), the Procurar/Evitar waystone table, \"pick one boss and stay on it\" and the \"Trocar de chefe\" mistake (the author's strategy is to sweep the Atlas), the 1.0 warning callout. Still unconfirmed: exact name of the forest Lineage node; anomaly table bosses and Lineage lists (from earlier research, approved by the author); the task that opens each anomaly map; Crisis Fragment from Citadels with Waystone quantity; effects of Hard-Won Treasures, Fit for a King, Pathkeepers and the \"Memories of...\" nodes in the current patch; current Lineage prices.",
+  "notes": "Rewritten on 12/29/2026 for 1.0 from the author's own Mobalytics page (published and approved by the author), same strategies and numbers; replaces the 0.5.5 text. Regexes: English client only, not tested in game.",
   "id": "farm-boss-rush-lineages",
   "title": "Boss Rush: Delirium e Tablets",
   "category": "farm",
@@ -52,7 +52,7 @@
   ],
   "chapters": [
     {
-      "id": "c1",
+      "id": "o-que-procurar",
       "title": "O que procurar",
       "intro": "Os mapas que valem o desvio.",
       "blocks": [
@@ -135,7 +135,7 @@
       ]
     },
     {
-      "id": "c2",
+      "id": "tablets",
       "title": "Tablets",
       "intro": "Tablets de passagem e de Lineage.",
       "blocks": [
@@ -163,6 +163,7 @@
           "t": "code",
           "label": "Tablets com Waystones ou Effectiveness",
           "pattern": "\"es f|eness$\"",
+          "patternPt": "",
           "note": "Destaca as Tablets com um dos dois mods."
         },
         {
@@ -203,7 +204,7 @@
       ]
     },
     {
-      "id": "c3",
+      "id": "waystones",
       "title": "Waystones",
       "intro": "O mod que importa na Waystone.",
       "blocks": [
@@ -219,6 +220,7 @@
           "t": "code",
           "label": "Waystones com 100% ou mais de Waystone Drop Chance",
           "pattern": "\"p c.*[1-9]..%\"",
+          "patternPt": "",
           "note": "Destaca as Waystones com Waystone Drop Chance de 100% ou mais."
         },
         {
@@ -229,7 +231,7 @@
       ]
     },
     {
-      "id": "c4",
+      "id": "arvore-e-mestre",
       "title": "Árvore e mestre",
       "intro": "O que muda em cada versão.",
       "blocks": [
@@ -320,7 +322,7 @@
       ]
     },
     {
-      "id": "c5",
+      "id": "como-rodar",
       "title": "Como fazer",
       "intro": "O caminho pelo Atlas.",
       "blocks": [

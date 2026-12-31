@@ -1,6 +1,6 @@
 import type { PricePlan, StatFilter } from '../interfaces';
 import { PDPS_CLASSES } from '../item-classes';
-import { avgRange, lineRoll, lineText, num, propRange, rolledRange, spreadRange, withRange } from '../util';
+import { avgRange, lineRoll, lineText, num, propRange, rolledRange, spreadRange, totalRange, withRange } from '../util';
 import type { ParsedItem } from '../../../../parser/item-parser';
 
 export function propertyFilters(item: ParsedItem, range: number): StatFilter[] {
@@ -10,7 +10,7 @@ export function propertyFilters(item: ParsedItem, range: number): StatFilter[] {
   const rolls = item.advanced && !item.unidentified && !item.veiled && /^(Magic|Rare)$/.test(item.rarity);
   const mk = (propKey: string, text: string, v: number, enabled: boolean): StatFilter => {
     const b = rolls ? propSpread(item, propKey, item.quality ?? 0) : null;
-    const r = b ? rolledRange(v, range, b, false) : withRange(v, range);
+    const r = totalRange(propKey, v, range, b, false);
     return { key: 'prop:' + propKey, kind: 'prop', tradeId: '', propKey, tag: 'property', text, value: v, orig: v, enabled, min: r.min, max: r.max, ...(b ? { lo: b.lo, hi: b.hi } : {}) };
   };
   const ar = num(prop(/^Armour$/));
@@ -157,9 +157,9 @@ export function applyQuality(plan: PricePlan, item: ParsedItem, quality: number 
     if (s.kind !== 'prop' || !s.propKey || s.orig === undefined || !['ar', 'ev', 'es', 'pdps'].includes(s.propKey)) return s;
     const v = (s.orig * (100 + newQ)) / (100 + oldQ);
     const b = s.lo !== undefined ? propSpread(item, s.propKey, newQ) : null;
-    const r = b ? rolledRange(v, range, b, !!s.ranged) : withRange(v, range);
+    const r = totalRange(s.propKey, v, range, b, !!s.ranged);
     const label = s.text.split(':')[0];
-    const shown = s.propKey === 'pdps' ? v.toFixed(1) : String(Math.round(v));
+    const shown = s.propKey === 'pdps' ? v.toFixed(1) : String(Math.floor(v + 1e-9));
     return { ...s, value: v, text: `${label}: ${shown}`, ...(s.edited ? {} : r), ...(b ? { lo: b.lo, hi: b.hi } : {}) };
   });
   const out = stats.map((s) => {

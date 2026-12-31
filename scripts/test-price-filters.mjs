@@ -19,7 +19,7 @@ const { propertyFilters, applyQuality } = await import('../renderer/src/web/pric
 const { mapFilters } = await import('../renderer/src/web/price-check/filters/pseudo/map-property.ts');
 const { canonicalClass } = await import('../renderer/src/web/price-check/filters/item-classes.ts');
 const { CATALYSTS, TAG_TERMS } = await import('../renderer/src/web/price-check/item-editor/price-catalyst.ts');
-const { GAME_TERMS } = await import('../renderer/src/web/background/game-terms.ts');
+const { GAME_TERMS, resolveGameMarkers } = await import('../renderer/src/web/background/game-terms.ts');
 const { lowerIsBetter } = await import('../renderer/src/web/price-check/trade/stat-extra.ts');
 const { emptySockets } = await import('../renderer/src/web/price-check/item-editor/empty-sockets.ts');
 const { socketedAugments } = await import('../renderer/src/web/price-check/item-editor/price-extraction.ts');
@@ -47,8 +47,8 @@ function checkRanges(label, plan, range) {
     }
     assert.ok(s.min <= s.value + 1e-9, `${label}: ${s.text} min ${s.min} > valor ${s.value}`);
     const fixed = plan.fixedRange || range === EXACT;
-    // Defences and DPS of a unique are searched in whole numbers.
-    const step = s.kind === 'prop' && s.lo !== undefined ? 1 : 0.011;
+    // Defences, and the DPS of a unique, are searched in whole numbers.
+    const step = s.kind === 'prop' && (s.lo !== undefined || ['ar', 'ev', 'es'].includes(s.propKey)) ? 1 : 0.011;
     if (fixed) assert.ok(s.value - s.min < step, `${label}: exato mas ${s.text} min ${s.min} != ${s.value}`);
     // Uniques widen by a share of the roll range (EE2), not of the value.
     const spread = plan.rarity === 'Unique' && s.hi > s.lo ? Math.max(s.lo, s.value - (s.hi - s.lo) * 0.1) : s.value >= 0 ? s.value * 0.9 : s.value * 1.1;
@@ -377,7 +377,7 @@ test('runa com o efeito em duas linhas: um filtro só, e conta como uma runa', (
   assert.ok(split.length >= 7, `só ${split.length} runas de duas linhas`);
   for (const { name, kind, id, cats, text, values } of split) {
     // The hint is only about runes and soul cores.
-    const hint = kind === 'other' ? [] : [`1 ${name}`];
+    const hint = kind === 'rune' || kind === 'soulcore' ? [`1 ${name}`] : [];
     const cold = cats[0] === 'One Hand Mace' ? [] : ['1 Greater Glacial Rune'];
     const lines = text.replace('#', String(values[0])).split('\n').map((l) => l.trim());
     assert.deepEqual(read(CLASS[cats[0]], ...lines), [[id], ['Unknown line'], 1, hint], name);
@@ -392,6 +392,21 @@ test('catalisador: toda etiqueta tem nome nos dois idiomas, igual ao que o jogo 
   // Taken from real Portuguese items.
   const pt = ['Vida', 'Mana', 'Armadura', 'Evasão', 'Escudo de Energia', 'Físico', 'Fogo', 'Frio', 'Eletricidade', 'Caos', 'Ataque', 'Conjurador', 'Velocidade', 'Atributo', 'Lacaio'];
   assert.deepEqual(tags.map((x) => GAME_TERMS[TAG_TERMS[x]].pt), pt);
+});
+
+test('categoria no singular, também nas classes de plural irregular', () => {
+  const label = (cls) => createBasePlan(parseItem(`Item Class: ${cls}\nRarity: Rare\nX\nY\n--------\nItem Level: 80`)).categoryLabel;
+  assert.deepEqual(['Quarterstaves', 'Staves', 'Foci', 'Boots', 'Body Armours'].map(label), ['Quarterstaff', 'Staff', 'Focus', 'Boot', 'Body Armour']);
+});
+
+const texts = { 'pt-BR': (await import('../renderer/src/web/i18n/pt-BR.ts')).PT_BR, en: (await import('../renderer/src/web/i18n/en.ts')).EN };
+test('palavras do jogo nos filtros: seguem o idioma do jogo, com a palavra que ele escreve', () => {
+  const say = (key, game, ui) => resolveGameMarkers(texts[ui][key], game, ui, (n) => n);
+  for (const key of ['price.clean', 'price.corruptedAny']) {
+    for (const ui of ['pt-BR', 'en']) assert.deepEqual(['en', 'pt'].map((game) => say(key, game, ui).split(':')[0]), ['Corrupted', 'Corrompido'], `${key} ${ui}`);
+  }
+  // The copied item says "Encaixes: S S".
+  for (const ui of ['pt-BR', 'en']) assert.deepEqual(['en', 'pt'].map((game) => say('price.sockets', game, ui)), ['Sockets', 'Encaixes'], ui);
 });
 
 test('sem as listas do site: nenhuma linha reconhecida, todas em "não reconhecidas", sem erro', () => {
@@ -488,6 +503,7 @@ if (!trade) {
   if (!translate) note('Sem trade-data-pt.json: itens em português pulados.');
   const plans = new Map();
   for (const f of usable) for (const range of [EXACT, BROAD]) for (const preset of ['pseudo', 'base']) plans.set(`${f.name}|${range}|${preset}`, buildPlan(read(f.name), data, range, preset));
+  // byName skips the test when the item is in the local-only examples file, and fails on an unknown name.
   const plan = (n, range = BROAD, preset = 'pseudo') => {
     if (/^Classe do Item: /m.test(byName(n)) && !translate) skip('trade-data-pt.json');
     return plans.get(`${n}|${range}|${preset}`);
@@ -1079,6 +1095,18 @@ if (!trade) {
     assert.equal(min(coat('Rare', '{ Prefix Modifier "x" (Tier: 1) — Armour }\n100(20-110)% increased Armour'), BROAD), 900);
     assert.equal(min(coat('Rare', '100% increased Armour'), BROAD), 900);
     assert.equal(min(coat('Normal', ''), 100), 0);
+  });
+
+  test('armadura, evasão e escudo: o mínimo é inteiro, arredondado para baixo', () => {
+    const piece = (mods) => parseItem(['Item Class: Body Armours', 'Rarity: Rare', 'Test Coat', 'Grand Regalia', '--------', 'Armour: 837 (augmented)', 'Evasion Rating: 419 (augmented)', 'Energy Shield: 211 (augmented)', '--------', 'Item Level: 80', '--------', ...mods].join('\n'));
+    for (const mods of [['100% increased Armour'], ['{ Prefix Modifier "x" (Tier: 1) — Armour }', '100(20-110)% increased Armour']])
+      for (const [range, factor] of [[EXACT, 1], [BROAD, 0.9]]) {
+        const plan = applyQuality(buildPlan(piece(mods), data, range), piece(mods), 20, range);
+        const mins = (p) => ['ar', 'ev', 'es'].map((k) => p.stats.find((s) => s.propKey === k).min);
+        // With the ranges known, what cannot roll lower keeps its value.
+        const want = [837, 419, 211].map((v, i) => Math.floor(v * 1.2 * (i && mods.length > 1 ? 1 : factor)));
+        assert.deepEqual([mins(plan), mins(applyRange(plan, range))], [want, want], `${mods[0]} ${range}%`);
+      }
   });
 
   test('armadura com "Armour, Evasion and Energy Shield": a qualidade simulada multiplica o total, e o aumento dá a faixa do único', () => {

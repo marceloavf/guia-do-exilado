@@ -25,16 +25,16 @@
   <div class="o-grid">
     <label class="field" [title]="'pob.up.pages.d' | t">
       <span class="lbl">{{ 'pob.up.pages' | t }}</span>
-      <input type="number" min="1" max="10" [ngModel]="s.fetchPages()" (ngModelChange)="s.setPages($event)" />
+      <input type="number" min="1" max="10" #pages [value]="s.fetchPages()" (change)="s.typedPages(pages)" />
     </label>
     <label class="field" [title]="'pob.up.o.minWeight.d' | t">
       <span class="lbl">{{ 'pob.up.o.minWeight' | t }}</span>
-      <input type="number" min="0" step="0.1" [placeholder]="'pob.up.o.auto' | t" [ngModel]="s.minWeight()" (ngModelChange)="s.minWeight.set(s.numOrNull($event))" />
+      <input type="number" min="0" step="0.1" [placeholder]="'pob.up.o.auto' | t" [ngModel]="s.minWeight()" (ngModelChange)="s.minWeight.set(s.numOrNull($event))" (change)="s.tidyLimits()" />
     </label>
     <div class="field" [title]="'pob.up.o.maxLevel.d' | t">
       <span class="lbl">{{ 'pob.up.o.maxLevel' | t }}</span>
       <div class="pair">
-        <input type="number" min="1" max="100" [placeholder]="'pob.up.noLimit' | t" [ngModel]="s.maxLevel()" (ngModelChange)="s.maxLevel.set(s.numOrNull($event))" [attr.aria-label]="'pob.up.o.maxLevel' | t" />
+        <input type="number" min="1" max="100" [placeholder]="'pob.up.noLimit' | t" [ngModel]="s.maxLevel()" (ngModelChange)="s.maxLevel.set(s.numOrNull($event))" (change)="s.tidyLimits()" [attr.aria-label]="'pob.up.o.maxLevel' | t" />
         <button class="btn small" (click)="s.useBuildLevel()">{{ 'pob.up.o.buildLevel' | t }}</button>
       </div>
     </div>
@@ -46,7 +46,7 @@
     } @else {
       <label class="field">
         <span class="lbl">{{ 'pob.up.o.sockets' | t }}</span>
-        <input type="number" min="0" max="6" [placeholder]="'pob.up.noLimit' | t" [ngModel]="s.minSockets()" (ngModelChange)="s.minSockets.set(s.numOrNull($event))" />
+        <input type="number" min="0" max="6" [placeholder]="'pob.up.noLimit' | t" [ngModel]="s.minSockets()" (ngModelChange)="s.minSockets.set(s.numOrNull($event))" (change)="s.tidyLimits()" />
       </label>
     }
     @if (s.activeSlot()?.is_augmentable) {

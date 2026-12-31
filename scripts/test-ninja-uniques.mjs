@@ -37,6 +37,19 @@ const client = (answer) => {
   return t;
 };
 
+await test('site que não responde: cada caso com o seu código, para a tela escrever no idioma dela', async () => {
+  let answer = null;
+  const get = async () => answer ?? Promise.reject(new Error('net::ERR_INTERNET_DISCONNECTED'));
+  electron.net.fetch = get;
+  electron.session.defaultSession = { fetch: get, getUserAgent: () => '', webRequest: { onHeadersReceived: () => {} } };
+  const t = Object.assign(Object.create(TradeClient.prototype), { hostBlockedUntil: new Map(), hasLogin: async () => false, userAgent: () => '', log: () => {} });
+  const leagues = 'https://www.pathofexile.com/api/trade2/data/leagues';
+  await assert.rejects(t.http('https://poe.ninja/x'), { code: 'offline-ninja', network: true });
+  await assert.rejects(t.http(leagues), { code: 'offline-trade', network: true });
+  answer = { ok: false, status: 502, headers: new Headers(), text: async () => '' };
+  await assert.rejects(t.http(leagues), { code: 'down', status: 502 });
+});
+
 const PAGE = {
   core: { primary: 'divine', rates: { exalted: 150, chaos: 26 } },
   lines: [

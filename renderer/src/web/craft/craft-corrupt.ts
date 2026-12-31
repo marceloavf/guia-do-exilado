@@ -1,4 +1,5 @@
 import type { ApplyResult, CraftClassData, CraftItem, CraftMod, CraftRow, Material } from './craft-types';
+import { MAX_CORRUPTED_QUALITY } from './craft-quality';
 import { addRandom, clone, fail, makeMod, removeOne, sourceRows, variantOf } from './craft-core';
 
 // Vaal Orb, Architect's Orb and the Orbs of Sacrifice. The odds are not published: every outcome counts the same.
@@ -14,8 +15,8 @@ export function sacrificeMaterial(data: CraftClassData): Material {
 }
 
 const CASTER = new Set(['wand', 'staff', 'sceptre']);
-const MAX_CORRUPTED_QUALITY = 23;
-const MAX_QUALITY = 20;
+// The bonus of the Vaal Orb: quality on these, a socket on the others.
+export const vaalGivesQuality = (data: CraftClassData): boolean => CASTER.has(data.kind);
 
 type Outcome = 'nothing' | 'reroll' | 'enchant' | 'special' | 'addOrRemove';
 const OUTCOMES: Record<'jewel' | 'gear', Outcome[]> = { gear: ['nothing', 'reroll', 'enchant', 'special'], jewel: ['nothing', 'reroll', 'enchant', 'addOrRemove'] };
@@ -35,7 +36,7 @@ export function vaal(src: CraftItem, data: CraftClassData, rnd: () => number, al
   const item = clone(src);
   const added: CraftMod[] = [];
   const removed: CraftMod[] = [];
-  const caster = CASTER.has(data.kind);
+  const caster = vaalGivesQuality(data);
   const loose = src.mods.filter((m) => !m.fractured);
   // "Will always result in change": an outcome with nothing to act on doesn't count.
   const changes = (o: Outcome): boolean => (o === 'reroll' ? loose.length > 0 : o === 'addOrRemove' ? src.rarity !== 'normal' : o !== 'nothing');
@@ -62,11 +63,11 @@ export function vaal(src: CraftItem, data: CraftClassData, rnd: () => number, al
     if (m) added.push(m);
     if (out) removed.push(out);
   } else if (outcome === 'special') {
-    if (caster) item.quality = { value: Math.min(MAX_CORRUPTED_QUALITY, Math.max(0, (src.quality?.value ?? MAX_QUALITY) + int(21, rnd) - 10)) };
+    if (caster) item.quality = { value: Math.min(MAX_CORRUPTED_QUALITY, Math.max(0, (src.quality?.value ?? 0) + int(21, rnd) - 10)) };
     else item.sockets++;
   }
   const idle = (outcome === 'reroll' || outcome === 'addOrRemove') && !added.length && !removed.length;
-  return { ok: true, item, added, removed, rerolled: false, outcome: idle ? 'nothing' : outcome, newSocket: item.sockets > src.sockets };
+  return { ok: true, item, added, removed, rerolled: false, outcome: idle ? 'nothing' : outcome };
 }
 
 export function architect(src: CraftItem, data: CraftClassData, rnd: () => number): ApplyResult {

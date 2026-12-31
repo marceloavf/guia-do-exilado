@@ -456,7 +456,7 @@ const exactName = (name: string, d: PtDicts): string => d.exact?.get(plain(name)
 
 // The game puts these after the base in Portuguese and before it in English.
 const QUALITY_NAMES: [RegExp, string][] = [
-  [/ Superior$/, 'Superior '],
+  [/ (?:de Qualidade )?Superior$/, 'Superior '],
   [/ Excepciona(l|is)$/, 'Exceptional '],
 ];
 

@@ -1,30 +1,57 @@
 @let g = state.guide()!;
-<article class="chap">
-        @if (current(); as c) {
-          @if (!state.isAbout()) {
-            <h2>{{ state.loc(c.title) }}</h2>
+<article>
+  @if (state.isAbout()) {
+    <app-guide-about />
+    <p class="intro lead">{{ state.loc(g.desc) }}</p>
+  } @else if (page(); as p) {
+    <header class="top" [class.many]="p.title">
+      @if (p.title) {
+        <h1>{{ state.loc(p.title) }}</h1>
+      } @else {
+        <div>
+          <h1>{{ state.loc(p.items[0].title) }}</h1>
+          @if (g.chapters[p.items[0].at].intro; as intro) {
+            <p class="intro">{{ state.loc(intro) }}</p>
           }
-          @if (c.intro) {
-            <p class="intro">{{ state.loc(c.intro) }}</p>
-          }
+        </div>
+      }
+      <app-guide-marks [id]="g.id" />
+    </header>
+  }
 
-          @switch (state.bodyState()) {
-            @case ('') {
-              <app-guide-blocks [blocks]="c.blocks" />
+  @switch (state.bodyState()) {
+    @case ('') {
+      @if (state.isAbout()) {
+        <app-guide-sections [blocks]="g.about ?? []" />
+      } @else if (page(); as p) {
+        @for (i of p.items; track i.at) {
+          <section class="chap" [attr.data-chapter]="i.at">
+            @if (p.title) {
+              <h2>{{ state.loc(i.title) }}</h2>
+              @if (g.chapters[i.at].intro; as intro) {
+                <p class="intro">{{ state.loc(intro) }}</p>
+              }
             }
-            @case ('loading') {
-              <p class="intro" role="status">{{ 'content.loading' | t }}</p>
-            }
-            @default {
-              <p class="intro" role="alert">{{ state.bodyState() }}</p>
-              <div><button type="button" class="btn" (click)="state.loadBody()">{{ 'content.retry' | t }}</button></div>
-            }
-          }
-
-          <div class="orn-rule" aria-hidden="true"></div>
-          <footer class="pager">
-            <button class="btn" (click)="prev()" [disabled]="state.isAbout()">← {{ 'guides.prev' | t }}</button>
-            <button class="btn" (click)="next()" [disabled]="state.chapter() === g.chapters.length - 1">{{ 'guides.next' | t }} →</button>
-          </footer>
+            <app-guide-sections [blocks]="g.chapters[i.at].blocks" />
+          </section>
         }
-      </article>
+      }
+    }
+    @case ('loading') {
+      <p class="intro" role="status">{{ 'content.loading' | t }}</p>
+    }
+    @default {
+      <p class="intro" role="alert">{{ state.bodyState() }}</p>
+      <div><button type="button" class="btn" (click)="state.loadBody()">{{ 'content.retry' | t }}</button></div>
+    }
+  }
+
+  <footer class="pager">
+    @if (before(); as b) {
+      <button type="button" (click)="state.go(b.at)"><small>← {{ 'guides.prev' | t }}</small>{{ b.title }}</button>
+    }
+    @if (after(); as a) {
+      <button type="button" class="next" (click)="state.go(a.at)"><small>{{ 'guides.next' | t }} →</small>{{ a.title }}</button>
+    }
+  </footer>
+</article>

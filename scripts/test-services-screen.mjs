@@ -51,7 +51,8 @@ installTsHarness({ virtual: { '../background/config.service': { ConfigService },
 const { flush, signal } = useAngularSignals();
 class ElementRef {}
 class Injector {}
-Object.assign(globalThis.__harnessModules['@angular/core'], { ElementRef, HostListener: null, Directive: null, Injector, afterNextRender: () => undefined, model: () => null });
+let onRender = () => undefined;
+Object.assign(globalThis.__harnessModules['@angular/core'], { ElementRef, HostListener: null, Directive: null, Injector, afterNextRender: (fn) => onRender(fn), model: () => null });
 provide(ConfigService, { config: () => ({ price: { league: '' } }) });
 provide(I18n, { t: (k) => k, lang: () => 'pt-BR' });
 provide(ElementRef, {});
@@ -98,6 +99,21 @@ async function open(up = true) {
   pass(1);
   state.flash('logout', long, true);
   same(read(5), [true], 'aviso longo depois de um curto: o tempo do curto não apaga o longo');
+}
+
+{
+  // The error of a try that then worked.
+  const state = await open();
+  const { addLink } = bridge.services;
+  bridge.services.addLink = async () => ({ ok: false, code: 'invalid', error: 'confira os campos' });
+  await state.addLink('Ana', 'Ana', 'Standard');
+  same(state.note()?.key, 'link', 'personagem recusado: mostra o motivo');
+  bridge.services.addLink = addLink;
+  await state.addLink('Ana', 'Ana#0001', 'Standard');
+  same(state.note(), null, 'personagem adicionado: o motivo da vez anterior sai');
+  state.flash('mine', 'Não deu para renovar.', true);
+  await state.addLink('Bia', 'Bia#0001', 'Standard');
+  same(state.note()?.key, 'mine', 'e o aviso de outro botão continua');
 }
 
 // --- Signing out
@@ -202,6 +218,7 @@ const evaluate = (win, expression, $event) => new Function('win', '$event', '$an
 // --- "New listing" window, used through its own template
 const page = html('services-create');
 
+globalThis.document ??= { activeElement: null };
 async function openCreate() {
   const state = await open();
   server.links = [{ id: 7, character: 'AnaBoss', league: 'Standard', verified: true }];
@@ -226,6 +243,19 @@ async function openCreate() {
   press('fundo');
   release();
   same(closed, [false], 'criar anúncio: clicar fora fecha a janela');
+}
+
+{
+  // Opened scrolled down to the form, with the title and the X under the top bar, and with the side menu over the fields.
+  const focus = [];
+  provide(ElementRef, { nativeElement: { querySelector: () => ({ focus: (o) => focus.push(o?.preventScroll) }) } });
+  onRender = (fn) => fn();
+  await openCreate();
+  onRender = () => undefined;
+  provide(ElementRef, {});
+  same(focus, [true], 'criar anúncio: abre no topo, sem rolar até o formulário');
+  const css = (name) => fs.readFileSync(new URL(`../renderer/src/web/services/${name}.component.scss`, import.meta.url), 'utf8');
+  same([/\.scrim \{[^}]*position: (\w+)/.exec(css('services-create'))[1], /:host \{[^}]*position: (\w+)/.exec(css('services'))?.[1]], ['absolute', 'relative'], 'criar anúncio: fica dentro da tela, ao lado do menu');
 }
 
 // Types letter by letter, as the browser in Portuguese does: a number field with "0." in it says it is empty, and a new bound value replaces the text.

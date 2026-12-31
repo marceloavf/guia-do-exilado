@@ -5,6 +5,7 @@ import type { FollowItem } from '../../../background/models';
 import { buildSearches } from '../../../gems/gem-logic';
 import { I18n, TPipe } from '../../../i18n/i18n';
 import { IconComponent } from '../../../ui/icon.component';
+import { ItemArtComponent } from '../../../ui/item-art.component';
 import { keyLabel } from '../../../ui/key-label';
 import { OverlayHeroComponent } from '../../../ui/overlay-hero.component';
 import { GemChainComponent } from '../../../gems/gem-chain.component';
@@ -65,7 +66,7 @@ const SLOT_KEYS = new Set(['weapon', 'offhand', 'helmet', 'body', 'gloves', 'boo
 // Nothing is read from the screen; the main window publishes the build and the level. Browser test: #/follow?demo=1.
 @Component({
   selector: 'app-follow-card',
-  imports: [TPipe, IconComponent, OverlayHeroComponent, GemChainComponent, ItemBoxComponent, ResizeGripComponent],
+  imports: [TPipe, IconComponent, OverlayHeroComponent, GemChainComponent, ItemArtComponent, ItemBoxComponent, ResizeGripComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './follow-card.component.html',
   styleUrl: './follow-card.component.scss',

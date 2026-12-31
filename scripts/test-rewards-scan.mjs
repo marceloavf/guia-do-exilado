@@ -11,7 +11,7 @@ const root = path.resolve(import.meta.dirname, '..');
 const dir = path.join(root, 'main/src/rewards-scan');
 const { readExperimental, isRewardsScanOn } = require(path.join(dir, 'experimental.cjs'));
 const { parseOcrOutput } = require(path.join(dir, 'ocr.cjs'));
-const { panelRegion, namesRegion, classifyScreen, ritualGrid, wellSlot, overWellSlot, isUnrevealed, rewardsPayload } = require(path.join(dir, 'scan-parse.cjs'));
+const { panelRegion, namesRegion, namesZoom, toPicture, classifyScreen, betterList, ritualGrid, wellSlot, overWellSlot, isUnrevealed, rewardsPayload } = require(path.join(dir, 'scan-parse.cjs'));
 const { findInGrid, iconFeature } = require(path.join(dir, 'icon-match.cjs'));
 
 let errors = 0;
@@ -88,6 +88,24 @@ same(classifyScreen(gemsPt, 1080).kind, 'remnant', 'Remnant: gemas em português
 same(classifyScreen([L('Support me please', 330, 160, 200, 18), L('Skill issue: lol', 330, 207, 200, 18)], 1080).kind, 'none', 'conversa não é gema');
 const nr = namesRegion(1920, 1080);
 ok(fire.every((l) => l.x > nr.x && l.x + l.w < nr.x + nr.width && l.y > nr.y && l.y + l.h < nr.y + nr.height), 'Remnant: a segunda leitura cobre todos os nomes');
+// Real 1080p screen (29/12/2026) with two rewards: at its own size "1x" was read as "IIX"; as big as in 4K both lines come right.
+same([namesZoom(1080), namesZoom(1440), namesZoom(2160), namesZoom(2880), namesZoom(200)], [2, 1.5, 1, 1, 3], 'Remnant: tela menor que 4K é ampliada, com limite');
+const short = [['lx Mystic Alloy', 542, 46, 250, 42], ['lx Masterwork Rune', 446, 144, 346, 32]].map((l) => toPicture(L(...l), nr, 2));
+same([short[1].x, short[1].y, short[1].w, short[1].h], [nr.x + 223, nr.y + 72, 173, 16], 'Remnant: a leitura ampliada volta para o lugar na tela');
+same([classifyScreen(short, 1080).kind, classifyScreen(short, 1080).lines.length], ['remnant', 2], 'Remnant: lista com duas recompensas');
+const noisy = { kind: 'remnant', lines: [L('Rumes', 205, 120, 60, 20), L('IX Mystic Alloy', 411, 163, 124, 20), L("'t|IX Masterwork Rune", 361, 211, 175, 16)] };
+const clean = { kind: 'remnant', lines: short };
+const none = { kind: 'none', lines: [] };
+const better = (a, b) => betterList(a, b, nr);
+same([better(noisy, clean) === clean, better(clean, noisy) === clean], [true, true], 'Remnant: vale a leitura com mais recompensas, não a com mais linhas');
+const dirty = { kind: 'remnant', lines: [L('Rumes', 200, 122, 38, 17), L("IX Mystic Alloy 't", 406, 160, 151, 26), L('IX Masterwork Rune', 356, 211, 175, 16)] };
+same(better(dirty, clean) === clean, true, 'Remnant: pedaço do título não conta como recompensa');
+// Out of line with the list's names, so only the title tells.
+const titled = classifyScreen([L('Runeshape Combinations', 205, 120, 171, 23), L('IIX Masterwork Rune', 330, 211, 175, 16)], 1080);
+const alone = [{ ...short[1], x: short[1].x - 31 }];
+same([titled.kind, titled.titled, classifyScreen(alone, 1080).kind, classifyScreen(alone, 1080, { titled: titled.titled }).kind], ['none', true, 'none', 'remnant'], 'Remnant: uma recompensa só basta com o título lido');
+same([better(noisy, none) === noisy, better(none, clean) === clean, better(none, none).kind], [true, true, 'none'], 'Remnant: uma leitura só já serve');
+same(better({ kind: 'remnant', lines: fire.slice(0, 5) }, { kind: 'remnant', lines: fire.filter((l) => l.t !== 'Uncut Spirit Gem').slice(0, 4) }).lines.length, 5, 'Remnant: no empate, a com mais linhas');
 same(namesRegion(5120, 2160, 640).x - 640, namesRegion(3840, 2160).x, 'Remnant: ultrawide');
 // 5120x2160: the Ritual and Well windows move right with the screen, the Remnant's list stays at the edge.
 const wide = (l) => ({ ...l, x: l.x + 640 });
@@ -427,6 +445,8 @@ const pillAt = reading.indexOf("await showStep('read')");
 const paintAt = reading.indexOf('await rewardsWindow.whenPainted()');
 ok(pillAt > 0 && paintAt > pillAt && capAt > paintAt, 'pílula na tela (e resultado antigo fora) antes da foto');
 ok(!/toPNG\(/.test(src['rewards-scan.cjs']), 'nada de PNG no caminho da leitura');
+ok(/readText\(img, region, \{ zoom: namesZoom\(imgH\) \}\)/.test(src['rewards-scan.cjs']) && /\.resize\(\{ width, height, quality: 'best' \}\)/.test(src['rewards-scan.cjs']), 'Remnant: a segunda leitura usa a foto ampliada');
+ok(/toPicture\(l, region, zoom\)/.test(src['rewards-scan.cjs']) && /titled: first\.titled/.test(src['rewards-scan.cjs']), 'Remnant: a segunda leitura volta para o lugar certo e sabe do título');
 ok(/setTimeout\(\(\) => state\.onPainted/.test(src['rewards-window.cjs']), 'tela presa não segura a leitura');
 ok(/'rscan:close', \(\) => \{\s*if \(!busy\)/.test(src['rewards-scan.cjs']), 'fechar não esconde a leitura em andamento');
 ok(/catch \(err\) \{[\s\S]*error: 'failed'/.test(scanFn), 'erro inesperado mostra o motivo');

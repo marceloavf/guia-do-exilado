@@ -16,9 +16,8 @@ globalThis.localStorage = { getItem: (k) => store.get(k) ?? null, setItem: (k, v
 class ConfigService {}
 class DataService {}
 class PobService {}
-class FollowImportStore {}
-class FollowGemData {}
 class I18n {}
+class FollowGemData {}
 const game = { event: () => undefined };
 const screen = { card: null, notices: [], build: null };
 const pob2 = { tree: async () => ({ ok: false }) };
@@ -46,20 +45,27 @@ installTsHarness({
     '../../background/pob.service': { PobService },
     './bridge': { bridge },
     '../../background/bridge': { bridge },
-    './follow-import.store': { FollowImportStore },
-    '../../i18n/i18n': { I18n, TPipe: class {} },
     './card/follow-gem-data': { FollowGemData },
+    '../../i18n/i18n': { I18n, TPipe: class {} },
     '../../ui/icon.component': { IconComponent: class {} },
+    '../../ui/busy.directive': { BusyDirective: class {} },
+    './follow-doll.component': { FollowDollComponent: class {} },
+    './follow-tree.component': { FollowTreeComponent: class {} },
+    '../../ui/modal.component': { ModalComponent: class {} },
   },
 });
 // Angular's own signals; the effects run after each event of the game.
 let effects = [];
 const settle = () => effects.forEach((fn) => fn());
-Object.assign(globalThis.__harnessModules['@angular/core'], { signal, computed, linkedSignal, effect: (fn) => effects.push(fn) });
+Object.assign(globalThis.__harnessModules['@angular/core'], { Injector: class {}, WritableSignal: null, afterNextRender: () => undefined, resource: () => ({ hasValue: () => false }), signal, computed, linkedSignal, effect: (fn) => effects.push(fn) });
 const web = '../renderer/src/web/';
 const { LogWatcherService } = await import(web + 'background/log-watcher.service.ts');
 const { FollowService } = await import(web + 'builds/follow/follow.service.ts');
+const { FollowImportStore } = await import(web + 'builds/follow/follow-import.store.ts');
 const { FollowImportComponent } = await import(web + 'builds/follow/follow-import.component.ts');
+const { FollowStagesComponent } = await import(web + 'builds/follow/follow-stages.component.ts');
+const { FollowPageComponent } = await import(web + 'builds/follow/follow-page.component.ts');
+const { SavedBuildsComponent } = await import(web + 'builds/follow/saved-builds.component.ts');
 
 const ACTS = [
   [1, 1],
@@ -289,6 +295,15 @@ const PRICED = ['Endgame (50+ div)', 'Act 1', 'Act 2', 'Early maps (Level 65+)',
   settle();
   same([card().slice(1), service.build().stages[service.viewed()].title], [[1, 0], 'Act 3'], 'Q/E passa para a próxima etapa que não foi pulada');
 
+  const onScreen = () => service.build().stages[service.viewed()].title;
+  await service.setStageSkip(build.stages[1].id, false);
+  same(onScreen(), 'Act 3', 'voltar uma etapa pulada não troca a que está na tela');
+  bridge.follow.setStageLevel = async (id, levelMin) => ({ ok: true, data: (build = { ...build, stages: build.stages.map((s) => (s.id === id ? { ...s, levelMin } : s)) }) });
+  await service.setStageLevel(build.stages[3].id, 70);
+  same(onScreen(), 'Act 3', 'nem salvar o nível de outra');
+  await service.setStageSkip(build.stages[1].id, true);
+  settle();
+
   mock.timers.enable({ apis: ['setTimeout'] });
   screen.notices.length = 0;
   same([service.testNotice(), screen.notices.length], [true, 0], 'testar aviso: dá tempo de voltar para o jogo');
@@ -332,9 +347,67 @@ const PRICED = ['Endgame (50+ div)', 'Act 1', 'Act 2', 'Early maps (Level 65+)',
   same(marks()[0], ['feita', 'feita', 'você'], 'e ao entrar nele o ato 2 fica feito');
 }
 
+// ---------- What the page says after a click ----------
+{
+  const { ElementRef, Injector } = globalThis.__harnessModules['@angular/core'];
+  provide(ElementRef, {});
+  provide(Injector, {});
+  provide(I18n, { t: (key, p) => [key, ...Object.values(p ?? {})].join(' ') });
+  provide(PobService, { profiles: () => [], setFollowed: () => undefined, addLinkedProfile: () => undefined, fillClass: () => undefined });
+  const build = buildOf(['Act 1', 'Act 2']);
+  const service = await start(build);
+  provide(FollowService, service);
+  const page = new FollowImportStore();
+  provide(FollowImportStore, page);
+
+  bridge.follow.import = async () => ({ ok: false, code: 'not-found', error: '' });
+  await page.run('https://pobb.in/nada');
+  same(page.error(), 'not-found', 'link que não existe: a página diz o motivo');
+  bridge.follow.fromProfile = async (id) => ({ ok: true, data: { ...build, id } });
+  await new SavedBuildsComponent().use('salva');
+  same([service.build().id, page.error()], ['salva', null], 'escolheu uma build salva: o erro do link antigo sai');
+
+  const answers = { ok: false, code: 'not-saved', error: '' };
+  bridge.follow.setStageSkip = async () => answers;
+  bridge.follow.setStageLevel = async () => { throw new Error('IPC'); };
+  const id = build.stages[0].id;
+  page.refreshed.set('done');
+  const screen = new FollowPageComponent();
+  screen.setSkip({ id, skipped: true });
+  await new Promise(setImmediate);
+  same([page.error(), page.refreshed(), service.build().stages[0].skipped], ['not-saved', null, false], 'pular etapa sem gravar: avisa, e a etapa fica como estava');
+  page.clearError();
+  screen.setLevel({ id, level: 9 });
+  await new Promise(setImmediate);
+  same(page.error(), 'not-saved', 'nível sem gravar: avisa');
+  bridge.follow.setStageLevel = async () => ({ ok: true, data: build });
+  await page.mark(service.setStageLevel(id, 9));
+  same(page.error(), null, 'gravou: o aviso sai');
+}
+
+// ---------- The levels of each stage in the list ----------
+{
+  provide(FollowGemData, { load: () => undefined, icon: () => '' });
+  const { stages } = buildOf(['Act 3', 'Act 4', 'Early Endgame', 'Low Life', 'Mirror']);
+  const starts = [28, 40, 100, 65, 50];
+  const list = new FollowStagesComponent();
+  list.stages = () => stages.map((s, i) => ({ ...s, skipped: i === 4 }));
+  list.starts = () => starts;
+  list.bases = () => [-1, 0, 1, 1, 1];
+  same(
+    list.views().slice(0, 4).map((v) => v.range),
+    ['follow.stage.range 28 39', 'follow.stage.range 40 64', 'follow.stage.level 100', 'follow.stage.range 65 99'],
+    'níveis fora de ordem: cada etapa vai até a próxima que começa, como no cartão',
+  );
+  const field = { value: '45', validity: {} };
+  const asked = [];
+  list.setLevel = { emit: (e) => asked.push(e.level) };
+  list.commit('2', 40, field);
+  same([field.value, asked], ['40', [45]], 'nível digitado: o campo só muda quando gravar');
+}
+
 // --- Import screen: a site the app reads but the screen does not name is one the player never tries
 {
-  provide(FollowImportStore, {});
   const plain = (s) => s.toLowerCase().replace(/[^a-z0-9]/g, '');
   const named = new FollowImportComponent().sites.map(plain);
   // api.pob.codes and the like only serve the data of a site.

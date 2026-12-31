@@ -10,7 +10,7 @@ import { keyLabel } from '../ui/key-label';
 import { placeTip } from '../ui/tip-place';
 import { GameTextService } from '../price-check/game-text.service';
 import { ItemBoxComponent } from '../price-check/trade/item-box.component';
-import { amountText, clock, playDing } from './live-view';
+import { amountText, clock, heldText, playDing } from './live-view';
 import { liveTip } from './live-tip';
 
 const NOTE_MS = 3000;
@@ -51,6 +51,7 @@ export class LiveSearchComponent {
   protected readonly error = signal('');
   protected readonly note = signal<{ key: string; text: string; bad: boolean } | null>(null);
   protected readonly now = signal(Date.now());
+  protected readonly held = (s: LiveSearchInfo) => heldText(s, this.now());
   protected readonly filter = signal('');
   // Search with its "..." menu open.
   protected readonly menuId = signal('');
@@ -81,7 +82,12 @@ export class LiveSearchComponent {
       if (left !== t.left || top !== t.top) this.tip.set({ ...t, left, top });
     });
     const timer = setInterval(() => this.now.set(Date.now()), 1000);
-    const off = bridge.live.onState((s) => this.st.set(s));
+    const off = bridge.live.onState((s) => {
+      const known = new Set(this.st().searches.filter((x) => x.reason === 'login').map((x) => x.id));
+      this.st.set(s);
+      // The site no longer takes the saved login: the Sign in button comes back at once.
+      if (s.searches.some((x) => x.reason === 'login' && !known.has(x.id))) void this.loadAuth(false);
+    });
     inject(DestroyRef).onDestroy(() => {
       clearInterval(timer);
       off();
@@ -135,7 +141,10 @@ export class LiveSearchComponent {
     this.error.set('');
     try {
       const r = await bridge.live.addLink(url, this.name().trim());
-      if (!r.ok) return this.error.set(r.error);
+      if (!r.ok) {
+        void this.loadAuth(false);
+        return this.error.set(r.error);
+      }
       this.st.set(r.data);
       this.url.set('');
       this.name.set('');
@@ -145,6 +154,8 @@ export class LiveSearchComponent {
   }
 
   private flash(key: string, text: string, bad: boolean): void {
+    // The refusal may be the end of the login.
+    if (bad) void this.loadAuth(false);
     this.note.set({ key, text, bad });
     if (this.noteTimer) clearTimeout(this.noteTimer);
     this.noteTimer = setTimeout(() => this.note.set(null), NOTE_MS);

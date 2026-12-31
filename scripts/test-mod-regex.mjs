@@ -75,7 +75,7 @@ for (const file of fs.readdirSync(dir)) {
 }
 
 // Quality words of a name ("Exceptional Sapphire", "Safira Excepcional") never light up a modifier or another base.
-const QUALITY = { en: (n) => [`Exceptional ${n}`, `Superior ${n}`], pt: (n) => [`${n} Excepcional`, `${n} Superior`] };
+const QUALITY = { en: (n) => [`Exceptional ${n}`, `Superior ${n}`], pt: (n) => [`${n} Excepcional`, `${n} Superior`, `${n} de Qualidade Superior`] };
 for (const id of BASE_CLASS_IDS) {
   const data = JSON.parse(fs.readFileSync(path.join(dir, `${id}.json`), 'utf8'));
   for (const lang of ['en', 'pt']) {
@@ -92,6 +92,20 @@ for (const id of BASE_CLASS_IDS) {
         const same = x.b[lang] === b[lang];
         for (const n of x.names) if (rx.test(n) !== same) fail(`${id} ${lang}: base "${rx.source}" de "${b[lang]}" ${same ? 'não acha' : 'acende'} "${n}"`);
       }
+    }
+  }
+}
+
+// The affix of a magic item next to another base's name ("Anointed Adorned Gloves") lights up only that base.
+for (const id of ['gloves', 'amulets', 'staves']) {
+  const data = JSON.parse(fs.readFileSync(path.join(dir, `${id}.json`), 'utf8'));
+  for (const lang of ['en', 'pt']) {
+    const tokens = modTokens(data, lang);
+    const magic = data.bases.map((b) => ({ base: b[lang], names: data.affixes[lang].map((a) => (lang === 'pt' || a.startsWith('of ') ? `${b[lang]} ${a}` : `${a} ${b[lang]}`)) }));
+    for (const b of data.bases) {
+      const rx = new RegExp(tokens.base(b.en), 'i');
+      const hit = magic.filter((m) => !m.base.includes(b[lang])).flatMap((m) => m.names).find((n) => rx.test(n));
+      if (hit) fail(`${id} ${lang}: base "${rx.source}" de "${b[lang]}" acende o mágico "${hit}"`);
     }
   }
 }

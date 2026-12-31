@@ -656,6 +656,22 @@ assert.deepEqual(sc.normalizeSession({ id: '1', start: 1, end: 2, time: {}, maps
   onLog({ type: 'login' });
   assert.ok(runs()[0][1] <= 36 * 60 + 1, `jogo fechado não é tempo no mapa: ${runs()[0][1]} s`);
 
+  // The spreadsheet: every column with its own name, in both languages.
+  await boot();
+  env();
+  enter('mapsteppe', '1');
+  secs(100);
+  for (const [file, dict] of [['pt-BR', 'PT_BR'], ['en', 'EN']]) {
+    const texts = (await import(`${web}i18n/${file}.ts`))[dict];
+    let csv = '';
+    bridge.files = { saveExport: async (_name, text) => ((csv = text), 'x') };
+    app.sess.i18n = { t: (k) => texts[k] ?? k, locale: () => file };
+    await app.sess.exportCsv();
+    const [header, row] = csv.split('\r\n').map((l) => l.split(';'));
+    assert.equal(new Set(header).size, header.length, `CSV ${file}: colunas repetidas em ${header}`);
+    assert.equal(row.length, header.length, `CSV ${file}: uma célula por coluna`);
+  }
+
   Date.now = realNow;
   globalThis.setInterval = realInterval;
 }

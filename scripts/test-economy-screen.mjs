@@ -40,8 +40,10 @@ for (const [, names, from] of source.matchAll(/^import \{([^}]+)\} from '(\.[^']
 delete parts['./economy-table.component'];
 delete parts['./economy-converter.component'];
 delete parts['./economy-flip.component'];
-delete parts['./economy-gamble.component'];
 delete parts['./economy-byname.component'];
+delete parts['./economy-gamble.component'];
+parts['./economy-item.component'] = { EconomyItemComponent: class {} };
+parts['./economy-search-box.component'] = { EconomySearchBoxComponent: class {} };
 installTsHarness({
   virtual: {
     ...parts,
@@ -260,6 +262,129 @@ for (const failed of [false, true]) {
   same([rates.state.error(), rates.hist.items().length], ['', 2], 'cotações: Atualizar com a conexão de volta traz a liga e os números dela');
 }
 
+// Opened with no internet: every tab says so instead of loading forever or blaming the league.
+{
+  let online = false;
+  const leagues = () => (online ? { ok: true, data: { list: [{ id: 'Dawn', text: 'Dawn' }], suggested: 'Dawn' } } : { ok: false, error: 'sem conexão' });
+  for (const [tab, Tab] of [['byname', EconomyBynameComponent], ['gamble', EconomyGambleComponent]]) {
+    online = false;
+    const { screen, ready } = open({ tab, answers: { leagues } });
+    const part = new Tab();
+    const run = () => effects.forEach((fn) => fn(() => undefined));
+    same([part.waiting(), part.failed()], [true, false], `${tab} sem conexão: carrega enquanto tenta`);
+    await Promise.all([ready, part.ngOnInit()]);
+    same([part.waiting(), part.failed()], [false, true], `${tab} sem conexão: para de carregar e avisa`);
+    online = true;
+    screen.retry();
+    await settle();
+    run();
+    await settle();
+    same([part.waiting(), part.failed()], [false, false], `${tab}: a conexão voltou, os preços aparecem`);
+    asked.length = 0;
+    screen.retry();
+    await settle();
+    same(asked.length, 0, `${tab}: conexão que cai e volta sem falha não baixa nada`);
+  }
+  for (const tab of ['flip', 'rates']) {
+    online = false;
+    const { screen, hist, ready } = open({ tab, answers: { leagues } });
+    same(screen.historyNote(), 'eco2.loading', `${tab}: carregando`);
+    await ready;
+    await settle();
+    same([screen.historyNote(), asked.filter(([n]) => n === 'history').length], ['eco2.failed', 0], `${tab} sem conexão: diz que não deu para baixar`);
+    online = true;
+    screen.retry();
+    await settle();
+    same(hist.items().length, 2, `${tab}: a conexão voltou, os números aparecem`);
+    main.history = () => ({ ok: true, data: null });
+    await screen.setLeague('Dawn');
+    await settle();
+    same(screen.historyNote(), 'eco2.noData', `${tab}: liga sem dados continua com o aviso dela`);
+  }
+}
+
+// The unique prices of a league: none at all is not a failure.
+for (const [what, uniques, expected] of [
+  ['nenhum preço', () => ({ ok: true, data: { at: now, rates: { exalted: 50 }, unpriced: {}, lines: {} } }), [false, true]],
+  ['os preços não vieram', () => ({ ok: false, error: 'fora' }), [true, false]],
+  ['uma categoria vazia e as outras fora', (k) => (k === 'UniqueSanctumRelics' ? { ok: true, data: { at: now, rates: { exalted: 50 }, unpriced: {}, lines: {} } } : { ok: false, error: 'fora' }), [true, false]],
+]) {
+  const { ready } = open({ tab: 'gamble', league: 'Standard' });
+  const real = main.ninja;
+  main.ninja = (l, k) => (k.startsWith('Unique') ? uniques(k) : real(l, k));
+  const part = new EconomyGambleComponent();
+  await Promise.all([ready, part.ngOnInit()]);
+  effects.forEach((fn) => fn(() => undefined));
+  await settle();
+  same([part.failed(), part.noPrices(), part.waiting()], [...expected, false], `gamble, ${what}: diz o que aconteceu`);
+}
+
+for (const [what, answer, expected] of [
+  ['liga sem preço nenhum', () => ({ ok: true, data: { at: now, rates: { exalted: 50 }, unpriced: {}, lines: {} } }), [false, true]],
+  ['os preços não vieram', () => ({ ok: false, error: 'fora' }), [true, false]],
+]) {
+  const { ready } = open({ tab: 'byname', league: 'Standard' });
+  main.ninja = answer;
+  const part = new EconomyBynameComponent();
+  await Promise.all([ready, part.ngOnInit()]);
+  effects.forEach((fn) => fn(() => undefined));
+  await settle();
+  same([part.failed(), part.noData(), part.waiting()], [...expected, false], `altas e quedas, ${what}: diz o que aconteceu`);
+}
+
+// The language changed with a warning on screen: it is written again in the new one.
+for (const [from, answers, pt, en] of [
+  ['ligas', { leagues: () => ({ ok: false, error: 'Sem conexão com o site de trade.', code: 'offline-trade' }) }, 'Sem conexão com o site de trade.', 'No connection to the trade site.'],
+  ['preços', { ninja: () => ({ ok: false, error: 'Sem conexão com o poe.ninja.', code: 'offline-ninja' }) }, 'Sem conexão com o poe.ninja.', 'No connection to poe.ninja.'],
+  ['site fora do ar', { leagues: () => ({ ok: false, error: 'fora', code: 'down' }) }, 'O site de trade parece estar fora do ar ou em manutenção. Tente de novo em alguns minutos.', 'The trade site seems to be down or under maintenance. Try again in a few minutes.'],
+]) {
+  const { state, ready } = open({ answers });
+  await ready;
+  const shown = [state.error()];
+  config.update((c) => ({ ...c, ui: { ...c.ui, lang: 'en' } }));
+  same([...shown, state.error()], [pt, en], `erro (${from}): segue o idioma da interface`);
+}
+
+// The tab changed while the prices were still coming.
+{
+  let online = false;
+  let release = null;
+  const leagues = () => (online ? { ok: true, data: { list: [{ id: 'Dawn', text: 'Dawn' }], suggested: 'Dawn' } } : { ok: false, error: 'sem conexão' });
+  const { screen, hist, ready } = open({ tab: 'currency', answers: { leagues } });
+  await ready;
+  online = true;
+  screen.retry();
+  screen.setMode('rates');
+  await settle();
+  same(hist.items().length, 2, 'cotações: abertas durante a nova tentativa também recebem os números');
+
+  const slow = open({ tab: 'rates', answers: { ninja: () => new Promise((done) => (release = done)) } });
+  await settle();
+  same(slow.screen.historyNote(), 'eco2.loading', 'cotações: enquanto os preços baixam, diz que está carregando');
+  release?.({ ok: false, error: 'sem conexão' });
+  await slow.ready;
+  await settle();
+  slow.screen.setMode('converter');
+  same(!!slow.screen.state.error(), true, 'preços: o erro continua ao trocar de aba');
+  asked.length = 0;
+  main.ninja = () => ({ ok: true, data: { at: now, rates: { exalted: 200 }, unpriced: {}, lines: currency(200) } });
+  slow.screen.retry();
+  await settle();
+  same([asked.length > 0, slow.screen.state.error()], [true, ''], 'preços: a conexão voltou e o erro sai');
+}
+
+// ---------- 7 days ----------
+{
+  const { table, rows, ready } = open();
+  await ready;
+  main.ninja = () => ({ ok: true, data: { at: now, rates: { exalted: 200 }, unpriced: {}, lines: { a: line('Up', 1, { change: 30 }), b: line('New', 5, { change: null }), c: line('Down', 1, { change: -20 }) } } });
+  await table.state.setView('Runes');
+  table.sort('change');
+  same(rows(), ['Up', 'Down', 'New'], '7 dias, maior primeiro: sem variação no fim');
+  table.sort('change');
+  same(rows(), ['Down', 'Up', 'New'], '7 dias, menor primeiro: sem variação também no fim');
+}
+
 // ---------- Search and favorites ----------
 {
   const { state, rows, ready } = open();
@@ -471,14 +596,14 @@ for (const [lang, now8d, now20h, live] of [['pt-BR', 'Última troca há 8 dias',
   };
   const { screen, state, hist, ready } = open({ tab: 'rates', answers: { leagues } });
   const inside = { gamble: await openPart(EconomyGambleComponent), 'pelo nome': await openPart(EconomyBynameComponent) };
-  const tabs = () => Object.fromEntries(Object.entries(inside).map(([name, p]) => [name, p.loading() ? 'loading' : p.failed() ? 'failed' : 'ok']));
+  const tabs = () => Object.fromEntries(Object.entries(inside).map(([name, p]) => [name, p.waiting() ? 'loading' : p.failed() ? 'failed' : 'ok']));
   screen.setMode('flip');
   await settle();
-  same([screen.noHistory(), tabs()], ['eco2.loading', { gamble: 'loading', 'pelo nome': 'loading' }], 'enquanto a lista de ligas não chega: todas dizem que está carregando');
+  same([screen.historyNote(), tabs()], ['eco2.loading', { gamble: 'loading', 'pelo nome': 'loading' }], 'enquanto a lista de ligas não chega: todas dizem que está carregando');
   list.open();
   await ready;
   await settle();
-  same([screen.noHistory(), tabs()], ['eco2.failed', { gamble: 'failed', 'pelo nome': 'failed' }], 'sem conexão: nenhuma aba carrega para sempre nem diz que a liga não tem dados');
+  same([screen.historyNote(), tabs()], ['eco2.failed', { gamble: 'failed', 'pelo nome': 'failed' }], 'sem conexão: nenhuma aba carrega para sempre nem diz que a liga não tem dados');
   same([asked.filter(([n]) => n === 'history').length, hist.loaded()], [0, false], 'sem liga: o histórico não é pedido nem fica como carregado');
   online = true;
   main.history = () => ({ ok: true, data: null });
@@ -486,7 +611,7 @@ for (const [lang, now8d, now20h, live] of [['pt-BR', 'Última troca há 8 dias',
   await settle();
   for (const run of effects) run(() => undefined);
   await settle();
-  same([state.league(), screen.noHistory(), tabs()], ['Dawn', 'eco2.noData', { gamble: 'ok', 'pelo nome': 'ok' }], 'Atualizar com a conexão de volta carrega as abas, e liga sem histórico diz isso');
+  same([state.league(), screen.historyNote(), tabs()], ['Dawn', 'eco2.noData', { gamble: 'ok', 'pelo nome': 'ok' }], 'Atualizar com a conexão de volta carrega as abas, e liga sem histórico diz isso');
 }
 
 done();

@@ -75,7 +75,7 @@
             <div class="item" tabindex="0" (mouseenter)="showTip(it, $event)" (mouseleave)="hideTip()" (focus)="showTip(it, $event)" (blur)="hideTip()">
               <span class="box">
                 @if (art.itemIcon(it); as src) {
-                  <img [src]="src" alt="" draggable="false" />
+                  <app-item-art [src]="src" [sockets]="it.sockets" [base]="it.base" />
                 } @else {
                   <small>{{ slotKey(it) | t }}</small>
                 }

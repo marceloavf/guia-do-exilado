@@ -47,6 +47,10 @@ const SAME_WORDS = [
   [/joias (rubi|esmeralda|safira)/i, /jewels/i],
   [/dano físico/i, /physical damage/i],
   [/dano de fogo/i, /fire damage/i],
+  [/em seus mapas/i, /in your maps/i],
+  [/na área/i, /in area/i],
+  [/[nd]o mapa/i, /in map/i],
+  [/reduzid[oa]/i, /reduced/i],
 ];
 const sameWords = (pt, en) => SAME_WORDS.every(([p, e]) => p.test(pt) === e.test(en));
 
@@ -76,6 +80,8 @@ for (const en of read('en')) {
   const pt = ptById.get(idOf(en));
   if (pt && Object.values(en.trade?.ids ?? {}).flat().some((id) => siteIds.has(id))) all.push(...pairs(en, pt));
 }
+// The game data went from "# segundos" to "# s" in some lines: items copied with either one are read.
+for (const [pt, en] of [...all]) if (/# s(?= |$)/.test(pt)) all.push([pt.replace(/# s(?= |$)/g, '# segundos'), en]);
 const count = (t) => (t.match(/#/g) ?? []).length;
 const meanings = new Map();
 for (const [pt, en] of all) meanings.set(pt.toLowerCase(), (meanings.get(pt.toLowerCase()) ?? new Set()).add(search(fill(en))));

@@ -12,7 +12,7 @@ const BUILDS_KEPT = 20;
 const MAX_FILE_BYTES = 5 * 1024 * 1024;
 const MAX_LEVEL = 100;
 // Caps so a huge build cannot grow past what loadBuild accepts.
-const MAX = { stages: MAX_STAGES, groups: 40, gems: 12, nodes: MAX_NODES, items: 40, mods: 40, text: 300, notes: 8000 };
+const MAX = { stages: MAX_STAGES, groups: 40, gems: 12, nodes: MAX_NODES, items: 40, mods: 40, sockets: 8, text: 300, notes: 8000 };
 const RE_ID = /^[a-z0-9-]{1,64}$/;
 const SOURCE_KINDS = new Set(['pob', 'pobbin', 'paste', 'ninja', 'maxroll', 'mobalytics', 'poevault']);
 const LEVEL_FROM = new Set(['source', 'title']);
@@ -82,7 +82,8 @@ function cleanItem(i) {
     implicitCount: Math.max(0, int(i.implicitCount) ?? 0),
   };
   const icon = gameIcon(i.icon);
-  return icon ? { ...out, icon } : out;
+  const sockets = Array.isArray(i.sockets) ? i.sockets.slice(0, MAX.sockets).map((s) => str(s)) : null;
+  return { ...out, ...(icon ? { icon } : {}), ...(sockets ? { sockets } : {}) };
 }
 
 function cleanStage(s) {

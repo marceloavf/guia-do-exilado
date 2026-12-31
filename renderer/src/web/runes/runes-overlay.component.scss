@@ -255,8 +255,7 @@ small {
   padding: 0 8px 0 0;
   list-style: none;
   overflow-y: auto;
-  scrollbar-width: thin;
-  scrollbar-color: #86603a transparent;
+  @include panel.scroll;
   // Room for the rows being compared.
   .with-medal & {
     max-height: 165px;

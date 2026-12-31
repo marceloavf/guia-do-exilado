@@ -22,6 +22,7 @@ export const statKeys = (id: RoomId): StatId[] => Object.keys(tierBonuses(id).at
   selector: 'app-temple-info',
   imports: [TPipe, IconComponent, TempleExitsComponent, TempleRoomIconComponent, TempleSwitchComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { '[class.brief]': 'brief()' },
   templateUrl: './temple-info.component.html',
   styleUrls: ['./temple-shared.scss', './temple-info.component.scss'],
 })
@@ -35,6 +36,8 @@ export class TempleInfoComponent {
   readonly cap = input(4);
   // Copying the real temple: the tier is picked by hand instead of raised with a medallion.
   readonly free = input(false);
+  // Building a temple: only what changes the room, its details are in Rooms and rules.
+  readonly brief = input(false);
   readonly exits = output<number>();
   readonly raise = output<void>();
   readonly tier = output<number>();

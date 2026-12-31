@@ -13,6 +13,7 @@ registerHooks({
 const web = '../renderer/src/web/upgrader/';
 const { pobInstallState } = await import('../renderer/src/web/background/pob-install.ts');
 const { classArt } = await import(web + '../ui/class-art.ts');
+const { weaponSetOf, weaponSets } = await import(web + '../builds/follow/weapon-sets.ts');
 const { gearSlots, keepsPickedSlot, pobSlotName, screenSlot, slotKey } = await import(web + 'gear-slots.ts');
 const { cardOfEquipped, cardOfListing } = await import(web + 'item-card.ts');
 const { SORT_MODES, sortListings } = await import(web + 'listings.ts');
@@ -71,6 +72,10 @@ test('a build that uses another weapon set shows and searches that set', () => {
   const names = (...slots) => gearSlots(st, slots.map((slot_name) => ({ slot_name, is_jewel: false }))).filter((s) => /^Weapon/.test(s.slotName)).map((s) => [s.slotName, s.item?.name]);
   assert.deepEqual(names('Weapon 1', 'Weapon 2'), [['Weapon 1', 'A'], ['Weapon 2', 'B']]);
   assert.deepEqual(names('Weapon 1 Swap', 'Weapon 2 Swap'), [['Weapon 1', 'C'], ['Weapon 2', undefined]]);
+  const asked = (set) => gearSlots(st, [{ slot_name: 'Weapon 1', is_jewel: false }], set).filter((s) => /^Weapon/.test(s.slotName)).map((s) => s.item?.name);
+  assert.deepEqual([asked(0), asked(1), asked(2)], [['A', 'B'], ['A', 'B'], ['C', undefined]], 'the set asked for shows at once, before PoB2 answers');
+  assert.deepEqual([weaponSets(st), weaponSets(stage), weaponSets(null)], [[1, 2], [], []]);
+  assert.deepEqual(['Weapon 1', 'Weapon 2 Swap', 'Weapon 1 Set 3', 'Helmet'].map(weaponSetOf), [1, 2, 3, 0]);
   assert.equal(screenSlot('Weapon 2 Set 3'), 'Weapon 2');
   assert.equal(screenSlot('Helmet'), 'Helmet');
 });
@@ -79,6 +84,7 @@ test('the character file brings the weapons of the other sets', () => {
   const swapped = activeStageFromPobXml(xml.replaceAll('name="Weapon 1 Swap"', 'name="-"').replaceAll('name="Weapon 1"', 'name="Weapon 1 Swap"'));
   assert.ok(swapped.otherWeapons.some((w) => w.slotName === 'Weapon 1 Swap' && w.item.base));
   assert.ok(!swapped.items.some((i) => i.slot === 'weapon'));
+  assert.ok([...swapped.items, ...swapped.otherWeapons.map((w) => w.item)].every((i) => /^Rarity: /.test(i.raw)), 'with the text the simulator reads');
 });
 
 test('the stage brings the tree jewels with their socket', () => {

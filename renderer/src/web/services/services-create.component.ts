@@ -113,14 +113,20 @@ export class ServicesCreateComponent {
     return leagues.length > 0 && !leagues.some((o) => sameLeague(String(o.value), league));
   }
 
+  private readonly opener = document.activeElement as HTMLElement | null;
+
   constructor() {
     // Tab goes on inside the dialog, not in the page behind it.
     const host = inject<ElementRef<HTMLElement>>(ElementRef);
-    afterNextRender(() => host.nativeElement.querySelector<HTMLElement>('.modal')?.focus());
+    afterNextRender(() => host.nativeElement.querySelector<HTMLElement>('.modal')?.focus({ preventScroll: true }));
     effect(() => {
       const types = typesOf(this.kind());
       if (!types.includes(this.type())) this.type.set(types[0]);
     });
+  }
+
+  ngOnDestroy(): void {
+    if (this.opener?.isConnected) this.opener.focus();
   }
 
   @HostListener('document:keydown.escape')

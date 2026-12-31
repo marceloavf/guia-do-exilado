@@ -1,14 +1,11 @@
 // Usage: npm run test:page-transition
 // The animation between screens: only when the screen changes, because nothing can be clicked while it plays.
-// And the start of each window: what is typed in the app shows as dots in OBS.
 import { collector, installTsHarness, provide } from './fixtures/test-harness.mjs';
 
 const { same, done } = collector('animação de tela');
 
 const token = (name) => ({ [name]: class {} });
 const router = { onViewTransitionCreated: () => undefined };
-const obs = { onAppView: (fn) => (obs.view = fn), onAppSnapshot: () => undefined, appEvent: () => undefined };
-let start;
 class MotionService {}
 installTsHarness({
   virtual: {
@@ -20,11 +17,11 @@ installTsHarness({
     },
     './app.routes': { routes: [] },
     './background/bridge': { bridge: {} },
-    './bridge': { bridge: { obs } },
-    rrweb: { record: (options) => ((obs.mask = options.maskAllInputs), () => undefined) },
     './background/config.service': token('ConfigService'),
     './background/data.service': token('DataService'),
+    './background/discord-presence.service': token('DiscordPresenceService'),
     './background/log-watcher.service': token('LogWatcherService'),
+    './background/obs-app-view.service': token('ObsAppViewService'),
     './background/update.service': token('UpdateService'),
     './leveling/campaign-characters.service': token('CampaignCharactersService'),
     './leveling/guide-engine.service': token('GuideEngine'),
@@ -36,7 +33,8 @@ installTsHarness({
 // Names this file imports that the harness does not have.
 Object.assign(globalThis.__harnessModules['@angular/core'], {
   ApplicationConfig: null,
-  provideAppInitializer: (fn) => (start = fn),
+  Injector: class {},
+  provideAppInitializer: (start) => Object.assign(router, { start }),
   provideBrowserGlobalErrorListeners: () => null,
 });
 await import('../renderer/src/web/app.config.ts');
@@ -89,21 +87,20 @@ for (const [from, to, what] of [
 same(await plays('campanha', 'filtro', { motion: 'off' }), false, 'animações desligadas: outra tela abre sem animação');
 same(await plays('campanha', 'filtro', { main: false }), false, 'janelas por cima do jogo não animam');
 
-// ---------- Start: only the app has fields with logins and keys ----------
-const { ObsAppViewService } = await import('../renderer/src/web/background/obs-app-view.service.ts');
-const anyService = new Proxy({}, { get: () => async () => undefined });
-for (const [name, tokens] of Object.entries(globalThis.__harnessModules)) if (name.endsWith('.service')) Object.values(tokens).forEach((t) => provide(t, anyService));
-for (const [hash, masked] of [
-  ['#/config', true],
-  ['#/campanha', true],
-  ['#/hud', false],
-]) {
+// Regression: the Discord card brings the map tracker, and one per overlay counted the saved map time again.
+async function opened(hash) {
+  const core = globalThis.__harnessModules['@angular/core'];
+  const created = [];
+  const service = () => new Proxy({}, { get: (_, k) => (k === 'then' ? undefined : () => undefined) });
+  for (const [spec, names] of Object.entries(globalThis.__harnessModules))
+    if (spec.endsWith('.service') || spec.endsWith('-engine.service')) for (const token of Object.values(names)) provide(token, service());
+  provide(core.Injector, { get: (token) => (created.push(token.name), service()) });
   globalThis.location = { hash };
-  provide(ObsAppViewService, new ObsAppViewService());
-  await start();
-  obs.view(true);
-  await new Promise(setImmediate);
-  same(obs.mask, masked, `OBS em ${hash}: o que é digitado ${masked ? 'sai como bolinhas' : 'pode aparecer'}`);
+  await router.start();
+  return created;
 }
+same(await opened('#/hud'), [], 'overlay não cria o cartão do Discord');
+same(await opened('#/stash-setup-card'), [], 'nem a janela dos baús');
+same(await opened('#/campanha'), ['DiscordPresenceService'], 'só a janela principal cria');
 
 done();

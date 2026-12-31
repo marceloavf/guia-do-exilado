@@ -16,7 +16,7 @@ const T = await import(dir + 'temple-types.ts');
 const { READY_LAYOUTS } = await import(dir + 'temple-layouts.ts');
 const codec = await import(dir + 'temple-codec.ts');
 const { TIER_NAMES } = await import(dir + 'temple-tier-names.ts');
-const { roomArt, MEDALLIONS } = await import(dir + 'temple-art.ts');
+const { roomArt, roomTone, MEDALLIONS } = await import(dir + 'temple-art.ts');
 const { ptBR } = await import('../renderer/src/web/i18n/pt-BR.ts').then((m) => ({ ptBR: Object.values(m)[0] }));
 const { GAME_TERMS: terms } = await import('../renderer/src/web/background/game-terms.ts');
 
@@ -168,8 +168,11 @@ const need = (k) => ok(k in ptBR, `falta o texto ${k}`);
 const typeText = fs.readFileSync(path.join(ROOT, 'renderer/src/web/vaal-temple/temple-types.ts'), 'utf8');
 for (const [, c] of typeText.slice(typeText.indexOf('BlockCode ='), typeText.indexOf('interface Block')).matchAll(/'(\w+)'/g)) need(`temple.no.${c}`);
 for (const c of ['architect', 'access', 'door', 'smithies', 'smithies3', 'generators', 'rooms', 'off', 'royal']) need(`temple.check.${c}`);
+const tones = fs.readFileSync(path.join(ROOT, 'renderer/src/web/vaal-temple/temple-tones.scss'), 'utf8');
+same(['path', 'garrison', 'golem', 'alchemy', 'synth', 'vault', 'architect'].map(roomTone), ['', 'war', 'forge', 'lab', 'flesh', 'gold', 'gold'], 'cor pelo tipo da sala');
 for (const id of ALL) {
   need(`temple.d.${id}`);
+  if (id !== 'path') ok(tones.includes(`('${roomTone(id)}'`), `falta a cor da sala: ${id}`);
   ok(terms[`temple.${id}`], `falta o nome do jogo: ${id}`);
   for (const t of E.tierBonuses(id) ?? []) for (const s of Object.keys(t)) need(`temple.stat.${s}`);
   if (id !== 'path') ok(fs.existsSync(path.join(ROOT, 'renderer/public', roomArt(id))), `falta a imagem: ${id}`);

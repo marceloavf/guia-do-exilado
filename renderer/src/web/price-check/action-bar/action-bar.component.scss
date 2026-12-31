@@ -59,9 +59,15 @@
 }
 
 .rm.on i {
-  background: var(--copper, #d6803a);
   border-color: var(--copper, #d6803a);
-  box-shadow: 0 0 6px var(--copper, #d6803a);
+}
+
+.rm.on i::after {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--copper, #d6803a);
+  content: '';
 }
 
 .rm {
@@ -78,11 +84,14 @@
 }
 
 .rm i {
-  transform: rotate(45deg);
+  display: grid;
+  flex: none;
+  place-items: center;
+  box-sizing: border-box;
+  width: 13px;
+  height: 13px;
   border: 1.5px solid currentColor;
-  display: inline-block;
-  width: 9px;
-  height: 9px;
+  border-radius: 50%;
 }
 
 .matched .go {

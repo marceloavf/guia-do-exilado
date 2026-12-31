@@ -120,7 +120,7 @@ function withPobFile(build) {
 
 function follow(build) {
   generation++;
-  if (!store.saveBuild(build)) fail('invalid');
+  if (!store.saveBuild(build)) fail(store.cleanBuild(build) ? 'not-saved' : 'invalid');
   setActiveId(build.id);
   changed(build);
   watchPob(build);
@@ -158,16 +158,18 @@ function keepPlayerChanges(build, known) {
   return withPobXml({ ...build, id: known.id, name: known.name || build.name, stages }, pobXmlOf(build));
 }
 
-async function importAndFollow(input, deps) {
+async function importAndFollow(input, { needsFile = false } = {}) {
   if (importing) fail('busy');
   importing = true;
   const started = generation;
   try {
-    const imported = sameAsSaved(await importBuild(input, deps));
+    const imported = sameAsSaved(await importBuild(input));
     // Checked before writing the PoB file, so a cancelled import leaves nothing behind.
     if (started !== generation) fail('cancelled');
+    const written = withPobFile(imported);
+    if (!written && needsFile) fail('not-saved');
     // The file was only busy: the Upgrader stays with the one it had.
-    const build = withPobFile(imported) ?? { ...imported, pob: store.loadBuild(imported.id)?.pob ?? null };
+    const build = written ?? { ...imported, pob: store.loadBuild(imported.id)?.pob ?? null };
     follow(build);
     dlog('seguir build: importada', { fonte: build.source.kind, etapas: build.stages.length, pob: Boolean(build.pob) });
     return build;
@@ -218,7 +220,7 @@ async function refreshActive() {
   if (Date.now() - lastRefresh < REFRESH_GAP_MS) fail('wait');
   lastRefresh = Date.now();
   const oldXml = (before.pob && readPob(before.pob.xmlPath)?.xml) || '';
-  const build = await importAndFollow(before.source.url);
+  const build = await importAndFollow(before.source.url, { needsFile: true });
   const newXml = (build.pob && readPob(build.pob.xmlPath)?.xml) || '';
   return { build, changed: oldXml && newXml ? oldXml !== newXml : contentOf(store.cleanBuild(build)) !== contentOf(before) };
 }
@@ -238,7 +240,7 @@ function followProfile(profileId) {
     .find((b) => b?.pob?.profileId === id);
   let build;
   if (!known) build = followPob.fromProfile(profile, pob.xml, { id: store.newId(), importedAt: Date.now(), mtimeMs: pob.mtimeMs });
-  else if (known.pob.mtimeMs === pob.mtimeMs && known.pob.xmlPath === profile.xmlPath) build = known;
+  else if (known.pob.mtimeMs === pob.mtimeMs && known.pob.xmlPath === profile.xmlPath && !followPob.lacksRunes(known)) build = known;
   else {
     const read = followPob.refreshFromXml({ ...known, pob: { ...known.pob, xmlPath: profile.xmlPath } }, pob.xml, pob.mtimeMs);
     // Changed in PoB2 while it was not the followed one: the check on app start must not undo it.
@@ -284,15 +286,16 @@ function refreshed(build) {
   } catch (err) {
     return err?.code === 'ENOENT' ? unlink(build) : build;
   }
-  if (mtimeMs === build.pob.mtimeMs) return build;
+  const edited = mtimeMs !== build.pob.mtimeMs;
+  if (!edited && !followPob.lacksRunes(build)) return build;
   // Unreadable now (PoB2 still saving it): the next change tries again.
   const pob = readPob(file);
   if (!pob) return build;
   try {
     const read = followPob.refreshFromXml(build, pob.xml, pob.mtimeMs);
-    const next = { ...read, pob: { ...read.pob, edited: true } };
+    const next = edited ? { ...read, pob: { ...read.pob, edited: true } } : read;
     store.saveBuild(next);
-    dlog('seguir build: PoB editado, etapas lidas de novo', { etapas: next.stages.length });
+    dlog('seguir build: etapas lidas de novo do PoB', { editado: edited, etapas: next.stages.length });
     return next;
   } catch {
     return build;
@@ -370,7 +373,7 @@ function setStageLevel(stageId, level) {
   if (!build) fail('not-found');
   const next = store.withStageLevel(build, String(stageId ?? ''), lv);
   if (!next) fail('not-found');
-  if (!store.saveBuild(next)) fail('invalid');
+  if (!store.saveBuild(next)) fail('not-saved');
   changed(next);
   return next;
 }
@@ -380,7 +383,7 @@ function setStageSkip(stageId, skipped) {
   if (!build) fail('not-found');
   const next = store.withStageSkip(build, String(stageId ?? ''), skipped === true);
   if (!next) fail('not-found');
-  if (!store.saveBuild(next)) fail('invalid');
+  if (!store.saveBuild(next)) fail('not-saved');
   changed(next);
   return next;
 }

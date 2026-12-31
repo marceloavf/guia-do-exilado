@@ -8,10 +8,13 @@ import { pathToFileURL } from 'node:url';
 import { fakeD1 } from './fixtures/fake-d1.mjs';
 import { build, guide, webp } from './fixtures/content-samples.mjs';
 import { contentDrafts } from './fixtures/content-from-files.mjs';
-import { buildOf, guideOf, imagesOf, merged } from '../renderer/src/web/submissions/content-blocks.ts';
+import { installTsHarness } from './fixtures/test-harness.mjs';
 import { classArt } from '../renderer/src/web/ui/class-art.ts';
 import { GUIDES, GUIDES_EN } from '../renderer/src/web/guides/guides.generated.ts';
 import { createRequire } from 'node:module';
+
+installTsHarness();
+const { buildOf, guideOf, imagesOf, merged } = await import('../renderer/src/web/submissions/content-blocks.ts');
 
 const DIR = path.resolve(import.meta.dirname, '..', 'cloudflare', 'servicos');
 const BASE = 'https://guia-servicos.test';
@@ -157,6 +160,18 @@ await test('só parceiro envia; o autor libera pelo Discord', async () => {
   assert.equal((await call('GET', '/v1/content', PARTNER)).data.role, 'partner');
   assert.equal((await call('GET', '/v1/content', OWNER)).data.role, 'owner');
   assert.match((await partner(OTHER, 'adicionar', { nome: 'Outro', perfil: 'nyx' })).data.data.content, /outra conta/);
+});
+
+await test('/parceiro adicionar com link em branco mantém o que está salvo; "-" tira', async () => {
+  const links = () => ({ ...DB.raw.prepare('SELECT name, slug, twitch, youtube FROM creators WHERE discord_id = ?').get(PARTNER) });
+  const twitch = 'https://www.twitch.tv/nyx';
+  const youtube = 'https://www.youtube.com/@nyx';
+  await partner(PARTNER, 'adicionar', { nome: 'Nyx', youtube });
+  assert.deepEqual(links(), { name: 'Nyx', slug: 'nyx', twitch, youtube });
+  await partner(PARTNER, 'adicionar', { nome: 'Nyx TV' });
+  assert.deepEqual(links(), { name: 'Nyx TV', slug: 'nyx', twitch, youtube });
+  await partner(PARTNER, 'adicionar', { nome: 'Nyx', youtube: '-' });
+  assert.deepEqual(links(), { name: 'Nyx', slug: 'nyx', twitch, youtube: '' });
 });
 
 await test('sem OWNER_ID ninguém envia nem aprova', async () => {
@@ -348,17 +363,21 @@ await test('mudança em guia publicado volta para a fila; a versão no ar e a im
   assert.ok(!github.head.has(`images/${pic.hash}.webp`));
 });
 
+const feedState = async () => (await call('GET', '/v1/content/queue', OWNER)).data.sync;
+
 await test('GitHub fora do ar: fica aprovado e o botão tenta de novo', async () => {
   await send(PARTNER, guide({ title: 'Durante a queda', cover: hidden.hash }), { id: guideId });
   github.down = 401;
   await publish(guideId);
   assert.match(discord.at(-1).body.content, /Tentar de novo/);
   assert.equal(published().guides[0].title, 'Versão nova');
+  assert.equal(await feedState(), 'failed');
   const before = published().seq;
   github.down = 0;
   assert.match((await interact(STAFF, { custom_id: 'pubsync' }, { roles: [STAFF_ROLE] })).data.data.content, /Só o autor/);
   assert.equal((await interact(OWNER, { custom_id: 'pubsync' })).data.type, 6);
   assert.equal(published().guides[0].title, 'Durante a queda');
+  assert.equal(await feedState(), 'done');
   assert.ok(published().seq > before);
 });
 
@@ -433,9 +452,10 @@ await test('/desligar apaga o que não foi publicado; o que está no ar fica, se
   assert.deepEqual(after.creators.find((c) => c.id === 'nyx'), before.creators.find((c) => c.id === 'nyx'));
   // Back again with the same profile: what stayed is theirs, and still only the owner takes it down.
   DB.raw.prepare("INSERT INTO users (discord_id, name, status, created_at, updated_at) VALUES (?, 'Nyx', 'ok', 0, 0)").run(PARTNER);
-  assert.match((await partner(PARTNER, 'adicionar', { nome: 'Nyx', twitch: 'https://www.twitch.tv/nyx', perfil: 'nyx' })).data.data.content, /agora é parceiro/);
+  DB.raw.prepare("INSERT INTO creators (discord_id, slug, name, updated_at) VALUES (?, 'nova-conta', 'Nyx', 0)").run(PARTNER);
+  assert.match((await partner(PARTNER, 'adicionar', { nome: 'Nyx', perfil: 'nyx' })).data.data.content, /agora é parceiro/);
   assert.equal(row(guideId).owner_id, PARTNER);
-  assert.deepEqual([published().guides, published().creators.filter((c) => c.id === 'nyx').length], [before.guides, 1]);
+  assert.deepEqual([published().guides, published().creators.filter((c) => c.id === 'nyx').map((c) => c.twitch)], [before.guides, ['https://www.twitch.tv/nyx']]);
   assert.equal((await call('POST', `/v1/content/${guideId}/take-down`, OWNER)).status, 200);
   assert.equal(published().guides.length, 0);
 });
@@ -582,6 +602,7 @@ await test('publicação mais lenta que a trava não passa por cima da nova', as
   const g = gate(globalThis, 'fetch', (u) => String(u).endsWith('/commits'));
   const slow = interact(OWNER, { custom_id: `pub:${code}` });
   await g.reached;
+  assert.equal(await feedState(), 'busy');
   const old = github.tree;
   clock += 61e3;
   await publish(y);
@@ -622,6 +643,51 @@ await test('publicar durante outra publicação deixa o botão de tentar de novo
   g.open();
   await first;
   g.undo();
+});
+
+await test('com muito para enviar, nenhuma execução passa das 50 consultas do plano grátis', async () => {
+  const cap = Number(/const UPLOADS_PER_RUN = (\d+);/.exec(fs.readFileSync(path.join(DIR, 'worker.js'), 'utf8'))[1]);
+  const ids = [];
+  for (let i = 0; i <= cap; i++) {
+    const { id } = (await send(OWNER, guide({ title: `Muitos ${i}` }))).data;
+    await publish(id);
+    ids.push(id);
+  }
+  const { id: next } = (await send(OWNER, guide({ title: 'Mais um' }))).data;
+  await call('POST', `/v1/content/${next}/approve`, OWNER, { hash: row(next).hash });
+  const code = lastCode();
+  // As many files as fit in one run: the publishing goes all the way, which takes the most queries.
+  const queriesOf = async (missing, action) => {
+    for (const id of ids.slice(1, 1 + missing)) DB.raw.prepare('UPDATE content SET live_sha = NULL WHERE id = ?').run(id);
+    DB.raw.exec('UPDATE content_feed SET seq = seq + 1, lock_until = 0');
+    const before = DB.stats.queries;
+    await action();
+    assert.equal(await feedState(), 'done');
+    return DB.stats.queries - before;
+  };
+  const used = {
+    parceiro: await queriesOf(cap, () => partner(WRITER, 'adicionar', { nome: 'Lira', perfil: 'lira' })),
+    publicar: await queriesOf(cap - 1, () => interact(OWNER, { custom_id: `pub:${code}` })),
+    tirar: await queriesOf(cap, () => call('POST', `/v1/content/${ids[0]}/take-down`, OWNER)),
+    rotina: await queriesOf(cap, () => worker.scheduled({}, env, { waitUntil() {} })),
+  };
+  assert.ok(Object.values(used).every((n) => n <= 50), JSON.stringify(used));
+  // What does not fit goes on the next tries.
+  DB.raw.exec('UPDATE content SET live_sha = NULL; UPDATE content_feed SET seq = seq + 1');
+  await interact(OWNER, { custom_id: 'pubsync' });
+  assert.notEqual(await feedState(), 'done');
+  const said = discord.at(-1).body;
+  assert.deepEqual([/parte já foi enviada/.test(said.content), said.components[0].components[0].label, /não (?:respondeu|foi para) /.test(said.content)], [true, 'Continuar', false], 'faltam arquivos: não é falha do GitHub');
+  for (let i = 0; i < 9 && (await feedState()) !== 'done'; i++) await interact(OWNER, { custom_id: 'pubsync' });
+  assert.equal(await feedState(), 'done');
+  assert.match(discord.at(-1).body.content, /^Publicado/);
+  // With no message of its own, the notice goes to the channel.
+  DB.raw.exec('UPDATE content SET live_sha = NULL; UPDATE content_feed SET seq = seq + 1');
+  const { id: out } = (await send(OWNER, guide({ title: 'Sai com fila' }))).data;
+  await publish(out);
+  DB.raw.exec('UPDATE content SET live_sha = NULL; UPDATE content_feed SET seq = seq + 1');
+  assert.equal((await call('POST', `/v1/content/${ids[1]}/take-down`, OWNER)).data.late, true);
+  assert.match(discord.at(-1).body.content, /Clique em Continuar/);
 });
 
 await test('antes da migração do banco, Serviços continua e a limpeza diária não quebra', async () => {

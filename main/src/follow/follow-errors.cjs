@@ -28,6 +28,10 @@ const MESSAGES = {
     'Esse guia não tem um link do Path of Building para importar. Abra o guia e siga por lá.',
     'This guide has no Path of Building link to import. Open the guide and follow it there.',
   ],
+  'not-saved': [
+    'Não deu para gravar agora. Tente de novo daqui a pouco.',
+    'Could not save it right now. Try again in a moment.',
+  ],
   cancelled: ['Importação cancelada.', 'Import cancelled.'],
   wait: ['Espere alguns segundos para atualizar de novo.', 'Wait a few seconds to update again.'],
   busy: [
@@ -43,6 +47,7 @@ const CODES = new Set([
   'blocked',
   'not-found',
   'invalid',
+  'not-saved',
   'cancelled',
   'wait',
   'no-pob',

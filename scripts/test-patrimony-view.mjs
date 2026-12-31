@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import { registerHooks } from 'node:module';
+import { installTsHarness, provide, signal } from './fixtures/test-harness.mjs';
 
 // The app imports TypeScript files without extension.
 registerHooks({
@@ -104,6 +105,12 @@ test('visibleItems: aba aberta mostra tudo dela, sem preço no fim, mesmo fora d
   assert.deepEqual(names(v.visibleItems(ITEMS, ['Venda'], { ...ALL, tab: 'Venda' })), ['Glacier Coil']);
 });
 
+test('visibleItems: o tipo filtra dentro da aba aberta', () => {
+  assert.deepEqual(names(v.visibleItems(ITEMS, [], { ...ALL, tab: 'Essências', kind: 'Essences' })), ['Essence of Abrasion']);
+  assert.deepEqual(names(v.visibleItems(ITEMS, ['Essências'], { ...ALL, tab: 'Essências', kind: v.UNPRICED })), ['Storm Bite']);
+  assert.deepEqual(names(v.visibleItems(ITEMS, [], { ...ALL, tab: 'Essências', kind: 'Currency' })), []);
+});
+
 test('visibleItems: tipo e sem preço', () => {
   assert.deepEqual(names(v.visibleItems(ITEMS, [], { ...ALL, kind: 'Essences' })), ['Essence of Abrasion']);
   assert.deepEqual(names(v.visibleItems(ITEMS, [], { ...ALL, kind: v.UNPRICED })), ['Glacier Coil', 'Storm Bite']);
@@ -178,6 +185,62 @@ test('texto no lugar do gráfico', () => {
   assert.equal(v.chartNote(s(1, true)), 'pat.chart.capped');
   assert.equal(v.chartNote(s(3)), 'pat.chart.none');
 });
+
+// ---------- The screen: type menu and the "no price" count ----------
+{
+  class ConfigService {}
+  class DataService {}
+  class IconsService {}
+  class I18n {}
+  class PatrimonyService {}
+  installTsHarness({
+    virtual: {
+      '../background/config.service': { ConfigService },
+      '../background/data.service': { DataService },
+      '../background/icons.service': { IconsService },
+      '../i18n/i18n': { I18n, TPipe: class {} },
+      '../ui/icon.component': { IconComponent: class {} },
+      '../ui/select.component': { SelectComponent: class {} },
+      './patrimony.service': { PatrimonyService },
+      './stash-setup-list.component': { StashSetupListComponent: class {} },
+    },
+  });
+  Object.assign(globalThis.__harnessModules['@angular/core'], { Injector: class Injector {}, afterNextRender: () => undefined });
+  const { Injector, DestroyRef } = await import('@angular/core');
+  const items = [...ITEMS, row('Chaos Orb', 3, 1, 'Fora', 'Currency')];
+  provide(I18n, { t: (k) => k, locale: () => 'en-US' });
+  provide(ConfigService, {});
+  provide(DataService, { gameName: (n) => n });
+  provide(IconsService, { load: async () => undefined, get: () => '' });
+  provide(Injector, {});
+  provide(DestroyRef, { onDestroy: () => undefined });
+  const tab = signal('');
+  const kind = signal('');
+  provide(PatrimonyService, { state: signal({ saved: { items, off: ['Fora'] } }), progress: signal(null), reading: signal(false), error: signal(''), setup: signal(null), setupProblem: signal(''), query: signal(''), showUnpriced: signal(false), kind, tab, load: async () => undefined });
+  const { PatrimonyComponent } = await import('../renderer/src/web/patrimony/patrimony.component.ts');
+  const screen = new PatrimonyComponent();
+  const menu = () => screen.kindOptions().map((o) => [o.value, o.note]);
+
+  test('menu de tipos: a soma dos tipos bate com o total, sem a aba desmarcada', () => {
+    assert.deepEqual(menu(), [['', '17.0'], ['Currency', '12.0'], ['Essences', '5.0'], [v.UNPRICED, '2']]);
+  });
+
+  test('menu de tipos: com uma aba aberta conta só o que é dela, mesmo fora do total', () => {
+    tab.set('Essências');
+    assert.deepEqual(menu(), [['', '5.0'], ['Essences', '5.0'], [v.UNPRICED, '1']]);
+    tab.set('Fora');
+    assert.deepEqual(menu(), [['', '3.0'], ['Currency', '3.0']]);
+  });
+
+  test('clicar em "sem preço": fecha a aba aberta e filtra; o segundo clique volta a tudo', () => {
+    tab.set('Essências');
+    kind.set(v.UNPRICED);
+    screen.pickUnpriced();
+    assert.deepEqual([tab(), kind()], ['', v.UNPRICED]);
+    screen.pickUnpriced();
+    assert.deepEqual([tab(), kind()], ['', '']);
+  });
+}
 
 console.log(`${checked - errors}/${checked} ok`);
 if (errors) process.exit(1);

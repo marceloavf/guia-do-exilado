@@ -38,6 +38,13 @@ export const emptySelection = (cls = 'rings', allMods = false): ModSelection => 
   needN: 2,
 });
 
+// A tablet with fewer uses than a new one has no buyers.
+const TABLET_MIN_USES = 10;
+export const defaultMinUses = (kind: ModKind): number => (kind === 'tablet' ? TABLET_MIN_USES : 0);
+
+/** What a category starts with, and goes back to on "clear". */
+export const startSelection = (kind: ModKind, cls?: string, allMods?: boolean): ModSelection => ({ ...emptySelection(cls, allMods), minUses: defaultMinUses(kind) });
+
 // The list had another text than the game: a search saved with it opens with the right one.
 const RENAMED: Record<string, string> = { '#% increased Charges': '#% increased maximum Charges', '#% increased Crossbow Reload Speed': '#% increased Crossbow Reload speed' };
 const renamed = (key: string): string => RENAMED[key] ?? key;

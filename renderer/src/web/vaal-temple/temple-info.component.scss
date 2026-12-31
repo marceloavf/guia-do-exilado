@@ -107,3 +107,22 @@ td.on {
     }
   }
 }
+:host(.brief) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  .title {
+    flex: 1;
+  }
+  .row {
+    position: static;
+    margin: 0;
+    padding: 0;
+    background: none;
+  }
+  app-temple-exits {
+    order: 1;
+    flex-basis: 100%;
+  }
+}

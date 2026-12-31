@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, model, output } from '@angular/core';
 import { TPipe } from '../i18n/i18n';
 import { IconComponent } from '../ui/icon.component';
+import { roomTone } from './temple-art';
 import { TempleNames } from './temple-names.service';
 import { TempleRoomIconComponent } from './temple-room-icon.component';
 import { BUILD_ROOMS, EVOLVED_ROOMS, SPECIAL_ROOMS, type RoomId } from './temple-types';
@@ -12,7 +13,7 @@ import { BUILD_ROOMS, EVOLVED_ROOMS, SPECIAL_ROOMS, type RoomId } from './temple
   template: `
     <div class="grid">
       @for (id of base(); track id) {
-        <button type="button" class="room" [class.on]="active() === id" [attr.aria-pressed]="counts() ? null : active() === id" [title]="names.room(id)" (click)="pick.emit(id)">
+        <button type="button" class="room" [class]="tone(id)" [class.on]="active() === id" [attr.aria-pressed]="counts() ? null : active() === id" [title]="names.room(id)" (click)="pick.emit(id)">
           @if (counts()?.get(id); as n) {
             <i>{{ n }}</i>
           }
@@ -28,7 +29,7 @@ import { BUILD_ROOMS, EVOLVED_ROOMS, SPECIAL_ROOMS, type RoomId } from './temple
       @if (open()) {
         <div class="grid">
           @for (id of specials; track id) {
-            <button type="button" class="room" [class.on]="active() === id" [attr.aria-pressed]="active() === id" [title]="names.room(id)" (click)="pick.emit(id)">
+            <button type="button" class="room" [class]="tone(id)" [class.on]="active() === id" [attr.aria-pressed]="active() === id" [title]="names.room(id)" (click)="pick.emit(id)">
               <app-temple-room-icon [room]="id" />
               <span [class.long]="long.test(names.room(id))">{{ names.room(id) }}</span>
             </button>
@@ -37,6 +38,7 @@ import { BUILD_ROOMS, EVOLVED_ROOMS, SPECIAL_ROOMS, type RoomId } from './temple
       }
     }
   `,
+  styleUrl: './temple-tones.scss',
   styles: `
     :host {
       display: block;
@@ -54,9 +56,9 @@ import { BUILD_ROOMS, EVOLVED_ROOMS, SPECIAL_ROOMS, type RoomId } from './temple
       gap: 2px;
       min-width: 0;
       padding: 4px 0;
-      border: 1px solid rgba(255, 220, 180, 0.09);
+      border: 1px solid var(--room-edge, rgba(255, 220, 180, 0.09));
       border-radius: 10px;
-      background: rgba(255, 240, 220, 0.025);
+      background: var(--room-soft, rgba(255, 240, 220, 0.025));
       color: var(--text-2);
       font: 600 var(--fs-xs) / 1.15 var(--font-body);
       letter-spacing: -0.03em;
@@ -120,6 +122,7 @@ export class TemplePaletteComponent {
   readonly open = model(false);
   readonly pick = output<RoomId>();
 
+  protected readonly tone = roomTone;
   protected readonly specials = SPECIAL_ROOMS;
   protected readonly long = /\S{11}/;
   protected readonly base = computed<readonly RoomId[]>(() => this.rooms() ?? (this.evolved() ? [...BUILD_ROOMS, ...EVOLVED_ROOMS] : BUILD_ROOMS));

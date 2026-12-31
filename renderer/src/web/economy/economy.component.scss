@@ -47,7 +47,7 @@
 }
 
 .main.with-detail {
-  grid-template-columns: minmax(0, 1fr) 22.5rem;
+  grid-template-columns: minmax(0, 1fr) min(22.5rem, 45%);
 }
 
 .foot {

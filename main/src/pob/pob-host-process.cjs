@@ -54,6 +54,8 @@ function selectSets(host, { loadout, item_set, tree_set }) {
   if (tree_set) host.dispatchBridge('set_active_tree_set', { tree_set_id: String(tree_set) });
 }
 
+const weaponSetOf = (v) => ([1, 2, 3].includes(Number(v)) ? Number(v) : 0);
+
 function ownSkillDealsNothing(info) {
   const { primary_dps, full_dps } = normalizeMetrics(info.metrics, info.build).offense;
   return (primary_dps ?? 0) < MIN_DAMAGE && (full_dps ?? 0) < MIN_DAMAGE;
@@ -71,6 +73,7 @@ class HostState {
     this.treeSet = '';
     this.loadout = '';
     this.skill = '';
+    this.weaponSet = 0;
     this.applied = null;
     this.damageSkills = null;
     this.lastLoadReloaded = false;
@@ -166,7 +169,7 @@ class HostState {
     return { ...host.dispatchBridge('get_build_info', {}), reloaded: !!loaded?.reloaded };
   }
 
-  loadBuild({ pob_path = '', build_path = '', context = 'MAP', item_set = '', tree_set = '', loadout = '', skill = '' } = {}) {
+  loadBuild({ pob_path = '', build_path = '', context = 'MAP', item_set = '', tree_set = '', loadout = '', skill = '', weapon_set = 0 } = {}) {
     const rawBuild = String(build_path || '').trim();
     if (!rawBuild) {
       throw new PobError('NO_BUILD_LOADED', 'No PoB2 build file path was provided.');
@@ -178,12 +181,14 @@ class HostState {
 
     const normCtx = normalizeContext(context);
     const revToken = fileRevisionToken(resolvedBuild);
+    // 0 = the set the build itself uses.
+    const weaponSet = weaponSetOf(weapon_set);
     const host = this.ensureHost(pob_path);
-    const prevIdentity = `${this.buildPath}|${this.buildRevision}|${this.context}|${this.itemSet}|${this.treeSet}|${this.loadout}|${this.skill}`;
+    const prevIdentity = `${this.buildPath}|${this.buildRevision}|${this.context}|${this.itemSet}|${this.treeSet}|${this.loadout}|${this.skill}|${this.weaponSet}`;
     const target = {
       file: { path: resolvedBuild, context: normCtx, revision: revToken },
       sets: { loadout, item_set, tree_set },
-      setsKey: [item_set, tree_set, loadout].join('|'),
+      setsKey: [item_set, tree_set, loadout, weaponSet].join('|'),
     };
     const last = this.applied;
     // Until this load ends well, nothing is known about what the engine holds.
@@ -198,7 +203,11 @@ class HostState {
     const same = !reloaded && last?.context === normCtx && last.skill === skill;
     // A saved choice only counts while the build's own skill, as loaded, deals no damage.
     let chosen = '';
-    if (skill && (same ? last.chosen : ownSkillDealsNothing(info))) {
+    let unused = false;
+    let ownFits = true;
+    if (weaponSet) {
+      ({ info, chosen, unused, ownFits } = this._useWeaponSet(host, target, { info, skill, weaponSet, last: same ? last : null }));
+    } else if (skill && (same ? last.chosen : ownSkillDealsNothing(info))) {
       try {
         chosen = host.dispatchBridge('set_main_skill', { id: skill })?.id || '';
         if (chosen) info = host.dispatchBridge('get_build_info', {});
@@ -211,9 +220,9 @@ class HostState {
     }
     // A skill marked for Full DPS that deals nothing would hide the chosen one's damage.
     if (chosen) info.build.full_dps_skills = [];
-    this.applied = { setsKey: target.setsKey, context: normCtx, skill, chosen };
+    this.applied = { setsKey: target.setsKey, context: normCtx, skill, chosen, unused, ownFits };
 
-    const nextIdentity = `${resolvedBuild}|${revToken}|${normCtx}|${item_set || ''}|${tree_set || ''}|${loadout || ''}|${skill}`;
+    const nextIdentity = `${resolvedBuild}|${revToken}|${normCtx}|${item_set || ''}|${tree_set || ''}|${loadout || ''}|${skill}|${weaponSet}`;
     if (prevIdentity !== nextIdentity || reloaded) {
       this.itemCache.invalidate();
     }
@@ -225,9 +234,10 @@ class HostState {
     this.treeSet = String(tree_set || '');
     this.loadout = String(loadout || '');
     this.skill = skill;
+    this.weaponSet = weaponSet;
     this.lastLoadReloaded = reloaded;
 
-    const decorated = { ...this._decorateBuild(info), chosen_skill: chosen };
+    const decorated = { ...this._decorateBuild(info), chosen_skill: chosen, weapon_set_unused: unused, own_skill_fits: ownFits };
     this.lastBuildInfo = decorated;
 
     return {
@@ -238,12 +248,40 @@ class HostState {
     };
   }
 
-  // One recalculation per skill, so the list is kept while the same build and sets are loaded.
-  listDamageSkills() {
-    const key = `${this.buildPath}|${this.buildRevision}|${this.context}|${this.itemSet}|${this.treeSet}|${this.loadout}`;
-    if (this.damageSkills?.key === key) return this.damageSkills.list;
-    const measured = this.host.dispatchBridge('measure_skills', {})?.skills;
-    const list = (Array.isArray(measured) ? measured : [])
+  // The build's own skill when it deals damage with these weapons, else the chosen or the strongest one that uses them.
+  _useWeaponSet(host, target, { info, skill, weaponSet, last }) {
+    if (last?.unused) return { info, chosen: '', unused: true, ownFits: false };
+    let chosen = last?.chosen ?? '';
+    let ownFits = last?.ownFits ?? false;
+    try {
+      if (!last) {
+        const used = host.dispatchBridge('use_weapon_set', { weapon_set: weaponSet })?.weapon_set;
+        const own = host.dispatchBridge('get_build_info', {});
+        ownFits = used === weaponSet && !ownSkillDealsNothing(own);
+        if (!skill && ownFits) return { info: own, chosen, unused: false, ownFits };
+        const skills = this._measureSkills(host, weaponSet);
+        chosen = (skills.find((s) => s.id === skill) ?? skills[0])?.id ?? '';
+      }
+      if (chosen) chosen = host.dispatchBridge('set_main_skill', { id: chosen })?.id || '';
+      // The same build again, still with its own skill.
+      else if (last) return { info, chosen, unused: false, ownFits };
+      const now = host.dispatchBridge('get_build_info', {});
+      if (chosen && now?.build?.weapon_set === weaponSet) {
+        now.build.full_dps_skills = [];
+        return { info: now, chosen, unused: false, ownFits };
+      }
+    } catch (err) {
+      if (err?.code !== 'CALC_FAILED') throw err;
+    }
+    // Nothing that deals damage uses these weapons: the build goes back to how it was saved.
+    host.dispatchBridge('unload_build', {});
+    return { info: this._loadSets(host, target), chosen: '', unused: true, ownFits: false };
+  }
+
+  _measureSkills(host, weaponSet = 0) {
+    const measured = host.dispatchBridge('measure_skills', {})?.skills;
+    return (Array.isArray(measured) ? measured : [])
+      .filter((s) => !weaponSet || s.weapon_set === weaponSet)
       .map(({ id, part, identity, metrics }) => ({
         id,
         name: identity.skill_name,
@@ -252,11 +290,18 @@ class HostState {
       }))
       .filter((s) => s.dps >= MIN_DAMAGE)
       .sort((a, b) => b.dps - a.dps);
+  }
+
+  // One recalculation per skill, so the list is kept while the same build and sets are loaded.
+  listDamageSkills() {
+    const key = `${this.buildPath}|${this.buildRevision}|${this.context}|${this.itemSet}|${this.treeSet}|${this.loadout}|${this.weaponSet}`;
+    if (this.damageSkills?.key === key) return this.damageSkills.list;
+    const list = this._measureSkills(this.host, this.weaponSet);
     this.damageSkills = { key, list };
     return list;
   }
 
-  setPreset({ context, item_set, tree_set, loadout, skill } = {}) {
+  setPreset({ context, item_set, tree_set, loadout, skill, weapon_set } = {}) {
     if (!this.host || !this.buildPath) {
       throw new PobError('NO_BUILD_LOADED', 'Load a PoB2 build before changing presets.');
     }
@@ -268,13 +313,17 @@ class HostState {
       tree_set: tree_set !== undefined ? String(tree_set) : this.treeSet,
       loadout: loadout !== undefined ? String(loadout) : this.loadout,
       skill: skill !== undefined ? String(skill) : this.skill,
+      weapon_set: weapon_set !== undefined ? weapon_set : this.weaponSet,
     });
   }
 }
 
+// PoB2 only knows the line without the tier; with it, it reads the "--------" as the base.
+const withoutTier = (text) => text.replace(/^(Unidentified) \(Tier \d+\)/m, '$1');
+
 function withCleanItems(params) {
   const out = { ...params };
-  for (const key of ['item_raw', 'baseline_item_raw']) if (out[key]) out[key] = withoutRanges(withoutWarning(out[key]));
+  for (const key of ['item_raw', 'baseline_item_raw']) if (out[key]) out[key] = withoutTier(withoutRanges(withoutWarning(out[key])));
   return out;
 }
 
@@ -319,6 +368,7 @@ const HANDLERS = {
       tree_set: params?.tree_set || '',
       loadout: params?.loadout || '',
       skill: String(params?.skill || ''),
+      weapon_set: params?.weapon_set,
     });
   },
 
@@ -329,6 +379,7 @@ const HANDLERS = {
       tree_set: params?.tree_set,
       loadout: params?.loadout,
       skill: params?.skill,
+      weapon_set: params?.weapon_set,
     });
   },
 
@@ -357,10 +408,11 @@ const HANDLERS = {
       tree_set: treeSet,
       loadout,
       skill,
+      weapon_set: params?.weapon_set,
     });
 
     const buildMeta = {
-      identityKey: `${state.buildPath}|${state.buildRevision}|${state.itemSet}|${state.treeSet}|${state.loadout}|${state.skill}`,
+      identityKey: `${state.buildPath}|${state.buildRevision}|${state.itemSet}|${state.treeSet}|${state.loadout}|${state.skill}|${state.weaponSet}`,
       buildPath: state.buildPath,
       context: state.context,
       itemSet: state.itemSet,

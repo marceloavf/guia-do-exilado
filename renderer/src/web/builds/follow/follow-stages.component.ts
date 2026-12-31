@@ -127,25 +127,22 @@ export class FollowStagesComponent {
     this.gems.load();
   }
 
-  // The field always ends showing what was kept: a bad number goes back to the old level.
+  // The field shows what is kept: a new level only once it is saved.
   protected commit(id: string, old: number | null, el: HTMLInputElement): void {
     const raw = el.value.trim();
     const n = Math.floor(Number(raw));
     // Text the number field refuses ("e", "-") reads as empty: it must not clear the level.
     const level = el.validity.badInput ? old : !raw ? null : n >= 1 ? Math.min(MAX_LEVEL, n) : old;
-    el.value = level == null ? '' : String(level);
+    el.value = old == null ? '' : String(old);
     if (level !== old) this.setLevel.emit({ id, level });
   }
 
-  // Start of the next kept stage that begins later (where this one ends).
+  // The lowest start above this one, wherever it is in the list (where this stage ends).
   private nextStart(list: readonly FollowStage[], starts: readonly (number | null)[], i: number): number | null {
     const own = starts[i];
     if (own == null) return null;
-    for (let j = i + 1; j < list.length; j++) {
-      const s = starts[j];
-      if (!list[j].skipped && s != null && s > own) return s;
-    }
-    return null;
+    const later = starts.filter((s, j): s is number => s != null && s > own && !list[j].skipped);
+    return later.length ? Math.min(...later) : null;
   }
 
   private range(start: number | null, next: number | null): string {

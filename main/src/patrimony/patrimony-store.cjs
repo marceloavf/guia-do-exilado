@@ -19,8 +19,6 @@ const MAX_PRICE_DIV = 1_000_000;
 const MAX_EX_PER_DIV = 100_000;
 // One Update every 30 min, counted from the last reading that read items (also after reopening the app).
 const REFRESH_COOLDOWN_MS = 30 * 60 * 1000;
-// A reading that found nothing costs a handful of requests, and the player has a name or a tab to fix: a short wait is enough.
-const EMPTY_COOLDOWN_MS = 2 * 60 * 1000;
 const PARTIAL_CODES = new Set(['wait', 'login', 'blocked', 'error', 'prices']);
 const KIND_RE = /^(?:[A-Z][A-Za-z]{1,30}|unique)?$/;
 const LEAGUE_RE = /^[\w .'()-]{1,80}$/;
@@ -145,11 +143,6 @@ function cleanSaved(raw) {
 
 const blankSaved = () => ({ v: VERSION, league: '', account: '', at: 0, pricesAt: 0, exPerDiv: 0, unread: 0, capped: false, tracked: false, partial: null, items: [], off: [], history: [], others: [], lockAt: 0, noTabs: '' });
 
-// A complete reading always counts; one that stopped early only when it read something.
-function countsForCooldown(reading) {
-  return !reading.partial || reading.items.length > 0;
-}
-
 // When Update may be clicked again (0 = now). A clock set back never stretches it past one cooldown.
 function readyAt(lockAt, now = Date.now()) {
   if (!lockAt) return 0;
@@ -162,11 +155,7 @@ function nextSaved(prev, reading) {
   const items = reading.items.slice(0, MAX_ITEMS);
   const partial = cleanPartial(reading.partial);
   // The site answers "no items" for a mistyped account too: the last reading stays, whoever it is from.
-  // Its lock is dated back, so it ends sooner; it never shortens the wait of a full reading.
-  if (!partial && !items.length) {
-    const lockAt = Math.max(reading.at - (REFRESH_COOLDOWN_MS - EMPTY_COOLDOWN_MS), prev?.lockAt || 0);
-    return { ...(prev ?? blankSaved()), lockAt, noTabs: reading.account };
-  }
+  if (!partial && !items.length) return { ...(prev ?? blankSaved()), noTabs: reading.account };
   const complete = !partial && !reading.capped;
   // Each league and account has its own history, which waits here while another one is read.
   const known = prev ? [{ league: prev.league, account: prev.account, off: prev.off, history: prev.history }, ...prev.others] : [];
@@ -192,7 +181,7 @@ function nextSaved(prev, reading) {
     history: complete ? trimHistory([...history, reading.missed ? { ...point, missed: reading.missed } : point]) : history,
     others: trimOthers(known.filter((o) => o !== own && (o.off.length || o.history.length))),
     // Kept across leagues and accounts: switching account does not skip the wait.
-    lockAt: countsForCooldown({ partial, items }) ? reading.at : prev?.lockAt || 0,
+    lockAt: items.length ? reading.at : prev?.lockAt || 0,
     noTabs: '',
   };
 }
@@ -204,4 +193,4 @@ function withTabs(saved, off) {
   return { ...saved, v: VERSION, off: cleanTabs([...cleanTabs(off).filter((t) => tabs.has(t)), ...unseen]) };
 }
 
-module.exports = { VERSION, REFRESH_COOLDOWN_MS, EMPTY_COOLDOWN_MS, readyAt, MAX_ITEMS, MAX_HISTORY, MAX_TAB_VALUES, MAX_TABS, MAX_FILE_BYTES, MAX_PRICE_DIV, cleanSaved, nextSaved, withTabs };
+module.exports = { VERSION, REFRESH_COOLDOWN_MS, readyAt, MAX_ITEMS, MAX_HISTORY, MAX_TAB_VALUES, MAX_TABS, MAX_FILE_BYTES, MAX_PRICE_DIV, cleanSaved, nextSaved, withTabs };

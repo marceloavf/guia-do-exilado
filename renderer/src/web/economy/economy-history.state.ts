@@ -80,6 +80,7 @@ export class EconomyHistoryState {
     this.loadPictures();
     this.loadFees();
     const league = this.eco.league();
+    // Without the league (no internet yet) the answer would be "no data".
     if (!league) return;
     // A league change during a download loads the new league as soon as the old one finishes.
     if (this.busy()) {

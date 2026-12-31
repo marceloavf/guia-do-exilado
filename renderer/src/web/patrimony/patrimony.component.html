@@ -70,49 +70,16 @@
           }
         </div>
 
-        <p class="tip">{{ 'pat.tip' | t }}</p>
-
-        <div class="go">
+        <div class="foot">
           @if (reading()) {
-            <div class="prog">
-              <div class="t">
-                <b>{{ progressTitle() }}</b>
-                @if (progress(); as p) {
-                  @if (p.stage !== 'prices' && p.steps) {
-                    <span>{{ (p.stage === 'search' ? 'pat.prog.searches' : 'pat.prog.pages') | t: { a: p.step, b: p.steps } }}</span>
-                  }
-                }
-              </div>
-              <div class="bar"><i [style.width.%]="bar()"></i></div>
-              @if (progress(); as p) {
-                @if (p.stage === 'fetch') {
-                  <div class="s">
-                    <span>{{ 'pat.prog.items' | t: { a: p.items, b: p.itemsTotal } }}</span>
-                    @if (p.etaS) {
-                      <span>{{ 'pat.prog.eta' | t: { s: p.etaS } }}</span>
-                    }
-                  </div>
-                }
-              }
-            </div>
-            <button class="btn" (click)="update()">{{ 'pat.cancel' | t }}</button>
-            <span class="xs muted note">{{ 'pat.readingNote' | t }}</span>
+            <span>{{ 'pat.readingNote' | t }}</span>
+          } @else if (state()?.saved?.at; as at) {
+            <span>{{ 'pat.last' | t: { when: when(at) } }}</span>
+          }
+          @if (!tabs().length) {
+            <span class="full">{{ 'pat.tip' | t }}</span>
           } @else {
-            <button class="btn" (click)="setUp()" [disabled]="!account() || saving()"><app-icon name="gear" [size]="16" /> {{ 'pat.setup' | t }}</button>
-            @if (setupProblem(); as key) {
-              <span class="xs warn note" role="alert">{{ key | t }}</span>
-            }
-            <button class="btn renew" (click)="update()" [disabled]="!account() || saving() || waitMin() > 0">
-              <app-icon name="reset" [size]="16" />
-              @if (waitMin(); as m) {
-                {{ 'pat.update.wait' | t: { n: m } }}
-              } @else {
-                {{ (checked() ? (checked() === 1 ? 'pat.update.one' : 'pat.update.n') : 'pat.update') | t: { n: checked() } }}
-              }
-            </button>
-            @if (state()?.saved?.at; as at) {
-              <span class="xs muted note">{{ 'pat.last' | t: { when: when(at) } }}</span>
-            }
+            <span class="tip" tabindex="0" role="img" [title]="'pat.tip' | t" [attr.aria-label]="'pat.tip' | t"><app-icon name="info" [size]="16" /></span>
           }
         </div>
       </section>
@@ -139,12 +106,37 @@
             <span class="warn">{{ partialText() }}</span>
           }
           @if (sums().unpriced) {
-            <button [class.on]="activeKind() === UNPRICED" [attr.aria-pressed]="activeKind() === UNPRICED" (click)="pickKind(UNPRICED)">{{ sums().unpriced === 1 ? ('pat.unpricedOne' | t) : ('pat.unpricedCount' | t: { n: sums().unpriced }) }}</button>
+            <button [class.on]="onlyUnpriced()" [attr.aria-pressed]="onlyUnpriced()" (click)="pickUnpriced()">{{ sums().unpriced === 1 ? ('pat.unpricedOne' | t) : ('pat.unpricedCount' | t: { n: sums().unpriced }) }}</button>
           }
           @if (state()?.saved?.unread; as u) {
             <span [title]="'pat.unread.tip' | t">{{ (u === 1 ? 'pat.unread.one' : 'pat.unread') | t: { n: u } }}</span>
           }
+          @if (!setup() && setupProblem(); as key) {
+            <span class="warn" role="alert">{{ key | t }}</span>
+          }
         </span>
+        @if (reading()) {
+          <div class="prog">
+            <div class="t">
+              <b>{{ progressTitle() }}</b>
+              <span>{{ progressText() }}</span>
+            </div>
+            <div class="bar"><i [style.width.%]="bar()"></i></div>
+          </div>
+          <button class="btn small" (click)="update()">{{ 'pat.cancel' | t }}</button>
+        } @else if (!setup()) {
+          <div class="acts">
+            <button class="btn small" (click)="setUp()" [disabled]="!account() || saving()"><app-icon name="gear" [size]="16" /> {{ 'pat.setup' | t }}</button>
+            <button class="btn small renew" (click)="update()" [disabled]="!account() || saving() || waitMin() > 0">
+              <app-icon name="reset" [size]="16" />
+              @if (waitMin(); as m) {
+                {{ 'pat.update.wait' | t: { n: m } }}
+              } @else {
+                {{ (checked() ? (checked() === 1 ? 'pat.update.one' : 'pat.update.n') : 'pat.update') | t: { n: checked() } }}
+              }
+            </button>
+          </div>
+        }
       </div>
 
       <div class="sum-row">
@@ -187,29 +179,6 @@
           <span class="chart-note">{{ chartNote(s) | t }}</span>
         }
       </div>
-
-      @if (tabs().length) {
-        <div class="kinds">
-          <button [class.on]="!open() && !activeKind()" [attr.aria-pressed]="!open() && !activeKind()" (click)="pickTab('')">
-            <span class="pic"><app-icon name="chest" [size]="20" /></span>
-            <span class="k">{{ 'pat.all' | t }}</span>
-            <b>{{ num(sums().total) }}<img class="cur" src="icons/ninja/currency-divine.png" alt="div" /></b>
-          </button>
-          @for (c of sums().kinds; track c.id) {
-            <button [class.on]="activeKind() === c.id" [attr.aria-pressed]="activeKind() === c.id" (click)="pickKind(c.id)">
-              <span class="pic">
-                @if (c.icon) {
-                  <img [src]="c.icon" alt="" loading="lazy" />
-                } @else {
-                  <app-icon name="bag" [size]="18" />
-                }
-              </span>
-              <span class="k" [title]="kindLabel(c.id)">{{ kindLabel(c.id) }}</span>
-              <b>{{ num(c.value) }}<img class="cur" src="icons/ninja/currency-divine.png" alt="div" /></b>
-            </button>
-          }
-        </div>
-      }
     </section>
 
     @if (state()?.saved) {
@@ -226,6 +195,9 @@
       <section class="box tbl-wrap">
         <div class="tools">
           <input type="text" [placeholder]="'pat.search' | t" [attr.aria-label]="'pat.search' | t" [ngModel]="query()" (ngModelChange)="query.set($event)" />
+          @if (kindOptions().length > 2) {
+            <app-select [compact]="true" [sort]="false" [maxHeight]="480" [prefix]="'pat.kind' | t" [options]="kindOptions()" [value]="activeKind()" (valueChange)="pickKind($any($event))" />
+          }
           @if (!open() && !activeKind()) {
             <label><input type="checkbox" [ngModel]="showUnpriced()" (ngModelChange)="showUnpriced.set($event)" /> {{ 'pat.showUnpriced' | t }}</label>
           }

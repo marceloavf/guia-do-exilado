@@ -26,6 +26,7 @@ installTsHarness({
     '../background/icons.service': { IconsService },
     '../i18n/i18n': { I18n, TPipe: class {} },
     '../ui/icon.component': { IconComponent: class {} },
+    '../ui/select.component': { SelectComponent: class {} },
   },
 });
 transpileTs();

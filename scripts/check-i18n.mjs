@@ -30,7 +30,7 @@ const forms = new Set(['pl', 'f', 'l', 'u', 'o', 'um', 'do', 'no', 'ao', 'pelo']
 let itemNames = {};
 try {
   const n = JSON.parse(fs.readFileSync(path.join(root, 'renderer/public/data/names-pt.json'), 'utf8'));
-  itemNames = { ...n.items, ...n.uniques, ...n.bases };
+  itemNames = { ...n.items, ...n.uniques, ...n.bases, ...n.areas };
 } catch {
   /* without the file: the {n:} are not checked */
 }

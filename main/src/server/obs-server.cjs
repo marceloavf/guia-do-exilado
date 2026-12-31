@@ -10,7 +10,7 @@ const { tr } = require('../app/lang.cjs');
 const { fileType } = require('../app/file-types.cjs');
 
 // Raise when the page below changes: a page of an older run reloads itself.
-const PAGE_VERSION = 16;
+const PAGE_VERSION = 19;
 const PAGE = `<!doctype html>
 <html lang="pt-BR"><head><meta charset="utf-8"><title>Guia do Exilado - OBS</title>
 <style>
@@ -21,6 +21,7 @@ const PAGE = `<!doctype html>
   #cur svg { display: block; filter: drop-shadow(0 1px 1px rgba(0,0,0,.5)); }
   #cur i { position: absolute; left: -14px; top: -14px; width: 28px; height: 28px; border-radius: 50%; background: rgba(255,255,255,.28); display: none; }
   #cur.down i { display: block; }
+  #tip { position: absolute; z-index: 8; display: none; max-width: 340px; padding: 4px 8px; border: 1px solid #5a5a5a; border-radius: 4px; background: #2b2b2b; color: #fff; font: 12px 'Segoe UI', sans-serif; white-space: pre-line; pointer-events: none; }
   .replayer-wrapper, .replayer-wrapper iframe { background: transparent !important; border: 0 !important; outline: 0 !important; }
   /* Same color scheme as the app's pages (dark): otherwise the browser paints an opaque backdrop behind transparent windows. */
   .replayer-wrapper iframe { color-scheme: dark; }
@@ -41,11 +42,17 @@ const PAGE = `<!doctype html>
   var size = { w: 16, h: 9 };
   /* Nobody clicks in OBS: the close button of the HUD and the buttons of open capsules are left out. */
   var LIVE_RULES = [
-    'app-hud .hclose, app-widget-alarm .acts, app-widget-note .acts { display: none !important; }',
+    /* The HUD's close button keeps its room: without it the lines broke in other places. */
+    'app-hud .hclose { visibility: hidden !important; }',
+    'app-widget-alarm .acts, app-widget-note .acts { display: none !important; }',
     /* A canvas is not replayed: the tree sends a copy of its drawing as an image that only OBS shows. */
-    'app-tree-overlay .obs-frame { display: block !important; }',
+    '.obs-frame { display: block !important; }',
+    /* The hint inside an empty account field is the account itself. */
+    '[data-obs-private]::placeholder { color: transparent !important; }',
     /* The whiteboard toolbar stays on the streamer's screen; only the drawing goes on stream. */
     'app-whiteboard .wb-bar { display: none !important; }',
+    /* The app's zoom rounds the height; here the list came out 1 px short and got a scroll bar. */
+    'app-gems-overlay .gems { max-height: calc(100vh - 4px) !important; }',
     /* rrweb keeps the live page paused, freezing fade-ins at opacity 0; "body" beats its own later rule. */
     'html.rrweb-paused body *, html.rrweb-paused body *::before, html.rrweb-paused body *::after { animation-play-state: running !important; }',
   ];
@@ -90,10 +97,13 @@ const PAGE = `<!doctype html>
       rec.cursor.id = 'cur';
       rec.cursor.innerHTML = '<i></i><svg width="24" height="24" viewBox="0 0 12 19"><path d="M0.6 0.6 L0.6 15 L4.2 11.8 L6.7 17.8 L9 16.8 L6.5 10.9 L11.2 10.9 Z" fill="#fff" stroke="#000" stroke-width="1" stroke-linejoin="round"/></svg>';
       box.appendChild(rec.cursor);
+      rec.tip = document.createElement('div');
+      rec.tip.id = 'tip';
+      box.appendChild(rec.tip);
     }
     withRr(function () {
       if (recs[name] !== rec) return;
-      rec.replayer = rec.shown = newPlayer(box);
+      rec.replayer = rec.shown = newPlayer(name);
       var q = rec.buf; rec.buf = [];
       q.forEach(function (m) { feedApp(name, m); });
     });
@@ -116,9 +126,59 @@ const PAGE = `<!doctype html>
     if (m.type === 2) rec.ready = true;
     if (!rec.ready && m.type !== 4) return;
     try { rec.replayer.addEvent(m); } catch (err) {}
+    later(name);
   }
-  function newPlayer(root) {
-    var r = new rrweb.Replayer([], { root: root, liveMode: true, mouseTail: false, showWarning: false, skipInactive: false, insertStyleRules: LIVE_RULES });
+  /* The recording has no mouse and no open balloons: both are redone here a moment after each change. */
+  var SETTLE_MS = 40, TIP_MS = 500;
+  var waiting = {}, mouse = null, hovered = [], tipText = '', tipTimer = 0, clicked = false;
+  function later(name) {
+    if (waiting[name]) return;
+    waiting[name] = setTimeout(function () { waiting[name] = 0; settle(name); }, SETTLE_MS);
+  }
+  function settle(name) {
+    var rec = recs[name];
+    var doc = rec && rec.shown && rec.shown.iframe && rec.shown.iframe.contentDocument;
+    if (!doc) return;
+    /* The app only keeps a balloon in the page while it is open. A browser without popovers never hides it. */
+    if (HTMLElement.prototype.showPopover) Array.prototype.forEach.call(doc.querySelectorAll('[popover]'), function (p) {
+      if (!p.matches(':popover-open')) try { p.showPopover(); } catch (err) {}
+    });
+    if (name === 'main') hover(rec, doc);
+  }
+  /* rrweb copies every :hover rule to a class with that name. */
+  function hover(rec, doc) {
+    var el = mouse && mouse.i && rec.dims ? doc.elementFromPoint(mouse.x * rec.dims.w, mouse.y * rec.dims.h) : null;
+    var chain = [];
+    for (var n = el; n; n = n.parentElement) chain.push(n);
+    hovered.forEach(function (n) { if (chain.indexOf(n) < 0) n.classList.remove(':hover'); });
+    chain.forEach(function (n) { n.classList.add(':hover'); });
+    hovered = chain;
+    var t = el && el.closest('[title]');
+    var text = t && !t.closest('[data-obs-private]') ? t.getAttribute('title') : '';
+    if (text !== tipText) { tipText = text; clicked = false; waitTip(rec); }
+  }
+  /* Hints of the app are drawn by Windows, out of the page: shown here once the mouse rests, like there. */
+  function waitTip(rec) {
+    clearTimeout(tipTimer);
+    rec.tip.style.display = 'none';
+    if (tipText && mouse && !clicked) tipTimer = setTimeout(function () { showTip(rec); }, TIP_MS);
+  }
+  function showTip(rec) {
+    var s = rec.tip.style, x = mouse.x * rec.dims.w, y = mouse.y * rec.dims.h;
+    rec.tip.textContent = tipText;
+    s.left = s.top = '0';
+    s.display = 'block';
+    var w = rec.tip.offsetWidth, h = rec.tip.offsetHeight;
+    s.left = Math.max(0, Math.min(x, rec.dims.w - w - 4)) + 'px';
+    s.top = (y + 22 + h > rec.dims.h ? y - h - 6 : y + 22) + 'px';
+  }
+  function newPlayer(name) {
+    /* useVirtualDom: a change older than the player (busy PC) sent this one and all the next to a hidden copy that never reaches the screen. */
+    var r = new rrweb.Replayer([], { root: layers[name], liveMode: true, useVirtualDom: false, mouseTail: false, showWarning: false, skipInactive: false, insertStyleRules: LIVE_RULES });
+    /* A scroll glides here after its change arrived: the row under a still mouse is only known on the way. */
+    if (name === 'main') r.on('fullsnapshot-rebuilded', function () {
+      r.iframe.contentDocument.addEventListener('scroll', function () { later(name); }, true);
+    });
     r.startLive();
     return r;
   }
@@ -133,10 +193,10 @@ const PAGE = `<!doctype html>
     if (rec.replayer !== rec.shown) kill(rec.replayer);
     if (layers[name].style.display === 'none') {
       kill(rec.shown);
-      rec.replayer = rec.shown = newPlayer(layers[name]);
+      rec.replayer = rec.shown = newPlayer(name);
       return;
     }
-    var next = rec.replayer = newPlayer(layers[name]);
+    var next = rec.replayer = newPlayer(name);
     next.wrapper.style.visibility = 'hidden';
     next.on('fullsnapshot-rebuilded', function () {
       whenLoaded(next, function () {
@@ -144,6 +204,7 @@ const PAGE = `<!doctype html>
         kill(rec.shown);
         next.wrapper.style.visibility = '';
         rec.shown = next;
+        later(name);
       });
     });
   }
@@ -186,6 +247,8 @@ const PAGE = `<!doctype html>
     ensureRec(l.name);
     live[l.name] = l;
     place(l);
+    /* Nothing is under the mouse in a hidden window: looked at again now. */
+    if (layers[l.name].style.display !== 'block') later(l.name);
     layers[l.name].style.display = 'block';
   });
   es.addEventListener('app', function (e) { var m = JSON.parse(e.data); feedApp(m.w, m.e); });
@@ -197,10 +260,17 @@ const PAGE = `<!doctype html>
     rm.cursor.style.left = (c.x * rm.dims.w) + 'px';
     rm.cursor.style.top = (c.y * rm.dims.h) + 'px';
     rm.cursor.className = c.d ? 'down' : '';
+    mouse = c;
+    /* A click takes the hint away until the mouse goes to something else. */
+    if (c.d) clicked = true;
+    if (rm.tip.style.display !== 'block' || c.d) waitTip(rm);
+    later('main');
   });
   es.addEventListener('hide', function (e) {
-    var el = layers[JSON.parse(e.data).name];
+    var name = JSON.parse(e.data).name, el = layers[name];
     if (el) el.style.display = 'none';
+    /* The app comes back without the hint it had. */
+    if (name === 'main' && recs.main) { tipText = ''; waitTip(recs.main); }
   });
   es.addEventListener('drop', function (e) { drop(JSON.parse(e.data).name); });
   fit();

@@ -13,7 +13,7 @@ const { createPressWatch } = require('./click-outside.cjs');
 const { createResize } = require('./overlay-resize.cjs');
 const priceTipWindow = require('./price-tip.cjs');
 const { dropFocusable, showOverlay } = require('./overlay-show.cjs');
-const { prepareBackdrop, showBackdrop, refitBackdrop, hideBackdrop, backdropCatchesClicks } = require('./price-backdrop.cjs');
+const { prepareBackdrop, showBackdrop, refitBackdrop, hideBackdrop, backdropCatchesClicks, backdropCovers } = require('./price-backdrop.cjs');
 const { besidePanel } = require('./game-place.cjs');
 
 // The window shows once the item is read (offers still loading); if that is slow (first download of the site data) it
@@ -35,6 +35,15 @@ const priceHeight = () => Math.max(120, Math.round((priceState.height || DEFAULT
 // Tallest the card may be on this screen, in page pixels (the page is zoomed); past it the listings scroll inside the window.
 const maxCardHeight = () => Math.floor((screen.getDisplayNearestPoint(priceState.moved || priceState.anchor).bounds.height - 12 - 8) / priceZoom());
 
+// Under the backdrop the window looks frozen: dimmed, and every click lands on the backdrop.
+function keepAboveBackdrop() {
+  const w = shared.priceWin;
+  if (!w || w.isDestroyed() || !w.isVisible() || !backdropCovers(w)) return;
+  w.moveTop();
+  if (shared.priceTipWin && !shared.priceTipWin.isDestroyed() && shared.priceTipWin.isVisible()) shared.priceTipWin.moveTop();
+  dlog('preço: janela de volta por cima do fundo');
+}
+
 function createPriceWindow() {
   shared.priceWin = new BrowserWindow({
     width: priceWidth(),
@@ -54,6 +63,7 @@ function createPriceWindow() {
   shared.priceWin.setAlwaysOnTop(true, 'screen-saver');
   shared.priceWin.on('blur', () => {
     dropFocusable(shared.priceWin);
+    keepAboveBackdrop();
   });
   shared.priceWin.loadURL(overlays.overlayUrl('price', 'price'));
   // Loaded ahead, so the first check already finds it painted.
@@ -325,6 +335,7 @@ function priceTick() {
       shared.priceWin.moveTop();
     }
   }
+  keepAboveBackdrop();
   // A click on the backdrop closes even while a number field has the keyboard (the backdrop never takes focus).
   const press = presses.check(click, inside);
   if (press === 'outside' && age > 500 && (!shared.priceWin.isFocused() || backdropCatchesClicks())) return hidePrice();
@@ -412,6 +423,7 @@ function registerPriceIpc() {
     const ok = !!back && restoreForeground(back);
     if (had && !ok) shared.priceWin.blur();
     dropFocusable(shared.priceWin);
+    keepAboveBackdrop();
     priceState.guardUntil = Date.now() + 1500;
   });
 }

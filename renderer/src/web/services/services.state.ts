@@ -262,6 +262,8 @@ export class ServicesState {
         else if (r.code === 'login' || r.code === 'full_service' || r.code === 'full_sell') void this.loadMe();
         return false;
       }
+      const old = this.note();
+      if (old?.bad && old.key === key) this.note.set(null);
       done?.(r.data);
       return true;
     } finally {

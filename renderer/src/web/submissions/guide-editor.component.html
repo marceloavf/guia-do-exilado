@@ -92,6 +92,7 @@
                   </div>
                 }
               </div>
+              <p class="hint">{{ plan() ? ('content.chapter.page' | t: { t: plan() }) : ('content.chapter.plans' | t) }}</p>
               @for (b of c.blocks; track keyOf(b); let i = $index) {
                 <app-block-editor
                   [block]="b"
@@ -107,6 +108,7 @@
               }
               <div class="chips adders">
                 <span>{{ 'content.add' | t }}</span>
+                <button type="button" class="chip" (click)="addStep()"><app-icon name="check" [size]="15" /> {{ 'content.b.step' | t }}</button>
                 @for (t of blockTypes; track t) {
                   <button type="button" class="chip" (click)="addBlock(t)"><app-icon [name]="icons[t]" [size]="15" /> {{ 'content.b.' + t | t }}</button>
                 }

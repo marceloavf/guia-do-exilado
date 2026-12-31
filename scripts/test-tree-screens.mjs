@@ -20,6 +20,9 @@ class FollowService {}
 class I18n {}
 class ObsAppViewService {}
 class PobService {}
+class Router {}
+class CraftDataService {}
+class UpgraderGearService {}
 const overlay = {};
 const bridge = {
   isElectron: true,
@@ -30,13 +33,14 @@ const screen = (name) => ({ [name]: class {} });
 installTsHarness({
   virtual: {
     '@angular/common': screen('NgTemplateOutlet'),
-    '@angular/router': screen('RouterLink'),
+    '@angular/router': { ...screen('RouterLink'), Router },
     '../background/bridge': { bridge },
     '../../background/bridge': { bridge },
     '../background/config.service': { ConfigService },
     '../background/data.service': { DataService },
     '../../background/data.service': { DataService },
     '../background/obs-app-view.service': { ObsAppViewService },
+    '../../background/obs-app-view.service': { ObsAppViewService },
     '../background/pob.service': { PobService, CHARACTER_PROFILE_ID: 'character' },
     '../../background/pob.service': { PobService },
     '../builds/follow/card/follow-gem-data': { FollowGemData },
@@ -45,6 +49,10 @@ installTsHarness({
     '../builds/follow/follow.service': { FollowService },
     '../i18n/i18n': { I18n, TPipe: class {} },
     '../../i18n/i18n': { I18n, TPipe: class {} },
+    '../craft/craft-data.service': { CraftDataService },
+    '../upgrader/upgrader-gear.service': { UpgraderGearService },
+    './item-menu.component': screen('ItemMenuComponent'),
+    './level-box.component': screen('LevelBoxComponent'),
     './character-paste.component': screen('CharacterPasteComponent'),
     './character.service': { CharacterService },
   },
@@ -93,6 +101,7 @@ provide(PobService, pob);
 provide(DataService, { load: async () => undefined, loaded: () => true, gameName: (n) => n });
 provide(I18n, { t: (k) => k });
 provide(DestroyRef, { onDestroy: () => undefined });
+provide(ObsAppViewService, { copyCanvas: () => ({ src: () => '', update: () => undefined }) });
 const web = '../renderer/src/web/';
 
 // ---------- Followed build: names, class start and ascendancy ----------
@@ -138,9 +147,10 @@ const web = '../renderer/src/web/';
 
 // ---------- My character: what is missing in the tree ----------
 {
-  provide(CharacterService, { active: () => true, info: () => ({ pastedAt: 1, className: 'Witch', ascendancy: 'Lich' }), pastedDate: () => '' });
+  provide(CharacterService, { shown: () => true, info: () => ({ pastedAt: 1, className: 'Witch', ascendancy: 'Lich' }), pastedDate: () => '' });
   provide(FollowService, { current: () => 0, build: () => ({ source: { kind: 'pob' }, stages: [{ groups: [], tree: { nodes: [10, 11, 12] } }] }) });
   provide(FollowGemData, { load: () => undefined, icon: () => '' });
+  for (const service of [Router, CraftDataService, UpgraderGearService]) provide(service, {});
   const { MyCharacterComponent } = await import(web + 'my-character/my-character.component.ts');
   const missing = async (classId, ascendClassId) => {
     pob.buildData = async () => ({ ok: true, data: { skillSets: [], treeSpecs: [{ active: true, nodes: [1], treeVersion: '9_9', classId, ascendClassId }] } });
@@ -153,10 +163,42 @@ const web = '../renderer/src/web/';
   t.same(await missing(2, 1), 'Força, Mana, Vida', 'meu personagem: outra classe vê os nomes comuns');
 }
 
+// ---------- My character: an item taken to another screen ----------
+{
+  const wand = (name) => ({ name, base: 'Attuned Wand', rarity: 'RARE', raw: 'Rarity: RARE\n' + name + '\nAttuned Wand' });
+  const stage = { groups: [], tree: null, items: [{ slot: 'weapon', ...wand('A') }, { slot: 'helmet', name: 'H', base: 'H', rarity: 'NORMAL' }], otherWeapons: [{ slotName: 'Weapon 1 Swap', item: wand('B') }] };
+  const went = [];
+  provide(Router, { navigate: (path, { queryParams }) => went.push([path[0], queryParams]) });
+  provide(CraftDataService, { pendingImport: { set: (raw) => went.push(raw) } });
+  provide(UpgraderGearService, { open: (...a) => went.push(a) });
+  const { MyCharacterComponent } = await import(web + 'my-character/my-character.component.ts');
+  const page = async (st) => {
+    bridge.character.stage = async () => st;
+    pending = [];
+    const c = new MyCharacterComponent();
+    await settle();
+    went.length = 0;
+    return c;
+  };
+  const weapon = (c) => c.worn().items.find((i) => i.slot === 'weapon');
+  const c = await page(stage);
+  c.craft(weapon(c));
+  t.same(went.splice(0), [{ raw: wand('A').raw, confirm: true }, ['/ferramentas', { tab: 'craft' }]], 'meu personagem: o item vai para o Craft com o texto dele');
+  c.better(weapon(c));
+  t.same(went.splice(0), [['weapon', 1], ['/upgrader', { sub: 'gear' }]], 'meu personagem: Achar um melhor abre com as armas 1');
+  c.switchWeapons(2);
+  c.craft(weapon(c));
+  c.better(weapon(c));
+  t.same(went.splice(0), [{ raw: wand('B').raw, confirm: true }, ['/ferramentas', { tab: 'craft' }], ['weapon', 2], ['/upgrader', { sub: 'gear' }]], 'meu personagem: com as armas 2 na tela, vai a arma 2 e o Upgrader abre nela');
+  const one = await page({ ...stage, otherWeapons: [] });
+  one.better(weapon(one));
+  t.same(went[0], ['weapon', 0], 'meu personagem: com um conjunto só, o Upgrader fica como está');
+  bridge.character.stage = async () => null;
+}
+
 // ---------- Alt+T: which stage opens ----------
 {
   provide(ConfigService, { config: () => ({ hotkeys: {}, tree: { pos: null } }) });
-  provide(ObsAppViewService, { recording: () => false });
   const { TreeOverlayComponent } = await import(web + 'passive-tree/tree-overlay.component.ts');
   pending = [];
   const c = new TreeOverlayComponent();

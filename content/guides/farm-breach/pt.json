@@ -1,7 +1,7 @@
 {
   "format": 1,
   "order": 100,
-  "notes": "Restructured again on 12/06/2026 at the author's request into the same layout for all five farm guides: About (with all requirements: Atlas tree, mechanic tree picks, Atlas Master and nodes), Tablets, Waystones, How to run, Common mistakes. Data now comes mainly from the author's own Mobalytics page \"0.5.5 Estratégias de farm\" (v9, 09/13/2026), read in the browser on 12/06/2026, including the Atlas Master nodes shown in each variant's tree; gaps filled with the complementary Mobalytics atlas strats page (0.5, 09/10/2026) and the earlier text. No creators, sites or sources are named in the visible text. Written for patch 0.5.5 (Forbidden Rites); version 1.0 (Conquerors of Wraeclast) comes out on 12/11/2026 and may change the Atlas, the trees, the Tablets and the masters: review the whole guide after launch. The Regex searches were taken from the author's page and were not tested in game (English client); no Portuguese versions yet. From the author's page: 1 Wraeclast Besieged (5 additional Rare Monsters, no negative Pack Size) + 3 Breach Tablets (or 4); required rares-on-stabilise mod (1-2, go for 2); good mods and regex; 6-8 mod Waystone with Monster Effectiveness; craft with optional Omen of Chaotic Quantity; Shape the Chains -> Effectiveness, Breeding Program -> Lavish; Jado with Unexpected Missions, Partial Translations, Long Days, Untold Histories. The tree unlock walkthrough was cut. Still unconfirmed: which Shape the Chains option is \"Effectiveness\" in game; Omen of Chaotic Quantity in 1.0; Breach tree point totals.",
+  "notes": "Rewritten on 12/29/2026 for 1.0 from the author's own Mobalytics page (published and approved by the author), same strategies and numbers; replaces the 0.5.5 text. Regexes: English client only, not tested in game.",
   "id": "farm-breach",
   "title": "Breach: monstros raros e Hiveblood",
   "category": "farm",
@@ -48,7 +48,7 @@
   ],
   "chapters": [
     {
-      "id": "c1",
+      "id": "raros-setup",
       "title": "Monstros raros: Tablets e Waystones",
       "intro": "Onde farmar e o que usar.",
       "blocks": [
@@ -100,7 +100,8 @@
         {
           "t": "code",
           "label": "Breach Tablets boas",
-          "pattern": "\"(eac)\" \"(1[0-8]) us\" \"ndo|eness$|wh|h m\"",
+          "pattern": "\"(eac)\" \"(1[0-8]) us\" \"ms f|eness$|wh|h m\"",
+          "patternPt": "",
           "note": "Destaca só Breach Tablets com 10 usos ou mais e um dos mods bons."
         },
         {
@@ -128,7 +129,7 @@
       ]
     },
     {
-      "id": "c2",
+      "id": "raros-arvore",
       "title": "Monstros raros: árvore e mestre",
       "intro": "O que escolher no Atlas e na Breach.",
       "blocks": [
@@ -214,7 +215,7 @@
       ]
     },
     {
-      "id": "c3",
+      "id": "raros-como-rodar",
       "title": "Monstros raros: como fazer o mapa",
       "intro": "O que fazer em cada Breach.",
       "blocks": [
@@ -237,7 +238,7 @@
       ]
     },
     {
-      "id": "c4",
+      "id": "hiveblood-setup",
       "title": "Hiveblood: Tablets e Waystones",
       "intro": "Onde farmar e o que usar.",
       "blocks": [
@@ -282,6 +283,7 @@
           "t": "code",
           "label": "Breach Tablets com Hiveblood",
           "pattern": "\"h ta\" \"ebl\"",
+          "patternPt": "",
           "note": "Destaca as Breach Tablets com mod de Hiveblood."
         },
         {
@@ -309,7 +311,7 @@
       ]
     },
     {
-      "id": "c5",
+      "id": "hiveblood-arvore",
       "title": "Hiveblood: árvore e mestre",
       "intro": "O que escolher na Breach e no mestre.",
       "blocks": [
@@ -370,7 +372,7 @@
       ]
     },
     {
-      "id": "c6",
+      "id": "hiveblood-como-rodar",
       "title": "Hiveblood: como fazer e gastar",
       "intro": "O mapa e a Genesis Tree.",
       "blocks": [

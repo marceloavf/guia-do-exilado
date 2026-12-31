@@ -1,7 +1,7 @@
 import type { ParsedItem } from '../../../parser/item-parser';
 import { augCategoryOf } from '../filters/item-classes';
 import type { Augment } from '../trade/price-data.service';
-import { effectLine, runeLines } from './empty-sockets';
+import { effectLine, runeLines } from './rune-lines';
 
 export interface SocketedAugment {
   name: string;

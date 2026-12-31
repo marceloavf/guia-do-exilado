@@ -214,6 +214,12 @@ test('Vaal Orb: corrompe e trava; com Omen of Corruption sempre muda; fraturado 
     assert.ok(r.item.mods.some((m) => m.fractured));
     no(use(r.item, cur('exalt')), 'craft.err.corrupted');
     if (r.outcome === 'special') assert.equal(r.item.sockets, it.sockets + 1);
+    // Runes still go into the empty sockets of a corrupted item, the extra one included, and never over another rune.
+    const rune = E.socketMaterials(load('Boots_int')).find((m) => !m.socket.limit);
+    let filled = r.item;
+    for (let n = 0; n < r.item.sockets; n++) filled = ok(use(filled, rune));
+    assert.equal(filled.socketed.length, r.item.sockets);
+    no(use(filled, rune), 'craft.err.socketsFull');
     if (r.outcome === 'enchant') assert.equal(r.item.enchants.length, 1);
     if (r.outcome === 'reroll') assert.ok(r.removed.length >= 1 && r.removed.length <= 3);
     always.add(use(it, cur('vaal'), om('om-corr')).outcome);

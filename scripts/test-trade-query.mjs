@@ -25,6 +25,7 @@ test('erro cru do site vira texto do app; mensagem do próprio app passa como es
   assert.equal(siteErrorKey({ error: 'Unknown item name' }), 'price.siteUnknownItem');
   assert.equal(siteErrorKey({ error: 'Invalid query', status: 400 }), 'price.siteRefused');
   assert.equal(siteErrorKey({ error: 'Query is too complex. Please reduce the amount of filters used.', status: 400 }), 'price.siteComplex');
+  assert.equal(siteErrorKey({ error: 'Unauthorized', status: 401 }), 'price.siteLogin');
   for (const status of [0, 403, 429, 503]) assert.equal(siteErrorKey({ error: 'Limite de pesquisas atingido. Aguarde 10 s.', status }), null);
 });
 

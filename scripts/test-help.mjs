@@ -242,7 +242,7 @@ for (const list of [HELP_PT, HELP_EN]) {
   const text = (id) => JSON.stringify(list.find((s) => s.id === id));
   ok(!/colar o Regex|pasting the Regex/.test(text('regex')), 'Regex: a dica cita só opções que existem');
   ok(!/Relíquias/.test(text('regex')), 'Regex: Relics com o mesmo nome no texto todo');
-  for (const tab of list === HELP_PT ? ['Cotações', 'Começo de liga', 'Flip', 'Pelo nome', 'Gamble'] : ['Rates', 'League start', 'Flip', 'By name', 'Gamble']) ok(text('economia').includes(`**${tab}**`), `Economia: falta ${tab}`);
+  for (const tab of list === HELP_PT ? ['Cotações', 'Começo de liga', 'Flip', 'Altas e quedas', 'Gamble'] : ['Rates', 'League start', 'Flip', 'Ups and downs', 'Gamble']) ok(text('economia').includes(`**${tab}**`), `Economia: falta ${tab}`);
 }
 
 // Screen fixes from the 21/12 tests.

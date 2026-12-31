@@ -1732,14 +1732,22 @@ local function build_item_card(parsed_item, api_item)
 		icon = api_item.icon
 	end
 
-	local sockets_count = type(parsed_item.sockets) == "table" and #parsed_item.sockets or 0
-	-- As sold: the site lists the sockets and what is in them.
-	local empty_sockets = 0
+	-- What the site says is in each socket; "" when empty.
+	local runes = {}
 	if type(api_item.sockets) == "table" then
-		for _, s in ipairs(api_item.sockets) do
-			if type(s) == "table" and s.type == "rune" then empty_sockets = empty_sockets + 1 end
+		for i = 1, #api_item.sockets do runes[i] = "" end
+		for n, inside in ipairs(type(api_item.socketedItems) == "table" and api_item.socketedItems or {}) do
+			local at = (tonumber(inside.socket) or n - 1) + 1
+			-- The skill the item grants comes in the same list, after the runes, with the place of the first socket.
+			if runes[at] == "" then runes[at] = tostring(inside.typeLine or inside.baseType or "") end
 		end
-		empty_sockets = math.max(0, empty_sockets - (type(api_item.socketedItems) == "table" and #api_item.socketedItems or 0))
+	end
+
+	local sockets_count = type(parsed_item.sockets) == "table" and #parsed_item.sockets or 0
+	local empty_sockets = 0
+	for i, inside in ipairs(runes) do
+		local socket = api_item.sockets[i]
+		if inside == "" and type(socket) == "table" and socket.type == "rune" then empty_sockets = empty_sockets + 1 end
 	end
 
 	return {
@@ -1752,6 +1760,7 @@ local function build_item_card(parsed_item, api_item)
 		req_level = requirement_level(api_item),
 		sockets = sockets_count,
 		empty_sockets = empty_sockets,
+		runes = #runes > 0 and runes or nil,
 		properties = props,
 		requirements = table.concat(reqs, ", "),
 		enchant_mods = mod_lines_text(parsed_item.enchantModLines),

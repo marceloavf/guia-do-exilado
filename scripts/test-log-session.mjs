@@ -97,7 +97,7 @@ touch(A.file, Date.now() - 60_000);
 touch(B.file, Date.now() - 120_000);
 
 await test('IPC channels are registered', () => {
-  assert.deepEqual(Object.keys(fake.handlers).sort(), ['log:candidates', 'log:pick', 'log:restart', 'log:status']);
+  assert.deepEqual(Object.keys(fake.handlers).sort(), ['log:candidates', 'log:last-level', 'log:pick', 'log:restart', 'log:status']);
 });
 
 await test('automatic mode: the most recent install is watched and the game state follows its history', async () => {
@@ -326,7 +326,7 @@ await test('controller: only new lines of the player count, never the history, a
   for (const t of timersOf(500)) t.cb();
   await settle();
   assert.deepEqual(fake.played, [900, 'away']);
-  assert.deepEqual(events().filter((e) => ['passive', 'away', 'back'].includes(e.type)), []);
+  assert.deepEqual(events().filter((e) => ['passive', 'away', 'back'].includes(e.type)).map((e) => e.type), ['away', 'back']);
 });
 
 await test('a live level line in Portuguese says the game is in Portuguese; an old one or one in English does not', async () => {

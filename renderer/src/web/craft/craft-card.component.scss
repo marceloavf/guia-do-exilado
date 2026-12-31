@@ -126,21 +126,20 @@
 
 // On the art, as in the game: in pairs, or one under the other on an item one square wide.
 .socks {
-  --d: min(2.7rem, 40cqh);
+  --d: min(clamp(2.2rem, 22cqh, 3.6rem), calc(80cqh / var(--rows, 1)));
   position: relative;
-  display: flex;
-  flex-wrap: wrap;
-  align-content: center;
-  justify-content: center;
-  gap: min(10px, 4cqh) 12px;
-  width: calc(var(--d) * 2 + 12px);
+  display: grid;
+  grid-template-columns: repeat(2, var(--d));
+  gap: calc(var(--d) * 0.25);
 }
 
-// Up to four in the column; on a short picture they go on beside it, or the runes would be too small to tell apart.
 .socks.tall {
-  --d: clamp(1.6rem, 20cqh, 2.7rem);
-  flex-direction: column;
-  height: 100cqh;
+  grid-template-columns: var(--d);
+}
+
+// The game fills the second row from the right.
+.socks:not(.tall) > :nth-child(3) {
+  grid-area: 2 / 2;
 }
 
 
@@ -229,6 +228,11 @@
   animation: flash 1.4s ease-out;
 }
 
+// A modifier can have two lines.
+.mod .txt {
+  white-space: pre-line;
+}
+
 .mod.des .txt {
   color: #d9a2ff;
 }
@@ -253,29 +257,25 @@
 }
 
 .sock {
-  flex: none;
   width: var(--d);
   height: var(--d);
-  padding: 2px;
+  padding: 0;
+  border: 0;
   border-radius: 50%;
-  border: 2px solid #6a5b46;
-  background: var(--bg-2);
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.65);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
+  background: none;
   cursor: default;
 }
 
-.sock img {
-  max-width: 100%;
-  max-height: 100%;
-  object-fit: contain;
+.sock.full {
+  cursor: pointer;
 }
 
-.sock.full {
-  border-color: #7fd1c4;
-  cursor: pointer;
+.sock.full:hover {
+  box-shadow: 0 0 0 2px #7fd1c4;
+}
+
+.sock:focus-visible {
+  outline: 2px solid var(--copper);
 }
 
 .runefx {

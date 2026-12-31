@@ -67,7 +67,7 @@
           } @else if (!naming()) {
             <p class="msg">{{ 'rscan.ritualEmpty' | t }}</p>
           }
-          @if (priceNote() !== 'rscan.noPrices') {
+          @if (!noPrices()) {
             <p class="note">{{ 'rscan.unknown' | t: { key: priceKey() } }}</p>
           }
         </div>
@@ -123,8 +123,8 @@
       <div class="prog bad" role="status"><span class="x" aria-hidden="true">✕</span>{{ failText() | t }}</div>
     }
   }
-  @if (priceNote() && (mode() === 'ritual' || mode() === 'remnant')) {
-    <div class="prog bad ask" role="status">{{ priceNote() | t: { key: scanKey() } }}</div>
+  @if (noPrices() && (mode() === 'ritual' || mode() === 'remnant')) {
+    <div class="prog bad ask" role="status">{{ 'rscan.noPrices' | t: { key: scanKey() } }}</div>
   }
   @if (mode() === 'well' || mode() === 'ritual' || mode() === 'remnant') {
     <span class="hint">@if (mode() === 'well' && base()) {<b>{{ name(base()) }}</b> · }{{ (closeKey() ? 'rscan.hint' : 'rscan.hintNoKey') | t: { time: time(), key: closeKey() } }}</span>

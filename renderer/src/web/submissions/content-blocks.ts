@@ -1,5 +1,6 @@
 import type { BuildContent, Content, ContentBlock, ContentChapter, ContentLanguage, GuideContent, GuideText, PublicBuild, PublicGuide } from '../background/bridge';
 import type { BuildEntry } from '../builds/builds.service';
+import { isEmptyStep, namesOf, raisedBlock, withoutBlock } from '../guides/guide-layout';
 import type { Guide, GuideBlock } from '../guides/guide-types';
 
 // Images by hash; one still loading has no address yet.
@@ -44,7 +45,8 @@ const SAME_FROM = 40;
 
 export const textOf = ({ title, desc, about, chapters }: GuideText): GuideText => structuredClone({ title, desc, about, chapters });
 
-const long = (b: ContentBlock): string[] => ((b.t === 'p' || b.t === 'callout') && b.text.trim().length >= SAME_FROM ? [b.text.trim()] : []);
+// Names of items are the same in every language.
+const long = (b: ContentBlock): string[] => ((b.t === 'p' || b.t === 'callout') && b.text.trim().length >= SAME_FROM && !namesOf(b.text).length ? [b.text.trim()] : []);
 const same = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b);
 
 const isOne = (l: number[]): boolean => l.length === 1;
@@ -62,11 +64,11 @@ export function followed(other: GuideText, main: GuideText, change: Partial<Guid
 const follow = <T>(mine: T, was: T, now: T | undefined): T => (now !== undefined && same(mine, was) ? structuredClone(now) : mine);
 
 // More items at the end, or one less. null = another kind of change.
-function followedLength<T>(mine: T[], was: readonly T[], now: readonly T[]): T[] | null {
+function followedLength<T>(mine: T[], was: readonly T[], now: readonly T[], without = (l: T[], at: number): T[] => l.filter((_, i) => i !== at)): T[] | null {
   if (now.length > was.length && was.every((x, i) => now[i] === x)) return mine.length === was.length ? [...mine, ...structuredClone(now.slice(was.length))] : mine;
   if (now.length !== was.length - 1) return null;
   const gone = was.findIndex((x, i) => now[i] !== x);
-  return mine.length === was.length && same(mine[gone], was[gone]) ? mine.filter((_, i) => i !== gone) : mine;
+  return mine.length === was.length && same(mine[gone], was[gone]) ? without(mine, gone) : mine;
 }
 
 function followedChapters(mine: ContentChapter[], was: ContentChapter[], now: ContentChapter[] | undefined): ContentChapter[] {
@@ -92,7 +94,7 @@ function followedChapters(mine: ContentChapter[], was: ContentChapter[], now: Co
   return mine.map((c, k) => ({
     ...c,
     ...(paired && k === i && { title: follow(c.title, from.title, to.title), intro: follow(c.intro, from.intro, to.intro) }),
-    blocks: (paired && k === i && followedLength(c.blocks, from.blocks, to.blocks)) || c.blocks.map((b, n) => (waits(b, paired && k === i && n === j) ? structuredClone(to.blocks[j]) : b)),
+    blocks: (paired && k === i && followedLength(c.blocks, from.blocks, to.blocks, withoutBlock)) || c.blocks.map((b, n) => (waits(b, paired && k === i && n === j) ? structuredClone(to.blocks[j]) : b)),
   }));
 }
 
@@ -105,6 +107,41 @@ export function movedChapter(g: GuideContent, lang: ContentLanguage, from: numbe
     ...((paired || lang === g.lang) && { chapters: swap(g.chapters) }),
     ...((paired || lang !== g.lang) && { other: { ...g.other, chapters: swap(g.other.chapters) } }),
   };
+}
+
+// Raises a part of the chapter in both languages, for the same reason.
+export function movedBlock(g: GuideContent, lang: ContentLanguage, chapter: number, at: number): Partial<GuideContent> {
+  const raise = (l: ContentChapter[]): ContentChapter[] => l.map((c, i) => (i === chapter ? { ...c, blocks: raisedBlock(c.blocks, at) } : c));
+  if (!g.other) return { chapters: raise(g.chapters) };
+  const paired = g.other.chapters.length === g.chapters.length && sameShape(g.chapters[chapter], g.other.chapters[chapter]);
+  return {
+    ...((paired || lang === g.lang) && { chapters: raise(g.chapters) }),
+    ...((paired || lang !== g.lang) && { other: { ...g.other, chapters: raise(g.other.chapters) } }),
+  };
+}
+
+const sameShape = (a: ContentChapter, b: ContentChapter): boolean => a.blocks.length === b.blocks.length && a.blocks.every((x, i) => x.t === b.blocks[i].t);
+
+// First chapter with more or fewer parts in one of the languages; 0 = none.
+export function unevenChapter(body: Content): number {
+  if (body.kind !== 'guide' || !body.other) return 0;
+  const [a, b] = [body.chapters, body.other.chapters];
+  const at = Array.from({ length: Math.max(a.length, b.length) }, (_, i) => i).find((i) => a[i]?.blocks.length !== b[i]?.blocks.length);
+  return at === undefined ? 0 : at + 1;
+}
+
+const isBlank = (b: ContentBlock): boolean => isEmptyStep(b) || (b.t === 'table' && [b.head, ...b.rows].flat().every((x) => !x.trim()));
+
+// A step with only its number, or a table with nothing in it ('' = none).
+export function blankPart(body: Content): string {
+  if (body.kind !== 'guide') return '';
+  for (const [n, g] of textsOf(body).entries()) {
+    for (const [i, c] of g.chapters.entries()) {
+      const j = c.blocks.findIndex(isBlank);
+      if (j >= 0) return `${n ? 'other:' : ''}block:${i + 1}:${j + 1}`;
+    }
+  }
+  return '';
 }
 
 // What changes when this language leaves the guide: the other one stays as the only text.

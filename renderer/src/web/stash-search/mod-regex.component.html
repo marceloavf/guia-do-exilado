@@ -97,7 +97,7 @@
                   }
                   @if (st === 'want' && canMin(r.line)) {
                     <label class="min" (click)="$event.stopPropagation()" (keydown)="$event.stopPropagation()">
-                      <input type="number" min="0" [value]="sel().mods[r.line.key] || ''" (input)="setMin(r.line.key, $any($event.target).value)" [placeholder]="'regex.mod.min' | t" [attr.aria-label]="'regex.mod.min' | t" [title]="'regex.mod.upTo' | t: { n: r.line.max }" />
+                      <input type="number" min="0" [value]="sel().mods[r.line.key] || ''" (input)="setMin(r.line.key, $any($event.target))" [placeholder]="'regex.mod.min' | t" [attr.aria-label]="'regex.mod.min' | t" [title]="'regex.mod.upTo' | t: { n: r.line.max }" />
                     </label>
                   }
                 </div>

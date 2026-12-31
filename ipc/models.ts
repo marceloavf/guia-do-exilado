@@ -121,6 +121,10 @@ export interface FollowItem {
   implicitCount: number;
   // Item art the source gives (poe.ninja, web.poecdn.com); the app's own art otherwise.
   icon?: string;
+  // What is in each socket (English name), '' when empty; missing when the source doesn't say.
+  sockets?: string[];
+  // Text of the item in Path of Building; only on the pasted character.
+  raw?: string;
 }
 
 export interface FollowTree {
@@ -212,6 +216,13 @@ export interface CharacterConfig {
   sourceUrl: string;
 }
 
+// code: JSON produced by atlas-planner/atlas-codec.ts.
+export interface SavedAtlasPlan {
+  id: string;
+  name: string;
+  code: string;
+}
+
 // cells: '<tile>:<room>:<tier>:<exits>:<flags>', see vaal-temple/temple-codec.ts.
 export interface SavedTemple {
   id: string;
@@ -238,6 +249,8 @@ export type UltrawideMode = 'auto' | 'never';
 export interface AppConfig {
   version?: number;
   log: { file: string | null; character: string };
+  // --- slot: discord --- (off by default: what it shows is seen by other people)
+  discord: { presence: boolean };
   guide: { style: GuideStyle; autoAdvance: boolean };
   timer: {
     enabled: boolean;
@@ -335,6 +348,10 @@ export interface AppConfig {
   // current = the layout being built; saved = My layouts; run = the player's own temple in the game.
   temple: { current: SavedTemple | null; saved: SavedTemple[]; run: TempleRun | null };
 
+  // --- slot: atlas planner ---
+  // current = active Atlas & Farm plan; saved = My farm plans.
+  atlas?: { current: SavedAtlasPlan | null; saved: SavedAtlasPlan[] };
+
   // --- slot: castles ---
   // account = Name#1234 to find the player's castles; league = API league name ('' = follow price.league); card = HUD card;
   // notifyAttack/notifyLost = Windows notification when one of the player's castles is attacked or lost. pos/pinned are changed by the main process.
@@ -431,7 +448,13 @@ interface LogSceneEvent {
   time: string | null;
   initial?: boolean;
 }
-export type LogEvent = LogAreaEvent | LogLevelEvent | LogLoginEvent | LogStatusEvent | LogDeathEvent | LogSceneEvent;
+// The game's own AFK, on and off.
+interface LogAwayEvent {
+  type: 'away' | 'back';
+  time: string | null;
+  initial?: boolean;
+}
+export type LogEvent = LogAwayEvent | LogAreaEvent | LogLevelEvent | LogLoginEvent | LogStatusEvent | LogDeathEvent | LogSceneEvent;
 
 export interface EnvInfo {
   focusDetection: boolean;

@@ -834,7 +834,7 @@ for (const port of [70000, -5, 0, 80, 3.5]) {
   const none = { classes: [], options: [], modMode: 'any', moveSpeed: 0, minItemLevel: 0, maxReqLevel: 0 };
   const build = (sel, lang) => buildVendorRegex({ ...sel, classes: new Set(sel.classes), options: new Set(sel.options), lang }).text;
   const boots = { ...none, classes: ['boots'], options: ['rarity:rare', 'defmods:life'], modMode: 'all', moveSpeed: 20 };
-  const many = { ...none, options: VENDOR_GROUPS.filter((g) => ['res', 'defmods', 'attr'].includes(g.id)).flatMap((g) => g.options.map((o) => `${g.id}:${o.id}`)) };
+  const many = { ...none, options: VENDOR_GROUPS.filter((g) => ['skills', 'speed'].includes(g.id)).flatMap((g) => g.options.map((o) => `${g.id}:${o.id}`)) };
   const ready = REGEX_LIBRARY.find((e) => e.id === 'lib-ms');
   const item = (id, text, sel, kind) => ({ id, name: id, category: 'Vendedor', variants: [text], fav: id === 'criada', sel, kind });
   // "Resistances" ticked and then hidden by the class: Create keeps the choice and leaves it out of the text.
@@ -844,9 +844,9 @@ for (const port of [70000, -5, 0, 80, 3.5]) {
     item('pronta', lang === 'pt' ? ready.textPt : ready.text, { ...none, classes: ['boots'], moveSpeed: 10 }),
     item('escondida', build({ ...hidden, options: ['damage:spelldmg'] }, lang), hidden),
     item('longa', build(many, 'en'), many),
-    item('mudada', '"s: boo" "m life" "minha"', boots),
-    item('escrita', '"s: boo" "m life"'),
-    item('incompleta', '"s: boo" "m mana$"', { modMode: 'any' }),
+    item('mudada', '"s: boo" "y: r" "minha"', boots),
+    item('escrita', '"s: boo" "y: r"'),
+    item('incompleta', '"s: boo" "y: m"', { modMode: 'any' }),
     item('tábua', '"s: tab"', { cls: 'tablet', bases: [], attr: '', rarity: [], mods: {}, mode: 'all', minUses: 0, minItemLevel: 0 }, 'tablet'),
   ];
   ok(build(many, 'en').length <= 250 && build(many, 'pt').length > 250, 'a busca longa só passa do limite em português');
@@ -919,7 +919,9 @@ const ipc = requireMain('app/ipc.cjs', {
 });
 const shared = require('../main/src/app/shared.cjs');
 const writes = [];
-shared.configStore = { write: (c) => (writes.push(structuredClone(c)), true) };
+const how = [];
+const kept = (name) => (c) => (how.push(name), writes.push(structuredClone(c)), true);
+shared.configStore = { write: kept('write'), save: kept('save') };
 ipc.registerAppIpc();
 const setCfg = handlers.get('config:set');
 const sender = {};
@@ -942,6 +944,10 @@ same(handlers.get('config:get')(), before, 'ipc: config:get devolve a config atu
   same(shared.config.layouts.pos, { x: 1, y: 2 }, 'ipc: posição dos layouts preservada');
   same(shared.config.layouts.pinned, true, 'ipc: layouts fixado preservado');
   same(writes.at(-1), shared.config, 'ipc: grava o que ficou valendo');
+  shared.quitting = true;
+  await setCfg({ sender }, structuredClone(shared.config));
+  shared.quitting = false;
+  same(how, ['save', 'write'], 'ipc: a gravação não segura os cliques, e só com o app fechando ela é feita na hora');
   ok(!calls.some(([m, f]) => m === 'shortcuts/hotkeys.cjs' && f === 'registerHotkeys'), 'ipc: atalhos iguais não registram de novo');
 }
 // Each window over the game keeps the place and the pin of the main process: the page only knows older ones.

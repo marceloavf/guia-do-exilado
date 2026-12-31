@@ -1,10 +1,10 @@
 import type { Action, ApplyResult, CraftBase, CraftClassData, CraftItem, CraftMod, CraftRow, Material, Omen, Rarity } from './craft-types';
 import { ASTRID_FAM, INFLUENCE_RUNES, addRandom, aboveMinimum, clone, count, eligibleRows, essenceMax, fail, famsOf, fitsBase, fitsItem, genericText, hasSrc, held, isBound, keptOut, makeMod, modText, newUid, pickWeighted, poolOf, rangesOf, rareCap, removable, removeOne, rescale, roll, rollValues, SERLE_FAM, sideBonus, sideFull, sideMax, slotOpen, sourceRows, totalMax, unrevealedMod, variantKey, variantOf } from './craft-core';
-import { VAAL, architect, sacrifice, sacrificeMaterial, vaal } from './craft-corrupt';
+import { VAAL, architect, sacrifice, sacrificeMaterial, vaal, vaalGivesQuality } from './craft-corrupt';
 import { applyMark, markMaterials, markTargets, reforge } from './craft-league';
 import { addQuality, catalysedWeight, catalystMaterials, maxQuality } from './craft-quality';
 
-export { ASTRID_FAM, SERLE_FAM, catalystMaterials, essenceMax, genericText, isBound, markMaterials, markTargets, maxQuality, modText, newUid, poolOf, rareCap, reforge, sacrificeMaterial, sideBonus, sideMax, totalMax, unrevealedMod, variantOf };
+export { ASTRID_FAM, SERLE_FAM, catalystMaterials, essenceMax, genericText, isBound, markMaterials, markTargets, maxQuality, modText, newUid, poolOf, rareCap, reforge, sacrificeMaterial, sideBonus, sideMax, totalMax, unrevealedMod, vaalGivesQuality, variantOf };
 
 // PoE2 craft rules (patch 1.0). Pure functions.
 
@@ -164,9 +164,6 @@ export const FLUXES: Material[] = [
 // Two-hand weapons, traps and body armours start with 2 sockets, the rest with 1. An Exceptional base has one more and corruption can add another (the PoB2 limits).
 const TWO_HAND = new Set(['bow', 'crossbow', 'quarterstaff', 'staff', 'talisman', 'axe2', 'mace2', 'sword2']);
 const TWO_SOCKETS = new Set([...TWO_HAND, 'body', 'trap']);
-// One square wide in the inventory, where the game puts the sockets one under the other.
-const ONE_WIDE = new Set(['dagger', 'quarterstaff', 'spear', 'staff', 'wand']);
-export const isNarrow = (data: CraftClassData): boolean => ONE_WIDE.has(data.kind);
 const ONE_TALL = new Set(['ring', 'amulet', 'belt']);
 export const isSmall = (data: CraftClassData): boolean => ONE_TALL.has(data.kind) || data.group === 'jewel';
 const EXTRA_SOCKETS = 2;
@@ -288,6 +285,12 @@ export function apply(src: CraftItem, data: CraftClassData, mat: Material, omens
   return r.ok && waiting.length ? { ...r, unspent: [...(r.unspent ?? []), ...waiting] } : r;
 }
 
+// Without the minimum modifier level something would fit: what is missing is the item level.
+function nothingFits(item: CraftItem, data: CraftClassData, min: number, side?: 1 | 2, sameTag = false): ApplyResult {
+  const any = min > item.ilvl && addRandom(clone(item), data, () => 0, 0, side, sameTag);
+  return any ? fail('craft.err.ilvlLow', { n: min }) : fail('craft.err.noPool');
+}
+
 // Why a lord omen cannot work on these sides.
 function noLord(item: CraftItem, data: CraftClassData, lord: Omen, sides: (1 | 2)[]): ApplyResult | null {
   const lvls = data.desecrated.filter((r) => r.lord === lord.effect && sides.includes(r.gen)).map((r) => r.lvl);
@@ -312,7 +315,7 @@ function use(src: CraftItem, data: CraftClassData, mat: Material, omens: Omen[],
   if (omens.filter(isLord).length > 1) return fail('craft.err.oneLord');
   if (mat.action === 'architect') return architect(src, data, rnd);
   if (mat.action === 'sacrifice') return sacrifice(src, data, rnd);
-  // Corruption closes everything but the empty sockets.
+  // Runes, Soul Cores and Idols still go into the empty sockets of a corrupted item.
   if (src.corrupted && mat.action !== 'socket') return fail('craft.err.corrupted');
   if (src.sanctified) return fail('craft.err.sanctified');
   const item = clone(src);
@@ -320,8 +323,6 @@ function use(src: CraftItem, data: CraftClassData, mat: Material, omens: Omen[],
   const removed: CraftMod[] = [];
   const min = mat.minLvl;
   const side = sideOf(omens);
-  // An orb with a minimum level does nothing on an item below it.
-  const noPool = (): ApplyResult => (min > src.ilvl ? fail('craft.err.ilvlLow', { n: min }) : fail('craft.err.noPool'));
   switch (mat.action) {
     case 'mark':
       return applyMark(src, mat, target);
@@ -338,7 +339,7 @@ function use(src: CraftItem, data: CraftClassData, mat: Material, omens: Omen[],
       if (src.rarity !== 'normal') return fail('craft.err.needNormal');
       item.rarity = 'magic';
       const m = addRandom(item, data, rnd, min);
-      if (!m) return noPool();
+      if (!m) return nothingFits(item, data, min);
       added.push(m);
       break;
     }
@@ -346,7 +347,7 @@ function use(src: CraftItem, data: CraftClassData, mat: Material, omens: Omen[],
       if (src.rarity !== 'magic') return fail('craft.err.needMagic');
       if (item.mods.length >= 2) return fail('craft.err.full');
       const m = addRandom(item, data, rnd, min);
-      if (!m) return noPool();
+      if (!m) return nothingFits(item, data, min);
       added.push(m);
       break;
     }
@@ -355,7 +356,7 @@ function use(src: CraftItem, data: CraftClassData, mat: Material, omens: Omen[],
       item.rarity = 'rare';
       if (side && !slotOpen(item, side)) return sideFull(item, side);
       const m = addRandom(item, data, rnd, min, side, has('homogenising'));
-      if (!m) return noPool();
+      if (!m) return nothingFits(item, data, min, side, has('homogenising'));
       added.push(m);
       break;
     }
@@ -366,7 +367,7 @@ function use(src: CraftItem, data: CraftClassData, mat: Material, omens: Omen[],
       item.mods = item.mods.filter((m) => m.fractured);
       for (const draw of alchemyDraws(item, side)) {
         const m = addRandom(item, data, rnd, min, draw.side);
-        if (!m) return noPool();
+        if (!m) return nothingFits(item, data, min, draw.side);
         added.push(m);
       }
       break;
@@ -382,7 +383,7 @@ function use(src: CraftItem, data: CraftClassData, mat: Material, omens: Omen[],
       for (let i = 0; i < n; i++) {
         if (side && !slotOpen(item, side)) return sideFull(item, side);
         const m = addRandom(item, data, rnd, min, side, has('homogenising'), weight);
-        if (!m) return noPool();
+        if (!m) return nothingFits(item, data, min, side, has('homogenising'));
         added.push(m);
       }
       break;
@@ -393,7 +394,7 @@ function use(src: CraftItem, data: CraftClassData, mat: Material, omens: Omen[],
       if (!out) return fail(side ? 'craft.err.noSideMods' : 'craft.err.noRemovable');
       removed.push(out);
       const m = addRandom(item, data, rnd, min);
-      if (!m) return noPool();
+      if (!m) return nothingFits(item, data, min);
       added.push(m);
       break;
     }
@@ -510,7 +511,8 @@ function use(src: CraftItem, data: CraftClassData, mat: Material, omens: Omen[],
       const idx = from.findIndex((r) => r.lvl <= m.row.lvl);
       const to = targets.at(Math.min(idx, targets.length - 1))!;
       const old = rangesOf(m.row.en)[0];
-      const frac = old && old[1] > old[0] ? ((m.vals[0] ?? old[0]) - old[0]) / (old[1] - old[0]) : 0.5;
+      // An imported value can be outside its range.
+      const frac = old && old[1] > old[0] ? Math.min(1, Math.max(0, ((m.vals[0] ?? old[0]) - old[0]) / (old[1] - old[0]))) : 0.5;
       const nr = rangesOf(to.en)[0];
       const nm: CraftMod = { uid: newUid(), row: to, vals: nr ? [Math.round(nr[0] + frac * (nr[1] - nr[0]))] : [], src: m.src, fractured: false };
       item.mods.splice(item.mods.indexOf(m), 1, nm);

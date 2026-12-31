@@ -1,12 +1,11 @@
-<h3>{{ 'upg.sheet' | t }}</h3>
+<header>
+  <h3>{{ 'upg.sheet' | t }}</h3>
+  @if (pob.loadedBuild() && pob.busy()) {
+    <small role="status">{{ 'upg.measuring' | t }}</small>
+  }
+</header>
 @if (pob.loadedBuild()) {
-  @if (pob.busy()) {
-    <p class="wait-line" role="status">{{ 'upg.loading' | t }}</p>
-  }
-  @if (!skill.mute() && skill.chosen()) {
-    <app-skill-choice />
-  }
-  <dl class="big">
+  <dl class="big" [class.old]="pob.busy()">
     @for (s of big(); track s.key) {
       <div [class.main]="s.key === 'dps'">
         <dt>{{ s.label }}</dt>
@@ -14,7 +13,7 @@
       </div>
     }
   </dl>
-  <dl class="kv">
+  <dl class="kv" [class.old]="pob.busy()">
     @for (s of rows(); track s.key) {
       <div>
         <dt>{{ s.label }}</dt>
@@ -22,7 +21,7 @@
       </div>
     }
   </dl>
-  <dl class="res" [attr.aria-label]="'pob.res' | t">
+  <dl class="res" [class.old]="pob.busy()" [attr.aria-label]="'pob.res' | t">
     @for (r of resists(); track r.key) {
       <div [class]="r.key" [class.low]="r.low">
         <dt>{{ r.label }}</dt>
@@ -30,6 +29,10 @@
       </div>
     }
   </dl>
+  <!-- Below the numbers: it comes and goes with the weapons and must not move them. -->
+  @if (skill.shown()) {
+    <app-skill-choice />
+  }
 } @else if (pob.busy()) {
   <p class="wait"><span class="spin"></span> {{ 'upg.loading' | t }}</p>
 } @else {

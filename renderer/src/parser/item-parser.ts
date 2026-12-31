@@ -86,7 +86,7 @@ function scaleByQuality(parts: ModPart[], tags: string | undefined): void {
   scaleParts(parts, parseFloat(m[1]));
 }
 
-// The game drops the fraction: +3 with 20% stays +3 (3.6), 79 shows 94 (94.8).
+// The game drops the fraction: +3 with 20% stays +3 (3.6), 79 shows 94 (94.8). A range with decimals keeps them: 3(2.1-3) shows 3.6.
 export function scaleParts(parts: ModPart[], pct: number): void {
   const k = 1 + pct / 100;
   const scale = (v: number, dp: number) => {
@@ -106,7 +106,7 @@ export function scaleParts(parts: ModPart[], pct: number): void {
   }
   for (const p of parts) {
     if (p.value === undefined) continue;
-    const dp = (/\.(\d+)/.exec(p.shown ?? '')?.[1] ?? '').length;
+    const dp = Math.max(...[p.shown, p.min, p.max].map((n) => String(n ?? '').split('.')[1]?.length ?? 0));
     const v = scale(p.value, dp);
     p.value = v;
     if (p.min !== undefined) p.min = scale(p.min, dp);

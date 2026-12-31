@@ -59,13 +59,15 @@ installTsHarness({
     '../stash-search/regex.state': { RegexState },
     '../ui/busy.directive': { BusyDirective: class {} },
     '../ui/icon.component': { IconComponent: class {} },
-    '../ui/select.component': { SelectComponent: class {}, SelectOption: null },
     './regex-item-pic.component': { RegexItemPicComponent: class {} },
+    '../ui/select.component': { SelectComponent: class {}, SelectOption: class {} },
+    '../ui/click-outside.directive': { ClickOutsideDirective: class {} },
+    '../ui/menu-pos': { MenuPos: class {}, NO_MENU_POS: {}, menuLeft: () => 0, menuPosFor: () => ({}) },
   },
 });
 transpileTs();
 const core = globalThis.__harnessModules['@angular/core'];
-Object.assign(core, { Pipe: () => () => undefined });
+Object.assign(core, { Pipe: () => () => undefined, HostListener: () => () => undefined, Injector: class {}, afterNextRender: () => undefined });
 provide(core.DestroyRef, { onDestroy: () => undefined });
 const web = '../renderer/src/web/';
 const { I18n } = await import(web + 'i18n/i18n.ts');
@@ -310,6 +312,13 @@ const relic = { ...emptySelection(), mods: { '#% increased maximum Honour': 20 }
   same(mods.regexPrice(), { max: 7, currency: 'mirror' }, 'abrir para editar traz o preço salvo');
   mods.openPrice(undefined);
   same([mods.regexPrice(), mods.price().max], [null, 7], 'salva sem preço: ele sai da regex e continua no Trade');
+  same(open().mods.regexPrice(), { max: 7, currency: 'mirror' }, 'e a escolha do jogador de usar o preço na regex continua guardada');
+  mods.setPrice({ currency: 'divine' });
+  same([mods.regexPrice(), open().mods.regexPrice()], [null, { max: 7, currency: 'divine' }], 'trocar a moeda depois também não desliga de vez');
+  mods.setPrice({ currency: 'mirror' });
+  mods.openPrice({ max: 7, currency: 'mirror' });
+  mods.setPrice({ inRegex: false });
+  same(open().mods.regexPrice(), null, 'desligar na tela fica guardado');
   mods.setPrice({ max: 0 });
   mods.setPrice({ max: 5 });
   same(mods.regexPrice(), { max: 5, currency: 'mirror' }, 'preço novo começa ligado');
@@ -329,5 +338,39 @@ const relic = { ...emptySelection(), mods: { '#% increased maximum Honour': 20 }
   same(trade.regexPrice(), { max: 8, currency: 'chaos' }, 'Mapas: outro valor já entra na regex');
   trade.patchFilters({ priceInRegex: false });
   same([trade.regexPrice(), open().trade.regexPrice(), trade.filters().priceMax], [null, null, 8], 'Mapas: a chave desligada fica guardada');
+}
+{
+  store.clear();
+  const { maps, trade, buttons } = open({ league: 'Dawn of War' });
+  maps.setMark(ABYSS, 'want');
+  await buttons.openTrade();
+  trade.patchFilters({ eightMods: true });
+  await buttons.openTrade();
+  same(copied[1], copied[0], 'Só com 8 mods: a regex do jogo não muda');
+  const ids = opened.map((u) => Object.values(searched(u).stats).flat().includes('pseudo.pseudo_number_of_affix_mods'));
+  same([ids, open().trade.filters().eightMods], [[false, true], true], 'a contagem vai para o Trade e a escolha fica guardada');
+}
+{
+  // The page turns the Enter of the name field into a click on what has the focus after it.
+  store.clear();
+  const { maps } = open();
+  const { MapsProfileRowComponent } = await import(web + 'map-check/maps-profile-row.component.ts');
+  const html = fs.readFileSync(path.join(ROOT, 'renderer/src/web/map-check/maps-profile-row.component.html'), 'utf8');
+  const onEnter = new Function('row', '$event', `with (row) { ${html.match(/\(keydown\.enter\)="([^"]+)"/)[1]} }`);
+  let focused = null;
+  const dots = { focus: () => (focused = dots), getBoundingClientRect: () => ({}) };
+  provide(core.Injector, {});
+  provide(core.ElementRef, { nativeElement: { querySelector: (s) => (s === '.dots' ? dots : null) } });
+  const row = new MapsProfileRowComponent();
+  row.kind.set('avoid');
+  const pressEnter = () => {
+    let stopped = false;
+    onEnter(row, { preventDefault: () => (stopped = true) });
+    if (!stopped && focused === dots) row.toggleMenu({ currentTarget: dots });
+  };
+  row.openForm('new');
+  row.patchForm({ text: 'Farm novo' });
+  pressEnter();
+  same([maps.profileNames().includes('Farm novo'), row.form(), row.menuOpen()], [true, null, false], 'Enter no nome do perfil salva e deixa o menu fechado');
 }
 done();

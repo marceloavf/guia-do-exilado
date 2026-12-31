@@ -77,6 +77,10 @@ export function fakeDesktop({ monitors, userData = '' }) {
   // front: who has the keyboard ('game', the name of another program or a window of the app). keysDown: Windows key codes.
   const desk = { cursor: { x: 0, y: 0 }, gameWindow: null, front: 'game', focusRefused: false, keysDown: new Set() };
   const windows = new Set();
+  // Windows of the app from the top down.
+  let stack = [];
+  const raise = (w) => void (stack = [w, ...stack.filter((x) => x !== w)]);
+  const below = (w) => stack.slice(stack.indexOf(w) + 1).find((x) => windows.has(x) && x.shown);
   const handlers = new Map();
   const listeners = new EventEmitter();
   const app = Object.assign(new EventEmitter(), {
@@ -110,6 +114,7 @@ export function fakeDesktop({ monitors, userData = '' }) {
       this.webContents = new FakePage();
       this.webContents.on('did-finish-load', () => this.emit('ready-to-show'));
       windows.add(this);
+      raise(this);
       app.emit('browser-window-created', {}, this);
     }
 
@@ -123,6 +128,7 @@ export function fakeDesktop({ monitors, userData = '' }) {
   const bringToFront = (next) => {
     const before = desk.front;
     desk.front = next;
+    if (windows.has(next)) raise(next);
     if (before !== next && windows.has(before)) before.emit('blur');
   };
   // As on Windows: the keyboard does not go back to the game by itself.
@@ -148,17 +154,20 @@ export function fakeDesktop({ monitors, userData = '' }) {
       w.shown = true;
       askFront(w);
     },
+    // A window shown again keeps its old place.
     showInactive: (w) => void (w.shown = true),
+    moveTop: raise,
+    getNativeWindowHandle: (w) => w,
     hide(w) {
       w.shown = false;
       letGo(w);
     },
     isFocused: (w) => desk.front === w,
     isFocusable: (w) => w.focusable,
-    // Electron deactivates a window on screen, and the next one below (often the taskbar) takes the keyboard, even from the game.
+    // Electron deactivates a window on screen, and the next one below (of the app, or the taskbar) takes the keyboard and comes up, even over the game.
     setFocusable(w, on) {
       w.focusable = on;
-      if (!on && w.shown) bringToFront('taskbar');
+      if (!on && w.shown) bringToFront(below(w) ?? 'taskbar');
     },
     focus: (w) => void (w.focusable && askFront(w)),
     blur: letGo,
@@ -170,7 +179,7 @@ export function fakeDesktop({ monitors, userData = '' }) {
       w.emit('closed');
     },
   };
-  for (const name of ['setAlwaysOnTop', 'setVisibleOnAllWorkspaces', 'getNativeWindowHandle', 'moveTop']) methods[name] = nothing;
+  for (const name of ['setAlwaysOnTop', 'setVisibleOnAllWorkspaces']) methods[name] = nothing;
   for (const [name, run] of Object.entries(methods)) {
     BrowserWindow.prototype[name] = function (...args) {
       if (this.isDestroyed()) throw new TypeError('Object has been destroyed');
@@ -192,6 +201,7 @@ export function fakeDesktop({ monitors, userData = '' }) {
     win32: {
       foregroundInfo: () => ({ available: true, poeFocused: desk.front === 'game' }),
       gameClientRect: () => desk.gameWindow,
+      windowZOrder: (list) => list.map((w) => stack.filter((x) => list.includes(x)).indexOf(w)),
       foregroundHandle: () => desk.front,
       sameWindow: (a, b) => a === b,
       restoreForeground: askFront,

@@ -13,7 +13,7 @@ import { ninjaImage } from '../ui/ninja-image';
 import { DEMO_EX_PER_DIV, DEMO_GEMS, DEMO_PRICES } from './rewards-scan-demo';
 import { gemKey, gemQuery, gemValue, type GemListing, type GemReward } from './gem-price';
 import { bestReward, bestWord, remnantRows, rewardNames, type RemnantRow } from './remnant-match';
-import { addPrice, failKey, frac, pagesFor, progressSteps, ritualCardBox, ritualRows, wellCenter, type PriceLine, type RitualRow, type StepView, priceNote } from './rewards-logic';
+import { addPrice, failKey, frac, pagesFor, progressSteps, ritualCardBox, ritualRows, wellCenter, type PriceLine, type RitualRow, type StepView } from './rewards-logic';
 import { findUniques, toItems, uniqueArts } from './ritual-art';
 import { narrowByArt } from './well-art';
 import { isPtItemText } from '../../parser/item-lang';
@@ -92,12 +92,12 @@ export class RewardsOverlayComponent implements OnDestroy {
   private readonly gemAsked = new Map<string, number>();
   private gemRun: Promise<void> = Promise.resolve();
   protected readonly loading = signal(false);
-  private readonly priceFail = signal(false);
-  // Per poe.ninja page: one that fails now keeps what it had.
-  private readonly pages = new Map<string, PriceLine[]>();
+  protected readonly noPrices = signal(false);
   private readonly rewardsReady: Promise<void>;
   private seq = 0;
   private pricesLeague = '';
+  // League chosen in the settings when the prices came.
+  private pricesChoice = '';
   private shown = 0;
   private subs: (() => void)[] = [];
 
@@ -122,7 +122,6 @@ export class RewardsOverlayComponent implements OnDestroy {
     const names = rewardNames(list.map((r) => r.name), [...this.prices().values()].map((l) => l.name), (en) => this.data.ptName(en));
     return remnantRows(s.lines, names, this.prices(), { imgH: s.imgH, left: s.left ?? 0 }, this.gemNames(), this.gemPrices());
   });
-  protected readonly priceNote = computed(() => (this.loading() ? '' : priceNote(this.priceFail(), this.prices())));
   private readonly gemNames = computed(() => {
     this.data.loaded();
     // The game may be in English with the names of the app in Portuguese.
@@ -207,6 +206,7 @@ export class RewardsOverlayComponent implements OnDestroy {
     this.choices.set(null);
     this.base.set('');
     this.uniques.set([]);
+    this.noPrices.set(false);
     this.naming.set(p.kind === 'ritual');
     this.scan.set(p);
     // Two frames: the first draws this payload, the second only comes after it is on screen.
@@ -330,39 +330,44 @@ export class RewardsOverlayComponent implements OnDestroy {
       return '';
     }
     this.loading.set(true);
+    this.noPrices.set(false);
     try {
       const l = await bridge.price.leagues();
       if (my !== this.seq) return '';
-      this.priceFail.set(!l.ok);
-      if (!l.ok) return '';
       const chosen = this.cfg.config().price.league;
+      if (!l.ok) {
+        if (chosen !== this.pricesChoice) this.dropPrices('');
+        this.noPrices.set(true);
+        return '';
+      }
       const league = chosen && l.data.list.some((x) => x.id === chosen) ? chosen : l.data.suggested;
       // Another league: the old prices would point at the wrong reward until the new ones arrive.
-      if (league !== this.pricesLeague) {
-        this.prices.set(new Map());
-        this.exPerDiv.set(null);
-        this.gemAsked.clear();
-        this.gemPrices.set(new Map());
-        this.pages.clear();
-      }
-      this.pricesLeague = league;
+      if (league !== this.pricesLeague) this.dropPrices(league);
+      this.pricesChoice = chosen;
       const pages = [...new Set(['Currency', ...wanted])];
       const answers = await Promise.all(pages.map((page) => bridge.price.ninja(league, page)));
       if (my !== this.seq) return '';
       const map = new Map<string, PriceLine>();
-      answers.forEach((r, i) => {
-        if (r.ok && r.data) {
-          if (Number.isFinite(r.data.rates['exalted'])) this.exPerDiv.set(r.data.rates['exalted']);
-          this.pages.set(pages[i], Object.values(r.data.lines).map((line) => ({ name: line.name, base: line.base, div: line.value, image: ninjaImage(line.image ?? '') })));
-        }
-        for (const line of this.pages.get(pages[i]) ?? []) addPrice(map, line);
-      });
-      this.prices.set(map);
-      this.priceFail.set(answers.some((r) => !r.ok || !r.data));
+      for (const r of answers) {
+        if (!r.ok || !r.data) continue;
+        if (Number.isFinite(r.data.rates['exalted'])) this.exPerDiv.set(r.data.rates['exalted']);
+        for (const line of Object.values(r.data.lines)) addPrice(map, { name: line.name, base: line.base, div: line.value, image: ninjaImage(line.image ?? '') });
+      }
+      const failed = answers.some((r) => !r.ok);
+      this.noPrices.set(failed);
+      this.prices.update((old) => (failed ? new Map([...old, ...map]) : map));
       return answers[0].ok && answers[0].data ? league : '';
     } finally {
       if (my === this.seq) this.loading.set(false);
     }
+  }
+
+  private dropPrices(league: string): void {
+    this.pricesLeague = league;
+    this.prices.set(new Map());
+    this.exPerDiv.set(null);
+    this.gemAsked.clear();
+    this.gemPrices.set(new Map());
   }
 
   protected pending(r: RemnantRow): boolean {

@@ -1,8 +1,9 @@
 // Usage: npm run test:stash-setup
 // "Set up stashes": the steps, the check after an area change with a fake site, the list in the Stash Tracker, and the card's window on a fake desktop.
+import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import { fakeDesktop, isInside, rect } from './fixtures/fake-desktop.mjs';
-import { collector, requireMain } from './fixtures/test-harness.mjs';
+import { collector, requireMain, installTsHarness } from './fixtures/test-harness.mjs';
 
 const { ok, same, done } = collector('configurar baús');
 const require = createRequire(import.meta.url);
@@ -225,7 +226,8 @@ for (const bad of [null, 'x', { v: 2, index: 5 }, { v: 1, index: 99, skipped: [0
 
 // ---------- The list in the Stash Tracker ----------
 {
-  const { problemText, setupRows, setupText } = await import('../renderer/src/web/patrimony/stash-setup-view.ts');
+  installTsHarness({ virtual: {} });
+  const { problemText, setupRows, setupText, withNames } = await import('../renderer/src/web/patrimony/stash-setup-view.ts');
   const card = (phase, status = {}, extra = {}) => ({ phase, index: 2, copied: false, problem: null, stashes: ['Abyss', 'Breach', 'Currency', 'Delirium'].map((name, i) => ({ name, code: String(i), status: status[i] ?? '' })), ...extra });
   const marks = (c) => setupRows(c).map((r) => r.mark);
   same(marks(card('step')), ['named', 'named', 'now', 'todo'], 'lista: os que já passaram, o da vez e os que faltam');
@@ -237,15 +239,28 @@ for (const bad of [null, 'x', { v: 2, index: 5 }, { v: 1, index: 99, skipped: [0
   same(marks(card('result', { 0: 'found' }, wait)), ['found', 'unchecked', 'unchecked', 'unchecked'], 'lista: site parou no meio, não diz que falta');
   ok(setupRows(card('step')).every((r) => /^icons\/ninja\/.+\.png$/.test(r.pic)), 'lista: cada baú com a sua imagem');
 
+  const { STASHES } = require('../main/src/patrimony/tracked-stash.cjs');
+  const { GAME_TERMS } = await import('../renderer/src/web/background/game-terms.ts');
+  const { PT_BR } = await import('../renderer/src/web/i18n/pt-BR.ts');
+  const inPt = (key) => PT_BR[key].replace(/^\{g:([\w.]+?)(:pl)?\}$/, (_, k, pl) => (pl ? (GAME_TERMS[k].ptPl ?? GAME_TERMS[k].pt + 's') : GAME_TERMS[k].pt));
+  const full = withNames({ ...card('step'), stashes: STASHES.map((name) => ({ name, code: '', status: '' })) }, inPt);
+  same(full.stashes.map((s) => s.name), ['Abismo', 'Fenda', 'Moedas', 'Delírio', 'Essências', 'Expedição', 'Fragmentos', 'Ritual', 'Runas', 'Gemas'], 'nomes dos baús no idioma do jogo');
+  same(setupText(full).title, { raw: 'Moedas' }, 'texto: baú da vez no idioma do jogo');
+
+  for (const file of ['card', 'list']) {
+    const src = fs.readFileSync(new URL(`../renderer/src/web/patrimony/stash-setup-${file}.component.ts`, import.meta.url), 'utf8');
+    ok(/withNames\(.+ => this\.i18n\.t\(key\)\)/.test(src), `${file}: mostra os nomes traduzidos`);
+  }
+
   const all = { 0: 'found', 1: 'found', 2: 'found', 3: 'found' };
   same(setupText(card('step')), { title: { raw: 'Currency' }, sub: { key: 'setup.step', params: { a: 3, b: 4 } } }, 'texto: baú da vez');
   same(setupText(card('travel')).sub, { key: 'setup.travel.d' }, 'texto: pede para trocar de área');
-  same(setupText(card('travel', {}, wait)).sub, { key: 'setup.wait', params: { s: 30 } }, 'texto: o site pediu para esperar');
+  same(setupText(card('travel', {}, wait)).sub, { key: 'setup.wait', params: { t: '30 s' } }, 'texto: o site pediu para esperar');
   same(setupText(card('check', { 0: 'found', 1: 'skipped' })), { title: { key: 'setup.checking' }, sub: { key: 'setup.count', params: { a: 1, b: 3 } } }, 'texto: conferindo, sem contar o que ele não tem');
   same(setupText(card('result', all)), { title: { key: 'setup.count', params: { a: 4, b: 4 } }, sub: { key: 'setup.ready' } }, 'texto: tudo certo');
   same(setupText(card('result', { ...all, 3: '' })).sub, { key: 'setup.look', params: { name: 'Delirium' } }, 'texto: faltou um, diz qual');
   same(setupText(card('result', { 0: 'found' })).sub, { key: 'setup.lookN', params: { n: 3 } }, 'texto: faltaram vários');
-  same(setupText(card('result', { 0: 'found' }, wait)).sub, { key: 'setup.wait', params: { s: 30 } }, 'texto: resultado com o site pedindo para esperar');
+  same(setupText(card('result', { 0: 'found' }, wait)).sub, { key: 'setup.wait', params: { t: '30 s' } }, 'texto: resultado com o site pedindo para esperar');
   same(setupText(card('result', { 0: 'skipped', 1: 'skipped', 2: 'skipped', 3: 'skipped' })), { title: { key: 'setup.none' }, sub: null }, 'texto: não tem nenhum baú');
   same([problemText({ code: 'login', retry: 0 }), problemText({ code: 'blocked', retry: 0 }), problemText(null)], [{ key: 'setup.login' }, { key: 'setup.failed' }, null], 'texto: login vencido e outros erros');
 }

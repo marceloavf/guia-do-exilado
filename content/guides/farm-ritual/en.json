@@ -36,7 +36,7 @@
   ],
   "chapters": [
     {
-      "id": "c1",
+      "id": "baixo-setup",
       "title": "Low investment: Tablets and Waystones",
       "intro": "How to start on a low budget.",
       "blocks": [
@@ -77,6 +77,7 @@
           "t": "code",
           "label": "Ritual Tablets for Omens or Tribute",
           "pattern": "\"tual t\" \"[5-7].%.*omen|grant 2[5-9]|grant 3\"",
+          "patternPt": "",
           "note": "Highlights Ritual Tablets with a high Omen chance or high Tribute."
         },
         {
@@ -104,6 +105,7 @@
           "t": "code",
           "label": "Waystones with 20% Pack Size or more",
           "pattern": "\"ack si.*[2-9].%\"",
+          "patternPt": "",
           "note": "Highlights Waystones with 20% Pack Size or more."
         },
         {
@@ -114,7 +116,7 @@
       ]
     },
     {
-      "id": "c2",
+      "id": "baixo-arvore",
       "title": "Low investment: tree and master",
       "intro": "What to pick in the Atlas and Ritual trees.",
       "blocks": [
@@ -216,7 +218,7 @@
       ]
     },
     {
-      "id": "c3",
+      "id": "baixo-como-rodar",
       "title": "Low investment: how to run",
       "intro": "The map, the Ritual window and the Head of the King.",
       "blocks": [
@@ -275,7 +277,7 @@
       ]
     },
     {
-      "id": "c4",
+      "id": "alto-setup",
       "title": "High investment: Tablets and Waystones",
       "intro": "The Rite of the Nameless and the reroll Tablets.",
       "blocks": [
@@ -341,12 +343,14 @@
           "t": "code",
           "label": "Ritual Tablets with 3 rerolls",
           "pattern": "\"tual t\" \"vours 3\"",
+          "patternPt": "",
           "note": "Highlights Ritual Tablets with 3 more rerolls."
         },
         {
           "t": "code",
           "label": "Ritual Tablets for Omens with cheap rerolls",
           "pattern": "\"tual t\" \"[5-7].%.*omen\" \"roll.*s (2[6-9]|30)%\"",
+          "patternPt": "",
           "note": "Highlights only the ones that have both mods with high values."
         },
         {
@@ -374,6 +378,7 @@
           "t": "code",
           "label": "Waystones with 20% Pack Size or more",
           "pattern": "\"ack si.*[2-9].%\"",
+          "patternPt": "",
           "note": "Highlights Waystones with 20% Pack Size or more."
         },
         {
@@ -389,7 +394,7 @@
       ]
     },
     {
-      "id": "c5",
+      "id": "alto-arvore",
       "title": "High investment: tree and master",
       "intro": "What changes in the tree.",
       "blocks": [
@@ -491,7 +496,7 @@
       ]
     },
     {
-      "id": "c6",
+      "id": "alto-como-rodar",
       "title": "High investment: how to run",
       "intro": "The map and the Ritual window.",
       "blocks": [

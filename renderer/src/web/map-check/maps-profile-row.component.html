@@ -27,7 +27,7 @@
     @if (f.action === 'import') {
       <textarea class="txt" rows="3" [placeholder]="'map.profile.importPh' | t" [attr.aria-label]="'map.profile.importPh' | t" [value]="f.text" (input)="patchForm({ text: $any($event.target).value })"></textarea>
     } @else {
-      <input class="txt" type="text" maxlength="40" [placeholder]="'map.profile.namePh' | t" [attr.aria-label]="'map.profile.namePh' | t" [value]="f.text" (input)="patchForm({ text: $any($event.target).value })" (keydown.enter)="submit()" />
+      <input class="txt" type="text" maxlength="40" [placeholder]="'map.profile.namePh' | t" [attr.aria-label]="'map.profile.namePh' | t" [value]="f.text" (input)="patchForm({ text: $any($event.target).value })" (keydown.enter)="$event.preventDefault(); submit()" />
       @if (f.action === 'new' && kind() === 'want') {
         <app-select [compact]="true" [sort]="false" [options]="presets()" [value]="f.preset" (valueChange)="patchForm({ preset: $any($event) })" />
       }

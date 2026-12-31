@@ -5,31 +5,35 @@
     <small>{{ sub() }}</small>
   </div>
 </div>
-<p class="desc">{{ 'temple.d.' + room() | t }}</p>
-@if (hasTiers()) {
-  <table>
-    <tr>
-      <td></td>
-      @for (t of tiers(); track $index) {
-        <th scope="col" [class.on]="cell()?.t === $index + 1">{{ roman[$index + 1] }}</th>
-      }
-    </tr>
-    @for (s of stats(); track s) {
+@if (!brief()) {
+  <p class="desc">{{ 'temple.d.' + room() | t }}</p>
+  @if (hasTiers()) {
+    <table>
       <tr>
-        <th scope="row">{{ names.stat(s) }}</th>
+        <td></td>
         @for (t of tiers(); track $index) {
-          <td [class.on]="cell()?.t === $index + 1">{{ t[s] ? '+' + t[s] + '%' : '–' }}</td>
+          <th scope="col" [class.on]="cell()?.t === $index + 1">{{ roman[$index + 1] }}</th>
         }
       </tr>
+      @for (s of stats(); track s) {
+        <tr>
+          <th scope="row">{{ names.stat(s) }}</th>
+          @for (t of tiers(); track $index) {
+            <td [class.on]="cell()?.t === $index + 1">{{ t[s] ? '+' + t[s] + '%' : '–' }}</td>
+          }
+        </tr>
+      }
+    </table>
+  } @else {
+    @for (s of stats(); track s) {
+      <p class="one">+{{ tiers()[0][s] }}% {{ names.stat(s) }}</p>
     }
-  </table>
-} @else {
-  @for (s of stats(); track s) {
-    <p class="one">+{{ tiers()[0][s] }}% {{ names.stat(s) }}</p>
   }
 }
 @if (room() === 'path') {
-  <div class="label">{{ 'temple.exits' | t }}</div>
+  @if (!brief()) {
+    <div class="label">{{ 'temple.exits' | t }}</div>
+  }
   <app-temple-exits [value]="cell()?.mask ?? mask()" [options]="exitOptions()" (pick)="exits.emit($event)" />
 }
 @if (convertible()) {
@@ -43,24 +47,26 @@
     }
   </div>
 }
-@if (links().length) {
-  <div class="label">{{ 'temple.links' | t }}</div>
-  <div class="minis">
-    @for (id of links(); track id) {
-      <span><app-temple-room-icon [room]="id" [size]="22" />{{ names.room(id) }}</span>
-    }
-  </div>
-}
-@if (raisedBy().length) {
-  <div class="label">{{ 'temple.raises' | t }}</div>
-  <div class="minis">
-    @for (r of raisedBy(); track r.id) {
-      <span><app-temple-room-icon [room]="r.id" [size]="22" />{{ r.n ? r.n + ' × ' : '' }}{{ names.room(r.id) }}</span>
-    }
-  </div>
-}
-@if (note()) {
-  <p class="rule"><app-icon name="info" [size]="15" />{{ note() | t }}</p>
+@if (!brief()) {
+  @if (links().length) {
+    <div class="label">{{ 'temple.links' | t }}</div>
+    <div class="minis">
+      @for (id of links(); track id) {
+        <span><app-temple-room-icon [room]="id" [size]="22" />{{ names.room(id) }}</span>
+      }
+    </div>
+  }
+  @if (raisedBy().length) {
+    <div class="label">{{ 'temple.raises' | t }}</div>
+    <div class="minis">
+      @for (r of raisedBy(); track r.id) {
+        <span><app-temple-room-icon [room]="r.id" [size]="22" />{{ r.n ? r.n + ' × ' : '' }}{{ names.room(r.id) }}</span>
+      }
+    </div>
+  }
+  @if (note()) {
+    <p class="rule"><app-icon name="info" [size]="15" />{{ note() | t }}</p>
+  }
 }
 @if (raisable() || removable()) {
   <div class="row">

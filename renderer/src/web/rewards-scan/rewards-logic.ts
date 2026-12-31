@@ -40,11 +40,6 @@ export function addPrice(map: Map<string, PriceLine>, line: PriceLine): void {
   if (!had || !line.base || line.div < had.div) map.set(key, line);
 }
 
-// What to tell the player when poe.ninja did not answer: without it, every "?" looks like an item the app does not know.
-export function priceNote(failed: boolean, prices: ReadonlyMap<string, PriceLine>): string {
-  return failed ? (prices.size ? 'rscan.somePrices' : 'rscan.noPrices') : '';
-}
-
 // Most valuable first; null prices last. exPerDiv = Exalted Orbs per Divine Orb.
 export function ritualRows(items: readonly RewardsScanItem[], prices: ReadonlyMap<string, PriceLine>, exPerDiv: number | null, minEx: number): RitualRow[] {
   return items

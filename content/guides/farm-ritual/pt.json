@@ -1,6 +1,7 @@
 {
   "format": 1,
   "order": 112,
+  "notes": "Rewritten on 12/29/2026 for 1.0 from the author's own Mobalytics page (published and approved by the author), same strategies and numbers; replaces the 0.5.5 text. Regexes: English client only, not tested in game.",
   "id": "farm-ritual",
   "title": "Ritual: Omens",
   "category": "farm",
@@ -38,7 +39,7 @@
   ],
   "chapters": [
     {
-      "id": "c1",
+      "id": "baixo-setup",
       "title": "Baixo investimento: Tablets e Waystones",
       "intro": "Como começar gastando pouco.",
       "blocks": [
@@ -79,6 +80,7 @@
           "t": "code",
           "label": "Ritual Tablets de Omens ou Tribute",
           "pattern": "\"tual t\" \"[5-7].%.*omen|grant 2[5-9]|grant 3\"",
+          "patternPt": "",
           "note": "Destaca Ritual Tablets com bastante chance de Omen ou bastante Tribute."
         },
         {
@@ -106,6 +108,7 @@
           "t": "code",
           "label": "Waystones com Pack Size de 20% ou mais",
           "pattern": "\"ack si.*[2-9].%\"",
+          "patternPt": "",
           "note": "Destaca as Waystones com Pack Size de 20% ou mais."
         },
         {
@@ -116,7 +119,7 @@
       ]
     },
     {
-      "id": "c2",
+      "id": "baixo-arvore",
       "title": "Baixo investimento: árvore e mestre",
       "intro": "O que escolher no Atlas e no Ritual.",
       "blocks": [
@@ -218,7 +221,7 @@
       ]
     },
     {
-      "id": "c3",
+      "id": "baixo-como-rodar",
       "title": "Baixo investimento: como fazer",
       "intro": "O mapa, a janela do Ritual e a Head of the King.",
       "blocks": [
@@ -277,7 +280,7 @@
       ]
     },
     {
-      "id": "c4",
+      "id": "alto-setup",
       "title": "Alto investimento: Tablets e Waystones",
       "intro": "O Rite of the Nameless e as Tablets de reroll.",
       "blocks": [
@@ -343,12 +346,14 @@
           "t": "code",
           "label": "Ritual Tablets de 3 rerolls",
           "pattern": "\"tual t\" \"vours 3\"",
+          "patternPt": "",
           "note": "Destaca Ritual Tablets com 3 rerolls a mais."
         },
         {
           "t": "code",
           "label": "Ritual Tablets de Omens com reroll barato",
           "pattern": "\"tual t\" \"[5-7].%.*omen\" \"roll.*s (2[6-9]|30)%\"",
+          "patternPt": "",
           "note": "Destaca só as que têm os dois mods com valor alto."
         },
         {
@@ -376,6 +381,7 @@
           "t": "code",
           "label": "Waystones com Pack Size de 20% ou mais",
           "pattern": "\"ack si.*[2-9].%\"",
+          "patternPt": "",
           "note": "Destaca as Waystones com Pack Size de 20% ou mais."
         },
         {
@@ -391,7 +397,7 @@
       ]
     },
     {
-      "id": "c5",
+      "id": "alto-arvore",
       "title": "Alto investimento: árvore e mestre",
       "intro": "O que muda na árvore.",
       "blocks": [
@@ -493,7 +499,7 @@
       ]
     },
     {
-      "id": "c6",
+      "id": "alto-como-rodar",
       "title": "Alto investimento: como fazer",
       "intro": "O mapa e a janela do Ritual.",
       "blocks": [

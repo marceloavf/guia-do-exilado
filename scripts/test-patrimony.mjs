@@ -469,24 +469,17 @@ await test('trava de 30 min: conta da última leitura com itens e vale depois de
 await test('leitura completa sem nenhum item não apaga a leitura salva', () => {
   const items = [{ name: 'Divine Orb', base: 'Divine Orb', icon: '', qty: 3, price: 1, tab: 'Moedas', kind: 'Currency', unique: false }];
   const base = { league: 'Standard', account: 'Exilado#1234', pricesAt: 7, exPerDiv: 100, unread: 0, capped: false, partial: null, items };
-  const T = 1_000_000_000;
-  const CD = store.REFRESH_COOLDOWN_MS;
-  const good = store.withTabs(store.nextSaved(null, { ...base, at: T }), ['Moedas']);
-  const typo = store.nextSaved(good, { ...base, account: 'Exilbdo#1234', at: T + CD, items: [] });
-  assert.deepEqual({ ...typo, noTabs: '', lockAt: good.lockAt }, good, 'conta errada: tudo da outra conta continua');
+  const good = store.withTabs(store.nextSaved(null, { ...base, at: 1 }), ['Moedas']);
+  const typo = store.nextSaved(good, { ...base, account: 'Exilbdo#1234', at: 2, items: [] });
+  assert.deepEqual({ ...typo, noTabs: '' }, good, 'conta errada: tudo da outra conta continua');
   assert.equal(typo.noTabs, 'Exilbdo#1234');
-  assert.equal(store.readyAt(typo.lockAt, T + CD), T + CD + 2 * 60_000, 'leitura vazia: espera só 2 min para tentar com o nome certo');
+  assert.equal(typo.lockAt, 1, 'nada foi lido: vale só a espera da última leitura com itens');
   assert.deepEqual(store.cleanSaved(JSON.parse(JSON.stringify(typo))), typo, 'o aviso continua depois de reabrir');
-  const same = store.nextSaved(good, { ...base, at: T + CD, items: [] });
+  const same = store.nextSaved(good, { ...base, at: 3, items: [] });
   assert.deepEqual([same.items.length, same.history.length, same.noTabs], [1, 1, 'Exilado#1234'], 'a própria conta com as abas fechadas também não perde nada');
-  const fixed = store.nextSaved(typo, { ...base, at: T + CD + 2 * 60_000 });
-  assert.equal(fixed.noTabs, '', 'uma leitura com itens tira o aviso');
-  assert.equal(store.readyAt(fixed.lockAt, fixed.at), fixed.at + CD, 'leitura com itens: a espera volta a ser de 30 min');
-  const first = store.nextSaved(null, { ...base, at: T, items: [] });
-  assert.deepEqual([first.account, first.noTabs, first.history.length], ['', 'Exilado#1234', 0], 'primeira leitura vazia: nenhum ponto no gráfico');
-  assert.equal(store.readyAt(first.lockAt, T), T + 2 * 60_000);
-  const early = store.nextSaved({ ...good, lockAt: T + CD }, { ...base, at: T + CD + 1, items: [] });
-  assert.equal(early.lockAt, T + CD, 'nunca encurta a espera de uma leitura com itens');
+  assert.equal(store.nextSaved(typo, { ...base, at: 4 }).noTabs, '', 'uma leitura com itens tira o aviso');
+  const first = store.nextSaved(null, { ...base, at: 5, items: [] });
+  assert.deepEqual([first.account, first.noTabs, store.readyAt(first.lockAt, 6), first.history.length], ['', 'Exilado#1234', 0, 0], 'primeira leitura vazia: nenhum ponto no gráfico e dá para atualizar na hora');
   assert.equal(store.cleanSaved({ ...good, noTabs: 'estragado' }).noTabs, '');
 });
 

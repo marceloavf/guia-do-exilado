@@ -74,7 +74,7 @@
         </div>
         @if (need() === 'atleast') {
           <span class="need-n">
-            <input type="number" min="1" [max]="wantCount()" [value]="n()" (change)="setN($any($event.target).value)" [attr.aria-label]="'rxb.need.atleast' | t" />
+            <input type="number" min="1" [max]="wantCount()" [value]="n()" (change)="setN($any($event.target))" [attr.aria-label]="'rxb.need.atleast' | t" />
             {{ 'rxb.need.of' | t: { m: wantCount() } }}
           </span>
         }
@@ -112,14 +112,8 @@
       <div class="meter"><i [style.width.%]="fill()"></i></div>
     </div>
 
-    @if (over()) {
-      <p class="warn-line"><app-icon name="info" [size]="14" /><span>{{ 'regex.tooLong' | t }}</span></p>
-    }
     @for (w of warnings(); track w) {
       <p class="warn-line"><app-icon name="info" [size]="14" /><span>{{ w }}</span></p>
-    }
-    @if (need() === 'atleast' && showNeed()) {
-      <p class="warn-line"><app-icon name="info" [size]="14" /><span>{{ 'rxb.warn.atleast' | t: { n: n() } }}</span></p>
     }
     @if (hasAvoid()) {
       <p class="warn-line"><app-icon name="info" [size]="14" /><span>{{ 'rxb.warn.avoid' | t }}</span></p>
@@ -137,6 +131,12 @@
       }
     }
   </div>
+
+  @if (over()) {
+    <p class="left" role="status">{{ 'regex.tooLong' | t }}</p>
+  } @else if (cut().length; as n) {
+    <p class="left" role="status">{{ (n === 1 ? 'rxb.leftOne' : 'rxb.leftMany') | t: { n } }}</p>
+  }
 
   <footer class="pf">
     <button class="btn primary grow" [class.ok]="done() === 'copy'" (click)="copy.emit()" [disabled]="!canUse()" [title]="'rxb.copyHint' | t">

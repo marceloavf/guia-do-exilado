@@ -105,6 +105,23 @@ assert.equal(blockDiff(one([p('x'), p('x'), p('y')]), base).added.size, 1);
 assert.deepEqual(changesOf(one([p('y'), p('x')]), base), ['order']);
 const two = (first, second) => next({ chapters: [{ title: 'Um', intro: '', blocks: first }, { title: 'Dois', intro: '', blocks: second }] });
 assert.deepEqual(changesOf(two([p('x!')], [p('y'), p('z')]), two([p('x'), p('y')], [p('z')])), ['text', 'order']);
+{
+  const steps = one([p('1. a'), p('2. b'), p('3. c')]);
+  const less = one([p('1. b'), p('2. c')]);
+  assert.deepEqual([blockDiff(less, steps).added.size, blockDiff(less, steps).gone, changesOf(less, steps)], [0, [p('1. a')], ['text']], 'renumbered steps did not change');
+  assert.deepEqual(changesOf(one([p('2. b'), p('3. c'), p('4. d')]), one([p('1. b'), p('2. c'), p('3. d')])), ['text'], 'only the numbers changed: still shown');
+  assert.deepEqual(changesOf(one([p('1. b'), p('2. a'), p('3. c')]), steps), ['order']);
+  assert.deepEqual(changesOf(one([p('a'), p('b')]), one([p('1. a'), p('b')])), ['text'], 'no longer a step');
+  const chaps = (...l) => next({ chapters: l.map((t) => ({ title: t, intro: '', blocks: [p(t)] })) });
+  assert.deepEqual(changesOf(two([p('x')], [p('y')]), two([p('x')], [p('x'), p('y')])), ['text'], 'the second of two equal parts left: the first stays in place');
+  const text = [p('texto'), p('texto!')];
+  const swap = [one([p('2. a'), p('1. b'), text[1]]), one([p('1. a'), p('2. b'), text[0]])];
+  assert.deepEqual([...blockDiff(...swap).added].map((x) => x.text), ['2. a', '1. b', 'texto!'], 'numbers changed by hand are marked next to another change');
+  assert.deepEqual(blockDiff(one([p('1. b'), text[1]]), one([p('1. a'), p('2. b'), text[0]])).added.size, 1, 'a renumbering explained by a step that left is not');
+  const parts = (l) => next({ chapters: Object.entries(l).map(([title, blocks]) => ({ title, intro: '', blocks: blocks.map(p) })) });
+  assert.deepEqual(changesOf(parts({ A: ['novo'], B: ['x'], C: ['y'] }), parts({ A: ['x'], B: ['y'] })), ['chapters', 'text', 'order'], 'a part in another chapter, with a chapter more');
+  assert.deepEqual(changesOf(chaps('A', 'C'), chaps('A', 'B', 'C')), ['chapters', 'text'], 'a chapter less is not another order');
+}
 const b = { kind: 'build', lang: 'en', name: 'n', class: 'c', ascendancy: '', skill: 's', summary: 'm', purposes: ['endgame'], links: [{ url: 'u' }] };
 assert.deepEqual(changesOf({ ...b, summary: 'z', links: [{ url: 'v' }] }, b), ['summary', 'links']);
 {

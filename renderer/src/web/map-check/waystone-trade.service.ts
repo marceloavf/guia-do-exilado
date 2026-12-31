@@ -10,6 +10,7 @@ import { validPrice } from '../stash-search/price-note';
 import {
   CorruptedState,
   DEFAULT_PRICE_CURRENCY,
+  FULL_MODS,
   FlagState,
   PriceCurrency,
   TIER_MAX,
@@ -31,6 +32,7 @@ export interface WaystoneTradeFilters {
   corrupted: CorruptedState;
   delirious: FlagState;
   sanctified: FlagState;
+  eightMods: boolean;
   priceCurrency: PriceCurrency;
   priceMin: number;
   priceMax: number;
@@ -44,6 +46,7 @@ const DEFAULT_TRADE_FILTERS: WaystoneTradeFilters = {
   corrupted: 'any',
   delirious: 'any',
   sanctified: 'any',
+  eightMods: false,
   priceCurrency: DEFAULT_PRICE_CURRENCY,
   priceMin: 0,
   priceMax: 0,
@@ -194,6 +197,7 @@ export class WaystoneTradeService {
       corrupted: f.corrupted,
       delirious: f.delirious,
       sanctified: f.sanctified,
+      modsMin: f.eightMods ? FULL_MODS : undefined,
       price: { currency: f.priceCurrency, min: f.priceMin, max: f.priceMax },
       wantMode: o.all ? 'all' : 'any',
       status: this.cfg.config().price.listing,
@@ -244,6 +248,7 @@ export class WaystoneTradeService {
       corrupted: flag(raw['corrupted']),
       delirious: flag(raw['delirious']),
       sanctified: flag(raw['sanctified']),
+      eightMods: raw['eightMods'] === true,
       priceCurrency: typeof raw['priceCurrency'] === 'string' && raw['priceCurrency'] ? raw['priceCurrency'] : d.priceCurrency,
       priceMin: num(raw['priceMin'], 0, 0, Number.MAX_SAFE_INTEGER),
       priceMax: num(raw['priceMax'], 0, 0, Number.MAX_SAFE_INTEGER),

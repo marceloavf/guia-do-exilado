@@ -40,13 +40,13 @@
     @if (hero(); as r) {
       <div class="hero-acts">
         @if (r.canTravel) {
-          <button class="go" [disabled]="busy() === r.key || left(r.tokenExp) === 0" [appBusy]="busy() === r.key" (click)="travel(r, $event)" [title]="'live.travelHint' | t">
+          <button class="go" [disabled]="!!busy() || left(r.tokenExp) === 0" [appBusy]="busy() === r.key" (click)="travel(r, $event)" [title]="'live.travelHint' | t">
             <app-icon name="house" [size]="16" [stroke]="2" />{{ 'live.travel' | t }}
           </button>
           <span class="time">{{ clock(left(r.tokenExp)) }}</span>
         }
         @if (r.canWhisper) {
-          <button class="go buy" [class.ic]="r.canTravel" [disabled]="busy() === r.key" [appBusy]="busy() === r.key" (click)="whisper(r, $event)" [title]="'live.whisperHint' | t" [attr.aria-label]="'live.whisper' | t">
+          <button class="go buy" [class.ic]="r.canTravel" [disabled]="!!busy()" [appBusy]="busy() === r.key" (click)="whisper(r, $event)" [title]="'live.whisperHint' | t" [attr.aria-label]="'live.whisper' | t">
             <app-icon name="chat" [size]="15" [stroke]="2" />
             @if (!r.canTravel) {
               {{ 'live.whisper' | t }}
@@ -84,12 +84,12 @@
           }
         </div>
         @if (r.canTravel) {
-          <button class="go" [disabled]="busy() === r.key || left(r.tokenExp) === 0" [appBusy]="busy() === r.key" (click)="travel(r, $event)" [title]="'live.travelHint' | t" [attr.aria-label]="'live.travel' | t">
+          <button class="go" [disabled]="!!busy() || left(r.tokenExp) === 0" [appBusy]="busy() === r.key" (click)="travel(r, $event)" [title]="'live.travelHint' | t" [attr.aria-label]="'live.travel' | t">
             <app-icon name="house" [size]="14" [stroke]="2" />{{ 'live.go' | t }}<span class="t">{{ clock(left(r.tokenExp)) }}</span>
           </button>
         }
         @if (r.canWhisper) {
-          <button class="go buy" [class.ic]="r.canTravel" [disabled]="busy() === r.key" [appBusy]="busy() === r.key" (click)="whisper(r, $event)" [title]="'live.whisperHint' | t" [attr.aria-label]="'live.whisper' | t">
+          <button class="go buy" [class.ic]="r.canTravel" [disabled]="!!busy()" [appBusy]="busy() === r.key" (click)="whisper(r, $event)" [title]="'live.whisperHint' | t" [attr.aria-label]="'live.whisper' | t">
             <app-icon name="chat" [size]="14" [stroke]="2" />
             @if (!r.canTravel) {
               {{ 'live.whisper' | t }}
@@ -113,7 +113,7 @@
         } @else {
           <span class="grow">{{ 'live.card.warn' | t: { name: w.name, t: clock(left(w.expiresAt)) } }}</span>
         }
-        <button class="renew" [disabled]="busy() === w.id" [appBusy]="busy() === w.id" (click)="renew(w.id, $event)"><app-icon name="reset" [size]="14" [stroke]="2" />{{ 'live.renew' | t }}</button>
+        <button class="renew" [disabled]="!!busy()" [appBusy]="busy() === w.id" (click)="renew(w.id, $event)"><app-icon name="reset" [size]="14" [stroke]="2" />{{ 'live.renew' | t }}</button>
       </div>
       <!-- With the list open the same search is there too, and says it. -->
       @if (!s.panel) {
@@ -133,17 +133,19 @@
             <div class="tx" [class.off]="x.status === 'paused'">
               <b class="nm">{{ x.name || x.league }}</b>
               <span class="sub">
-                @if (x.status === 'live') {
+                @if (held(x); as t) {
+                  {{ 'live.held' | t: { t } }}
+                } @else if (x.status === 'live') {
                   {{ clock(left(x.expiresAt)) }}
                 } @else {
                   {{ statusKey(x) | t }}
                 }
-                @if (x.found) {
+                @if (x.found && !held(x)) {
                   · {{ 'live.foundN' | t: { n: x.found } }}
                 }
               </span>
             </div>
-            @if (x.maxPrice; as m) {
+            @if (held(x) ? null : x.maxPrice; as m) {
               <span class="pr" [title]="m.text ?? ''">
                 <small class="up">{{ 'live.upTo' | t }}</small>
                 {{ amount(m.amount) }}
@@ -154,11 +156,11 @@
                 }
               </span>
             }
-            <button class="ic renew" [disabled]="busy() === x.id" [appBusy]="busy() === x.id" (click)="renew(x.id, $event)" [title]="(x.status === 'paused' ? 'live.turnOn' : 'live.renew') | t" [attr.aria-label]="(x.status === 'paused' ? 'live.turnOn' : 'live.renew') | t">
+            <button class="ic renew" [disabled]="!!busy()" [appBusy]="busy() === x.id" (click)="renew(x.id, $event)" [title]="(x.status === 'paused' ? 'live.turnOn' : 'live.renew') | t" [attr.aria-label]="(x.status === 'paused' ? 'live.turnOn' : 'live.renew') | t">
               <app-icon name="reset" [size]="14" [stroke]="2" />
             </button>
             @if (x.status !== 'paused') {
-              <button class="ic" [disabled]="busy() === x.id" [appBusy]="busy() === x.id" (click)="stop(x.id, $event)" [title]="'live.turnOff' | t" [attr.aria-label]="'live.turnOff' | t">
+              <button class="ic" [disabled]="!!busy()" [appBusy]="busy() === x.id" (click)="stop(x.id, $event)" [title]="'live.turnOff' | t" [attr.aria-label]="'live.turnOff' | t">
                 <app-icon name="pause" [size]="14" [stroke]="2" />
               </button>
             }

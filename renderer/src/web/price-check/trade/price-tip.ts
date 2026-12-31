@@ -19,7 +19,7 @@ export interface TradeItem {
   properties?: TradeProp[];
   requirements?: TradeProp[];
   sockets?: unknown[];
-  socketedItems?: { typeLine?: string; baseType?: string }[];
+  socketedItems?: { typeLine?: string; baseType?: string; socket?: number }[];
   enchantMods?: TradeMod[];
   runeMods?: TradeMod[];
   implicitMods?: TradeMod[];
@@ -60,9 +60,14 @@ export interface TipLine {
 
 export interface TipItem {
   icon: string;
+  /** Base of the item and the English name of what is in each socket, drawn over the picture. */
+  base?: string;
+  sockets?: string[];
   title: string[];
   rarity: 'normal' | 'magic' | 'rare' | 'unique' | 'currency' | 'gem';
   sections: TipLine[][];
+  /** Has what a buyer wrote: the box is never recorded for OBS (rr-block). */
+  offStream?: boolean;
 }
 
 /** "[Resistances|Fire Resistance]" → "Fire Resistance"; "[Armour]" → "Armour". */
@@ -103,6 +108,15 @@ function propLine(p: TradeProp, kind: 'prop' | 'req'): TipLine | null {
   if (!vals.length) return name ? { kind, text: name } : null;
   if (p.displayMode === 1) return { kind, text: vals.join(', '), label: ' ' + name, tone };
   return { kind, label: name + ': ', text: vals.join(', '), tone };
+}
+
+// The site lists what is socketed with its place, and leaves the empty ones out.
+function socketNames(it: TradeItem): string[] {
+  const inside = it.socketedItems ?? [];
+  return (it.sockets ?? []).map((_, i) => {
+    const s = inside.find((x, n) => (x.socket ?? n) === i);
+    return cleanMarkup(s?.typeLine || s?.baseType || '');
+  });
 }
 
 const FLAG_KIND: [ModFlag, TipKind][] = [
@@ -167,5 +181,6 @@ export function toTip(it: TradeItem | undefined | null): TipItem | null {
   push(states);
 
   const icon = typeof it.icon === 'string' && it.icon.startsWith('https://web.poecdn.com/') ? it.icon : '';
-  return { icon, title, rarity, sections };
+  const sockets = socketNames(it);
+  return { icon, title, rarity, sections, ...(sockets.length ? { base: cleanMarkup(it.baseType || it.typeLine || ''), sockets } : {}) };
 }

@@ -34,6 +34,16 @@ export class LogWatcherService {
   readonly areaId = signal<string | null>(null);
   readonly areaLevel = signal<number | null>(null);
   readonly areaSeed = signal<string | null>(null);
+  // Login or character selection screen: the area above is the one left behind.
+  readonly atLogin = signal(false);
+  readonly away = signal(false);
+  // Only the name set by the player is certain: the log cannot tell a friend being carried from a new character.
+  readonly sure = computed(() => {
+    const wanted = this.cfg.config().log.character?.trim().toLowerCase();
+    return !!wanted && wanted === this.character().toLowerCase();
+  });
+  // The area's name as the game wrote it once it loaded ('' until then): the only source of a hideout's name.
+  readonly sceneName = signal('');
   readonly character = signal<string>('');
   readonly className = signal<string>('');
   readonly level = signal<number | null>(null);
@@ -64,6 +74,8 @@ export class LogWatcherService {
   // The session (see character-pick): from a login line, or the app opening, to the next one.
   private leveled = false;
   private picked = false;
+  // Who leveled before that choice: still the one playing, whatever the screen shows.
+  private playing = '';
   private inARow = { name: '', times: 0 };
   rankOf: (name: string) => number = () => 0;
   // Seen leveling here before: the player's other character, or a friend from an older session (they cannot be told apart).
@@ -95,6 +107,9 @@ export class LogWatcherService {
         this.status.set(ev.ok ? 'ok' : ev.error === 'not-found' ? 'not-found' : 'error');
         break;
       case 'area':
+        this.atLogin.set(false);
+        this.away.set(false);
+        this.sceneName.set('');
         this.areaId.set(ev.areaId);
         this.areaLevel.set(ev.areaLevel);
         if (/^g_endgame_town/i.test(ev.areaId)) this.endgameTown = true;
@@ -116,7 +131,13 @@ export class LogWatcherService {
         if (!ev.initial) this.levelUp$.next(ev);
         break;
       case 'scene':
-        if (!ev.initial) this.sceneLoaded$.next();
+        if (ev.initial) break;
+        if (!this.sceneName()) this.sceneName.set(ev.name);
+        this.sceneLoaded$.next();
+        break;
+      case 'away':
+      case 'back':
+        if (!ev.initial) this.away.set(ev.type === 'away');
         break;
       case 'death':
         // Ignores deaths of other characters (party) once we know which one is ours.
@@ -124,6 +145,8 @@ export class LogWatcherService {
         break;
       case 'login':
         this.endgameTown = false;
+        this.atLogin.set(true);
+        this.away.set(false);
         this.newSession(false);
         this.login$.next();
         break;
@@ -145,6 +168,7 @@ export class LogWatcherService {
     this.seeded = false;
     this.newSession(true);
     this.leveled = s.leveled;
+    this.playing = s.playing;
     if (s.playing) this.inARow = { name: s.playing, times: 1 };
     this.show(c);
   }
@@ -162,13 +186,16 @@ export class LogWatcherService {
   // player's only in the campaign: with the app just opened, or where a new character starts.
   private isOwnDeath(name: string): boolean {
     if (!this.character() || name === this.character()) return true;
-    if (this.leveled || this.picked) return false;
+    if (this.leveled) return false;
+    // A friend may have taken the screen before the choice.
+    if (this.picked) return name === this.playing && this.isOwn(name);
     return this.seeded ? this.isKnown(name) || (this.areaLevel() ?? 0) < MAP_LEVEL : this.isOwn(name) || this.areaId() === 'g1_1';
   }
 
   private newSession(picked: boolean): void {
     this.leveled = false;
     this.picked = picked;
+    this.playing = '';
     this.inARow = { name: '', times: 0 };
   }
 

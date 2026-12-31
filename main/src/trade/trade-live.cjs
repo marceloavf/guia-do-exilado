@@ -12,6 +12,8 @@ const MAX_SAVED = 30;
 const RUN_MS = 60 * 60 * 1000;
 const WARN_MS = 2 * 60 * 1000;
 const RETRY_MS = [5_000, 15_000, 30_000, 60_000];
+// Between looks while the site's limit holds the connection.
+const WAITING_MS = 30_000;
 const MAX_RETRIES = 6;
 // A socket open this long counts as healthy: the next drop starts the retries again.
 const STABLE_MS = 2 * 60 * 1000;
@@ -27,6 +29,10 @@ const FETCH_BATCH = 10;
 const MAX_PUSH_IDS = 30;
 // Failed fetches in a row before the search pauses (the site restricts access after many errors).
 const MAX_FETCH_FAILS = 3;
+// Several batches failing together are one failure of the site.
+const SAME_FAIL_MS = 5_000;
+// A search turned on during a wait shorter than this just takes a moment to connect.
+const HELD_MS = 6_000;
 const NAME_MAX = 60;
 const LINK_RE = new RegExp(`^${SEARCH_LINK_PREFIX}poe2\\/([^/?#]{1,80})(?:\\/([A-Za-z0-9_-]{4,16000}={0,2}))?(?:\\/live)?\\/?(?:\\?([^#]*))?(?:#.*)?$`, 'i');
 // The site's search ids are now the gzipped query itself, so big searches give ids of thousands of characters.
@@ -146,6 +152,9 @@ function readMessage(data) {
   return null;
 }
 
+// The same listing with another price is news.
+const priceText = (r) => `${r.listing?.price?.amount ?? ''} ${r.listing?.price?.currency ?? ''}`;
+
 class LiveSearches {
   // fetchNew(search, { ids } | { token }) returns the site's listings; openSocket(url) returns a WebSocket.
   // onSave(entries) gets the list to keep on disk whenever it changes. freshId(search) returns the site's id to use from now on.
@@ -159,6 +168,10 @@ class LiveSearches {
     this.holdUntil = 0;
     this.turn = null;
     this.turnEnds = 0;
+    // The site's limit is one for every search.
+    this.heldUntil = 0;
+    this.asked = 0;
+    this.heldAsk = 0;
   }
 
   list() {
@@ -171,6 +184,7 @@ class LiveSearches {
       status: s.status,
       reason: s.reason,
       expiresAt: s.expiresAt,
+      heldUntil: s.status !== 'paused' && this.heldUntil > this.now() ? this.heldUntil : 0,
       found: s.found,
       maxPrice: s.maxPrice ?? s.linkPrice,
     }));
@@ -202,6 +216,7 @@ class LiveSearches {
     if (same && same.status !== 'paused') throw new LiveError('duplicate');
     // Already saved but off: adding it again turns it on.
     if (same) {
+      if (String(name).trim()) same.name = String(name).trim().slice(0, NAME_MAX);
       await this.renew(same.id);
       return same.id;
     }
@@ -228,7 +243,7 @@ class LiveSearches {
     const body = queryOf(String(searchId));
     const own = body && describeQuery(body);
     const title = String(name).trim().slice(0, NAME_MAX) || own?.name || '';
-    const s = { id, league: String(league), searchId: String(searchId), name: title, maxPrice, linkPrice: own?.maxPrice ?? null, savedAt, lastUsedAt, status: 'paused', reason: 'saved', expiresAt: 0, found: 0, socket: null, retryTimer: null, endTimer: null, warnTimer: null, retries: 0, refused: 0, dueAt: 0, triedAt: 0, openedAt: 0, seen: new Set(), inflight: new Set(), fails: 0, gen: 0 };
+    const s = { id, league: String(league), searchId: String(searchId), name: title, maxPrice, linkPrice: own?.maxPrice ?? null, savedAt, lastUsedAt, status: 'paused', reason: 'saved', expiresAt: 0, found: 0, socket: null, retryTimer: null, endTimer: null, warnTimer: null, retries: 0, refused: 0, dueAt: 0, triedAt: 0, openedAt: 0, seen: new Map(), inflight: new Set(), fails: 0, failedAt: 0, gen: 0, stop: new AbortController() };
     this.searches.set(id, s);
     return s;
   }
@@ -355,6 +370,7 @@ class LiveSearches {
     } catch (err) {
       if (s.gen !== gen) return;
       this.log('busca ao vivo: conexão não abriu', { msg: String(err?.message || err) });
+      if (err?.code === 'limited') return this.limited(s, err.waitMs);
       return this.refused(s);
     }
     // Removed or paused while the socket was opening.
@@ -384,6 +400,13 @@ class LiveSearches {
       if (!opened) return this.refused(s);
       this.retry(s, ev?.code === CLOSE_RESTART ? RESTART_MS : 0);
     };
+  }
+
+  // The site's limit holds the connection: that is not a failed try. A long wait is checked now and then: every try goes to the log.
+  limited(s, waitMs) {
+    if (this.turn === s) this.turn = null;
+    if (waitMs >= HELD_MS) this.hold(waitMs);
+    this.wait(s, this.retryWait(s.retries, Math.min(waitMs || 0, WAITING_MS)));
   }
 
   retry(s, atLeast = 0) {
@@ -483,10 +506,14 @@ class LiveSearches {
   }
 
   async fetchBatch(s, ids, token) {
+    const arrived = this.now();
+    const ask = ++this.asked;
     let listings;
     try {
-      listings = await this.fetchNew(s, ids ? { ids } : { token });
+      listings = await this.fetchNew(s, { ...(ids ? { ids } : { token }), signal: s.stop.signal });
       s.fails = 0;
+      // A batch asked for before the site said to wait does not end that wait.
+      if (ask > this.heldAsk) this.heldUntil = 0;
     } catch (err) {
       // The batch is lost (its token dies in seconds); the next push brings the new ones.
       this.log('busca ao vivo: anúncios não vieram', { msg: err?.message, status: err?.status });
@@ -496,26 +523,37 @@ class LiveSearches {
       if (ids) for (const x of ids) s.inflight.delete(x);
     }
     if (!this.searches.has(s.id) || s.status === 'paused') return;
-    const fresh = (Array.isArray(listings) ? listings : []).filter((r) => r && typeof r.id === 'string' && !s.seen.has(r.id));
+    const fresh = (Array.isArray(listings) ? listings : []).filter((r) => r && typeof r.id === 'string' && s.seen.get(r.id) !== priceText(r));
     if (!fresh.length) return;
-    for (const r of fresh) s.seen.add(r.id);
-    if (s.seen.size > SEEN_MAX) s.seen = new Set([...s.seen].slice(-SEEN_MAX / 2));
+    for (const r of fresh) s.seen.set(r.id, priceText(r));
+    if (s.seen.size > SEEN_MAX) s.seen = new Map([...s.seen].slice(-SEEN_MAX / 2));
     s.found += fresh.length;
     this.changed();
     this.onFound(s.id, fresh);
+    this.log('busca ao vivo: anúncio mostrado', { itens: fresh.length, ms: this.now() - arrived });
   }
 
-  // Blocked, rate limited or erroring: the search stops instead of asking again on every push.
+  // Blocked or erroring: the search stops instead of asking again on every push. A 429 only makes every search wait what the site asked.
   fetchFailed(s, err) {
-    if (!this.searches.has(s.id) || s.status === 'paused') return;
+    if (!this.searches.has(s.id) || s.status === 'paused' || err?.code === 'cancelled') return;
     if (err?.authExpired || err?.code === 'login') return this.stopped(s, 'login');
-    if (err?.blocked || err?.status === 403 || err?.status === 429) return this.stopped(s, 'limit');
-    // Our own wait between requests: nothing reached the site.
-    if (err?.retry && !err?.status) return;
-    if (++s.fails >= MAX_FETCH_FAILS) this.stopped(s, 'failed');
+    if (err?.blocked || err?.status === 403) return this.stopped(s, 'failed');
+    // Our own wait between requests: nothing reached the site, but these listings are lost, so even a short one is told.
+    if (err?.retry && !err?.status) return this.hold(err.retry * 1000);
+    const limited = err?.status === 429;
+    if (limited && err.retry) this.hold(err.retry * 1000);
+    if (this.now() - s.failedAt < SAME_FAIL_MS) return;
+    s.failedAt = this.now();
+    if (++s.fails >= MAX_FETCH_FAILS) this.stopped(s, limited ? 'limit' : 'failed');
   }
 
-  // Not asked by the player, who may still be waiting for listings.
+  hold(ms) {
+    this.heldAsk = this.asked;
+    this.heldUntil = this.now() + ms;
+    this.changed();
+  }
+
+  // Stopped by the site, not by the player.
   stopped(s, reason) {
     this.pause(s, reason);
     this.onStop(s.id, reason);
@@ -533,6 +571,9 @@ class LiveSearches {
   halt(s) {
     s.gen++;
     if (this.turn === s) this.turn = null;
+    // Batches still waiting for room would be downloaded for nobody.
+    s.stop.abort();
+    s.stop = new AbortController();
     for (const t of ['retryTimer', 'endTimer', 'warnTimer']) {
       if (s[t]) this.timers.clear(s[t]);
       s[t] = null;

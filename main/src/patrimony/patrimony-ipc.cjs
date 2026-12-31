@@ -9,6 +9,7 @@ const { tr } = require('../app/lang.cjs');
 const { JsonStore } = require('../host-files/store.cjs');
 const storeProblem = require('../host-files/store-problem.cjs');
 const overlays = require('../windowing/overlays.cjs');
+const { waitText } = require('../trade/rate-gate.cjs');
 const { readStash, buildPriceIndex, aggregate, fillPrices, PatrimonyError } = require('./patrimony.cjs');
 const { cleanSaved, nextSaved, withTabs, readyAt, MAX_FILE_BYTES, MAX_TABS } = require('./patrimony-store.cjs');
 const { CURRENCY_PAGES, UNIQUE_PAGES, account, chosenLeague, currentLeague, loadPrices, siteItems, stopReason, takeTurn, endTurn } = require('./stash-source.cjs');
@@ -18,6 +19,8 @@ const PRICE_PAGES = [...CURRENCY_PAGES, ...UNIQUE_PAGES];
 let store = null;
 let saved = null;
 let reading = null;
+let readingFor = '';
+let ended = Promise.resolve();
 let progress = null;
 
 function loadSaved() {
@@ -37,12 +40,20 @@ function current() {
   return saved?.account && saved.account === account() ? saved : null;
 }
 
+const readingMine = () => !!reading && readingFor === account();
+// The account changed in the middle: the old one's reading stops and never shows as the new one's.
+function stopOther() {
+  if (reading && !readingMine()) reading.abort();
+}
+
 function state() {
   const mine = current();
-  return { account: account(), league: chosenLeague(shared.trade?.leagueList?.value) || mine?.league || '', reading: !!reading, progress, saved: mine && { ...mine, others: undefined }, noTabs: !!saved?.noTabs && saved.noTabs === account(), readyAt: readyAt(saved?.lockAt || 0) };
+  const busy = readingMine();
+  return { account: account(), league: chosenLeague(shared.trade?.leagueList?.value) || mine?.league || '', reading: busy, progress: busy ? progress : null, saved: mine && { ...mine, others: undefined }, noTabs: !!saved?.noTabs && saved.noTabs === account(), readyAt: readyAt(saved?.lockAt || 0) };
 }
 
 function sendProgress(p) {
+  if (!readingMine()) return stopOther();
   progress = p;
   overlays.send(shared.mainWin, 'patrimony:progress', p);
 }
@@ -55,11 +66,11 @@ function errorResult(err) {
       : code === 'cancelled'
         ? tr('Leitura cancelada.', 'Reading cancelled.')
         : code === 'wait'
-          ? tr(`O site pediu para esperar ${err.retry} s.`, `The site asked to wait ${err.retry} s.`)
+          ? tr(`Limite do site de trade: espere ${waitText(err.retry)}.`, `Trade site limit: wait ${waitText(err.retry)}.`)
           : code === 'prices'
             ? tr('Preços indisponíveis agora; tente de novo.', 'Prices are unavailable right now; try again.')
             : code === 'login' && err?.authExpired
-              ? tr('Seu login do trade venceu. Entre de novo em Configurações → Preço.', 'Your trade login expired. Sign in again in Settings → Price.')
+              ? tr('Seu login do trade venceu. Entre de novo em Configurações → Preço.', 'Your trade login expired. Sign in again in Settings → Price check.')
               : code === 'cooldown'
                 ? tr(`Dá para atualizar de novo em ${Math.ceil(err.retry / 60)} min.`, `You can update again in ${Math.ceil(err.retry / 60)} min.`)
                 : String(err?.message || err).slice(0, 300);
@@ -71,13 +82,20 @@ const EXCHANGE_WINDOW_MS = 95_000;
 
 // `now`: the setup card just ended: no 30 min lock, and the reading waits for the requests its check used up.
 async function refresh(sender, { now = false } = {}) {
+  if (reading && !readingMine()) {
+    stopOther();
+    await ended;
+  }
   if (reading) return { ok: false, code: 'busy', error: tr('Já está lendo suas abas.', 'Already reading your tabs.'), data: state() };
   const wait = readyAt(saved?.lockAt || 0) - Date.now();
   if (wait > 0 && !now) return errorResult(new PatrimonyError('cooldown', '', { retry: Math.ceil(wait / 1000) }));
   const acc = account();
   if (!acc) return errorResult(new PatrimonyError('account'));
   const controller = new AbortController();
+  let end;
   reading = controller;
+  readingFor = acc;
+  ended = new Promise((resolve) => (end = resolve));
   takeTurn(controller, { first: true });
   shared.trade.forgetFailures(); // the app repeats a failed answer for 3 minutes; a click asks the site again
   cancelOnReload(sender);
@@ -104,10 +122,12 @@ async function refresh(sender, { now = false } = {}) {
     failure = errorResult(err);
     return failure;
   } finally {
+    if (!readingMine()) failure = null;
     reading = null;
     endTurn(controller);
     progress = null;
     overlays.send(shared.mainWin, 'patrimony:progress', { stage: 'done', cat: '', step: 0, steps: 0, items: 0, itemsTotal: 0, etaS: 0, failure });
+    end();
   }
 }
 
@@ -141,7 +161,10 @@ function cancelOnReload(wc) {
 function registerPatrimonyIpc() {
   store = new JsonStore(app.getPath('userData'), 'patrimony', storeProblem.report);
   saved = loadSaved();
-  ipcMain.handle('patrimony:state', () => state());
+  ipcMain.handle('patrimony:state', () => {
+    stopOther();
+    return state();
+  });
   ipcMain.handle('patrimony:refresh', (e) => refresh(e.sender));
   ipcMain.on('patrimony:cancel', () => reading?.abort());
   ipcMain.handle('patrimony:set-tabs', (_e, off) => {

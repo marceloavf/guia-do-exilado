@@ -72,11 +72,15 @@ export class ModTradeService {
     this.site.setLeague(id);
   }
 
+  // The search being edited was saved without a price; the player's own choice stays saved as it was.
+  leftOut = false;
+
   setPrice(p: Partial<ModTradePrice>): void {
+    if (p.inRegex !== undefined || (p.max !== undefined && p.max !== this.price().max)) this.leftOut = false;
     // A new price always starts in the regex.
     this.price.update((cur) => ({ ...cur, ...p, ...(p.max !== undefined && p.max !== cur.max && p.inRegex === undefined ? { inRegex: true } : {}) }));
     try {
-      localStorage.setItem(STATE_KEY, JSON.stringify({ price: this.price() }));
+      localStorage.setItem(STATE_KEY, JSON.stringify({ price: { ...this.price(), ...(this.leftOut ? { inRegex: true } : {}) } }));
     } catch {
       /* just not remembered */
     }
@@ -85,7 +89,10 @@ export class ModTradeService {
   // Opened to edit: its own price, or none in the regex if it was saved without one.
   openPrice(saved: RegexPrice | undefined): void {
     if (saved) this.setPrice({ ...saved, inRegex: true });
-    else if (this.regexPrice()) this.setPrice({ inRegex: false });
+    else if (this.regexPrice()) {
+      this.price.update((cur) => ({ ...cur, inRegex: false }));
+      this.leftOut = true;
+    }
   }
 
   load(): Promise<string | null> {

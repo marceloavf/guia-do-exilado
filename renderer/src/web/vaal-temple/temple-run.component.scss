@@ -12,6 +12,11 @@
   bottom: 14px;
   z-index: 2;
 }
+// It stays over the medallions: dimmed, never see-through.
+.btn.stay:disabled {
+  opacity: 1;
+  filter: brightness(0.55);
+}
 .end {
   display: flex;
   gap: 8px;

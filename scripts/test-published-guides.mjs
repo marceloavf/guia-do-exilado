@@ -46,9 +46,9 @@ try {
   assert.deepEqual(touched(before, snapshot()), [], 'the same text: no file is written');
 
   // The editor sends empty what was left empty.
-  const empty = structuredClone(drafts.find((d) => d.body.own.id === 'farm-abyss').body);
-  const code = [empty, empty.other].map((g) => g.chapters.flatMap((c) => c.blocks).find((b) => b.t === 'code' && !('patternPt' in b)));
-  for (const b of code) b.patternPt = '';
+  const noCaption = (g) => g.chapters.flatMap((c) => c.blocks).find((b) => b.t === 'image' && !('caption' in b));
+  const empty = structuredClone(drafts.find((d) => noCaption(d.body)).body);
+  for (const g of [empty, empty.other]) noCaption(g).caption = '';
   assert.deepEqual((await run(withGuide(publish(empty)))).changed, []);
 
   assert.deepEqual((await run(withGuide({ ...published[1], readMin: 59 }))).changed, [published[1].id], 'another reading time');

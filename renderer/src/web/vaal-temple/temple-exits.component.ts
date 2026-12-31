@@ -12,7 +12,7 @@ import { TempleRoomIconComponent } from './temple-room-icon.component';
     <div class="exits" role="group" [attr.aria-label]="'temple.exits' | t">
       @for (m of options(); track m) {
         <button type="button" [class.on]="value() === m" [attr.aria-pressed]="value() === m" [title]="names.exits(m)" [attr.aria-label]="names.exits(m)" (click)="pick.emit(m)">
-          <app-temple-room-icon room="path" [mask]="m" [size]="30" />
+          <app-temple-room-icon room="path" [mask]="m" [size]="30" [sides]="true" />
         </button>
       }
     </div>

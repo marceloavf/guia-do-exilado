@@ -77,6 +77,8 @@ export const routes: Routes = [
       { path: 'castelos', loadComponent: () => import('./castles/castles.component').then((m) => m.CastlesComponent) },
       // --- slot: vaal temple ---
       { path: 'templo', loadComponent: () => import('./vaal-temple/temple.component').then((m) => m.TempleComponent) },
+      // --- slot: atlas planner ---
+      { path: 'atlas', loadComponent: () => import('./atlas-planner/atlas-planner.component').then((m) => m.AtlasPlannerComponent) },
       // --- slot: services ---
       { path: 'servicos', loadComponent: () => import('./services/services.component').then((m) => m.ServicesComponent) },
       {

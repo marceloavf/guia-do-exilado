@@ -1,0 +1,28 @@
+<div class="add" (appClickOutside)="leave()">
+  @if (open()) {
+    <label class="row on">
+      <i class="plus" aria-hidden="true"></i>
+      <input type="text" [placeholder]="'price.addMod.search' | t" [attr.aria-label]="'price.addMod.search' | t" [value]="query()" (input)="query.set($any($event.target).value)" (blur)="blurred($event)" (keydown.enter)="first()" (keydown.escape)="escape($event)" />
+    </label>
+    <div class="menu" appMenuRoom>
+      @for (g of groups(); track g.gen) {
+        <h4>{{ (g.gen === 1 ? 'craft.prefixes' : 'craft.suffixes') | t }}</h4>
+        @for (m of g.mods; track m.gen + m.stat.tradeId) {
+          <button [class.alt]="$odd" (click)="pick(m, $event)">
+            @for (p of numberParts(nameOf(m)); track $index) {
+              @if (p.b) {
+                <b>{{ p.t }}</b>
+              } @else {
+                {{ p.t }}
+              }
+            }
+          </button>
+        }
+      } @empty {
+        <p>{{ 'price.addMod.none' | t }}</p>
+      }
+    </div>
+  } @else {
+    <button class="row" (click)="show()"><i class="plus" aria-hidden="true"></i>{{ 'price.addMod' | t }}</button>
+  }
+</div>

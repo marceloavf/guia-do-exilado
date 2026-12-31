@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { filter, map } from 'rxjs';
@@ -109,6 +109,8 @@ export class ShellComponent {
   protected readonly mini = computed(() => false);
   private readonly pinned = computed(() => !!this.cfgSvc.config().ui.sidePinned);
   protected readonly autoMini = computed(() => !this.pinned());
+  // A class instead of :hover: OBS replays the page and has no mouse.
+  protected readonly sideOpen = signal(false);
   protected readonly footLabel = computed(() => (this.autoMini() ? 'nav.pin' : 'nav.collapse'));
 
   constructor() {
@@ -134,7 +136,7 @@ export class ShellComponent {
     const craft = inject(CraftDataService);
     const unsubCraft = bridge.item.onOpenInSimulator((payload) => {
       if (!payload?.raw) return;
-      craft.pendingImport.set(payload.raw);
+      craft.pendingImport.set({ raw: payload.raw, confirm: false });
       void this.router.navigateByUrl('/ferramentas?tab=craft');
     });
     inject(DestroyRef).onDestroy(() => {

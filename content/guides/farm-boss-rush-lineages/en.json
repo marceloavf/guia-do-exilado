@@ -49,7 +49,7 @@
   ],
   "chapters": [
     {
-      "id": "c1",
+      "id": "o-que-procurar",
       "title": "What to look for",
       "intro": "The maps worth a detour.",
       "blocks": [
@@ -132,7 +132,7 @@
       ]
     },
     {
-      "id": "c2",
+      "id": "tablets",
       "title": "Tablets",
       "intro": "Tablets for the way and for Lineages.",
       "blocks": [
@@ -160,6 +160,7 @@
           "t": "code",
           "label": "Tablets with Waystones or Effectiveness",
           "pattern": "\"es f|eness$\"",
+          "patternPt": "",
           "note": "Highlights Tablets with one of the two mods."
         },
         {
@@ -200,7 +201,7 @@
       ]
     },
     {
-      "id": "c3",
+      "id": "waystones",
       "title": "Waystones",
       "intro": "The mod that matters on the Waystone.",
       "blocks": [
@@ -216,6 +217,7 @@
           "t": "code",
           "label": "Waystones with 100% or more Waystone Drop Chance",
           "pattern": "\"p c.*[1-9]..%\"",
+          "patternPt": "",
           "note": "Highlights Waystones with 100% or more Waystone Drop Chance."
         },
         {
@@ -226,7 +228,7 @@
       ]
     },
     {
-      "id": "c4",
+      "id": "arvore-e-mestre",
       "title": "Tree and master",
       "intro": "What changes in each version.",
       "blocks": [
@@ -317,7 +319,7 @@
       ]
     },
     {
-      "id": "c5",
+      "id": "como-rodar",
       "title": "How to run",
       "intro": "The way through the Atlas.",
       "blocks": [

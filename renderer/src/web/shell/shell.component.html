@@ -30,7 +30,7 @@
   </div>
 </header>
 
-<aside class="side" [class.mini]="mini()" [class.auto]="autoMini()" (click)="releaseFocus($event, screen)" [attr.aria-label]="'nav.groups' | t">
+<aside class="side" [class.mini]="mini()" [class.auto]="autoMini()" [class.open]="sideOpen()" (mouseenter)="sideOpen.set(true)" (mouseleave)="sideOpen.set(false)" (click)="releaseFocus($event, screen)" [attr.aria-label]="'nav.groups' | t">
   <nav class="side-nav" [attr.aria-label]="'nav.groups' | t" appSlideInd=".side-item.active" slideAxis="y">
     @for (g of groups; track g.id) {
       <div class="cap" role="presentation"><span class="cap-t">{{ g.label | t }}</span></div>
@@ -75,7 +75,7 @@
 </main>
 
 <footer class="statusbar">
-  <div class="st-item" [title]="log.file() || ''">
+  <div class="st-item" data-obs-private [title]="log.file() || ''">
     <span class="dot" [class.on]="log.shownStatus() === 'ok'" [class.bad]="log.shownStatus() === 'not-found' || log.shownStatus() === 'error'"></span>
     @switch (log.shownStatus()) {
       @case ('ok') { {{ 'log.watching' | t }} }

@@ -1148,7 +1148,7 @@
           "title": "Atravesse The Hallowed Tombs até Blighted Crypt",
           "target": "g5_8_2",
           "notes": [
-            "Blighted Crypt dá +40 de espírito."
+            "Blighted Crypt dá +40 Spirit."
           ],
           "optionals": [
             {
@@ -1282,7 +1282,7 @@
           "kind": "boss",
           "title": "Derrote Lumerius, the Saviour",
           "notes": [
-            "Luta em duas fases: priorize Lightning Resistance e Fire Resistance no cap e guarde o dodge roll para os slams no chão.",
+            "Luta em duas fases: priorize as resistências a fogo e a dano elétrico no cap e guarde o dodge roll para os slams no chão.",
             "Fim do Ato 5. Depois da luta, siga para All That Remains (Ato 6)."
           ],
           "target": "g6_town"

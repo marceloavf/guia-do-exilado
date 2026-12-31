@@ -12,6 +12,8 @@ const SESSION_OTHERS = [...OTHER_TABS.filter((s) => s.id === 'currency' || s.id 
 const SESSION_REQUESTS = 48;
 const MINUTE_MS = 60_000;
 const AUTO_MS = 30 * MINUTE_MS;
+// The kinds with nothing for sale, and an account with no public tab, are asked again this often.
+const EMPTY_MS = 120 * MINUTE_MS;
 const CLICK_MS = 5 * MINUTE_MS;
 // The game opened or closed right after a reading: the stash is still that one.
 const JUST_READ_MS = 2 * MINUTE_MS;
@@ -30,12 +32,18 @@ const LEAGUE_RE = /^[\w .'()-]{1,80}$/;
 const num = (v, min, max = Number.MAX_SAFE_INTEGER) => (typeof v === 'number' && Number.isFinite(v) && v >= min && v <= max ? v : null);
 
 // Milliseconds until this kind of reading may go out (0 = now). A time in the future (clock set back) does not count.
-function waitFor(trigger, { lastAt = 0, triedAt = 0, now = Date.now() }) {
+function waitFor(trigger, { lastAt = 0, triedAt = 0, noTabs = false, now = Date.now() }) {
   const left = (since, ms) => (since && since <= now ? Math.max(0, since + ms - now) : 0);
   // A failed try also waits the whole interval, so a site in trouble is not asked again and again.
-  if (trigger === 'timer') return Math.max(left(lastAt, AUTO_MS), left(triedAt, AUTO_MS));
+  if (trigger === 'timer') return Math.max(left(lastAt, AUTO_MS), left(triedAt, noTabs ? EMPTY_MS : AUTO_MS));
   if (trigger === 'click') return Math.max(left(lastAt, CLICK_MS), left(triedAt, RETRY_MS));
   return Math.max(left(lastAt, JUST_READ_MS), left(triedAt, RETRY_MS));
+}
+
+// Only the timer skips searches: the first and the last reading of a session ask for everything.
+function toSkip(trigger, full, { account, league, now = Date.now() }) {
+  const known = trigger === 'timer' && full && full.account === account && full.league === league && now >= full.at && now - full.at < EMPTY_MS;
+  return known ? { tracked: full.tracked, ids: full.empty, totals: full.totals } : null;
 }
 
 function snapshotOf({ at, trigger, league, account, exPerDiv, tracked = false, empty = [], rows, unread, capped }) {
@@ -79,4 +87,4 @@ function cleanStored(raw) {
   return { v: VERSION, last: cleanSnapshot(raw.last) };
 }
 
-module.exports = { VERSION, SESSION_SEARCHES, SESSION_OTHERS, SESSION_REQUESTS, MAX_FILE_BYTES, waitFor, snapshotOf, emptyTabs, cleanStored };
+module.exports = { VERSION, SESSION_SEARCHES, SESSION_OTHERS, SESSION_REQUESTS, MAX_FILE_BYTES, waitFor, toSkip, snapshotOf, emptyTabs, cleanStored };

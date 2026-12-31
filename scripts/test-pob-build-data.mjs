@@ -68,6 +68,18 @@ same(bd.parseTreeSpecs('<PathOfBuilding2/>'), [], 'build sem árvore');
 const real = bd.parseTreeSpecs(fs.readFileSync(path.join(root, 'scripts/fixtures/follow/pob-zahduk.xml'), 'utf8')).find((s) => s.str);
 same(real && [real.str.length, real.dex.length, real.int.length], [11, 6, 23], 'atributo escolhido nos pontos (AttributeOverride)');
 
+{
+  // Voices opens sockets that are not points of the tree, always in the same order; a jewel left in one it does not open stays out.
+  const jewel = (id, name, mod) => `<Item id="${id}">Rarity: ${mod ? 'UNIQUE' : 'RARE'}\n${name}\nSapphire\nImplicits: 0\n${mod || '10% increased Critical Hit Chance'}\n</Item>`;
+  const items = (mod) => `<Items>${jewel(1, 'Voices', mod)}${[2, 3, 4, 5].map((id) => jewel(id, `Joia ${id}`)).join('')}</Items>`;
+  const sockets = [[100, 1], [26178, 2], [62152, 3], [23960, 4], [777, 5]].map(([node, item]) => `<Socket nodeId="${node}" itemId="${item}"/>`).join('');
+  const jewels = (mod, nodes = '100,200') => bd.parseTreeSpecs(`<PathOfBuilding2><Tree><Spec nodes="${nodes}"><Sockets>${sockets}</Sockets></Spec></Tree>${items(mod)}</PathOfBuilding2>`)[0].jewels.map((j) => j.itemId);
+  same(jewels('Allocates 2 Sinister Jewel sockets'), [1, 2, 3], 'joias nos dois encaixes abertos pela Voices');
+  same(jewels('Allocates 1 Sinister Jewel socket'), [1, 3], 'Voices que abre um encaixe só');
+  same(jewels('{variant:1}Allocates 2 Sinister Jewel sockets'), [1, 2, 3], 'Voices com a marca de variante do PoB2');
+  same(jewels('Allocates 2 Sinister Jewel sockets', '200'), [], 'Voices fora de um encaixe da árvore não abre nada');
+}
+
 same(bd.parseBuildMeta(xml), { className: 'Ranger', ascendClassName: 'Pathfinder', level: 90, targetVersion: '0_1' }, 'cabeçalho');
 same(Object.keys(bd.parseBuildData(xml)), ['meta', 'skillSets', 'treeSpecs'], 'parseBuildData');
 

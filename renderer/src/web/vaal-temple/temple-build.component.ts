@@ -26,7 +26,8 @@ export class TempleBuildComponent {
     const i = this.store.selected();
     return i === null ? null : this.store.board()[i];
   });
-  protected readonly room = computed(() => this.cell()?.id ?? this.store.brush());
+  // A room of the temple, or the Path about to be placed: the rest has nothing to choose.
+  protected readonly picked = computed(() => this.cell()?.id ?? (this.store.brush() === 'path' ? 'path' : null));
   protected readonly used = computed(() => this.store.board().filter(Boolean).length);
   protected readonly stepName = computed(() => {
     const s = this.store.steps()?.[this.store.step() - 1];

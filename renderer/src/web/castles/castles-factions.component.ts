@@ -48,6 +48,7 @@ interface DayLine {
   styleUrl: './castles-ui.scss',
   styles: `
     :host {
+      container-type: inline-size;
       display: grid;
       grid-template-columns: repeat(3, minmax(0, 1fr));
       gap: 12px;
@@ -84,6 +85,7 @@ interface DayLine {
     .cnt {
       display: flex;
       align-items: baseline;
+      flex-wrap: wrap;
       gap: 4px;
       color: var(--text-2);
       font-size: var(--fs-sm);
@@ -105,6 +107,17 @@ interface DayLine {
         flex: 1;
         min-width: 0;
         height: 18px;
+      }
+    }
+    // In a narrow card the portrait gives its room to the numbers.
+    @container (max-width: 1000px) {
+      app-castles-portrait {
+        width: 72px;
+      }
+    }
+    @container (max-width: 860px) {
+      app-castles-portrait {
+        display: none;
       }
     }
   `,

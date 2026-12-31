@@ -8,6 +8,16 @@ const FILES: Readonly<Partial<Record<RoomId, string>>> = {
   uniques: 'IconRewardUnique', extraction: 'IconRewardExtract', Water: 'IconBiomeWater', Mountain: 'IconBiomeMountain', Grass: 'IconBiomeGrass', Forest: 'IconBiomeForest',
   Swamp: 'IconBiomeSwamp', Desert: 'IconBiomeDesert',
 };
+const KINDS = {
+  war: ['garrison', 'commander', 'armoury', 'legion', 'transcendent'],
+  forge: ['smithy', 'golem', 'generator'],
+  lab: ['alchemy', 'thaumaturge', 'corruption', 'sacrifice'],
+  flesh: ['spymaster', 'synth', 'surgeon'],
+} as const satisfies Record<string, readonly RoomId[]>;
+const KIND_OF = new Map<RoomId, string>(Object.entries(KINDS).flatMap(([kind, ids]) => ids.map((id): [RoomId, string] => [id, kind])));
+// Class of temple-tones.scss: treasure and Architect rooms are gold.
+export const roomTone = (id: RoomId): string => (id === 'path' ? '' : (KIND_OF.get(id) ?? 'gold'));
+
 const url = (file: string): string => `art/temple/${file}.webp`;
 
 export const roomArt = (id: RoomId): string => (FILES[id] ? url(FILES[id]) : '');
@@ -23,10 +33,10 @@ export const MEDALLIONS: Readonly<Record<MedallionId, { readonly name: string; r
 };
 export const GOAL_ART = { rush: ATZIRI_ART, full: roomArt('vault'), smith: roomArt('smithy') } as const;
 
-// Offset of each Path exit inside a tile, in half-tile units.
+// Offset of each Path exit inside a tile, in half-tile units, and the step to the tile on that side.
 export const EXIT_SIDES = [
-  [1, 0.5, -0.5],
-  [2, 0.5, 0.5],
-  [4, -0.5, 0.5],
-  [8, -0.5, -0.5],
+  [1, 0.5, -0.5, -9],
+  [2, 0.5, 0.5, 1],
+  [4, -0.5, 0.5, 9],
+  [8, -0.5, -0.5, -1],
 ] as const;

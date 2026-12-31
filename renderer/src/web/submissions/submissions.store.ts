@@ -23,6 +23,7 @@ export type SubmissionsView = 'list' | 'mine' | 'queue' | 'edit';
 const OWNER_KEY = 'gde.content.owner';
 const SAVE_MS = 600;
 const NOTE_MS = 8000;
+const PUBLISH_NOTE = { done: 'content.published', busy: 'content.publishing', failed: 'content.publish.failed' };
 // The server lists at most this many.
 const LISTED = 100;
 
@@ -57,6 +58,8 @@ export class SubmissionsStore {
   readonly loadingQueue = signal(false);
   readonly queueError = signal('');
   private loadAgain = false;
+  private queueAsked = 0;
+  private showing = 0;
   // Only decides whether the tab shows: every action is checked by the server.
   readonly owner = signal(loadOwner());
   // Key of the action running (one at a time).
@@ -68,14 +71,20 @@ export class SubmissionsStore {
   readonly draftSaved = signal<'saved' | 'saving' | 'failed'>('saved');
   readonly step = signal(1);
   readonly chapter = signal(0);
+  // `busy` alone is not enough: another action takes its place.
+  private sending = false;
   private saveTimer: ReturnType<typeof setTimeout> | null = null;
   private noteTimer: ReturnType<typeof setTimeout> | null = null;
 
   readonly queue = signal<QueuedSubmission[] | null>(null);
   readonly liveList = signal<LiveSubmission[]>([]);
+  private readonly sync = signal<'done' | 'busy' | 'failed'>('done');
+  // Confirmed on Discord and still not on the public list: said again on each refresh until it gets there.
+  private publishing = false;
   readonly opened = signal<OpenedSubmission | null>(null);
   // Published, but the list read from GitHub is still the one from before (it keeps each file for 5 minutes).
   readonly late = computed(() => this.liveList().some((l) => l.liveAt > this.feed.newest()));
+  readonly publishNote = computed(() => ({ text: this.i18n.t(PUBLISH_NOTE[this.sync()]), bad: this.sync() === 'failed' }));
 
   readonly canSend = computed(() => !!this.home() && this.home()?.role !== 'none');
   readonly waiting = computed(() => this.queue()?.length ?? this.home()?.waiting ?? 0);
@@ -159,8 +168,10 @@ export class SubmissionsStore {
     // Sending removes the draft, so one still here was never sent.
     const saved = this.savedOf(key);
     if (saved) return this.show(item.kind, saved);
+    const mine = ++this.showing;
     const r = await this.act(`edit:${item.id}`, bridge.content.open(item.id));
-    if (r) this.show(item.kind, { key, id: item.id, body: r.body, images: Object.fromEntries(r.images.map((i) => [i.hash, i.data])), message: '', savedAt: 0 });
+    // Another text was opened meanwhile: it stays.
+    if (r && mine === this.showing) this.show(item.kind, { key, id: item.id, body: r.body, images: Object.fromEntries(r.images.map((i) => [i.hash, i.data])), message: '', savedAt: 0 });
   }
 
   // The open one first: it is ahead of the disk, or the disk refused it.
@@ -178,7 +189,13 @@ export class SubmissionsStore {
     this.show(kind, orphan ? { ...now, id: null } : now);
   }
 
+  // The player went to another tab: a text still being opened must not pull them back.
+  leave(): void {
+    this.showing++;
+  }
+
   private show(kind: ContentKind, d: SavedDraft): void {
+    this.showing++;
     this.flush();
     if (this.draft() !== d) this.draftSaved.set('saved');
     this.draft.set(d);
@@ -246,12 +263,19 @@ export class SubmissionsStore {
   }
 
   async send(): Promise<void> {
+    if (this.sending) return;
+    this.sending = true;
+    const sent = await this.sendDraft().finally(() => (this.sending = false));
+    if (sent) await this.load();
+  }
+
+  private async sendDraft(): Promise<boolean> {
     const d = this.draft();
-    if (!d) return;
+    if (!d) return false;
     this.flush();
     const images = [...new Set(imagesOf(d.body))].flatMap((hash) => (d.images[hash] ? [{ hash, data: d.images[hash] }] : []));
     const sent = await this.act('send', bridge.content.send({ id: d.id, body: d.body, images, message: d.message }));
-    if (!sent) return;
+    if (!sent) return false;
     const kind = d.body.kind;
     const now = this.savedOf(d.key);
     // Changed while it was being sent: that part stays, as a draft of what is on the server now.
@@ -265,19 +289,26 @@ export class SubmissionsStore {
     if (kept && later?.key !== d.key) await this.removeDraft(d.key);
     if (!later && open && this.views()[kind] === 'edit') this.setView(kind, 'mine');
     this.say('content.sent');
-    await this.load();
+    return true;
   }
 
   // ---------- approval ----------
 
   async loadQueue(): Promise<void> {
+    const mine = ++this.queueAsked;
     this.loadingQueue.set(true);
     this.queueError.set('');
     const r = await this.ask(bridge.content.queue());
+    // Asked again meanwhile: this answer is from before what was done since.
+    if (mine !== this.queueAsked) return;
     this.loadingQueue.set(false);
     if (r.ok) {
+      this.sync.set(r.data.sync ?? 'done');
       const asked = (this.queue() ?? []).filter((q) => q.askedUntil);
-      if (asked.some((q) => r.data.live.some((l) => l.id === q.id && l.liveAt > (q.liveAt ?? 0)))) this.say('content.published');
+      if (this.publishing || asked.some((q) => r.data.live.some((l) => l.id === q.id && l.liveAt > (q.liveAt ?? 0)))) {
+        this.publishing = this.sync() !== 'done';
+        this.setNote(this.publishNote());
+      }
       this.queue.set(r.data.items);
       this.queueAt.set(Date.now());
       this.liveList.set(r.data.live);
@@ -293,6 +324,7 @@ export class SubmissionsStore {
 
   async refreshList(): Promise<void> {
     this.note.set(null);
+    if (this.publishing || (this.late() && this.sync() !== 'done')) await this.loadQueue();
     if (!(await this.feed.load(true))) this.setNote({ text: this.i18n.t('content.offline'), bad: true });
   }
 

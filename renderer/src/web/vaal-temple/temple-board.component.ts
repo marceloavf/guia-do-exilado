@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterNextRender, computed, inject, input, output, signal, viewChild } from '@angular/core';
 import { I18n } from '../i18n/i18n';
-import { ATZIRI_ART, EXIT_SIDES, MEDALLIONS, artShift, roomArt } from './temple-art';
+import { ATZIRI_ART, EXIT_SIDES, MEDALLIONS, artShift, roomArt, roomTone } from './temple-art';
 import { DOOR, ENTRANCE, adj, blockReason, connects, coord, maxTier, needsConnection, reachable, snakesOf } from './temple-engine';
 import { ROMAN, TempleNames } from './temple-names.service';
 import { IconComponent } from '../ui/icon.component';
@@ -19,7 +19,6 @@ const TILE = 0.88;
 const CORNER = 0.13;
 const OX = 9 * HW + 26;
 const OY = 34;
-const DEPTH = 5;
 // Every drawing fits inside the tile at this size, corners included.
 const ART = 38;
 const LINK = 6;
@@ -37,7 +36,6 @@ const diamond = ({ x, y }: Point, k: number): string => {
   const b = h * CORNER;
   return `M${x - a} ${y - h + b}Q${x} ${y - h} ${x + a} ${y - h + b}L${x + w - a} ${y - b}Q${x + w} ${y} ${x + w - a} ${y + b}L${x + a} ${y + h - b}Q${x} ${y + h} ${x - a} ${y + h - b}L${x - w + a} ${y + b}Q${x - w} ${y} ${x - w + a} ${y - b}Z`;
 };
-const slabOf = (p: Point): string => diamond({ x: p.x, y: p.y + DEPTH }, TILE);
 const linkOf = (a: Point, b: Point) => {
   const len = Math.hypot(b.x - a.x, b.y - a.y);
   const dx = ((b.x - a.x) / len) * LINK;
@@ -48,7 +46,7 @@ const linkOf = (a: Point, b: Point) => {
 };
 const TILES = Array.from({ length: 81 }, (_, i) => {
   const p = center(i);
-  return { i, ...p, shape: diamond(p, TILE), slab: slabOf(p), shine: diamond(p, TILE * 0.9), halo: diamond(p, TILE * 1.1) };
+  return { i, ...p, shape: diamond(p, TILE), halo: diamond(p, TILE * 1.1) };
 });
 const DOOR_COLUMN = DOOR % 9;
 const AXES = Array.from({ length: 9 }, (_, n) => {
@@ -65,6 +63,12 @@ const THRONE = { x: door.x + HW, y: door.y - HH };
 const GATE = { x: entry.x - HW, y: entry.y + HH };
 const GATE_JOIN = { id: 'gate', ...linkOf(entry, GATE), off: false, snake: 0 };
 const THRONE_JOIN = { id: 'throne', ...linkOf(door, THRONE), off: false };
+// Sides of a Path that lead nowhere yet: the linked ones already show their link.
+const openExits = (b: Board, i: number, mask: number) =>
+  EXIT_SIDES.filter(([bit, , , step]) => {
+    const outside = (i === ENTRANCE && bit === 4) || (i === DOOR && bit === 1);
+    return mask & bit && !outside && !(adj[i].includes(i + step) && connects(b[i], b[i + step], i, i + step));
+  });
 // Only what is drawn, with no margin around: the temple fills the screen it has.
 const CLOSE_BOX = (() => {
   const labels = AXES.flatMap(({ a, b }) => [a, b]);
@@ -79,7 +83,7 @@ const CLOSE_BOX = (() => {
   imports: [IconComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './temple-board.component.html',
-  styleUrl: './temple-board.component.scss',
+  styleUrls: ['./temple-tones.scss', './temple-board.component.scss'],
 })
 export class TempleBoardComponent {
   private readonly names = inject(TempleNames);
@@ -98,12 +102,10 @@ export class TempleBoardComponent {
   readonly pick = output<number>();
   readonly removed = output<number>();
 
-  protected readonly viewBox = `0 0 ${2 * OX} ${2 * OY + 18 * HH + DEPTH}`;
+  protected readonly viewBox = `0 0 ${2 * OX} ${2 * OY + 18 * HH}`;
   protected readonly closeBox = CLOSE_BOX;
-  protected readonly floor = { x: OX, y: OY + 9 * HH, rx: 9.6 * HW, ry: 9.6 * HH };
   protected readonly art = ART;
-  protected readonly snakeTones = [1, 2, 3];
-  protected readonly throne = { ...THRONE, shape: diamond(THRONE, 0.92), slab: diamond({ x: THRONE.x, y: THRONE.y + DEPTH }, 0.92) };
+  protected readonly throne = { ...THRONE, shape: diamond(THRONE, 0.92) };
   protected readonly gate = { ...GATE, shape: diamond(GATE, 0.42) };
   protected readonly axes = AXES;
   protected readonly roman = ROMAN;
@@ -142,20 +144,18 @@ export class TempleBoardComponent {
     return TILES.map((t) => {
       const c = b[t.i];
       const off = needsConnection(c) && !on.has(t.i);
-      const tone = off ? 'loose' : snakes[t.i] ? `s${snakes[t.i]}` : 'stone';
       const [sx, sy] = c ? artShift(c.id) : [0, 0];
       return {
         ...t,
         c,
         off,
         snake: snakes[t.i],
-        tone,
-        fill: tone !== 'loose' && c?.id === 'path' ? 'stone' : tone,
+        tone: off ? 'loose' : c ? roomTone(c.id) : '',
         art: c && c.id !== 'path' ? roomArt(c.id) : '',
         artX: t.x + (sx - 0.5) * ART,
         artY: t.y + (sy - 0.5) * ART,
         tier: c && maxTier(c.id) > 1 ? c.t : 0,
-        arms: c?.id === 'path' ? EXIT_SIDES.filter(([bit]) => c.mask & bit).map(([, dx, dy]) => ({ x: t.x + dx * HW * 0.68, y: t.y + dy * HH * 0.68 })) : [],
+        exits: c?.id === 'path' ? openExits(b, t.i, c.mask).map(([, dx, dy]) => ({ x: t.x + dx * HW * 0.62, y: t.y + dy * HH * 0.62 })) : null,
         kind: !c ? '' : c.id === 'path' ? 'path' : needsConnection(c) ? 'room' : 'special',
         // With the rules off every tile is allowed: nothing to point out.
         open: this.rules() && !!brush && !c && !blockReason(b, t.i, brush, this.mask()),

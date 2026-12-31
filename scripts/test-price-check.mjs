@@ -99,7 +99,7 @@ installTsHarness({
   },
 });
 // Names these files import that the harness does not have.
-Object.assign(globalThis.__harnessModules['@angular/core'], { Pipe: null, Directive: null, HostListener: null });
+Object.assign(globalThis.__harnessModules['@angular/core'], { Pipe: null, Directive: null, HostListener: null, AfterViewInit: null, OnDestroy: null });
 
 const { inject } = await import('@angular/core');
 const web = '../renderer/src/web/';

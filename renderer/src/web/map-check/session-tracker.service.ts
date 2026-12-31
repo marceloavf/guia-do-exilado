@@ -142,7 +142,7 @@ export class SessionTrackerService {
 
   async exportCsv(): Promise<string> {
     const t = (k: string): string => this.i18n.t(k);
-    const header = [t('sess.csv.date'), t('sess.csv.start'), t('sess.csv.end'), t('sess.csv.character'), t('sess.played'), t('sess.time.map'), t('sess.time.hideout'), t('sess.time.town'), t('sess.time.loading'), t('sess.time.other'), t('sess.maps'), t('sess.perHour'), t('sess.avg'), t('sess.deaths'), t('sess.levels'), t('sess.csv.gain'), t('sess.csv.gainHour')];
+    const header = [t('sess.csv.date'), t('sess.csv.start'), t('sess.csv.end'), t('sess.csv.character'), t('sess.played'), t('sess.csv.mapTime'), t('sess.time.hideout'), t('sess.time.town'), t('sess.time.loading'), t('sess.time.other'), t('sess.maps'), t('sess.perHour'), t('sess.avg'), t('sess.deaths'), t('sess.levels'), t('sess.csv.gain'), t('sess.csv.gainHour')];
     const locale = this.i18n.locale();
     const cur = this.current();
     const all = cur ? [cur, ...this.sessions()] : this.sessions();

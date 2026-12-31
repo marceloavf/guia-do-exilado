@@ -3,6 +3,7 @@ const fs = require('node:fs');
 const { findClientLogs, gameFolders } = require('./poe-paths.cjs');
 const { runningGameFolder } = require('../app/win32.cjs');
 const { LogWatcher } = require('./log-watcher.cjs');
+const { lastLevel } = require('./last-level.cjs');
 const { ipcMain, dialog, powerMonitor } = require('electron');
 const { tr } = require('../app/lang.cjs');
 const { logFileProblem } = require('../app/security.cjs');
@@ -38,7 +39,6 @@ async function resolveLogFile() {
 
 // Deaths and level-ups are left out: the log also has the ones of the party.
 const PLAYED = ['area', 'passive', 'back'];
-const PLAY_ONLY = ['passive', 'away', 'back'];
 function trackPlay(ev) {
   if (ev.initial) return;
   if (PLAYED.includes(ev.type)) play.action(powerMonitor.getSystemIdleTime());
@@ -52,7 +52,8 @@ function createWatcher() {
     trackPlay(ev);
     // Live lines only: an old one may be from before the player changed the game's language.
     if (ev.portuguese && !ev.initial) gameIsPortuguese();
-    if (PLAY_ONLY.includes(ev.type)) return;
+    // 'away' and 'back' go on to the page: the Discord profile shows AFK.
+    if (ev.type === 'passive') return;
     if (ev.type === 'area') {
       shared.game.hasArea = true;
       shared.game.atLogin = false;
@@ -130,6 +131,12 @@ function registerLogIpc() {
     return { file: watcher.file };
   });
   ipcMain.handle('log:candidates', () => candidateLogs());
+  ipcMain.handle('log:last-level', (_e, character) =>
+    lastLevel(watcher.file, String(character ?? '').trim().slice(0, 64)).catch((err) => {
+      dlog('log: último nível não lido', String(err?.message || err));
+      return null;
+    }),
+  );
   ipcMain.handle('log:pick', async () => {
     const res = await dialog.showOpenDialog(shared.mainWin, {
       title: tr('Selecione o Client.txt, na pasta logs do Path of Exile 2', 'Select Client.txt, in the Path of Exile 2 logs folder'),

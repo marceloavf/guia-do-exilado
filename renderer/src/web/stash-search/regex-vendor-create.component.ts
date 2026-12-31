@@ -7,7 +7,7 @@ import { RegexState } from './regex.state';
 import { PanelChip, PanelNeedChange, PanelNumber, PanelNumberChange, PanelPic, PanelRarity, RegexSearchPanelComponent } from './regex-search-panel.component';
 import { RegexVendorEquipComponent } from './regex-vendor-equip.component';
 import { RegexVendorModsComponent } from './regex-vendor-mods.component';
-import { VENDOR_CLASSES, VENDOR_GROUPS, VendorGroup, buildVendorRegex, optionAllowed } from './vendor-regex';
+import { MOVE_SPEED_NAME, VENDOR_CLASSES, VENDOR_GROUPS, VendorGroup, buildVendorRegex, optionAllowed } from './vendor-regex';
 
 const FLASH_MS = 1800;
 const MAX_LEVEL = 99;
@@ -65,13 +65,16 @@ export class RegexVendorCreateComponent {
     };
   });
 
+  private moveText(): string {
+    return `${this.state.label(MOVE_SPEED_NAME).main} ≥ ${this.state.moveSpeed()}%`;
+  }
+
   protected readonly chips = computed<PanelChip[]>(() => {
     const pk = this.picked();
-    const t = (k: string, n: number) => this.i18n.t(k, { n });
     const s = this.state;
     return [
       ...pk.classes.map((c): PanelChip => ({ id: `c:${c.id}`, name: c.name, state: 'base' })),
-      ...(s.moveSpeed() ? [{ id: 'move', name: t('regex.explain.move', s.moveSpeed()), state: 'want' } as PanelChip] : []),
+      ...(s.moveSpeed() ? [{ id: 'move', name: this.moveText(), state: 'want' } as PanelChip] : []),
       ...pk.mods.filter((m) => m.group !== 'rarity').map((m): PanelChip => ({ id: `m:${m.group}:${m.id}`, name: m.name, state: 'want' })),
     ];
   });
@@ -108,7 +111,7 @@ export class RegexVendorCreateComponent {
     const pk = this.picked();
     const eq = pk.classes.map((c) => c.name);
     const mods = pk.mods.map((m) => m.name);
-    if (this.state.moveSpeed()) mods.unshift(this.i18n.t('regex.explain.move', { n: this.state.moveSpeed() }));
+    if (this.state.moveSpeed()) mods.unshift(this.moveText());
     const head = eq.length > 2 ? `${eq.slice(0, 2).join(', ')} +${eq.length - 2}` : eq.join(', ');
     const tail = mods.length > 2 ? `${mods.slice(0, 2).join(' + ')} +${mods.length - 2}` : mods.join(' + ');
     return [head, tail].filter(Boolean).join(' — ').slice(0, 80) || this.i18n.t('regex.vendor.category');

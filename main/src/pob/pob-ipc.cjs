@@ -114,7 +114,7 @@ async function searchAndEvaluate(o, gen, emit) {
       queryId: found.queryId,
       total: found.total,
       fetchedCount: found.fetchedCount,
-      missedCount: found.missedCount || 0,
+      partial: !!found.partial,
       league,
       fullTradeUrl: gen.fullTradeUrl || '',
       usedAnonymousFallback: !!found.usedAnonymousFallback,
@@ -145,7 +145,7 @@ function decodeLeague(raw) {
 
 function traderFailure(err, what) {
   dlog(`upgrade: ${what} falhou`, { msg: err?.message, status: err?.status, retry: err?.retry });
-  return { ok: false, error: String(err?.message || err), code: 'TRADER_ERROR', retry: err?.retry || 0 };
+  return { ok: false, error: String(err?.message || err), code: 'TRADER_ERROR', status: err?.status || 0, retry: err?.retry || 0 };
 }
 
 function openFromItem(text) {

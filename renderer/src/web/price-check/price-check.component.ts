@@ -6,6 +6,7 @@ import { ActionBarComponent } from './action-bar/action-bar.component';
 import { PriceEstimateComponent } from './action-bar/price-estimate.component';
 import { ResultOptionsComponent } from './action-bar/result-options.component';
 import { ItemFiltersComponent } from './filters/item-filters.component';
+import { AddModComponent } from './filters/add-mod.component';
 import { StatListComponent } from './filters/stat-list.component';
 import { GameTextService } from './game-text.service';
 import { ItemTitleComponent } from './header/item-title.component';
@@ -32,6 +33,7 @@ import { ResizeGripComponent } from '../ui/resize-grip.component';
     AugmentEditorComponent,
     CatalystEditorComponent,
     StatListComponent,
+    AddModComponent,
     ActionBarComponent,
     PriceEstimateComponent,
     ResultOptionsComponent,

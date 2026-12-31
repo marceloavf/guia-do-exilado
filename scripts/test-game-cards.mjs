@@ -242,7 +242,30 @@ const release = async (list) => {
   ritual();
   await wait(50);
   same([shown().length, c.loading()], [2, false], 'ritual: sem internet mostra os itens lidos e para de carregar');
+  const said = () => [c.topRow()?.name ?? null, c.noPrices()];
+  same(said(), ["Arcanist's Etcher", true], 'ritual: sem internet ficam os preços que tinha, com o aviso');
   net.online = true;
+  net.broken = ['Currency'];
+  ritual();
+  await wait(50);
+  same(said(), ["Arcanist's Etcher", true], 'ritual: a página de preços falhou, ficam os da mesma liga');
+  setLeague('Aldur');
+  ritual();
+  await wait(50);
+  same(said(), [null, true], 'ritual: a página de preços falhou em outra liga, não ficam os da antiga');
+  net.broken = [];
+  ritual();
+  await wait(50);
+  same(said(), ['Adaptive Alloy', false], 'ritual: os preços vieram, o aviso sai');
+  net.online = false;
+  setLeague('Standard');
+  ritual();
+  await wait(50);
+  same(said(), [null, true], 'ritual: sem internet em outra liga, não ficam os da antiga');
+  net.online = true;
+  ritual();
+  same(c.noPrices(), false, 'ritual: o aviso da leitura anterior não aparece na nova');
+  await wait(50);
 
   // The grid's picture: a named Omen in the first cell and a unique at column 3, row 1.
   setLeague('Aldur');

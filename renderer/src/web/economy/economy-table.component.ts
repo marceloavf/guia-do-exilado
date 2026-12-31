@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { I18n, TPipe } from '../i18n/i18n';
 import { drawnInSteps } from '../ui/drawn-in-steps';
-import { filterRows, gapPath } from './economy-history';
+import { filterRows, gapPath, sortRows } from './economy-history';
 import { EconomyState, Row, SortKey } from './economy.state';
 
 @Component({
@@ -29,13 +29,9 @@ export class EconomyTableComponent {
     }
     list = filterRows(list, q, (n) => this.state.nm(n));
     const key = this.state.sortKey();
+    if (key !== 'name') return sortRows(list, key, this.state.sortDesc());
     const dir = this.state.sortDesc() ? -1 : 1;
-    return [...list].sort((a, b) => {
-      if (key === 'name') return this.state.nm(a.name).localeCompare(this.state.nm(b.name), this.i18n.locale()) * dir;
-      const x = (key === 'div' ? a.div : key === 'ex' ? (a.ex ?? 0) : (a.change ?? -Infinity)) as number;
-      const y = (key === 'div' ? b.div : key === 'ex' ? (b.ex ?? 0) : (b.change ?? -Infinity)) as number;
-      return (x - y) * dir;
-    });
+    return [...list].sort((a, b) => this.state.nm(a.name).localeCompare(this.state.nm(b.name), this.i18n.locale()) * dir);
   });
 
   // "a" alone finds over a thousand items.

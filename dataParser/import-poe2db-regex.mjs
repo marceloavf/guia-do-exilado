@@ -167,10 +167,10 @@ export function fixTablet(data) {
   return data;
 }
 
-// Words of rare equipment names ("Carrion Slicer"), from the game Words table.
+// Words of rare equipment names ("Carrion Slicer"), from the game Words table; the Portuguese ones are only those seen on real items.
 const RARE_FIRST = [
   'Agony Apocalypse Armageddon Beast Behemoth Blight Blood Bramble Brimstone Brood Carrion Cataclysm Chimeric Corpse Corruption Damnation',
-  'Death Demon Dire Dragon Dread Doom Dusk Eagle Empyrean Fate Foe Gale Ghoul Gloom Glyph Golem Grim Hate Havoc Honour Horror Hypnotic',
+  'Death Demon Dire Dragon Dread Doom Dusk Eagle Empyrean Entropy Fate Foe Fulgent Gale Ghoul Gloom Glyph Golem Grim Hate Havoc Honour Horror Hypnotic',
   'Kraken Loath Maelström Maelstrom Mind Miracle Morbid Oblivion Onslaught Pain Pandemonium Phoenix Plague Rage Rapture Rift Rune Skull',
   'Sol Soul Sorrow Spirit Storm Tempest Torment Vengeance Victory Viper Vortex Woe Wrath',
 ].flatMap((l) => l.split(' '));
@@ -190,15 +190,15 @@ const RARE_SECOND = [
   'Fang Gutter Razor Saw Scalpel Scratch Slicer Spiker Hook Cut Wound',
   'Arch Barrage Breeze Fletch Guide Rain Reach Siege Strike Thunder Twine Volley Wind',
   'Bliss Delight Gaze Glimmer Glint Hope Joy Light Lustre Prize Gleam Facet',
-  'Core Device Flame Gear Tool Vessel Lure Trap Spring',
+  'Core Device Flame Gear Tool Vessel Lure Trap Spring Blood Creed Ember Nock Ornament Solace',
 ].flatMap((l) => l.split(' '));
 // Portuguese: only the words known so far, from real items and from the waystone and tablet names that share them.
 const RARE_FIRST_PT = [
-  'Agonia Dor Empyreana Empyreanas Empyreano Empyreanos Espírito Fênix Fúria Funesta Funestas Funesto Funestos Hipnótica Hipnóticas Hipnótico Hipnóticos',
-  'Honra Horror Infestação Mágoa Medonha Medonhas Medonho Medonhos Morte Ódio Pavor Perdição Sangue Sombria Sombrias Sombrio Sombrios',
-  'Terríveis Terrível Tétrica Tétricas Tétrico Tétricos Vingança Vórtice',
+  'Agonia Águia Dor Dragão Empyreana Empyreanas Empyreano Empyreanos Espírito Fênix Fúria Funesta Funestas Funesto Funestos Gigante Hipnótica Hipnóticas Hipnótico Hipnóticos',
+  'Honra Horror Infestação Mágoa Medonha Medonhas Medonho Medonhos Morte Ódio Pavor Perdição Praga Sangue Sina Sombria Sombrias Sombrio Sombrios',
+  'Terríveis Terrível Tétrica Tétricas Tétrico Tétricos Tormento Vingança Vórtice',
 ].flatMap((l) => l.split(' '));
-const RARE_SECOND_PT = 'Brisa Estrela Fronte Luvas Mão Penacho Preparação Traje Trilha Véu'.split(' ');
+const RARE_SECOND_PT = 'Alcance Aperto Brisa Chuva Cobertura Condutor Coração Domo Estrela Fronte Luvas Mão Nó Penacho Preparação Sufocador Traje Trilha Véu Viseira'.split(' ');
 const RARE_NAMES = { en: { first: RARE_FIRST, second: RARE_SECOND }, pt: { first: RARE_FIRST_PT, second: RARE_SECOND_PT } };
 
 // The trade site's base list (saved by the app); a base it does not know is not offered. Missing file: every base stays.
@@ -552,8 +552,7 @@ function save(id, data, opts) {
 function refreshAvoid() {
   for (const id of Object.keys(SETS)) {
     const data = JSON.parse(fs.readFileSync(path.join(outDir, `${id}.json`), 'utf8'));
-    if (data.names && id !== 'tablet') data.names = RARE_NAMES;
-    save(id, data, { noBases: !data.bases.length });
+    save(id, data.names && id !== 'tablet' ? { ...data, names: RARE_NAMES } : data, { noBases: !data.bases.length });
   }
 }
 

@@ -113,8 +113,8 @@ for (const lang of ['en', 'pt']) {
 
 // Numbers out of range never make an invalid or wrong search.
 for (const [label, s, want] of [
-  ['velocidade 150', { moveSpeed: 150 }, '"99% i.*mov"'],
-  ['velocidade 0.5', { moveSpeed: 0.5 }, '"\\d+% i.*mov"'],
+  ['velocidade 150', { moveSpeed: 150 }, '"99% increased mov"'],
+  ['velocidade 0.5', { moveSpeed: 0.5 }, '"\\d+% increased mov"'],
   ['velocidade negativa', { moveSpeed: -5 }, ''],
   ['velocidade NaN', { moveSpeed: NaN }, ''],
   ['nível de item 1000', { minItemLevel: 1000 }, '"m level: 99"'],
@@ -196,7 +196,7 @@ same(optionAllowed(new Set(['wands', 'sceptres']), 'defmods', 'spirit'), true, '
     if (!got) continue;
     const lang = /"m: |"de: |"es: |ia a dano|aumentada em/.test(t) ? 'pt' : 'en';
     const again = buildVendorRegex({ ...got, classes: new Set(got.classes), options: new Set(got.options), lang }).text;
-    if (again !== t.trim().replace(/(?<=["|])s: cr(?=["|])/g, 's: cro').replace(/(?<=["|])s: ta(?=["|])/g, 's: tal')) bad++;
+    if (again !== t.trim().replace(/(?<=["|])s: cr(?=["|])/g, 's: crossbows').replace(/(?<=["|])s: ta(?=["|])/g, 's: talismans')) bad++;
   }
   same(bad, 0, `vendor: ${garbage.length} textos estranhos não quebram nem viram escolhas erradas`);
 }
@@ -315,8 +315,8 @@ const importText = async (c, text) => {
 };
 
 const SAMPLE = [
-  { id: 'a', name: 'Botas rápidas', category: 'Vendedor', variants: ['"s: boo" "(3\\d|[4-9]\\d)% i.*mov"'], fav: true, sel: { ...vendorEmpty, classes: ['boots'], moveSpeed: 30 } },
-  { id: 'b', name: 'Anéis "vida" | (res)', category: 'Bases de itens', variants: ['"m life|m mana$"', '"^\\+.*ills$"'], kind: 'base', sel: { cls: 'rings', bases: ['Iron Ring'], attr: '', rarity: ['rare'], mods: { '+# to maximum Life': 40 }, mode: 'all', minUses: 0, minItemLevel: 75, allMods: false } },
+  { id: 'a', name: 'Botas rápidas', category: 'Vendedor', variants: ['"s: boo" "(3\\d|[4-9]\\d)% increased mov"'], fav: true, sel: { ...vendorEmpty, classes: ['boots'], moveSpeed: 30 } },
+  { id: 'b', name: 'Anéis "vida" | (res)', category: 'Bases de itens', variants: ['"^[^ ]+ (to|increased) max.*life$"', '"^\\+.*level of.*ills$"'], kind: 'base', sel: { cls: 'rings', bases: ['Iron Ring'], attr: '', rarity: ['rare'], mods: { '+# to maximum Life': 40 }, mode: 'all', minUses: 0, minItemLevel: 75, allMods: false } },
   { id: 'c', name: 'Tábua', category: 'Tablets', variants: ['"irradi"'], kind: 'tablet', fav: false },
   { id: 'd', name: 'Sem nada', category: '', variants: ['"x"'] },
 ];
@@ -343,6 +343,13 @@ const SAMPLE = [
   same(await importText(dst, '﻿  ' + text + '\n\n'), 'regex.saved.importedSkip {"n":0,"s":4}', 'importar com BOM e espaços');
 }
 {
+  // A collection from an old version comes with the patterns of today, and is the same search as one already fixed here.
+  const c = makeComponents([{ id: 'x', name: 'Bestas', category: '', variants: ['"s: crossbows"'] }]);
+  const old = [{ name: 'Bestas', variants: ['"s: cr"'] }, { name: 'Anel', variants: ['"s: ri" "re res"'] }];
+  same(await importText(c, JSON.stringify({ kind: 'regex-collection', items: old })), 'regex.saved.importedSkip {"n":1,"s":1}', 'importar coleção antiga: a que já existe corrigida não repete');
+  same(c.cfg.config().regex.saved.map((s) => s.variants[0]), ['"s: ri" "^\\+\\d+% to fire.*res"', '"s: crossbows"'], 'importar coleção antiga: entra corrigida');
+}
+{
   // Within one import, repeated items count once.
   const c = makeComponents([]);
   const item = { name: 'X', variants: ['"x"'] };
@@ -354,7 +361,7 @@ const SAMPLE = [
   c.cfg.update((x) => ({ ...x, ui: { ...x.ui, gameNames: 'pt' } }));
   const text = JSON.stringify({ kind: 'regex-collection', items: [SAMPLE[0], { name: 'À mão', variants: ['"s: boo"'] }] });
   await importText(c, text);
-  same(c.cfg.config().regex.saved.map((s) => s.variants[0]), ['"m: bo" "movimento aumentada em (3\\d|[4-9]\\d)%"', '"s: boo"'], 'importar de outro idioma: a busca do Criar passa para o do jogo, a escrita à mão fica');
+  same(c.cfg.config().regex.saved.map((s) => s.variants[0]), ['"m: bo" "^velocidade de movimento aumentada em (3\\d|[4-9]\\d)%"', '"s: boo"'], 'importar de outro idioma: a busca do Criar passa para o do jogo, a escrita à mão fica');
   same(await importText(c, text), 'regex.saved.importedSkip {"n":0,"s":2}', 'importar de novo de outro idioma: nada duplicado');
 }
 {

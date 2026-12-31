@@ -4,6 +4,7 @@ import { gameProp, gameStat, type GameDicts } from '../../parser/item-lang-game'
 import { DataService } from '../background/data.service';
 import { ItemLangService } from '../item-check/item-lang.service';
 import type { StatFilter } from './filters/interfaces';
+import { pluralClass } from './filters/item-classes';
 import type { TipItem, TipLine } from './trade/price-tip';
 
 const MAX_CACHED = 2000;
@@ -37,6 +38,7 @@ export class GameTextService {
   }
 
   filter(s: StatFilter): string {
+    if (s.textPt && this.pt()) return s.textPt;
     return s.kind === 'stat' ? this.stat(s.text, s.tradeId || undefined) : this.prop(s.text);
   }
 
@@ -89,7 +91,7 @@ export class GameTextService {
     const tier = /^Waystone(?: \(Tier (\d+)\))?$/.exec(en);
     if (tier) return this.data.term('waystone') + (tier[1] ? ` (Nível ${tier[1]})` : '');
     // The category label is the class in the singular ("Boot" for "Boots").
-    return this.data.ptName(en) ?? this.dicts()?.names.get(en) ?? this.data.ptName(en + 's', 'classes') ?? en;
+    return this.data.ptName(en) ?? this.dicts()?.names.get(en) ?? this.data.ptName(pluralClass(en), 'classes') ?? en;
   }
 }
 

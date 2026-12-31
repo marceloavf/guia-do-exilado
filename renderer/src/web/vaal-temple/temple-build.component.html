@@ -1,4 +1,4 @@
-<div class="grid">
+<div class="grid" [class.alone]="!picked()">
   <section class="card panel board">
     <div class="view">
       <div class="bar">
@@ -43,10 +43,11 @@
     <app-temple-palette [active]="store.brush()" [mask]="store.mask()" [special]="true" [(open)]="store.specialOpen" (pick)="store.pickBrush($event)" />
   </section>
 
-  <section class="card panel info">
-    @if (room(); as id) {
+  @if (picked(); as id) {
+    <section class="card panel info">
       <app-temple-info
         [room]="id"
+        [brief]="true"
         [cell]="cell()"
         [at]="cell() ? store.selected() : null"
         [mask]="store.mask()"
@@ -55,10 +56,8 @@
         (raise)="store.raise(store.selected()!)"
         (removed)="store.remove(store.selected()!)"
       />
-    } @else {
-      <p class="muted">{{ 'temple.pick' | t }}</p>
-    }
-  </section>
+    </section>
+  }
 
   <section class="card panel totals">
     <div class="head">

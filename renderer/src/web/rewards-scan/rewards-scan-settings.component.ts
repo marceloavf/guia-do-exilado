@@ -57,7 +57,10 @@ export class RewardsScanSettingsComponent {
   }
 
   protected setMin(ev: Event): void {
-    const n = Number((ev.target as HTMLInputElement).value);
+    const field = ev.target as HTMLInputElement;
+    const n = Number(field.value);
     if (Number.isFinite(n) && n >= 0) this.cfg.patch('rewardsScan', { minExalted: Math.min(MAX_EXALTED, Math.round(n * 10) / 10) });
+    // A refused number does not stay on screen.
+    field.value = String(this.cfg.config().rewardsScan.minExalted);
   }
 }

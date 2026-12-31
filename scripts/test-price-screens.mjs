@@ -1,5 +1,6 @@
 // Usage: npm run test:price-screens
 // The price check and item windows: the number filters stay on screen while the player types, and the Portuguese lists are read before the first item.
+import { mock } from 'node:test';
 import fs from 'node:fs';
 import path from 'node:path';
 import { EMPTY_DATA } from './item-fixtures.mjs';
@@ -48,6 +49,7 @@ class PriceDataService {}
 class PriceService {}
 // Components drawn inside the windows: only their templates use them.
 const parts = {
+  '../menu-room.directive': 'MenuRoomDirective',
   '../../ui/click-outside.directive': 'ClickOutsideDirective',
   '../../ui/icon.component': 'IconComponent',
   '../filters/num-field.component': 'NumFieldComponent',
@@ -55,6 +57,7 @@ const parts = {
   './num-field.component': 'NumFieldComponent',
   './action-bar/action-bar.component': 'ActionBarComponent',
   './filters/stat-list.component': 'StatListComponent',
+  './filters/add-mod.component': 'AddModComponent',
   './header/item-title.component': 'ItemTitleComponent',
   './header/price-topbar.component': 'PriceTopbarComponent',
   './item-editor/augment-editor.component': 'AugmentEditorComponent',
@@ -69,7 +72,9 @@ const parts = {
 installTsHarness({
   virtual: {
     '../background/bridge': { bridge },
+    '../../background/bridge': { bridge },
     '../background/config.service': { ConfigService },
+    '../../background/config.service': { ConfigService },
     '../background/data.service': { DataService },
     '../background/icons.service': { IconsService },
     '../../background/bridge': { bridge },
@@ -98,7 +103,8 @@ const names = signal('');
 provide(ElementRef, {});
 const price = signal({ listing: 'securable', bestMods: false });
 provide(ConfigService, { config: () => ({ price: price(), itemInfo: {} }), patch: (_key, more) => price.update((p) => ({ ...p, ...more })) });
-provide(DataService, { namesMode: names });
+const CLASSES_PT = JSON.parse(fs.readFileSync(path.join(ROOT, 'renderer/public/data/names-pt.json'), 'utf8')).classes;
+provide(DataService, { namesMode: names, ptName: (en) => CLASSES_PT[en] });
 for (const service of [FollowArtService, FollowGemData, IconsService, ItemArtService]) provide(service, { load: async () => undefined });
 provide(MapInfoService, {});
 provide(I18n, { t: (k) => k, locale: () => 'pt-BR' });
@@ -255,6 +261,139 @@ const openItemWindow = async (language) => {
   t.same(bar.watchMsg(), { text: 'live.startedOne', bad: false }, 'busca ao vivo: sem a cotação das moedas, a tela diz que só a moeda escolhida é acompanhada');
 }
 
+// ---------- Modifiers the player adds to the search ----------
+{
+  start('en');
+  const state = inject(PriceCheckState);
+  const added = () => state.plan().stats.filter((s) => s.added).map((s) => s.key);
+  const rarity = () => state.plan().filters.rarity.value;
+  const mod = (key) => ({ key, kind: 'stat', tradeId: 'explicit.' + key, tag: 'explicit', text: key, value: 1, enabled: true, min: 1, max: null, added: { gen: 1, steps: [], any: { en: '', pt: '' } } });
+  await state.start(item('obliterator-bow.txt'));
+  const before = state.plan().stats.length;
+  t.same([state.canAdd(), added(), state.dirty()], [true, [], false], 'arco: dá para adicionar modificador e nada vem adicionado');
+  state.addMod(mod('a'));
+  state.addMod(mod('b'));
+  t.same([added(), state.plan().stats.length - before, state.dirty()], [['a', 'b'], 2, true], 'entram no fim da lista e a pesquisa espera o clique');
+  state.rebuild('base');
+  t.same(added(), ['a', 'b'], 'trocar o tipo de busca não tira o que o jogador adicionou');
+  const [a] = state.plan().stats.filter((s) => s.added);
+  state.changeMod(a, { ...a, min: 5 });
+  t.same(state.plan().stats.filter((s) => s.added).map((s) => s.min), [5, 1], 'trocar o tier muda só o mod dele');
+  state.removeMod(state.plan().stats.find((s) => s.key === 'a'));
+  t.same(added(), ['b'], 'o x tira só o mod dele');
+  await state.start(item('obliterator-bow.txt').replace('Rarity: Rare', 'Rarity: Magic'));
+  t.same([added(), rarity()], [[], 'magic'], 'o item seguinte começa sem nada adicionado');
+  state.addMod(mod('a'));
+  t.same(rarity(), 'nonunique', 'item mágico: adicionar um mod deixa de pedir só mágicos');
+  state.rebuild('pseudo');
+  t.same(rarity(), 'nonunique', 'e continua assim ao refazer os filtros');
+  state.removeMod(state.plan().stats.find((s) => s.added));
+  t.same(rarity(), 'magic', 'tirar o último volta para a raridade do item');
+  state.setFilter('rarity', { enabled: true, value: 'any' });
+  state.rarityPicked.set(true);
+  state.addMod(mod('a'));
+  t.same(rarity(), 'any', 'a raridade que o jogador escolheu fica');
+  state.removeMod(state.plan().stats.find((s) => s.added));
+  t.same(rarity(), 'any', 'também depois de tirar o mod');
+  state.setFilter('rarity', { enabled: true, value: 'magic' });
+  state.addMod(mod('a'));
+  state.changeMod(state.plan().stats.find((s) => s.added), { ...mod('a'), min: 3 });
+  t.same(rarity(), 'magic', 'mesmo sendo a do próprio item, e depois de trocar o tier');
+}
+
+// ---------- Number fields, tiers and list of the added modifiers ----------
+// The lists ask if the choice came from a click; here it never does.
+globalThis.MouseEvent ??= class {};
+{
+  start('en');
+  const state = inject(PriceCheckState);
+  await state.start(item('obliterator-bow.txt'));
+  const { StatListComponent } = await import(web + 'price-check/filters/stat-list.component.ts');
+  const list = new StatListComponent();
+  const steps = (...values) => values.map((at) => ({ at, text: { en: String(at), pt: '' } }));
+  const mod = (key, extra, at) => ({ key, kind: 'stat', tradeId: 'explicit.' + key, tag: 'explicit', text: key, enabled: true, min: null, max: null, added: { gen: 1, steps: steps(...at), any: { en: '# ' + key, pt: '' } }, ...extra });
+  state.addMod(mod('plain', {}, [100, 80]));
+  state.addMod(mod('reduced', { lowerBetter: true, hi: -30 }, [-35, -30]));
+  const row = (key) => state.plan().stats.find((s) => s.key === key);
+  const limits = (key) => [row(key).min, row(key).max];
+  list.setMin(row('plain'), '85');
+  t.same([limits('plain'), row('plain').tier], [[85, null], 2], 'modificador adicionado: o número digitado é o mínimo e o tier acompanha');
+  list.setMax(row('reduced'), '20');
+  t.same(limits('reduced'), [null, -20], 'em "reduced", 20 digitado vai como máximo -20');
+  list.tierMenu.set('plain');
+  list.pickTier(row('plain'), 1);
+  t.same([list.tierMenu(), limits('plain')], ['', [100, null]], 'escolher o tier fecha o menu');
+
+  let blurred = 0;
+  bridge.price.blur = () => blurred++;
+  const { AddModComponent } = await import(web + 'price-check/filters/add-mod.component.ts');
+  const picked = [];
+  const found = (name) => ({ gen: 1, best: { en: name, pt: '' }, any: { en: name, pt: '' }, steps: [], stat: { kind: 'stat', tradeId: 'explicit.' + name } });
+  provide(PriceCheckState, { addable: () => [found('b life'), found('a mana')], addMod: (s) => picked.push(s.text) });
+  const add = new AddModComponent();
+  add.open.set(true);
+  add.first();
+  add.query.set('   ');
+  add.first();
+  t.same([picked, add.open(), blurred], [[], true, 0], 'adicionar: Enter com a busca vazia ou só com espaços não faz nada');
+  add.query.set('a');
+  add.first();
+  t.same([picked, add.open(), blurred], [['a mana'], false, 1], 'adicionar: Enter leva o primeiro da lista, fecha e devolve o teclado ao jogo');
+  add.open.set(true);
+  add.pick(found('b life'));
+  t.same([picked.at(-1), add.open(), blurred], ['b life', false, 2], 'adicionar: escolher com o clique também fecha e devolve o teclado');
+}
+
+// ---------- Double click on a list that closes on the first click ----------
+{
+  const { ignoreSecondClick } = await import(web + 'ui/second-click.ts');
+  const { document: page, MouseEvent: Mouse } = globalThis;
+  globalThis.MouseEvent = class {
+    constructor(clientX, clientY, detail = 1) {
+      Object.assign(this, { clientX, clientY, detail, held: false });
+    }
+    stopPropagation() {
+      this.held = true;
+    }
+    preventDefault() {}
+  };
+  const listeners = new Map();
+  globalThis.document = { addEventListener: (n, fn) => listeners.set(n, fn), removeEventListener: (n) => listeners.delete(n) };
+  mock.timers.enable({ apis: ['setTimeout'] });
+  const click = (x, y) => {
+    const ev = new globalThis.MouseEvent(x, y);
+    listeners.get('click')?.(ev);
+    return ev.held;
+  };
+  ignoreSecondClick(new globalThis.MouseEvent(100, 50));
+  const soon = [click(103, 50), click(100, 90)];
+  mock.timers.tick(500);
+  t.same([soon, click(100, 50)], [[true, false], false], 'o segundo clique no mesmo lugar não aperta o que estava embaixo da lista; noutro lugar ou depois, vale');
+  ignoreSecondClick(new globalThis.MouseEvent(0, 0, 0));
+  ignoreSecondClick();
+  t.same(listeners.size, 0, 'escolher pelo teclado não segura nenhum clique');
+  mock.timers.reset();
+  Object.assign(globalThis, { document: page, MouseEvent: Mouse });
+}
+
+// ---------- Typing in a number field ----------
+{
+  const sent = [];
+  const { NumFieldComponent } = await import(web + 'price-check/filters/num-field.component.ts');
+  const typed = (value, text, limits = {}) => {
+    const field = new NumFieldComponent();
+    field.valueChange = { emit: (v) => sent.push(v) };
+    field.value.set(value);
+    for (const [k, v] of Object.entries(limits)) field[k].set(v);
+    const el = { value: text };
+    field.commit({ target: el });
+    return [el.value, sent.pop()];
+  };
+  t.same([typed(30, '999', { ceil: 30 }), typed(0, '-5', { ceil: 30 }), typed(20, '25', { ceil: 30 })], [['30', 30], ['0', 0], ['25', 25]], 'qualidade: valor impossível volta para o limite no campo');
+  t.same(typed(20, '', { ceil: 30, cleared: 20 }), ['20', null], 'qualidade: apagar volta para a do item');
+  t.same([typed(1, '999'), typed(1, '-5', { floor: -9999 }), typed(1, ''), typed(1, 'x')], [['999', 999], ['-5', -5], ['', null], ['1', undefined]], 'os outros campos continuam livres');
+}
+
 // ---------- Portuguese lists ready before the first item ----------
 {
   start('pt');
@@ -263,6 +402,7 @@ const openItemWindow = async (language) => {
   t.same(indexes, 1, 'preço: o índice das listas é feito com a janela escondida, e não na primeira consulta');
   t.same(inject(GameTextService).stat('+50 to maximum Life', LIFE), '+50 de vida máxima', 'preço: as linhas já saem em português na primeira consulta');
   t.same(indexes, 1, 'preço: e é feito uma vez só');
+  t.same(['Quarterstaff', 'Staff', 'Focus', 'Boot'].map((n) => inject(GameTextService).name(n)), ['Bastões', 'Cajados', 'Focos', 'Botas'], 'preço: categoria em português, também nas de plural irregular');
   start('en');
   new PriceCheckComponent();
   await settle();

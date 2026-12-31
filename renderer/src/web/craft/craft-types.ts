@@ -158,5 +158,5 @@ export interface Omen {
 }
 
 export type ApplyResult =
-  | { ok: true; item: CraftItem; added: CraftMod[]; removed: CraftMod[]; rerolled: boolean; outcome?: string; newSocket?: boolean; unspent?: string[] }
+  | { ok: true; item: CraftItem; added: CraftMod[]; removed: CraftMod[]; rerolled: boolean; outcome?: string; unspent?: string[] }
   | { ok: false; key: string; params?: Record<string, string | number> };

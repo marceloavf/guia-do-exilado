@@ -47,4 +47,22 @@ for (const cls of VENDOR_CLASSES.flatMap((g) => g.options)) {
   }
 }
 
+// The Portuguese names use the words of the game: each one is in a single line the option finds.
+{
+  const plain = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const items = fs.readFileSync(path.join(ROOT, 'scripts', 'fixtures', 'itens-pt-21-12.txt'), 'utf8').split(/\r?\n/);
+  const lines = [...new Set([...items, ...[...mods.values()].flat().flatMap((m) => m.pt)])];
+  // Words of the app, for what the game says with a number or an element.
+  const OURS = new Set(['adicional', 'elemental', 'qualquer']);
+  for (const g of VENDOR_GROUPS)
+    for (const option of g.options) {
+      // No item of this rarity among the examples.
+      if (option.id === 'normal') continue;
+      const rx = new RegExp(optPattern(option, 'pt'), 'i');
+      const words = plain(option.pt).split(/[^a-z]+/).filter((w) => w && !OURS.has(w));
+      const said = lines.filter((l) => rx.test(l) || rx.test(l.replaceAll('#', '2'))).map((l) => plain(l).split(/[^a-z]+/));
+      ok(said.some((l) => words.every((w) => l.some((x) => x.startsWith(w)))), `pt: "${option.pt}" com as palavras do jogo`);
+    }
+}
+
 done();

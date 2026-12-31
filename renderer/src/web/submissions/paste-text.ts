@@ -1,4 +1,5 @@
 import type { ContentBlock, ContentChapter } from '../background/bridge';
+import { isTip } from '../guides/guide-layout';
 
 // Text written elsewhere (Google Docs, Word, Discord, Markdown) → chapters.
 export interface PastedGuide {
@@ -90,6 +91,9 @@ function tablesOf(lines: string[]): ContentBlock[] | null {
   return Array.from({ length: Math.ceil(body.length / MAX_ROWS) }, (_, i) => ({ t: 'table', head, rows: body.slice(i * MAX_ROWS, (i + 1) * MAX_ROWS) }));
 }
 
+// "**Label:** text" on lines one after another are different tips.
+const tipsApart = (lines: string[]): string[] => lines.reduce<string[]>((out, l) => (out.length && !isTip(l) ? [...out.slice(0, -1), `${out.at(-1)} ${l}`] : [...out, l]), []);
+
 const bare = (line: string): string => line.replaceAll('**', '').replace(/:$/, '').trim();
 // Without "#", a title is a short line on its own that does not end like a sentence.
 const looksLikeTitle = (lines: string[]): boolean => lines.length === 1 && lines[0].length <= MAX_TITLE && !/[.!?;,]$/.test(lines[0]) && !ITEM_RE.test(lines[0]) && !URL_RE.test(lines[0]) && !LINK_RE.test(lines[0]) && !lines[0].startsWith('|');
@@ -147,7 +151,7 @@ export function chaptersOf(text: string): PastedGuide {
     else if (link) into.push({ t: 'links', items: [{ label: bare(link[1]), url: link[2] }] });
     else if (lines.length === 1 && URL_RE.test(lines[0])) into.push({ t: 'links', items: [{ label: '', url: lines[0] }] });
     else if (lines.some((l) => ITEM_RE.test(l))) for (const l of lines) into.push(...paragraphs(ITEM_RE.test(l) && !/^\d/.test(l) ? '• ' + l.replace(ITEM_RE, '') : l));
-    else into.push(...paragraphs(lines.join(' ')));
+    else into.push(...tipsApart(lines).flatMap(paragraphs));
   });
   if (opening.length) {
     if (out.chapters.length) out.chapters[0].blocks.unshift(...opening);

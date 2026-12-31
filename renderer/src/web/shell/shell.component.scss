@@ -304,10 +304,10 @@
     width var(--dur) var(--ease-out),
     margin var(--dur) var(--ease-out),
     box-shadow var(--dur) var(--ease-out);
-  &:not(:hover):not(:has(:focus-visible)) {
+  &:not(.open):not(:has(:focus-visible)) {
     @include side-icons;
   }
-  &:hover,
+  &.open,
   &:has(:focus-visible) {
     width: 236px;
     margin-right: -168px;
@@ -316,7 +316,7 @@
   }
 }
 :host ::ng-deep .side.mini .side-nav .slide-ind--y::after,
-:host ::ng-deep .side.auto:not(:hover):not(:has(:focus-visible)) .side-nav .slide-ind--y::after {
+:host ::ng-deep .side.auto:not(.open):not(:has(:focus-visible)) .side-nav .slide-ind--y::after {
   left: -10px;
 }
 

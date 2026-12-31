@@ -32,7 +32,7 @@
   ],
   "chapters": [
     {
-      "id": "c1",
+      "id": "onde-farmar",
       "title": "Where to farm",
       "intro": "The best maps and when to use Delirium.",
       "blocks": [
@@ -60,7 +60,7 @@
       ]
     },
     {
-      "id": "c2",
+      "id": "tablets",
       "title": "Tablets",
       "intro": "Which Tablets to use and the mods that matter.",
       "blocks": [
@@ -138,7 +138,8 @@
           "t": "code",
           "label": "Good Abyss Tablets",
           "pattern": "\"d effectiveness$|r rarity$|f rare m|f items f|epth|four|wned from ab|sed pit|e abyssal mod\"",
-          "note": "Highlights Tablets with any of the mods above."
+          "patternPt": "",
+          "note": "Highlights Tablets with any of the recommended mods."
         },
         {
           "t": "goto",
@@ -148,7 +149,7 @@
       ]
     },
     {
-      "id": "c3",
+      "id": "waystones",
       "title": "Waystones",
       "intro": "Which Waystone to use and how to craft it.",
       "blocks": [
@@ -172,7 +173,7 @@
       ]
     },
     {
-      "id": "c4",
+      "id": "arvore-e-mestre",
       "title": "Tree and master",
       "intro": "What to pick in the Atlas, Abyss and Delirium trees.",
       "blocks": [
@@ -287,7 +288,7 @@
       ]
     },
     {
-      "id": "c5",
+      "id": "como-rodar",
       "title": "How to run the map",
       "intro": "What to do in each map.",
       "blocks": [

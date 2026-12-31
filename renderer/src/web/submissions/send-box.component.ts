@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, effect, inject, input, ou
 import { bridge } from '../background/bridge';
 import { I18n, TPipe } from '../i18n/i18n';
 import { IconComponent } from '../ui/icon.component';
-import { otherLang, untranslated } from './content-blocks';
+import { blankPart, otherLang, unevenChapter, untranslated } from './content-blocks';
 import { SubmissionsStore } from './submissions.store';
 
 const CHECK_MS = 300;
@@ -27,6 +27,9 @@ const TEXT_FIELDS = ['title', 'desc', 'summary', 'about', 'chapters', 'chapter',
         </div>
       } @else if (checked()) {
         <span class="chk"><app-icon name="check" [size]="16" /> {{ 'content.ready' | t }}</span>
+        @if (uneven(); as c) {
+          <p class="hint">{{ 'content.uneven' | t: { c } }}</p>
+        }
       }
       <label class="f">
         <span>{{ 'content.message' | t }}</span>
@@ -53,6 +56,10 @@ export class SendBoxComponent {
   protected readonly checked = signal(false);
   protected readonly agreed = signal(false);
 
+  protected readonly uneven = computed(() => {
+    const body = this.store.draft()?.body;
+    return body ? unevenChapter(body) : 0;
+  });
   protected readonly problem = computed(() => {
     const [field, a, b] = this.where().replace(/^other:/, '').split(':');
     if (!field) return '';
@@ -71,8 +78,9 @@ export class SendBoxComponent {
       const timer = setTimeout(async () => {
         const wrong = await bridge.content.check(body).catch(() => 'size');
         if (!current) return;
-        this.same.set(!wrong);
-        this.where.set(wrong || untranslated(body));
+        const missing = wrong || blankPart(body);
+        this.same.set(!missing);
+        this.where.set(missing || untranslated(body));
         this.checked.set(true);
       }, CHECK_MS);
       cleanup(() => {

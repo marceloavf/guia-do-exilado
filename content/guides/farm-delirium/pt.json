@@ -1,14 +1,14 @@
 {
   "format": 1,
   "order": 80,
-  "notes": "Restructured again on 12/06/2026 at the author's request into the same layout for all five farm guides: About (with all requirements: Atlas tree, mechanic tree picks, Atlas Master and nodes), Tablets, Waystones, How to run, Common mistakes. Data now comes mainly from the author's own Mobalytics page \"0.5.5 Estratégias de farm\" (v9, 09/13/2026), read in the browser on 12/06/2026, including the Atlas Master nodes shown in each variant's tree; gaps filled with the complementary Mobalytics atlas strats page (0.5, 09/10/2026) and the earlier text. No creators, sites or sources are named in the visible text. Written for patch 0.5.5 (Forbidden Rites); version 1.0 (Conquerors of Wraeclast) comes out on 12/11/2026 and may change the Atlas, the trees, the Tablets and the masters: review the whole guide after launch. The Regex searches were taken from the author's page and were not tested in game (English client); no Portuguese versions yet. From the author's page: use together with Boss rush; 3 Delirium Tablets (Alch and go, or buy Simulacrum Splinter stack size, Unique Bosses, Fracturing Mirrors); regex \"(liri)\" \"ndo|eness$|f rare m|rity$|fra|tac|har|nco\"; goal is a Grand Mirror to spread Delirium; two ways to run (Map rush, which he uses most, and Boss rush with the checkpoint); 6-mod Waystone, mods don't matter, corrupt and sell T16s; Doryani with Stitch the Flesh, Improved Calibration, Hidden Patterns, Remnants of Greatness. Left out on purpose: \"Cities\" and \"200% Delirious\" (taken out in an earlier review); Clear Skies Delirium Tablet (not on the author's page); the 0.5.1 fog rule callout, the waystone-with-Delirium mistake and the 1.0 warning callout. Delirium tree table kept from the earlier text (not on the author's page). Still unconfirmed: exact name of the Grand Mirror chance nodes; whether Fracturing Mirrors really raise rewards; Simulacrum wave count; current Liquid Emotion prices.",
+  "notes": "Rewritten on 12/29/2026 for 1.0 from the author's own Mobalytics page (published and approved by the author), same strategies and numbers; replaces the 0.5.5 text. Regexes: English client only, not tested in game.",
   "id": "farm-delirium",
   "title": "Delirium: Grand Mirrors",
   "category": "farm",
   "level": "intermediario",
   "readMin": 3,
   "desc": "Farme Delirium com Grand Mirrors e chegue a 200% Delirious.",
-  "cover": "cover.webp",
+  "cover": "cover.png",
   "creator": "zahduk",
   "about": [
     {
@@ -76,7 +76,8 @@
           "t": "code",
           "label": "Delirium Tablets boas",
           "pattern": "\"(liri)\" \"ndo|eness$|f rare m|rity$|fra|tac|har|nco\"",
-          "note": "Destaca só Delirium Tablets com os mods acima ou com mods bons de loot."
+          "patternPt": "",
+          "note": "Destaca só Delirium Tablets com os mods recomendados ou com mods bons de loot."
         },
         {
           "t": "goto",
@@ -110,7 +111,7 @@
       ]
     },
     {
-      "id": "c3",
+      "id": "chegar-a-200",
       "title": "Como chegar a 200%",
       "intro": "Como subir a névoa do Grand Mirror.",
       "blocks": [
@@ -150,7 +151,7 @@
       ]
     },
     {
-      "id": "c4",
+      "id": "arvore-e-mestre",
       "title": "Árvore e mestre",
       "intro": "O que escolher no Atlas e no Delirium.",
       "blocks": [
@@ -237,7 +238,7 @@
       ]
     },
     {
-      "id": "c5",
+      "id": "como-rodar",
       "title": "Como fazer o mapa",
       "intro": "Duas formas de rodar e o que fazer com o Grand Mirror.",
       "blocks": [

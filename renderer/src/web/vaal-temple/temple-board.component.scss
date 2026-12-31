@@ -33,59 +33,18 @@ svg {
     }
   }
 }
-// Tones of the tiles: centre, edge and outline. s1 to s3 are the snakes, biggest first.
-@mixin tone($in, $out, $line) {
-  --t-in: #{$in};
-  --t-out: #{$out};
-  --t-line: #{$line};
-}
-.s1 {
-  @include tone(#734a2a, #33210f, #d9965a);
-}
-.s2 {
-  @include tone(#66396f, #2f1a35, #b07abd);
-}
-.s3 {
-  @include tone(#3f7799, #1b3648, #93cff2);
-}
-.stone {
-  @include tone(#3b3025, #221b15, #a37a4e);
-}
-.loose {
-  @include tone(#3b1d19, #241210, #a2493d);
-}
-.gold {
-  @include tone(#77551f, #38280f, #f0b04f);
-}
-.g stop {
-  stop-color: var(--t-in);
-  &:last-child {
-    stop-color: var(--t-out);
-  }
-}
-.floor stop {
-  stop-color: #2a2119;
-  &:nth-child(2) {
-    stop-color: #1a1613;
-  }
-  &:last-child {
-    stop-color: #181613;
-    stop-opacity: 0;
-  }
-}
 .glow stop {
   stop-color: var(--ember);
-  stop-opacity: 0.5;
+  stop-opacity: 0.32;
   &:last-child {
     stop-opacity: 0;
   }
 }
 .still,
-.slab,
-.shine,
 .halo,
 .link,
-.arm,
+.dot,
+.exit,
 .art,
 .cross,
 .tier,
@@ -100,43 +59,38 @@ svg {
 g {
   transition: opacity 0.15s;
 }
-.slab {
-  fill: #0b0908;
-}
-.shine {
-  fill: none;
-  stroke: rgba(255, 240, 220, 0.13);
-}
 .halo {
   fill: none;
   stroke: rgba(255, 155, 74, 0.4);
   stroke-width: 6;
 }
 .cell {
-  stroke: var(--t-line);
-  stroke-width: 1.6;
+  fill: var(--room-fill);
+  stroke: var(--room-edge);
+  stroke-width: 1.2;
   cursor: pointer;
   outline: none;
   &:hover {
     filter: brightness(1.25);
   }
   &:not(.path, .room, .special) {
-    fill: #1d1a17;
-    stroke: #574b3e;
-    stroke-width: 1.2;
-    stroke-dasharray: 4 4;
+    fill: #191715;
+    stroke: #3b352e;
+    stroke-dasharray: 5 5;
   }
-  &.special {
-    stroke: #f0b04f;
+  &.path {
+    fill: #24211d;
+    stroke: #37322b;
   }
   &.loose {
+    fill: #35201c;
+    stroke: #a2493d;
     stroke-dasharray: 4 4;
   }
   &.open {
-    fill: rgba(255, 155, 74, 0.17);
-    stroke: #ffab63;
-    stroke-width: 2;
-    stroke-dasharray: 5 4;
+    fill: rgba(255, 155, 74, 0.13);
+    stroke: #c98a52;
+    stroke-width: 1.6;
     &:hover {
       fill: rgba(255, 155, 74, 0.36);
     }
@@ -150,6 +104,7 @@ g {
     stroke-width: 3;
   }
   &.lost {
+    fill: #3b1d19;
     stroke: #e06a58;
     stroke-width: 2.6;
     stroke-dasharray: none;
@@ -165,6 +120,7 @@ g {
   }
 }
 .throne {
+  fill: #33230f;
   stroke: #f0b04f;
   stroke-width: 2.4;
 }
@@ -173,19 +129,19 @@ g {
   stroke: #5c3517;
   stroke-width: 3;
 }
-.arm {
-  stroke: var(--t-line);
-  stroke-width: 8;
-  stroke-linecap: round;
-  opacity: 0.8;
+.dot {
+  fill: #7a674f;
+}
+.exit {
+  fill: #5d5143;
 }
 .link {
   line {
-    stroke: #b9ab97;
-    stroke-width: 2.6;
+    stroke: #7d7365;
+    stroke-width: 2;
   }
   circle {
-    fill: #d9ccb7;
+    fill: #a99d8c;
   }
   &.off {
     line {
@@ -207,23 +163,17 @@ g {
   stroke-linecap: round;
 }
 .tier {
-  font: 700 12px var(--font-title);
-  fill: #f0d9b8;
+  font: 700 12px var(--font-body);
+  fill: #d8c7ae;
   text-anchor: middle;
-  paint-order: stroke;
-  stroke: #100c09;
-  stroke-width: 2.4px;
-  &.t3 {
-    fill: #ffc58c;
-  }
+  &.t3,
   &.t4 {
-    font-size: 11px;
-    fill: #ff9b4a;
+    fill: #f0b878;
   }
 }
 .axis {
   font: 600 13px var(--font-body);
-  fill: #a3988a;
+  fill: #8a7f72;
   text-anchor: middle;
 }
 .entry-text {

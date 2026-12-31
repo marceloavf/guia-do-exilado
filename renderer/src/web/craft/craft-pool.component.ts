@@ -4,10 +4,10 @@ import { plainText } from '../background/plain-text';
 import { I18n, TPipe } from '../i18n/i18n';
 import { IconComponent } from '../ui/icon.component';
 import { numberText } from '../ui/number-text';
-import { addManual, alchemyDraws, chaosDraws, desecratedGroups, essenceType, genericText, modText, poolGroups, sideMax, sideOf, tierOf, variantOf } from './craft-engine';
+import { addManual, alchemyDraws, chaosDraws, desecratedGroups, essenceType, genericText, poolGroups, sideMax, sideOf, tierOf, variantOf } from './craft-engine';
 import type { PoolGroup } from './craft-engine';
 import { held, variantKey } from './craft-core';
-import { catalysedWeight } from './craft-quality';
+import { catalysedWeight, shownMod } from './craft-quality';
 import type { CraftRow, Material, Rarity } from './craft-types';
 import { CraftState, MAX_HISTORY } from './craft.state';
 
@@ -278,7 +278,7 @@ export class CraftPoolComponent {
     this.state.history.update((h) => [...h.slice(-(MAX_HISTORY - 1)), { item: it, used: this.state.used(), omens: this.state.omens(), label: 'manual' }]);
     this.state.item.set(res.item);
     this.state.flashUids(new Set(res.added.map((m) => m.uid)));
-    this.state.say(this.i18n.t('craft.manualAdded', { mod: modText(res.added[0], this.state.lang()) }), 'ok');
+    this.state.say(this.i18n.t('craft.manualAdded', { mod: shownMod(res.item, res.added[0], this.state.lang()) }), 'ok');
   }
 
 

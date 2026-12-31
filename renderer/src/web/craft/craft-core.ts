@@ -43,7 +43,7 @@ export function rangesOf(text: string): [number, number][] {
   return [...text.matchAll(RANGE)].map((m) => [Number(m[1]), Number(m[2])]);
 }
 
-const decimalsOf = (...values: number[]): number => Math.max(...values.map((v) => String(v).split('.')[1]?.length ?? 0));
+export const decimalsOf = (...values: number[]): number => Math.max(...values.map((v) => String(v).split('.')[1]?.length ?? 0));
 
 // Some texts write the range from high to low ("(5—3)% less").
 export const roll = (a: number, b: number, rnd: () => number): number => {

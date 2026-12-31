@@ -68,7 +68,9 @@ for (const id of tabs) {
     if (id) pages.set(id, [...(pages.get(id) ?? []), page]);
   }
   const { names } = JSON.parse(fs.readFileSync(path.join(root, 'renderer/public/data/icons.json'), 'utf8'));
-  const ownId = (s) => /\/ninja\/[a-z]+-(.+)\.png$/.exec(names[s.name] ?? '')?.[1] ?? s.ninjaId;
+  // Two runes with the same art share one picture, which has the id of only one of them.
+  const uses = Object.values(names).reduce((n, picture) => n.set(picture, (n.get(picture) ?? 0) + 1), new Map());
+  const ownId = (s) => (uses.get(names[s.name]) === 1 && /\/ninja\/[a-z]+-(.+)\.png$/.exec(names[s.name])?.[1]) || s.ninjaId;
   let known = 0;
   for (const id of tabs) {
     const { slots, types } = data.tabs[id];

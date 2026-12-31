@@ -11,7 +11,7 @@ const { foregroundInfo, gameClientRect } = require('../app/win32.cjs');
 const { experimental, isRewardsScanOn } = require('./experimental.cjs');
 const { recognize, startOcr, stopOcr } = require('./ocr.cjs');
 const { findIconsOffThread, stopIconWorker } = require('./icon-search.cjs');
-const { panelRegion, namesRegion, classifyScreen, ritualGrid, wellSlot, isUnrevealed, rewardsPayload } = require('./scan-parse.cjs');
+const { panelRegion, namesRegion, namesZoom, toPicture, classifyScreen, betterList, ritualGrid, wellSlot, isUnrevealed, rewardsPayload } = require('./scan-parse.cjs');
 const { copyWellItem } = require('./well-copy.cjs');
 const { sideBand, middleShift, ultrawideMode } = require('../windowing/ultrawide.cjs');
 const rewardsWindow = require('./rewards-window.cjs');
@@ -106,17 +106,20 @@ function showStep(next) {
 }
 
 // Text of one part of the picture, in pixels of the whole picture.
-async function readText(img, region, bitmap = img.crop(region).toBitmap()) {
+async function readText(img, region, { bitmap, zoom = 1 } = {}) {
   const lang = shared.config?.ui?.gameNames === 'pt' ? 'pt' : 'en';
-  const ocr = await recognize(bitmap, region.width, region.height, lang, app.getPath('temp'));
-  return { ...ocr, lines: ocr.lines.map((l) => ({ ...l, x: l.x + region.x, y: l.y + region.y })) };
+  const width = Math.round(region.width * zoom);
+  const height = Math.round(region.height * zoom);
+  const part = () => (zoom === 1 ? img.crop(region) : img.crop(region).resize({ width, height, quality: 'best' })).toBitmap();
+  const ocr = await recognize(bitmap || part(), width, height, lang, app.getPath('temp'));
+  return { ...ocr, lines: ocr.lines.map((l) => toPicture(l, region, zoom)) };
 }
 
 // Fire and other effects behind the Remnant's book make the reader tilt or lose its lines: the same picture is read again, names only.
 async function remnantAgain(img, imgW, imgH, place, first) {
-  const names = await readText(img, namesRegion(imgW, imgH, place.left));
-  const again = names.ok ? classifyScreen(names.lines, imgH, place) : first;
-  return again.kind === 'remnant' && again.lines.length >= first.lines.length ? again : first;
+  const region = namesRegion(imgW, imgH, place.left);
+  const names = await readText(img, region, { zoom: namesZoom(imgH) });
+  return names.ok ? betterList(first, classifyScreen(names.lines, imgH, { ...place, titled: first.titled }), region) : first;
 }
 
 // One picture → what the page shows. copy = the item under the mouse (copyWellItem); mark(name) times each part for the log.
@@ -126,7 +129,7 @@ async function readPanel(img, copy, mark) {
   const region = panelRegion(imgW, imgH, place);
   const panel = img.crop(region).toBitmap();
   mark('recorte');
-  const ocr = await readText(img, region, panel);
+  const ocr = await readText(img, region, { bitmap: panel });
   mark('texto');
   if (!ocr.ok) return rewardsPayload({ error: ocr.error, imgW, imgH });
   const item = await copy;

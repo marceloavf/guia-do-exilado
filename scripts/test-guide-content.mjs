@@ -85,6 +85,17 @@ ok(searches >= 20, `só ${searches} buscas conferidas`);
   }
 }
 
+// The last part of the Breach search lights the mods the chapter calls good, and no other a Breach Tablet can have.
+for (const file of ['pt.json', 'en.json']) {
+  const blocks = json(`content/guides/farm-breach/${file}`).chapters.flatMap((c) => c.blocks);
+  const at = blocks.findIndex((b) => b.t === 'code' && /Breach Tablets/i.test(b.label));
+  const good = new RegExp([...blocks[at].pattern.matchAll(/"([^"]*)"/g)].at(-1)[1], 'i');
+  const table = blocks.slice(0, at).findLast((b) => b.t === 'table');
+  const named = [...table.rows.map(([mod]) => mod.replace(/\*/g, '')), 'Unstable Breaches in Map spawn # additional Rare Monsters when Stabilised'];
+  const lit = json(`${REGEX}/tablet.json`).mods.filter((m) => m.subs.includes('breach')).flatMap((m) => m.en).filter((l) => withNumber(l).some((t) => good.test(t)));
+  same([...lit].sort(), named.sort(), `farm-breach (${file}): mods que a busca de Breach Tablets acende`);
+}
+
 // ---------- Names of the app ----------
 const APP_CHAPTERS = { 'regex-no-poe2': 'no-guia', 'defesas-resistencias': 'no-guia', 'equipamentos-campanha': 'no-guia', 'craft-basico': 'oficina' };
 for (const [file, dict, lang] of [['pt.json', PT_BR, 'pt'], ['en.json', EN, 'en']]) {

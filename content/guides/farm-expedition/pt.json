@@ -1,7 +1,7 @@
 {
   "format": 1,
   "order": 110,
-  "notes": "Restructured again on 12/06/2026 at the author's request into the same layout for all five farm guides: About (with all requirements: Atlas tree, mechanic tree picks, Atlas Master and nodes), Tablets, Waystones, How to run, Common mistakes. Data now comes mainly from the author's own Mobalytics page \"0.5.5 Estratégias de farm\" (v9, 09/13/2026), read in the browser on 12/06/2026, including the Atlas Master nodes shown in each variant's tree; gaps filled with the complementary Mobalytics atlas strats page (0.5, 09/10/2026) and the earlier text. No creators, sites or sources are named in the visible text. Written for patch 0.5.5 (Forbidden Rites); version 1.0 (Conquerors of Wraeclast) comes out on 12/11/2026 and may change the Atlas, the trees, the Tablets and the masters: review the whole guide after launch. The Regex searches were taken from the author's page and were not tested in game (English client); no Portuguese versions yet. From the author's page: 3 Irradiated Tablets, best/good mods, budget version, regex; T15 8-mod Waystone, Effectiveness > Monster Rarity > Item Rarity, omen craft, T16 not worth it; Rumours table; Fallen Stars guarantees Perfect Flux (now stated as guaranteed, as on the author's page and the complementary page); Sagas tip; rune priority; Jado with Unexpected Missions, Eastern Knowledge, Partial Translations, Keen Appraisal, or Doryani with Stitch the Flesh, Evolutionary Pressure, Improved Calibration, Volatile Connection. The Logbooks row moved out of the Tablets table into How to run; the questline walkthrough was cut. Still unconfirmed: Feeling Lucky? and Liquid Verisium in 1.0; rune names in 1.0; whether the Rumour \"Almost Paradise.\" ends with a period; Omen of Chaotic Quantity/Rarity in 1.0.",
+  "notes": "Rewritten on 12/29/2026 for 1.0 from the author's own Mobalytics page (published and approved by the author), same strategies and numbers; replaces the 0.5.5 text. Regexes: English client only, not tested in game.",
   "id": "farm-expedition",
   "title": "Expedition: Grand Expeditions e Corrida de Baús",
   "category": "farm",
@@ -48,7 +48,7 @@
   ],
   "chapters": [
     {
-      "id": "c1",
+      "id": "grand-setup",
       "title": "Grand Expedition: Tablets e Waystones",
       "intro": "Logbooks, Rumours e o que usar no mapa.",
       "blocks": [
@@ -130,7 +130,8 @@
           "t": "code",
           "label": "Irradiated Tablets boas",
           "pattern": "\"(rra)\" \"ndo|eness$|rity$|f rare m\"",
-          "note": "Destaca só Irradiated Tablets com um dos mods acima."
+          "patternPt": "",
+          "note": "Destaca só Irradiated Tablets com um dos mods recomendados."
         },
         {
           "t": "goto",
@@ -161,7 +162,7 @@
       ]
     },
     {
-      "id": "c2",
+      "id": "grand-arvore",
       "title": "Grand Expedition: árvore e mestre",
       "intro": "O que escolher no Atlas e na Expedition.",
       "blocks": [
@@ -267,7 +268,7 @@
       ]
     },
     {
-      "id": "c3",
+      "id": "grand-como-rodar",
       "title": "Grand Expedition: como fazer o mapa",
       "intro": "As runas e a ordem dos Remnants.",
       "blocks": [
@@ -319,7 +320,7 @@
       ]
     },
     {
-      "id": "c4",
+      "id": "baus-setup",
       "title": "Corrida de Baús: Tablets e Waystones",
       "intro": "O que usar gastando pouco.",
       "blocks": [
@@ -359,6 +360,7 @@
           "t": "code",
           "label": "Irradiated Tablets com raridade",
           "pattern": "\"(rra)\" \"ms found in\"",
+          "patternPt": "",
           "note": "Destaca só Irradiated Tablets com mais raridade de itens."
         },
         {
@@ -377,7 +379,7 @@
       ]
     },
     {
-      "id": "c5",
+      "id": "baus-arvore",
       "title": "Corrida de Baús: árvore e mestre",
       "intro": "O que escolher no Atlas e na Expedition.",
       "blocks": [
@@ -475,7 +477,7 @@
       ]
     },
     {
-      "id": "c6",
+      "id": "baus-como-rodar",
       "title": "Corrida de Baús: como fazer o mapa",
       "intro": "Os baús, os Remnants e os mapas bons.",
       "blocks": [

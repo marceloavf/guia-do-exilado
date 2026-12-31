@@ -4,7 +4,7 @@ import { bridge } from '../background/bridge';
 import { I18n, TPipe } from '../i18n/i18n';
 import { IconComponent } from '../ui/icon.component';
 import { OverlayHeroComponent } from '../ui/overlay-hero.component';
-import { problemText, setupPic } from './stash-setup-view';
+import { problemText, setupPic, withNames } from './stash-setup-view';
 
 // Card over the game that sets up the stashes, one at a time. It never takes focus. Browser test: #/stash-setup-card?demo=1.
 @Component({
@@ -19,7 +19,10 @@ export class StashSetupCardComponent implements AfterViewInit, OnDestroy {
   private i18n = inject(I18n);
 
   protected readonly card = signal<StashSetupCard | null>(null);
-  protected readonly rows = computed(() => (this.card()?.stashes ?? []).map((s, i) => ({ ...s, pic: setupPic(i) })));
+  protected readonly rows = computed(() => {
+    const c = this.card();
+    return c ? withNames(c, (key) => this.i18n.t(key)).stashes.map((s, i) => ({ ...s, pic: setupPic(i) })) : [];
+  });
   protected readonly cur = computed(() => this.rows()[this.card()?.index ?? 0] ?? null);
   protected readonly missing = computed(() => this.rows().some((s) => !s.status));
   protected readonly problem = computed(() => {

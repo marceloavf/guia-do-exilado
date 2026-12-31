@@ -24,6 +24,8 @@ const VK_ALT = 0x12;
 // Content size in page pixels; the window is this times the zoom. viewed = stage on screen (Q/E move it).
 const followState = { visible: false, booting: false, width: 412, height: 720, last: null, viewed: -1 };
 let stopKeys = null;
+// Mouse position at the last Q/E: a shorter stage can leave a still mouse outside the card.
+let lastKeyAt = null;
 
 function createFollowWindow() {
   overlayDrag.unpin('follow'); // a pin from a previous session does not carry over
@@ -89,6 +91,8 @@ function cursorOverCard() {
   const win = shared.followWin;
   if (!win || win.isDestroyed()) return false;
   const p = screen.getCursorScreenPoint();
+  if (lastKeyAt && p.x === lastKeyAt.x && p.y === lastKeyAt.y) return true;
+  lastKeyAt = null;
   const b = win.getBounds();
   return p.x >= b.x && p.x < b.x + b.width && p.y >= b.y && p.y < b.y + b.height;
 }
@@ -104,6 +108,7 @@ function onStageKey(name) {
   const next = Math.max(0, Math.min(n - 1, followState.viewed + (name === 'prev' ? -1 : 1)));
   if (next === followState.viewed) return;
   followState.viewed = next;
+  lastKeyAt = screen.getCursorScreenPoint();
   sendState();
   // The Minha build tab follows, and its next publish keeps this stage for Alt+T and the next Alt+B.
   overlays.send(shared.mainWin, 'follow:viewed', next);
@@ -143,6 +148,7 @@ function closeFollow() {
   followState.visible = false;
   stopKeys?.();
   stopKeys = null;
+  lastKeyAt = null;
   drag.cancel();
   if (shared.followWin && !shared.followWin.isDestroyed()) shared.followWin.hide();
   overlayDrag.unpin('follow');

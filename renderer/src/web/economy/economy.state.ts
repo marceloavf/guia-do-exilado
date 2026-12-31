@@ -56,6 +56,17 @@ export interface Row {
   noPrice?: boolean;
 }
 
+class PriceFailure extends Error {
+  readonly code: string;
+  constructor(r: { error: string; code?: string }) {
+    super(r.error);
+    this.code = r.code ?? '';
+  }
+}
+
+// The main process writes its messages in the language of that moment; these are written again when shown.
+const FAILURE_KEYS: Record<string, string> = { 'offline-trade': 'eco.err.offlineTrade', 'offline-ninja': 'eco.err.offlineNinja', down: 'eco.err.down' };
+
 export type SortKey = 'name' | 'div' | 'ex' | 'change';
 
 export interface Fav {
@@ -99,7 +110,14 @@ export class EconomyState {
   // Counts the loads still running: a quick second click must not clear the first one's spinner.
   private readonly loads = signal(0);
   readonly busy = computed(() => this.loads() > 0);
-  readonly error = signal('');
+  private readonly failure = signal<Error | null>(null);
+  readonly error = computed(() => {
+    const f = this.failure();
+    const key = f instanceof PriceFailure ? FAILURE_KEYS[f.code] : '';
+    return key ? this.i18n.t(key) : (f?.message ?? '');
+  });
+  // Opened without internet: not even the league is known, so no tab has anything to load.
+  readonly unreachable = computed(() => !this.league() && !!this.error());
   readonly refreshed = signal<RefreshResult>('');
   readonly sortKey = signal<SortKey>('div');
   readonly sortDesc = signal(true);
@@ -149,7 +167,7 @@ export class EconomyState {
     this.loads.update((n) => n + 1);
     try {
       const l = await bridge.price.leagues();
-      if (!l.ok) throw new Error(l.error);
+      if (!l.ok) throw new PriceFailure(l);
       this.leagues.set(l.data.list);
       const wanted = this.cfg.config().price.league;
       const has = (id: string) => l.data.list.some((x) => x.id === id);
@@ -160,7 +178,7 @@ export class EconomyState {
       await this.loadView();
       if (this.mode() === 'currency') await this.loadAllForSearch();
     } catch (e) {
-      this.error.set(e instanceof Error ? e.message : String(e));
+      this.failure.set(e instanceof Error ? e : new Error(String(e)));
       this.refreshed.set('fail');
     } finally {
       this.loads.update((n) => Math.max(0, n - 1));
@@ -170,7 +188,7 @@ export class EconomyState {
   // Currency is always loaded (cards and converter).
   private async loadView(): Promise<void> {
     this.loads.update((n) => n + 1);
-    this.error.set('');
+    this.failure.set(null);
     this.refreshed.set('');
     const league = this.league();
     try {
@@ -180,7 +198,7 @@ export class EconomyState {
       // The answer comes from memory unless the prices are old.
       const bad = await this.loadShown([...need], league);
       if (!bad) return;
-      this.error.set(bad.message);
+      this.failure.set(bad);
       this.refreshed.set('fail');
     } finally {
       this.loads.update((n) => Math.max(0, n - 1));
@@ -201,7 +219,7 @@ export class EconomyState {
     await this.icons.load();
     const league = this.league();
     const r = await bridge.price.ninja(league, kind, force);
-    if (!r.ok) throw new Error(r.error);
+    if (!r.ok) throw new PriceFailure(r);
     if (!r.data || league !== this.league()) return;
     const at = r.data.at;
     const exRate = r.data.rates['exalted'];
@@ -267,7 +285,7 @@ export class EconomyState {
   // If it fails, the old prices stay.
   async refresh(): Promise<void> {
     this.refreshed.set('');
-    this.error.set('');
+    this.failure.set(null);
     if (!this.leagues().length) {
       // The app repeats a failed answer for 3 minutes; a click asks the site again.
       bridge.price.forgetFailures();
@@ -292,7 +310,7 @@ export class EconomyState {
       this.refreshed.set(this.priceStamp(kinds) === before ? 'same' : 'new');
     } catch (e) {
       if (!sameView()) return;
-      this.error.set(e instanceof Error ? e.message : String(e));
+      this.failure.set(e instanceof Error ? e : new Error(String(e)));
       this.refreshed.set('fail');
     } finally {
       this.loads.update((n) => Math.max(0, n - 1));

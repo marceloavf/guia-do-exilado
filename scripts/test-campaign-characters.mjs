@@ -1111,5 +1111,49 @@ test('amigo que joga sempre com você: as mortes dele nunca contam, mesmo que el
   assert.deepEqual([duo.who(), dies(duo, 'Zeca', 'Ana')], ['Ana', 1], 'na campanha');
 });
 
+test('olhando a campanha de outro personagem: a morte vai para quem está jogando', () => {
+  const s = anaAndBia();
+  let deaths = 0;
+  s.app.log.death$.subscribe(() => deaths++);
+  s.c.choose('Ana');
+  s.app.death('Bia');
+  s.app.death('Amigo');
+  assert.deepEqual([s.who(), deaths, s.t.run().deaths ?? 0], ['Ana', 1, 0], 'não entra na campanha da Ana, e a do amigo não conta');
+  s.c.choose('Bia');
+  assert.deepEqual([s.who(), s.t.run().deaths], ['Bia', 1]);
+  s.c.choose('Ana');
+  s.app.death('Bia');
+  s.app.level('Bia', 4);
+  assert.deepEqual([s.who(), s.t.run().deaths], ['Bia', 2], 'também quando ela volta sozinha, ao subir de nível');
+});
+
+test('amigo que tomou a tela num mapa: escolhido o seu personagem, as mortes do amigo não contam', () => {
+  const s = anaInMaps();
+  s.app.login();
+  s.go('mapsteppe');
+  for (const level of [80, 81, 82, 83]) s.app.level('Amigo', level);
+  assert.equal(s.who(), 'Amigo');
+  let deaths = 0;
+  s.app.log.death$.subscribe(() => deaths++);
+  s.c.choose('Ana');
+  s.app.death('Amigo');
+  assert.deepEqual([s.who(), deaths], ['Ana', 0]);
+  s.app.death('Ana');
+  assert.equal(deaths, 1);
+});
+
+test('cartão do Discord: nome, nível e classe só saem com o Personagem monitorado', () => {
+  const s = open();
+  s.app.login();
+  s.go('g3_1');
+  for (const level of [30, 31, 32, 33]) s.app.level('Zeca', level);
+  assert.equal(s.app.log.sure(), false, 'pode ser um amigo');
+  const tracked = open({ config: { ...defaultConfig(), log: { file: null, character: ' ana ' } } });
+  assert.equal(tracked.app.log.sure(), false, 'monitorado que ainda não apareceu');
+  tracked.app.level('Ana', 40);
+  tracked.app.login();
+  assert.equal(tracked.app.log.sure(), true, 'vale também depois da seleção de personagem');
+});
+
 console.log(errors ? `${errors} de ${checked} falharam` : `campanha por personagem: ${checked} testes OK`);
 process.exit(errors ? 1 : 0);

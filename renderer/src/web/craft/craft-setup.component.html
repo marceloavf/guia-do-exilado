@@ -4,15 +4,22 @@
       <span>{{ 'craft.cat' | t }}</span>
       <app-select [options]="categoryOptions()" [sort]="false" [value]="category()" (valueChange)="pickCategory($any($event))" />
     </label>
-    <label class="pk">
-      <span>{{ 'craft.class' | t }}</span>
-      <app-select [options]="classOptions()" [value]="state.slug()" (valueChange)="state.pickClass($any($event))" />
-    </label>
-    <label class="pk base">
+    <div class="kind">
+      <label class="pk">
+        <span>{{ 'craft.class' | t }}</span>
+        <app-select [options]="classOptions()" [value]="state.slug()" (valueChange)="state.pickClass($any($event))" />
+      </label>
+      @if (character.shown()) {
+        <button type="button" class="char" aria-haspopup="dialog" [title]="'craft.char.open' | t" [attr.aria-label]="'craft.char.open' | t" (click)="openCharacter()">
+          <app-icon name="user" [size]="19" />
+        </button>
+      }
+    </div>
+    <label class="pk base" [class.long]="qualityUse() === 'catalyst'">
       <span>{{ 'craft.base' | t }}</span>
       <app-select [options]="baseOptions()" [sort]="false" [value]="baseValue()" (valueChange)="pickBase($any($event))" />
     </label>
-    <div class="pk2">
+    <div class="pk2" [class.short]="qualityUse() === 'catalyst'">
       <label class="pk lvl">
         <span>{{ 'craft.ilvl' | t }}</span>
         <input type="number" min="1" max="100" [value]="state.ilvl()" #lvl (change)="setIlvl(lvl)" />
@@ -23,6 +30,27 @@
           <input type="number" min="0" [max]="socketMax()" [value]="itm.sockets" #soc (change)="setSockets(soc)" />
         </label>
       }
+      @if (qualityUse() === 'plain') {
+        <ng-container [ngTemplateOutlet]="quality" />
+      }
     </div>
+    @if (qualityUse() === 'catalyst' && state.item(); as itm) {
+      <div class="pk2 full">
+        <label class="pk type">
+          <span>{{ 'craft.quality.kind' | t }}</span>
+          <app-select [options]="kindOptions()" [sort]="false" [value]="itm.quality?.kind ?? ''" (valueChange)="setKind($any($event))" />
+        </label>
+        <ng-container [ngTemplateOutlet]="quality" />
+      </div>
+    }
   </div>
 </section>
+
+<ng-template #quality>
+  @if (state.item(); as itm) {
+    <label class="pk lvl">
+      <span>{{ 'craft.quality.field' | t }}</span>
+      <input type="number" min="0" [max]="qualityMax()" [disabled]="qualityUse() === 'catalyst' && !itm.quality" [value]="itm.quality?.value ?? 0" #qua (change)="setQuality(qua)" />
+    </label>
+  }
+</ng-template>

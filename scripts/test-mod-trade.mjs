@@ -162,7 +162,7 @@ test('mod que não rola no tipo escolhido fica fora', () => {
 test('base: ilvl mínimo, preço, status e URL', () => {
   const rings = load('rings');
   const r = buildModTradeQuery('base', sel({ cls: 'rings', minItemLevel: 82 }), { data: rings, stats: new Map(), league: 'Rise of the Abyssal', status: 'online', price: { currency: 'divine', min: 1, max: 0 } });
-  assert.deepEqual(r.query.query.filters.type_filters.filters, { category: { option: 'accessory.ring' }, ilvl: { min: 82 } });
+  assert.deepEqual(r.query.query.filters.type_filters.filters, { category: { option: 'accessory.ring' }, rarity: { option: 'nonunique' }, ilvl: { min: 82 } });
   assert.deepEqual(r.query.query.filters.trade_filters, { filters: { price: { option: 'divine', min: 1 } } });
   assert.deepEqual(r.query.query.status, { option: 'online' });
   // The site ignores "?q=" since 18/12/2026: the query goes in the path as base64url gzip.

@@ -54,7 +54,7 @@ const stubs = {
   'windowing/requests-window.cjs': { updateRequestsCard: (card) => (pc.card = card), registerRequestsWindowIpc: ({ onClose }) => (pc.onClose = onClose) },
   'windowing/live-window.cjs': { updateLive: (card) => (pc.live = card), liveShownAt: () => 0 },
 };
-const real = ['app/shared.cjs', 'app/lang.cjs', 'app/security.cjs', 'shortcuts/chat.cjs', 'shortcuts/clip-content.cjs', ...['request-item', 'request-list', 'trade', 'trade-ipc', 'trade-live', 'trade-site', 'whisper-parse'].map((f) => `trade/${f}.cjs`)];
+const real = ['app/shared.cjs', 'app/lang.cjs', 'app/security.cjs', 'shortcuts/chat.cjs', 'shortcuts/clip-content.cjs', ...['rate-gate', 'request-item', 'request-list', 'trade', 'trade-ipc', 'trade-live', 'trade-site', 'whisper-parse'].map((f) => `trade/${f}.cjs`)];
 const load = (file) => requireMain(file, { electron, real, stubs });
 mock.timers.enable({ apis: ['setTimeout', 'setInterval', 'Date'], now: Date.UTC(2026, 11, 24, 12) });
 const pass = async (ms) => {

@@ -36,6 +36,9 @@
         <app-augment-editor />
         <app-catalyst-editor />
         <app-stat-list />
+        @if (state.canAdd() && !state.collapsed()) {
+          <app-add-mod />
+        }
       }
 
       <app-action-bar />

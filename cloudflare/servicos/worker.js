@@ -1481,8 +1481,8 @@ const DEFAULT_CONTENT_REPO = 'zahduk/guia-do-exilado-conteudo';
 const COMMIT_AUTHOR = { name: 'zahduk', email: '21095867+zahduk@users.noreply.github.com' };
 // Cloudflare stops the work after an answer at about 30 s: a lock older than this was left by a run that died.
 const FEED_LOCK = 60e3;
-// The free plan allows 50 outside calls per run; the tree, the commit, the branch and Discord take the rest.
-const UPLOADS_PER_RUN = 40;
+// The free plan allows 50 database queries per run, and each upload takes two; the rest of the run needs the others.
+const UPLOADS_PER_RUN = 14;
 const SIGN_PREFIX = 'guia-do-exilado content v1\n';
 const missingTable = (err) => /no such table/i.test(String(err && err.message));
 
@@ -1582,7 +1582,9 @@ async function contentQueue(c, request, user) {
     "SELECT c.id, c.kind, COALESCE(json_extract(c.live_meta, '$.entry.title'), json_extract(c.live_meta, '$.entry.name')) AS title, c.live_at, r.name AS by_name " +
       'FROM content c JOIN creators r ON r.discord_id = c.owner_id WHERE c.live_body IS NOT NULL ORDER BY c.live_at DESC LIMIT 2000',
   ).all();
+  const feed = await DB.prepare('SELECT done_seq >= seq AS done, lock_until > ? AS running FROM content_feed WHERE id = 1').bind(c.now).first();
   return json({
+    sync: !feed || feed.done ? 'done' : feed.running ? 'busy' : 'failed',
     live: live.results.map((r) => ({ id: r.id, kind: r.kind, title: r.title, liveAt: r.live_at, by: r.by_name })),
     items: rows.results.map((r) => ({
       ...contentOut(r),
@@ -1752,7 +1754,7 @@ async function takeDownContent(c, user, id) {
   c.ctx.waitUntil(synced);
   // The app waits 10 s for an answer; after that the warning on Discord is what tells.
   const state = await Promise.race([synced, new Promise((r) => setTimeout(r, 8000))]);
-  return json({ ok: true, late: state === 'failed' });
+  return json({ ok: true, late: state === 'failed' || state === 'more' });
 }
 
 async function returnContent(c, user, id, input) {
@@ -1842,9 +1844,12 @@ function publicEntry(row, body, now) {
 const SYNC_TEXT = {
   done: 'Publicado. Aparece no app em alguns minutos.',
   failed: 'Aprovado, mas ainda não foi para o GitHub. Clique em Tentar de novo.',
+  more: 'Aprovado. São muitos arquivos e parte já foi enviada. Clique em Continuar para enviar o resto.',
   busy: 'Aprovado. Outra publicação está em andamento e leva esta junto. Se não aparecer no app, clique em Tentar de novo.',
 };
-const SYNC_AGAIN = [{ type: 1, components: [{ type: 2, style: 1, label: 'Tentar de novo', custom_id: 'pubsync' }] }];
+const syncButton = (label) => [{ type: 1, components: [{ type: 2, style: 1, label, custom_id: 'pubsync' }] }];
+const SYNC_AGAIN = syncButton('Tentar de novo');
+const SYNC_MORE = syncButton('Continuar');
 
 // Second step: a click signed by Discord, from the owner's account.
 async function publishButton(c, who, customId, token) {
@@ -1855,7 +1860,7 @@ async function publishButton(c, who, customId, token) {
     await discordApi(c.env, 'PATCH', `/webhooks/${c.env.DISCORD_CLIENT_ID}/${encodeURIComponent(token)}/messages/@original`, {
       content: `${title ? `**${title}**\n` : ''}${SYNC_TEXT[state]}`,
       embeds: [],
-      components: state === 'done' ? [] : SYNC_AGAIN,
+      components: state === 'done' ? [] : state === 'more' ? SYNC_MORE : SYNC_AGAIN,
       allowed_mentions: { parse: [] },
     });
   };
@@ -1969,6 +1974,7 @@ async function liveFiles(env, live) {
   return [...new Map(files)];
 }
 
+// → true | false | 'more' (part of the files went, the next run sends the rest).
 // Files are named by their hash and the signed index lists the hashes: nobody can swap one without breaking the signature.
 async function uploadFeed(env, seq, now, stillMine) {
   const DB = env.DB;
@@ -1979,7 +1985,7 @@ async function uploadFeed(env, seq, now, stillMine) {
   ]);
   const live = rows.results.map(({ live_meta: meta, ...r }) => ({ ...r, ...JSON.parse(meta) }));
   const files = await liveFiles(env, live);
-  if (!files) return false;
+  if (!files) return 'more';
   const entries = (kind) => live.filter((r) => r.kind === kind).map((r) => r.entry);
   const used = new Set(live.map((r) => r.entry.creator));
   const accounts = people.results.filter((p) => used.has(p.slug)).map((p) => ({
@@ -2018,7 +2024,7 @@ async function uploadFeed(env, seq, now, stillMine) {
   return true;
 }
 
-// → done | failed | busy. One run at a time; a change that lands meanwhile is taken by the same run.
+// → done | more | failed | busy. One run at a time; a change that lands meanwhile is taken by the same run.
 async function syncFeed(env, now) {
   const DB = env.DB;
   const lock = now + FEED_LOCK;
@@ -2040,7 +2046,8 @@ async function syncFeed(env, now) {
       // 401 or 403: the GitHub token expired or lost the repository.
       console.error(`content not published: ${err && err.message}`);
     }
-    if (!(await unlock(ok ? claim.seq : 0))) return 'busy';
+    if (!(await unlock(ok === true ? claim.seq : 0))) return 'busy';
+    if (ok === 'more') return 'more';
     if (!ok) return 'failed';
   }
   return 'busy';
@@ -2051,6 +2058,9 @@ async function syncOrWarn(c) {
   const state = await syncFeed(c.env, c.now);
   if (state === 'failed') {
     await postMessage(c.env, c.env.CHANNEL_CONTENT, { content: 'O GitHub não respondeu: a última mudança ainda não chegou ao app de todos.', components: SYNC_AGAIN });
+  }
+  if (state === 'more') {
+    await postMessage(c.env, c.env.CHANNEL_CONTENT, { content: 'A última mudança tem muitos arquivos e parte já foi enviada. Clique em Continuar para enviar o resto.', components: SYNC_MORE });
   }
   return state;
 }
@@ -2127,16 +2137,29 @@ async function partnerCommand(c, who, data) {
   };
   const name = read('nome', () => proseOf(o.nome, 2, 40, 'name'));
   const profile = o.perfil == null ? null : read('perfil', () => field(String(o.perfil).toLowerCase(), CREATOR_RE));
-  const links = ['twitch', 'youtube'].map((k) => (o[k] ? read(k, () => field(linkOf(o[k], k).url, PARTNER_HOSTS[k])) : ''));
+  // null keeps the saved link; "-" removes it.
+  const linkIn = (k) => {
+    const text = String(o[k] ?? '').trim();
+    if (!text) return null;
+    return text === '-' ? '' : read(k, () => field(linkOf(text, k).url, PARTNER_HOSTS[k]));
+  };
+  const links = ['twitch', 'youtube'].map(linkIn);
   if (wrong.length) return ephemeral(wrong.join('\n'));
   // Someone who left with /desligar and came back: what stayed on the air is theirs again.
   const left = `gone:${profile}`;
   try {
     await DB.batch([
-      ...(profile ? [DB.prepare('UPDATE content SET owner_id = ? WHERE owner_id = ?').bind(id, left), DB.prepare('DELETE FROM creators WHERE discord_id = ?').bind(left)] : []),
+      ...(profile
+        ? [
+            DB.prepare('UPDATE content SET owner_id = ? WHERE owner_id = ?').bind(id, left),
+            // The row that stayed has the links, so it takes the place of a newer one.
+            DB.prepare('DELETE FROM creators WHERE discord_id = ?1 AND EXISTS (SELECT 1 FROM creators WHERE discord_id = ?2)').bind(id, left),
+            DB.prepare('UPDATE creators SET discord_id = ? WHERE discord_id = ?').bind(id, left),
+          ]
+        : []),
       DB.prepare(
-        "INSERT INTO creators (discord_id, slug, name, role, twitch, youtube, updated_at) VALUES (?, ?, ?, 'partner', ?, ?, ?) ON CONFLICT (discord_id) DO UPDATE SET " +
-          "name = excluded.name, role = 'partner', twitch = excluded.twitch, youtube = excluded.youtube, updated_at = excluded.updated_at" +
+        "INSERT INTO creators (discord_id, slug, name, role, twitch, youtube, updated_at) VALUES (?1, ?2, ?3, 'partner', COALESCE(?4, ''), COALESCE(?5, ''), ?6) ON CONFLICT (discord_id) DO UPDATE SET " +
+          "name = excluded.name, role = 'partner', twitch = COALESCE(?4, twitch), youtube = COALESCE(?5, youtube), updated_at = excluded.updated_at" +
           (profile ? ', slug = excluded.slug' : ''),
       ).bind(id, profile || publicId(), name, ...links, c.now),
       ...(profile
@@ -2890,8 +2913,8 @@ export const COMMANDS = [
       userOpt(),
       opt(STRING, 'nome', 'Nome que aparece no guia', 'Name shown in the guide', { min_length: 2, max_length: 40 }),
       opt(STRING, 'perfil', 'Perfil que já existe no app (ex.: zahduk)', 'Profile already in the app (e.g. zahduk)', { required: false, max_length: 30 }),
-      opt(STRING, 'twitch', 'Link da Twitch', 'Twitch link', { required: false, max_length: 200 }),
-      opt(STRING, 'youtube', 'Link do YouTube', 'YouTube link', { required: false, max_length: 200 }),
+      opt(STRING, 'twitch', 'Link da Twitch (- para tirar)', 'Twitch link (- to remove)', { required: false, max_length: 200 }),
+      opt(STRING, 'youtube', 'Link do YouTube (- para tirar)', 'YouTube link (- to remove)', { required: false, max_length: 200 }),
     ]),
     sub('remover', 'A pessoa não pode mais enviar', 'The person can no longer send', [userOpt()]),
   ]),

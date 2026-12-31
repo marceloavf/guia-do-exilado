@@ -9,7 +9,7 @@
   <div class="set-label">
     <span class="t">{{ 'set.log' | t }}</span>
     @if (log.file()) {
-      <span class="d"><code [title]="log.file()">{{ shortPath(log.file()) }}</code></span>
+      <span class="d"><code data-obs-private [title]="log.file()">{{ shortPath(log.file()) }}</code></span>
     } @else {
       <span class="d">{{ 'set.log.none' | t }}</span>
     }
@@ -68,5 +68,20 @@
     <input class="text" [ngModel]="state.c().window.gameTitle ?? ''" (change)="setGameTitle($any($event.target).value)" [placeholder]="'set.gameTitle.ph' | t" />
   </div>
 </div>
+
+<h3 class="set-group">Discord</h3>
+
+<label class="set-row">
+  <div class="set-label">
+    <span class="t">{{ 'set.discord' | t }}</span>
+    <span class="d">{{ 'set.discord.d' | t }}</span>
+    @if (discordState()) {
+      <span class="d">{{ discordState() | t }}</span>
+    }
+  </div>
+  <div class="set-ctrl">
+    <input type="checkbox" class="toggle" [checked]="state.c().discord.presence" (change)="state.patchBool('discord', 'presence', $event)" />
+  </div>
+</label>
 
 <app-settings-pob />

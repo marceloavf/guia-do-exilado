@@ -262,6 +262,19 @@ const copyGem = async (name = 'Ice Shot') => {
   same(stage(), 2, 'Alt+B: a mesma etapa publicada de novo não tira o jogador da que ele está vendo');
   publish(0);
   same(stage(), 0, 'Alt+B: o nível mudou de etapa, o cartão vai para ela');
+  // A tall stage sits higher than its place, so a shorter one leaves the mouse out without it moving.
+  desk.say(shared.followWin, 'follow:size', 412, 1400);
+  desk.cursor = center(shared.followWin);
+  await press('E');
+  desk.say(shared.followWin, 'follow:size', 412, 500);
+  const out = desk.cursor.y < shared.followWin.getBounds().y;
+  await press('E');
+  same([out, stage()], [true, 2], 'Alt+B: o cartão encolheu embaixo do mouse parado, E continua trocando de etapa');
+  desk.cursor = AWAY;
+  await press('Q');
+  desk.cursor = { ...AWAY, x: AWAY.x + 1 };
+  await press('Q');
+  same(stage(), 2, 'Alt+B: com o mouse fora do cartão, Q é só do jogo');
 
   const tell = (from = shared.mainWin) => desk.say(from, 'follow:notify', { level: 30, buildName: 'x' });
   tell(shared.followWin);

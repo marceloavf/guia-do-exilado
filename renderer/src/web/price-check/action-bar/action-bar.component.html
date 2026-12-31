@@ -12,7 +12,7 @@
       @if (canQuality()) {
         <span class="qed" [title]="'price.simQuality' | t">
           <span>{{ 'price.quality' | t }}</span>
-          <app-num [inline]="true" [value]="p.simQuality ?? p.itemQuality" [hint]="'price.numHint' | t" (valueChange)="setSimQuality($event)" />
+          <app-num [inline]="true" [ceil]="maxQuality" [cleared]="p.itemQuality" [value]="p.simQuality ?? p.itemQuality" [hint]="'price.numHint' | t" (valueChange)="setSimQuality($event)" />
           <span>%</span>
           @if (p.simQuality !== null) {
             <button class="qr" (click)="setSimQuality(null)" [title]="'price.simReset' | t: { q: p.itemQuality }" [attr.aria-label]="'price.simReset' | t: { q: p.itemQuality }">↺</button>

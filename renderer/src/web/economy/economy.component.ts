@@ -47,6 +47,7 @@ const RESULT_MS = 8 * 1000;
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './economy.component.html',
   styleUrls: ['./shared.scss', './economy.component.scss'],
+  host: { '(window:online)': 'retry()' },
 })
 export class EconomyComponent implements OnInit {
   private i18n = inject(I18n);
@@ -128,13 +129,6 @@ export class EconomyComponent implements OnInit {
   // The hourly history is downloaded only when its tabs are opened (or on Refresh).
   protected readonly usesHistory = computed(() => this.state.mode() === 'rates' || this.state.mode() === 'flip');
 
-  // Said in the place of the hourly numbers. Opened without internet there is no league, so nothing was asked.
-  protected readonly noHistory = computed(() => {
-    const league = this.state.league();
-    if (this.hist.busy() || (!league && this.state.busy())) return 'eco2.loading';
-    return !league || this.hist.failed() ? 'eco2.failed' : 'eco2.noData';
-  });
-
   protected setMode(m: EconomyMode): void {
     this.state.mode.set(m);
     this.state.refreshed.set('');
@@ -147,8 +141,21 @@ export class EconomyComponent implements OnInit {
     const history = this.usesHistory();
     // Opened without internet: the hourly history needs the league too.
     if (!history || !this.state.leagues().length) await this.state.refresh();
-    if (history && this.state.leagues().length) await this.hist.load(true);
+    // The tab may have changed while the prices came.
+    if (this.usesHistory() && this.state.leagues().length) await this.hist.load(history);
   }
+
+  // The connection is back: tries again only what had failed.
+  protected retry(): void {
+    if (this.state.error() || this.result() === 'fail' || (this.usesHistory() && this.hist.failed())) void this.refresh();
+  }
+
+  // In place of Rates and Flip while there are no numbers.
+  protected readonly historyNote = computed(() => {
+    if (this.hist.failed() || this.state.unreachable()) return 'eco2.failed';
+    const waiting = this.hist.busy() || !this.state.league() || (this.state.busy() && !this.hist.loaded());
+    return waiting ? 'eco2.loading' : 'eco2.noData';
+  });
 
   protected async setLeague(id: string): Promise<void> {
     this.hist.forget();

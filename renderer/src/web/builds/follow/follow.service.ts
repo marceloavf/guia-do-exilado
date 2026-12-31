@@ -59,9 +59,11 @@ export class FollowService {
   });
   // The character is in the current stage (a build that starts at 65 has none before that).
   readonly reached = computed(() => anyReached(this.saved()?.stages ?? [], this.progress(), this.acts()));
+  // Its own signal: a plain function as the source would run the reset on every save, even with the same text.
+  private readonly viewedReset = computed(() => `${this.build()?.id}:${this.build()?.importedAt}:${this.current()}`);
   // Stage on screen in Minha build, Alt+B and Alt+T alike: a pick (tab or Q/E) holds until the level moves to another stage.
   readonly viewed = linkedSignal({
-    source: () => `${this.build()?.id}:${this.build()?.importedAt}:${this.current()}`,
+    source: this.viewedReset,
     computation: () => this.current(),
   });
   readonly starts = computed(() => (this.build()?.stages ?? []).map((s) => stageStart(s, this.acts())));
@@ -202,14 +204,24 @@ export class FollowService {
     return r;
   }
 
-  async setStageSkip(stageId: string, skipped: boolean): Promise<void> {
+  async setStageSkip(stageId: string, skipped: boolean): Promise<boolean> {
     const r = await bridge.follow.setStageSkip(stageId, skipped);
-    if (r.ok) this.saved.set(r.data);
+    if (r.ok) this.saveStages(r.data);
+    return r.ok;
   }
 
-  async setStageLevel(stageId: string, level: number | null): Promise<void> {
+  async setStageLevel(stageId: string, level: number | null): Promise<boolean> {
     const r = await bridge.follow.setStageLevel(stageId, level);
-    if (r.ok) this.saved.set(r.data);
+    if (r.ok) this.saveStages(r.data);
+    return r.ok;
+  }
+
+  // A new level can change the order: the stage the player picked stays on screen, not its position.
+  private saveStages(next: FollowBuild): void {
+    const picked = this.viewed() === this.current() ? undefined : this.build()?.stages[this.viewed()]?.id;
+    this.saved.set(next);
+    const at = picked === undefined ? -1 : (this.build()?.stages.findIndex((s) => s.id === picked) ?? -1);
+    if (at >= 0) this.viewed.set(at);
   }
 
   async stop(): Promise<void> {

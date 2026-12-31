@@ -57,7 +57,8 @@ function canonicalKey(p) {
 }
 
 function shortenPath(p, limit = 56) {
-  const text = String(p || '');
+  // The Windows user folder is often the player's real name, and this text shows on stream.
+  const text = String(p || '').replace(/^[a-z]:[\\/]users[\\/][^\\/]+/i, '…');
   if (text.length <= limit) return text;
   return `${text.slice(0, 18)}…${text.slice(-(limit - 19))}`;
 }
@@ -690,6 +691,7 @@ async function detectCommonPobInstallationAsync(savedPath = '') {
 }
 
 module.exports = {
+  shortenPath,
   resolveLuaDir,
   detectPobIdentity,
   validatePobPath,

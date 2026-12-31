@@ -35,12 +35,15 @@ installTsHarness({
     './guide-card.component': screen('GuideCardComponent'),
     './guide-chapter.component': screen('GuideChapterComponent'),
     './guide-filters.component': screen('GuideFiltersComponent'),
+    './guide-searches.component': screen('GuideSearchesComponent'),
     './guide-toc.component': screen('GuideTocComponent'),
     './guide-icons.service': { GuideIconsService },
     './guides-index': { guidesFor: () => [{ ...card('mudou', undefined), category: 'x', level: 'x', chapters: [{ id: 'c1', title: 'Começo', blocks: [{ t: 'p', text: 'Texto velho com Pathkeepers.' }] }] }] },
   },
 });
 const { signal, flush } = useAngularSignals();
+Object.assign(globalThis.__harnessModules['@angular/core'], { Injector: class {}, afterNextRender: () => undefined });
+provide(globalThis.__harnessModules['@angular/core'].Injector, {});
 provide(DataService, { searchable: (text) => text });
 provide(GuideIconsService, { load: () => undefined });
 provide(I18n, { lang: () => 'pt-BR', t: (k) => k });

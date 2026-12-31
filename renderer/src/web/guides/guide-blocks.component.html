@@ -1,4 +1,4 @@
-@for (b of blocks(); track $index) {
+@for (b of shown(); track $index) {
   @switch (b.t) {
     @case ('p') {
       <p class="para">
@@ -8,6 +8,63 @@
           } @else {<span>{{ s.t }}</span>}
         }
       </p>
+    }
+    @case ('steps') {
+      <ol class="steps" [start]="b.from">
+        @for (text of b.items; track $index; let i = $index) {
+          <li>
+            <i>{{ b.from + i }}</i>
+            <p class="para">
+              @for (s of state.segs(text); track $index) {
+                @if (s.b) {
+                  <b>{{ s.t }}</b>
+                } @else {<span>{{ s.t }}</span>}
+              }
+            </p>
+          </li>
+        }
+      </ol>
+    }
+    @case ('list') {
+      <ul class="list">
+        @for (text of b.items; track $index) {
+          <li class="para">
+            @for (s of state.segs(text); track $index) {
+              @if (s.b) {
+                <b>{{ s.t }}</b>
+              } @else {<span>{{ s.t }}</span>}
+            }
+          </li>
+        }
+      </ul>
+    }
+    @case ('tips') {
+      <div class="tips">
+        @for (tip of b.items; track $index) {
+          <div class="tip">
+            <b>{{ state.loc(tip.name) }}</b>
+            <p class="para">
+              @for (s of state.segs(tip.text); track $index) {
+                @if (s.b) {
+                  <b>{{ s.t }}</b>
+                } @else {<span>{{ s.t }}</span>}
+              }
+            </p>
+          </div>
+        }
+      </div>
+    }
+    @case ('names') {
+      <ul class="names">
+        @for (n of b.items; track $index) {
+          <li>
+            @if (icons.item(n); as src) {
+              <img [src]="src" alt="" loading="lazy" />
+            }
+            {{ state.loc(n) }}
+          </li>
+        }
+      </ul>
     }
     @case ('h') {
       <h3 class="sub">{{ state.loc(b.text) }}</h3>
@@ -72,13 +129,18 @@
         </div>
         @for (row of b.rows; track $index) {
           <div class="tr">
-            @for (cell of row; track $index) {
-              <span>
+            @for (cell of row; track $index; let first = $first) {
+              <span [class.first]="first">
+                @if (first && rowIcon(cell); as src) {
+                  <img [src]="src" alt="" loading="lazy" />
+                }
+                <span>
                 @for (s of state.segs(cell); track $index) {
                   @if (s.b) {
                     <b>{{ s.t }}</b>
                   } @else {{{ s.t }}}
                 }
+                </span>
               </span>
             }
           </div>
@@ -90,7 +152,7 @@
     }
     @case ('image') {
       <figure class="gimg">
-        <img [src]="b.src" [alt]="b.alt" loading="lazy" />
+        <img [src]="b.src" [alt]="b.alt ?? ''" loading="lazy" />
         @if (b.caption) {
           <figcaption>{{ state.loc(b.caption) }}</figcaption>
         }
@@ -99,8 +161,8 @@
         }
       </figure>
     }
-    @case ('code') {
-<app-guide-code [b]="b" />
+    @case ('search') {
+<app-guide-code class="in-text" [b]="b.code" [route]="b.route" />
 }
     @case ('goto') {
       <div class="links">

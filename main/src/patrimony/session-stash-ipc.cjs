@@ -9,7 +9,7 @@ const { JsonStore } = require('../host-files/store.cjs');
 const storeProblem = require('../host-files/store-problem.cjs');
 const overlays = require('../windowing/overlays.cjs');
 const { readStash, buildPriceIndex, aggregate } = require('./patrimony.cjs');
-const { SESSION_SEARCHES, SESSION_OTHERS, SESSION_REQUESTS, MAX_FILE_BYTES, VERSION, waitFor, snapshotOf, emptyTabs, cleanStored } = require('./session-stash.cjs');
+const { SESSION_SEARCHES, SESSION_OTHERS, SESSION_REQUESTS, MAX_FILE_BYTES, VERSION, waitFor, toSkip, snapshotOf, emptyTabs, cleanStored } = require('./session-stash.cjs');
 const { CURRENCY_PAGES, account, currentLeague, loadPrices, siteItems, stopReason, takeTurn, endTurn, turnTaken } = require('./stash-source.cjs');
 
 const TICK_MS = 10_000;
@@ -27,10 +27,12 @@ let heldUntil = 0;
 let gameOpen = false;
 let problem = null;
 let noTabs = false;
+// The last reading that made every search: { account, league, at, tracked, empty, totals }.
+let full = null;
 
 const auto = () => shared.config?.sessions?.stash !== false && !process.env.GDE_SNAPSHOT_DIR;
 
-const waitOf = (trigger, acc) => Math.max(0, heldUntil - Date.now(), waitFor(trigger, { lastAt: stored.last?.account === acc ? stored.last.at : 0, triedAt }));
+const waitOf = (trigger, acc) => Math.max(0, heldUntil - Date.now(), waitFor(trigger, { lastAt: stored.last?.account === acc ? stored.last.at : 0, triedAt, noTabs: noTabs === acc }));
 
 function fail(acc, err) {
   const { code, retry } = stopReason(err);
@@ -66,13 +68,15 @@ async function readTabs(job, acc) {
     problem = { account: acc, code: 'prices' };
     return;
   }
-  const r = await readStash({ trade: shared.trade, league, account: acc, signal, budget: SESSION_REQUESTS, pages: prices.pages, names: await siteItems(), hasTracked: stored.last?.account === acc && stored.last.tracked, searches: SESSION_SEARCHES, others: SESSION_OTHERS });
+  const skip = toSkip(job.trigger, full, { account: acc, league });
+  const r = await readStash({ skip, trade: shared.trade, league, account: acc, signal, budget: SESSION_REQUESTS, pages: prices.pages, names: await siteItems(), hasTracked: stored.last?.account === acc && stored.last.tracked, searches: SESSION_SEARCHES, others: SESSION_OTHERS });
   dlog('sessão: leitura do baú', { motivo: job.trigger, itens: r.listings.length, configurados: r.rows.length, trocaErro: r.skipped?.status ?? r.skipped?.code ?? r.skipped?.message, pedidos: r.requests, naoLidos: r.unread, parcial: r.partial });
   // Half a reading would look like a loss: the last whole one stays.
   if (r.partial) {
     fail(acc, r.error);
     return;
   }
+  if (r.searchedAll) full = { account: acc, league, at: Date.now(), tracked: r.rows.length > 0, empty: r.empty, totals: r.totals };
   problem = null;
   noTabs = r.listings.length || r.rows.length ? false : acc;
   if (noTabs) return;

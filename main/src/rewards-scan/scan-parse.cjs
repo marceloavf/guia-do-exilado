@@ -50,6 +50,14 @@ function namesRegion(imgW, imgH, left = 0) {
   return { x, y, width: Math.min(imgW - x, Math.round((NAMES.right - NAMES.left) * imgH)), height: Math.round((NAMES.bottom - NAMES.top) * imgH) };
 }
 
+// Small text loses letters ("1x" read as "IIX"): on a smaller screen the names are read as big as in 4K.
+const NAMES_HEIGHT = 2160;
+const MAX_ZOOM = 3;
+const namesZoom = (imgH) => Math.min(MAX_ZOOM, Math.max(1, NAMES_HEIGHT / imgH));
+
+// A line read in a region enlarged by zoom → pixels of the whole picture.
+const toPicture = (l, region, zoom = 1) => ({ ...l, x: Math.round(l.x / zoom) + region.x, y: Math.round(l.y / zoom) + region.y, w: Math.round(l.w / zoom), h: Math.round(l.h / zoom) });
+
 const wellHome = (imgH, mid) => ({ t: '', x: mid + WELL_HOME.x * imgH, y: WELL_HOME.y * imgH, w: 0, h: 0 });
 
 // Is the mouse on the item's slot? p = pixels of the game's inside.
@@ -58,8 +66,23 @@ function overWellSlot(p, imgW, imgH, mid = 0) {
   return !!s && p.x >= s.x && p.x < s.x + s.width && p.y >= s.y && p.y < s.y + s.height;
 }
 
+const isReward = (l) => REWARD.test(l.t) || GEM_REWARD.test(l.t);
+const rewardCount = (lines) => lines.filter(isReward).length;
+
+const inside = (l, r) => midX(l) >= r.x && midX(l) <= r.x + r.width && midY(l) >= r.y && midY(l) <= r.y + r.height;
+
+// Of two readings of the same list: more rewards wins, then more names (a gem can come without its amount), then the second.
+// names = where the second one read: pieces of the title above it do not count.
+function betterList(first, again, names) {
+  if (again.kind !== 'remnant') return first;
+  const count = (r) => r.lines.filter((l) => inside(l, names)).length;
+  const gain = rewardCount(again.lines) - rewardCount(first.lines) || count(again) - count(first);
+  return gain >= 0 ? again : first;
+}
+
 // lines in pixels of the whole game picture. onItem = the item was just copied: its tooltip is open, so only the options' box counts.
-function classifyScreen(lines, imgH, { left = 0, mid = 0 } = {}, onItem = false) {
+// titled = another reading of the same picture saw the Remnant's title, so one reward is enough.
+function classifyScreen(lines, imgH, { left = 0, mid = 0, titled = false } = {}, onItem = false) {
   const list = Array.isArray(lines) ? lines : [];
   const title = (re) => list.find((l) => re.test(compact(l.t)) && Math.abs((midX(l) - mid) / imgH - TITLE_X) < TITLE_SPREAD) || null;
   const ritual = title(RITUAL_TITLE);
@@ -71,12 +94,12 @@ function classifyScreen(lines, imgH, { left = 0, mid = 0 } = {}, onItem = false)
   }
   if (well) return { kind: 'well', header: well, lines: wellLines(list, well, imgH) };
   const inList = list.filter((l) => l.x - left >= LIST.left * imgH && l.x + l.w - left <= LIST.right * imgH && midY(l) >= LIST.top * imgH && midY(l) <= LIST.bottom * imgH);
-  const named = list.some((l) => REMNANT_TITLE.test(compact(l.t)) && midX(l) - left < LIST.right * imgH);
-  const rewards = inList.filter((l) => REWARD.test(l.t) || GEM_REWARD.test(l.t));
+  const named = titled || list.some((l) => REMNANT_TITLE.test(compact(l.t)) && midX(l) - left < LIST.right * imgH);
+  const rewards = inList.filter(isReward);
   // The chat is drawn over the list's lower part: a lone line only counts in line with the names.
   const inLine = (named ? inList : rewards).some((l) => Math.abs((l.x + l.w - left) / imgH - NAMES_END) <= OFF_END);
-  if (inLine || rewards.length >= (named ? 1 : MIN_REWARDS)) return { kind: 'remnant', header: null, lines: inList };
-  return { kind: 'none', header: null, lines: [] };
+  if (inLine || rewards.length >= (named ? 1 : MIN_REWARDS)) return { kind: 'remnant', header: null, lines: inList, titled: named };
+  return { kind: 'none', header: null, lines: [], titled: named };
 }
 
 // Text of the options only: under the title and centred on it.
@@ -109,4 +132,4 @@ function rewardsPayload(fields) {
 const UNREVEALED = /^(?:Desecrated (?:Prefix|Suffix)|(?:Prefixo|Sufixo) Profanado)\s*$/m;
 const isUnrevealed = (text) => UNREVEALED.test(String(text || ''));
 
-module.exports = { panelRegion, namesRegion, classifyScreen, ritualGrid, wellSlot, overWellSlot, isUnrevealed, rewardsPayload };
+module.exports = { panelRegion, namesRegion, namesZoom, toPicture, classifyScreen, betterList, ritualGrid, wellSlot, overWellSlot, isUnrevealed, rewardsPayload };

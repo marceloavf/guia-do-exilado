@@ -1,8 +1,14 @@
 // The stash setup as the card over the game and the Stash Tracker screen show it. Pure: no Angular.
 import type { StashSetupCard } from '../../../../ipc/types';
+import { waitText } from '../ui/wait-text';
 
 // One picture per stash, in the order of the card.
 const PICS = ['abyss-preserved-cranium', 'breach-breachstone', 'currency-divine', 'fragments-simulacrum', 'essences-perfect-essence-of-the-body', 'expedition-expedition-logbook', 'fragments-kulemaks-invitation', 'ritual-omen-of-light', 'runes-greater-desert-rune', 'lineagesupportgems-kulemaks-dominion'];
+
+// Their names, in the same order.
+const NAMES = ['atlas.tree.abyss', 'stashov.tab.breach', 'stashov.tab.currency1', 'stashov.tab.delirium', 'stashov.tab.essences', 'stashov.tab.expedition', 'stashov.tab.fragments', 'stashov.tab.ritual', 'stashov.tab.runes1', 'lf.cat.gems'];
+
+export const withNames = (card: StashSetupCard, t: (key: string) => string): StashSetupCard => ({ ...card, stashes: card.stashes.map((s, i) => ({ ...s, name: t(NAMES[i]) })) });
 
 export const setupPic = (i: number): string => `icons/ninja/${PICS[i]}.png`;
 
@@ -23,7 +29,7 @@ export interface SetupRow {
 
 export function problemText(p: StashSetupCard['problem']): SetupLabel | null {
   if (!p) return null;
-  if (p.code === 'wait') return { key: 'setup.wait', params: { s: p.retry } };
+  if (p.code === 'wait') return { key: 'setup.wait', params: { t: waitText(p.retry) } };
   return { key: p.code === 'login' ? 'setup.login' : 'setup.failed' };
 }
 

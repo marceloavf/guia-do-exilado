@@ -40,7 +40,7 @@ export class MapsEditorComponent {
       (r) =>
         (this.showLegacy() || !r.legacy) &&
         (!this.onlyMarked() || (r.mark && !r.cardOnly)) &&
-        (!q || plainText(r.label).includes(q) || plainText(r.example).includes(q)),
+        (!q || [r.label, r.example, this.maps.names(r.id)].some((text) => plainText(text).includes(q))),
     );
   });
 

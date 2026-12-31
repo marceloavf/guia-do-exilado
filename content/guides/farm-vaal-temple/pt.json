@@ -1,6 +1,7 @@
 {
   "format": 1,
   "order": 115,
+  "notes": "Rewritten on 12/29/2026 for 1.0 from the author's own Mobalytics page (published and approved by the author), same strategies and numbers; replaces the 0.5.5 text. Regexes: English client only, not tested in game.",
   "id": "farm-vaal-temple",
   "title": "Vaal Temple: Atziri rush",
   "category": "farm",
@@ -55,7 +56,7 @@
   ],
   "chapters": [
     {
-      "id": "c1",
+      "id": "crystals",
       "title": "Energised Crystals",
       "intro": "Como juntar crystals para o templo.",
       "blocks": [
@@ -82,7 +83,7 @@
       ]
     },
     {
-      "id": "c2",
+      "id": "tablets-e-waystones",
       "title": "Tablets e Waystones",
       "intro": "O que usar nos mapas.",
       "blocks": [
@@ -102,6 +103,7 @@
           "t": "code",
           "label": "Temple Tablets com crystal a mais",
           "pattern": "\"ple t\" \"al crys\"",
+          "patternPt": "",
           "note": "Destaca só Temple Tablets com chance de crystal a mais."
         },
         {
@@ -133,7 +135,7 @@
       ]
     },
     {
-      "id": "c3",
+      "id": "arvore-e-mestre",
       "title": "Árvore e mestre",
       "intro": "O que escolher no Atlas e no templo.",
       "blocks": [
@@ -211,7 +213,7 @@
       ]
     },
     {
-      "id": "c4",
+      "id": "montar-o-templo",
       "title": "Montando o templo",
       "intro": "O caminho até a Atziri, as salas e os Medallions.",
       "blocks": [
@@ -280,7 +282,7 @@
       ]
     },
     {
-      "id": "c5",
+      "id": "como-rodar",
       "title": "Como fazer",
       "intro": "As duas corridas e a luta da Atziri.",
       "blocks": [

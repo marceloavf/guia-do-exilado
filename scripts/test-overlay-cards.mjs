@@ -228,6 +228,27 @@ desk.plugMonitor([MONITOR, SECOND]);
   shared.config = {};
 }
 
+// ---------- Typing in the price check gives the keyboard back without the dim layer coming over it ----------
+{
+  const { backdropCovers } = require('../main/src/windowing/price-backdrop.cjs');
+  desk.cursor = { x: 1700, y: 700 };
+  desk.front = 'game';
+  price.showPrice(RING, true);
+  await desk.wait(600);
+  ok(seen(shared.priceWin) && !backdropCovers(shared.priceWin), 'preço: abre por cima do fundo escuro');
+  desk.say(shared.priceWin, 'price:focus');
+  ok(shared.priceWin.isFocused(), 'preço: o clique no campo traz o teclado');
+  desk.say(shared.priceWin, 'price:blur');
+  same([desk.front, backdropCovers(shared.priceWin), shared.priceWin.isVisible()], ['game', false, true], 'preço: depois de digitar o teclado volta ao jogo e a janela continua por cima do fundo escuro');
+  open().find((w) => ![shared.priceWin, shared.priceTipWin, shared.itemWin, shared.compareWin].includes(w) && w.isVisible()).moveTop();
+  ok(backdropCovers(shared.priceWin), 'fundo escuro posto por cima, para o próximo teste');
+  await desk.wait(100);
+  ok(!backdropCovers(shared.priceWin), 'preço: volta para cima do fundo sozinho');
+  desk.say(shared.priceWin, 'price:tip', { name: 'Foo' }, 40);
+  ok(shared.priceTipWin.isVisible() && !backdropCovers(shared.priceTipWin), 'preço: o cartão do anúncio também abre por cima do fundo escuro');
+  price.hidePrice();
+}
+
 // ---------- Out of the game for a while: the prepared windows close ----------
 {
   const backdrop = () => open().filter((w) => ![shared.priceWin, shared.priceTipWin, shared.itemWin, shared.compareWin].includes(w));

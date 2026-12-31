@@ -4,7 +4,31 @@ import { TPipe } from '../i18n/i18n';
 import { IconComponent } from '../ui/icon.component';
 import { GROUP_ICON } from './regex';
 import { RegexState } from './regex.state';
-import { VENDOR_GROUPS, VendorGroup, optionAllowed } from './vendor-regex';
+import { MOVE_SPEED_NAME, VENDOR_GROUPS, VendorGroup, optionAllowed } from './vendor-regex';
+
+type Names = { en: string; pt: string };
+
+// Words players type for what the game calls by another name.
+const SPOKEN: [string, string][] = [
+  ['gelo', 'frio'],
+  ['raio', 'eletric'],
+  ['feiticos', 'magi'],
+  ['soquetes', 'encaixe'],
+];
+const MIN_SPOKEN = 3;
+const gameWord = (typed: string): string | undefined => (typed.length < MIN_SPOKEN ? undefined : SPOKEN.find(([word]) => word.startsWith(typed))?.[1]);
+
+// Every typed word is in the names, in either language.
+function named(query: string, ...names: Names[]): boolean {
+  const words = plainText(query.trim()).split(/\s+/);
+  return (['en', 'pt'] as const).some((l) => {
+    const text = plainText(names.map((n) => n[l]).join(' '));
+    return words.every((w) => {
+      const official = gameWord(w);
+      return text.includes(w) || (!!official && text.includes(official));
+    });
+  });
+}
 
 @Component({
   selector: 'app-regex-vendor-mods',
@@ -17,6 +41,7 @@ import { VENDOR_GROUPS, VendorGroup, optionAllowed } from './vendor-regex';
 export class RegexVendorModsComponent {
   protected readonly state = inject(RegexState);
   protected readonly moveOptions = [0, 10, 15, 20, 25, 30];
+  protected readonly moveName = MOVE_SPEED_NAME;
   protected readonly icon = GROUP_ICON;
 
   protected readonly onlyMarked = signal(false);
@@ -28,16 +53,23 @@ export class RegexVendorModsComponent {
 
   // Rarity stays in the search panel.
   protected readonly modsFiltered = computed(() => {
-    const q = plainText(this.state.modQuery().trim());
+    const q = this.state.modQuery();
     const groups = ['damage', 'defmods', 'res', 'speed', 'skills', 'attr', 'other', 'defence', 'props']
       .map((id) => VENDOR_GROUPS.find((g) => g.id === id))
       .filter((g): g is VendorGroup => !!g);
     const cls = this.state.classes();
     const only = this.onlyMarked();
     return groups
-      .map((g) => ({ ...g, options: g.options.filter((o) => optionAllowed(cls, g.id, o.id) && (!only || this.state.isOn(g.id, o.id)) && (!q || plainText(o.en).includes(q) || plainText(o.pt).includes(q))) }))
+      .map((g) => {
+        const shown = g.options.filter((o) => optionAllowed(cls, g.id, o.id) && (!only || this.state.isOn(g.id, o.id)));
+        const found = shown.filter((o) => named(q, o));
+        // "Resistências frio" is found with the name of the group.
+        return { ...g, options: found.length ? found : shown.filter((o) => named(q, o, g)) };
+      })
       .filter((g) => g.options.length);
   });
+
+  protected readonly moveShown = computed(() => (!this.onlyMarked() || this.state.moveSpeed() > 0) && named(this.state.modQuery(), MOVE_SPEED_NAME));
 
   protected allOn(g: VendorGroup): boolean {
     return g.options.length > 0 && g.options.every((o) => this.state.isOn(g.id, o.id));

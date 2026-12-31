@@ -17,6 +17,7 @@ export type BoolKey<T> = { [K in keyof T]-?: NonNullable<T[K]> extends boolean ?
 const DEFAULT_CONFIG: AppConfig = {
   version: CONFIG_VERSION,
   log: { file: null, character: '' },
+  discord: { presence: false },
   guide: { style: 'complete', autoAdvance: true },
   timer: { enabled: true, autoStart: true },
   hud: { enabled: true, locked: true, onlyWithGame: true, opacity: 0.94, showTimers: true, hideOutsideCampaign: true, scale: 1, sizes: { hud: 1, alarm: 1, note: 1, price: 1, compare: 1, layouts: 1, gems: 1, tree: 1, stash: 1, runes: 1, follow: 1, notice: 1, live: 1, castles: 1, treq: 1 }, layout: 'panel' },
@@ -49,6 +50,8 @@ const DEFAULT_CONFIG: AppConfig = {
   castles: { account: '', league: '', card: false, notifyAttack: true, notifyLost: true, follow: [], faction: '', pos: null, pinned: false },
   // --- slot: vaal temple ---
   temple: { current: null, saved: [], run: null },
+  // --- slot: atlas planner ---
+  atlas: { current: null, saved: [] },
   // --- slot: treq ---
   tradeRequests: { card: true, notify: true, sound: true, waitText: '', thanksText: '', pos: null, pinned: false },
   // --- slot: sessions ---

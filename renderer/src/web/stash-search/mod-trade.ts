@@ -168,7 +168,7 @@ export function buildModTradeQuery(kind: ModKind, sel: ModSelection, ctx: ModTra
   const rarity = sel.rarity.filter((r) => MOD_RARITIES[kind].includes(r));
   // The site takes one rarity or "any but unique"; two of three still keep uniques out, like the stash search.
   if (rarity.length === 1) typeFilters['rarity'] = { option: rarity[0] };
-  else if (rarity.length > 1) typeFilters['rarity'] = { option: 'nonunique' };
+  else if (rarity.length > 1 || kind === 'base') typeFilters['rarity'] = { option: 'nonunique' };
   if (kind === 'base' && positive(sel.minItemLevel)) typeFilters['ilvl'] = { min: sel.minItemLevel };
   const filters: Record<string, unknown> = { type_filters: { disabled: false, filters: typeFilters } };
   const p = ctx.price;

@@ -1,12 +1,12 @@
 import type { NumFilter, PricePlan } from './interfaces';
-import { CANNON_BASE, CLASS_TO_CATEGORY, augCategoryOf, baseRuneSockets, ilvlCap, ilvlIrrelevant } from './item-classes';
+import { CANNON_BASE, CLASS_TO_CATEGORY, augCategoryOf, baseRuneSockets, ilvlCap, ilvlIrrelevant, singularClass } from './item-classes';
 import { nf } from './util';
 import type { ParsedItem } from '../../../parser/item-parser';
 import type { PriceDataService } from '../trade/price-data.service';
 
 export function createBasePlan(item: ParsedItem): PricePlan {
   const rarity = item.rarity;
-  const cls = item.itemClass.replace(/s$/, '');
+  const cls = singularClass(item.itemClass);
   // Gems show their sockets as "G", equipment as "S"; a "J" only takes a jewel.
   const socketCount = (item.sockets?.match(/[GS]/g) ?? []).length;
   const base: PricePlan = {

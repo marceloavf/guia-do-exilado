@@ -1,14 +1,17 @@
-<div class="code">
-  <span class="code-label">{{ b.label }}</span>
+<div class="code" [class.narrow]="narrow()">
+  <div class="what">
+    <b>{{ b.label }}</b>
+    @if (b.note) {
+      <small>{{ b.note }}</small>
+    }
+  </div>
+  @if (route()) {
+    <button type="button" class="btn small" [attr.aria-label]="('guides.buildRegex' | t) + ': ' + b.label" (click)="build()">{{ 'guides.buildRegex' | t }}</button>
+  }
   @for (pat of patts(b); track $index) {
-    <div class="code-row">
-      <code>{{ pat }}</code>
-      <button class="btn small" (click)="copy(pat)"><app-icon [name]="state.copiedPattern() === pat ? 'check' : 'copy'" [size]="16" /> {{ (state.copiedPattern() === pat ? 'guides.copied' : 'guides.copy') | t }}</button>
-    </div>
+    <button type="button" class="btn small primary copy" [attr.aria-label]="((state.copiedPattern() === pat ? 'guides.copied' : 'guides.copy') | t) + ': ' + b.label" (click)="copy(pat)"><app-icon [name]="state.copiedPattern() === pat ? 'check' : 'copy'" [size]="16" /> {{ (state.copiedPattern() === pat ? 'guides.copied' : 'guides.copy') | t }}</button>
+    <code>{{ pat }}</code>
   } @empty {
     <small class="warn">{{ 'guides.noPtPattern' | t }}</small>
-  }
-  @if (b.note) {
-    <small>{{ b.note }}</small>
   }
 </div>

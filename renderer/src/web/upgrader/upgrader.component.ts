@@ -17,6 +17,7 @@ import { PobHelpComponent } from './pob-help.component';
 import { PobStatusComponent } from './pob-status.component';
 import { PobUpgradeStore, UPGRADER_TABS, type UpgraderTab } from './pob-upgrade.store';
 import { SearchTabComponent } from './search-tab.component';
+import { WeaponSetsComponent } from '../ui/weapon-sets.component';
 import { SkillChoiceComponent } from './skill-choice.component';
 import { UpgradeSearchService } from './upgrade-search.service';
 import { UpgraderGearService } from './upgrader-gear.service';
@@ -43,6 +44,7 @@ import { UpgraderSkillService } from './upgrader-skill.service';
     SkillChoiceComponent,
     UpgraderHeroComponent,
     UpgraderSheetComponent,
+    WeaponSetsComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './upgrader.component.html',

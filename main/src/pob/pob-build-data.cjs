@@ -138,13 +138,31 @@ function attributesOf(body) {
   return out;
 }
 
+// Voices opens these sockets, in this order, without a point in the tree.
+const SINISTER_SOCKETS = [62152, 26178, 23960, 39087, 3367];
+const RE_SINISTER = /^Allocates (\d+) Sinister Jewel sockets?$/i;
+
+// How many of them each jewel of the build opens, by item id.
+function sinisterCounts(xml) {
+  const out = new Map();
+  for (const m of tagsOf(block(xml, 'Items')?.body, 'Item')) {
+    if (!m.body.includes('Sinister Jewel')) continue;
+    const count = parseItem(m.body)?.mods.flatMap((l) => RE_SINISTER.exec(l)?.[1] ?? [])[0];
+    if (count) out.set(numberOr(attrsOf(m.attrs).id, 0), Number(count));
+  }
+  return out;
+}
+
 // Jewel sockets of the tree: <Socket nodeId itemId/>. Sockets the character did not take are left out.
-function jewelsOf(body, nodes) {
+function jewelsOf(body, nodes, sinister) {
   const taken = new Set(nodes);
-  return [...String(body || '').matchAll(/<Socket\b([^<>]*?)\/?>/g)]
+  const filled = [...String(body || '').matchAll(/<Socket\b([^<>]*?)\/?>/g)]
     .map((m) => attrsOf(m[1]))
     .map((a) => ({ nodeId: numberOr(a.nodeId, 0), itemId: numberOr(a.itemId, 0) }))
-    .filter((j) => j.itemId && taken.has(j.nodeId));
+    .filter((j) => j.itemId);
+  const granted = filled.filter((j) => taken.has(j.nodeId)).reduce((most, j) => Math.max(most, sinister.get(j.itemId) ?? 0), 0);
+  const open = new Set([...taken, ...SINISTER_SOCKETS.slice(0, granted)]);
+  return filled.filter((j) => open.has(j.nodeId));
 }
 
 // PoB used other class numbers with these trees before it wrote classInternalId: there the class comes from the build's name.
@@ -154,6 +172,7 @@ function parseTreeSpecs(xml) {
   const tree = block(xml, 'Tree');
   if (!tree) return [];
   const activeId = numberOr(tree.attrs.activeSpec, 1);
+  const sinister = sinisterCounts(xml);
   return blocks(tree.body, 'Spec').map((s, i) => {
     const a = s.attrs;
     const nodes = nodeList(a.nodes);
@@ -165,7 +184,7 @@ function parseTreeSpecs(xml) {
       classId: numberOr(a.classInternalId, OLD_TREE.test(a.treeVersion) ? 0 : numberOr(a.classId, 0)),
       ascendClassId: numberOr(a.ascendClassId, 0),
       nodes,
-      jewels: jewelsOf(s.body, nodes),
+      jewels: jewelsOf(s.body, nodes, sinister),
       ...weaponSetsOf(s.body),
       ...attributesOf(s.body),
     };
@@ -259,6 +278,14 @@ function modText(line, scaleOf) {
   return range && rolledZero(shown) ? '' : shown;
 }
 
+// What is in each socket, by its English name; '' when empty.
+function socketsOf(lines) {
+  const field = (name) => lines.filter((l) => l.startsWith(`${name}: `)).map((l) => l.slice(name.length + 2).trim());
+  const count = (field('Sockets')[0] ?? '').split(/\s+/).filter((s) => s === 'S').length;
+  const runes = field('Rune').map((name) => (name === 'None' ? '' : name));
+  return Array.from({ length: count }, (_, i) => runes[i] ?? '');
+}
+
 function parseItem(body) {
   const lines = itemLines(body);
   const rarityLine = /^Rarity:\s*(\w+)/i.exec(lines[0] || '');
@@ -279,17 +306,23 @@ function parseItem(body) {
   const mods = (from, to, kind = 'explicit') => lines.slice(from, to).filter((l) => kept.has(l) && isMod(l)).map((l) => modText(l, scaleOf(kind))).filter(Boolean);
   const start = at < 0 ? i : at + 1;
   const implicits = mods(start, start + count, 'implicit');
-  return { name, base, rarity, mods: [...implicits, ...mods(start + count)], implicitCount: implicits.length };
+  return { name, base, rarity, mods: [...implicits, ...mods(start + count)], implicitCount: implicits.length, sockets: socketsOf(lines) };
 }
+
+// The item as PoB wrote it, with the tags and rolls the simulator needs.
+const itemRaw = (body) => chosenLines(itemLines(body)).join('\n');
 
 function parseItems(xml) {
   const items = block(xml, 'Items');
-  if (!items) return { activeSetId: 0, sets: [], byId: new Map() };
+  if (!items) return { activeSetId: 0, sets: [], byId: new Map(), rawById: new Map() };
   const byId = new Map();
+  const rawById = new Map();
   for (const m of tagsOf(items.body, 'Item')) {
     const id = numberOr(attrsOf(m.attrs).id, 0);
     const item = parseItem(m.body);
-    if (id && item) byId.set(id, item);
+    if (!id || !item) continue;
+    byId.set(id, item);
+    rawById.set(id, itemRaw(m.body));
   }
   const activeSetId = numberOr(items.attrs.activeItemSet, 1);
   const sets = blocks(items.body, 'ItemSet').map((s, i) => {
@@ -305,7 +338,7 @@ function parseItems(xml) {
     }
     return { id, title: s.attrs.title || '', active: id === activeSetId, slots, otherWeapons };
   });
-  return { activeSetId, sets, byId };
+  return { activeSetId, sets, byId, rawById };
 }
 
 // PoB colours note text with ^0-^9 and ^xRRGGBB.

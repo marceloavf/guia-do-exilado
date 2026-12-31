@@ -37,6 +37,7 @@ const buildParams = (opts) => ({
   tree_set: opts.treeSet ?? undefined,
   loadout: opts.loadout ?? undefined,
   skill: opts.skill ?? undefined,
+  weapon_set: opts.weaponSet || 0,
 });
 
 // Loading starts from the build's own choices: a field left out goes empty.
@@ -48,6 +49,7 @@ const loadParams = (opts) => ({
   tree_set: opts.treeSet || '',
   loadout: opts.loadout || '',
   skill: opts.skill || '',
+  weapon_set: opts.weaponSet || 0,
 });
 
 class PobWorker {
@@ -58,6 +60,7 @@ class PobWorker {
     this.proc = null;
     this._alive = false;
     this.reqId = 0;
+    this.presetSeq = 0;
     this.stderrTail = [];
     this.pending = new Map();
     this.queue = Promise.resolve();
@@ -358,7 +361,10 @@ class PobWorker {
     if (opts.treeSet !== undefined) params.tree_set = opts.treeSet;
     if (opts.loadout !== undefined) params.loadout = opts.loadout;
     if (opts.skill !== undefined) params.skill = opts.skill;
-    return this.request('set_preset', params);
+    if (opts.weaponSet !== undefined) params.weapon_set = opts.weaponSet;
+    // Only the newest choice is worked out: the ones clicked on the way would hold it back.
+    const seq = ++this.presetSeq;
+    return this.request('set_preset', params, undefined, () => seq === this.presetSeq);
   }
 
   damageSkills(opts = {}) {

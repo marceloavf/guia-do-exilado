@@ -1,11 +1,14 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, output, signal, untracked } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { parseItem } from '../../parser/item-parser';
 import type { CompareSlotEntry } from '../background/bridge';
 import { PobService } from '../background/pob.service';
 import { CompareResultComponent } from '../compare/compare-result.component';
 import { readItemText, slotIcon } from '../compare/item-text';
 import { TPipe } from '../i18n/i18n';
 import { ItemLangService } from '../item-check/item-lang.service';
+import { socketNames } from '../price-check/item-editor/empty-sockets';
+import { type Augment, PriceDataService } from '../price-check/trade/price-data.service';
 import { BusyDirective } from '../ui/busy.directive';
 import { IconComponent } from '../ui/icon.component';
 import { CompareTabStore } from './compare-tab.store';
@@ -55,14 +58,20 @@ export class CompareTabComponent {
     return it ? cardOfText(it) : EMPTY_CARD;
   });
   // Art and icon are looked up by the English base.
-  private readonly itemBase = computed(() => {
+  protected readonly itemBase = computed(() => {
     const en = readItemText(this.lang.translate(this.raw()));
     return { name: en?.name ?? '', base: en?.base || en?.name || '', rarity: en?.rarity ?? '' };
   });
   protected readonly itemImage = computed(() => this.gear.imageOf(this.itemBase()));
+  private readonly augments = signal<Augment[]>([]);
+  protected readonly itemSockets = computed(() => {
+    const it = parseItem(this.lang.translate(this.raw()));
+    return it ? socketNames(it, this.augments()) : [];
+  });
   protected readonly itemIcon = computed(() => slotIcon(this.slot(), this.itemBase().base));
 
   constructor() {
+    void inject(PriceDataService).augments().then((a) => this.augments.set(a));
     // Another character, Map/Boss or set: the comparison on screen is worked out again.
     let first = true;
     effect(() => {
@@ -94,6 +103,7 @@ export class CompareTabComponent {
   // pickSlot off: an item for sale is compared with the slot it was searched for.
   test(text: string, pickSlot = true): void {
     this.store.runSeq++;
+    this.dropRefusal();
     const ok = !!readItemText(text);
     this.clipError.set(!ok);
     // Without an item the field is what is left on screen, never an older comparison.
@@ -102,7 +112,14 @@ export class CompareTabComponent {
     if (ok) void this.run(pickSlot);
   }
 
+  // The notice was about an item that is no longer there.
+  private dropRefusal(): void {
+    if (this.store.refusal && this.pob.errorCode() === this.store.refusal) this.pob.clearError();
+    this.store.refusal = '';
+  }
+
   protected onInput(text: string): void {
+    this.dropRefusal();
     this.raw.set(text);
     this.clipError.set(false);
     this.result.set(null);
@@ -124,7 +141,8 @@ export class CompareTabComponent {
     const my = ++this.store.runSeq;
     this.store.resultFor = this.pob.loadedBuild();
     this.store.refusal = '';
-    const res = await this.pob.evaluateText(raw);
+    if (this.pob.weaponsUnused()) return this.result.set(null);
+    const res = await this.pob.evaluateText(raw, () => my === this.store.runSeq);
     // A newer item was sent meanwhile: this older answer must not cover it.
     if (my !== this.store.runSeq) return;
     this.result.set(res.ok ? res.data : null);

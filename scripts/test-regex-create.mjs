@@ -2,7 +2,7 @@
 // Regex, the Create screens (Vendor and Modifiers): the text that goes to the clipboard, what "Save" keeps, a list that does
 // not load, picks that no longer make sense and the game's limit.
 import { clipboard, config, net, price, saved, setRegex, state, turn } from './fixtures/regex-screens.mjs';
-import { collector } from './fixtures/test-harness.mjs';
+import { collector, provide } from './fixtures/test-harness.mjs';
 
 const { ok, same, done } = collector('regex: criar e salvar');
 const web = '../renderer/src/web/stash-search/';
@@ -55,6 +55,20 @@ const vendor = new RegexVendorCreateComponent();
   const en = found();
   playIn('pt');
   same([en, found()], [[true, false], [false, true]], 'vendedor: a busca sai no idioma do jogo');
+  playIn('en');
+}
+
+// ---------- Movement speed is named in the game's language, like the other modifiers ----------
+{
+  state.moveSpeed.set(30);
+  state.toggleOption('defmods', 'life');
+  const shown = () => [vendor.chips().map((c) => c.name), vendor.suggestedName()];
+  const en = shown();
+  playIn('pt');
+  same([en, shown()], [
+    [['Boots', 'Movement Speed ≥ 30%', 'Maximum Life'], 'Boots — Movement Speed ≥ 30% + Maximum Life'],
+    [['Botas', 'Velocidade de movimento ≥ 30%', 'Vida máxima'], 'Botas — Velocidade de movimento ≥ 30% + Vida máxima'],
+  ], 'vendedor: velocidade de movimento sai no idioma do jogo');
   playIn('en');
 }
 
@@ -142,6 +156,32 @@ for (const [label, { c, done, name, pick, clear }] of Object.entries(builders)) 
   mods.save(false);
   await turn();
   ok(!('price' in saved()[0].sel), 'preço: salvar de novo sem ele tira da busca');
+  mods.reset();
+}
+
+// ---------- Number fields show the value in use ----------
+{
+  const names = (...list) => Object.fromEntries(list.map((n) => [n, class {}]));
+  Object.assign(globalThis.__harnessModules, {
+    '../background/data.service': names('DataService'),
+    '../map-check/waystone-trade.service': names('WaystoneTradeService'),
+    '../ui/busy.directive': names('BusyDirective'),
+  });
+  provide(globalThis.__harnessModules['../background/data.service'].DataService, {});
+  provide(globalThis.__harnessModules['../map-check/waystone-trade.service'].WaystoneTradeService, {});
+  const { RegexSearchPanelComponent } = await import(web + 'regex-search-panel.component.ts');
+  const panel = new RegexSearchPanelComponent();
+  panel.chips.set(['a', 'b', 'c'].map((id) => ({ id, name: id, state: 'want' })));
+  const typed = (value, use) => {
+    const el = { value };
+    use(el);
+    return el.value;
+  };
+  same(['9', '0', '', '2'].map((v) => typed(v, (el) => panel.setN(el))), ['3', '1', '1', '2'], 'pelo menos N: o campo mostra o número corrigido');
+  const level = { id: 'req', label: '', value: 0, max: 99 };
+  same(['0', '150', '05', '-3', '12', ''].map((v) => typed(v, (el) => panel.typeNumber(level, el))), ['', '99', '5', '', '12', ''], 'nível: o campo mostra o número corrigido');
+  const key = line(3).key;
+  same(['-5', '99999', '0', '12'].map((v) => typed(v, (el) => mods.setMin(key, el))), ['', '9999', '', '12'], 'mínimo do modificador: o campo mostra o número corrigido');
   mods.reset();
 }
 

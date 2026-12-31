@@ -1,0 +1,86 @@
+<canvas #cv aria-hidden="true"></canvas>
+<canvas #glow class="glow" aria-hidden="true"></canvas>
+<img class="obs-frame" [attr.src]="obsCopy.src() || null" alt="" aria-hidden="true" />
+
+<div class="title">
+  @if (store.plan().name; as name) {
+    <h2>{{ name }}</h2>
+  }
+  <p [class.bad]="shown() && store.isOver(shown()!.id)">
+    @if (shown(); as s) {
+      {{ 'atlas.tree.' + s.id | t }}: {{ 'atlas.points' | t: { n: s.alloc.nodes.length, max: store.maxIn(s.id) } }}
+      @if (!s.first && s.diff.added.size) {
+        <em [title]="'atlas.tip.new' | t">+{{ s.diff.added.size }}</em>
+      }
+      @if (s.diff.removed.size) {
+        <em class="less">−{{ s.diff.removed.size }}</em>
+      }
+    }
+  </p>
+  @if (stages().length > 1) {
+    <div class="stages" #strip role="group" (wheel)="strip.scrollLeft = strip.scrollLeft + $event.deltaY" [attr.aria-label]="'atlas.stages.label' | t">
+      @for (s of stages(); track s.id) {
+        <button type="button" [class.on]="store.plan().stageIndex === $index" [title]="s.name" [attr.aria-pressed]="store.plan().stageIndex === $index" (click)="store.selectStage($index)">{{ $index + 1 }} · {{ s.name }}</button>
+      }
+    </div>
+  }
+</div>
+
+@if (empty()) {
+  <p class="none">{{ 'atlas.summary.empty' | t }}</p>
+} @else {
+  <svg aria-hidden="true">
+    @for (n of notes(); track n.id) {
+      <path [class.on]="pointed() === n.id" [attr.d]="n.line" />
+    }
+  </svg>
+  @for (n of notes(); track n.id) {
+    <button
+      type="button"
+      class="note"
+      [class.right]="n.right"
+      [class.slim]="!n.lines"
+      [style.top.px]="n.y"
+      [style.width.px]="n.width"
+      [style.--lines]="n.lines || 1"
+      [title]="n.name + ': ' + n.text"
+      [attr.aria-label]="n.name + ': ' + n.text + (n.isNew ? ', ' + ('atlas.bonus.new' | t) : '')"
+      (pointerenter)="pointed.set(n.id)"
+      (pointerleave)="pointed.set(null)"
+      (focus)="pointed.set(n.id)"
+      (blur)="pointed.set(null)"
+      (click)="edit(n.id)"
+    >
+      <app-atlas-medal [tree]="shown()!.id" [node]="n.id" [size]="n.lines > 1 ? 44 : n.lines ? 32 : 18" />
+      <span>
+        <small>@if (n.named) {<i>{{ n.name }}</i>}@if (n.isNew) {<em>{{ 'atlas.bonus.new' | t }}</em>}</small>
+        <b>{{ n.text }}</b>
+      </span>
+    </button>
+  }
+
+  <nav class="medals" [class.wide]="wide()" [attr.aria-label]="'atlas.trees' | t">
+    @for (t of trees(); track t.id) {
+      @let on = shown()?.id === t.id;
+      <button type="button" [class.on]="on" [class.long]="t.id === 'genesis'" [style.--c]="rgb(t.id)" [title]="'atlas.tree.' + t.id | t" [attr.aria-pressed]="on" (click)="store.selectTree(t.id)">
+        <app-atlas-medal [tree]="t.id" [size]="on ? 60 : 48" />
+        <b>{{ 'atlas.tree.' + t.id | t }}</b>
+        <small [class.bad]="t.over">{{ 'atlas.summary.totalPts' | t: { n: t.points } }}</small>
+      </button>
+    }
+  </nav>
+  <button #opener type="button" class="btn primary open" aria-haspopup="dialog" (click)="drawer.set(true)">{{ 'atlas.summary.bonuses' | t }}</button>
+}
+
+@if (drawer() && !empty()) {
+  <aside class="drawer" role="dialog" tabindex="-1" #box [attr.aria-label]="'atlas.bonuses.title' | t">
+    <header>
+      <h2>{{ 'atlas.bonuses.title' | t }}</h2>
+      <button type="button" class="x" [title]="'widget.close' | t" [attr.aria-label]="'widget.close' | t" (click)="closeDrawer()">×</button>
+    </header>
+    @if (store.plan().notes; as text) {
+      <p class="text">{{ text }}</p>
+    }
+    <app-atlas-bonuses [rows]="store.allBonuses()" />
+  </aside>
+}

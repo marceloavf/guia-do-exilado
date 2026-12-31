@@ -15,7 +15,7 @@ import { demoSetup, demoSetupState } from '../patrimony/stash-setup-demo';
 import { demoStash } from '../map-check/session-demo';
 import { demoEconomyHistory } from '../economy/economy-demo';
 import { demoRewardsPayload } from '../rewards-scan/rewards-scan-demo';
-import { demoCharacterData, demoCharacterStage } from '../my-character/character-demo';
+import { DEMO_LAST_LEVEL, demoCharacterData, demoCharacterStage } from '../my-character/character-demo';
 import { demoEvaluate, demoImport, demoLoad, demoMeta, demoSearch, demoSkills } from '../upgrader/upgrader-demo';
 import { demoTree } from '../passive-tree/tree-demo';
 
@@ -62,10 +62,13 @@ function browserFallback(): ExiladoBridge {
       status: async () => ({ file: null }),
       restart: async () => ({ file: null }),
       candidates: async () => [],
+      // Browser test: #/meu-personagem?demo=1.
+      lastLevel: async () => (/[?&]demo=1/.test(location.hash) ? DEMO_LAST_LEVEL : null),
       pick: async () => null,
     },
     env: { onUpdate: noop, keyCapture: () => undefined },
     sessions: { reveal: () => undefined },
+    discord: { status: async () => ({ connected: false }), onStatus: noop, setPresence: () => undefined },
     // Browser test: #/mapas-e-sessoes?demo=1 (Update simulates a reading; &account=0 = no account written).
     sessionStash: ((): ExiladoBridge['sessionStash'] => {
       let state = demoStash();
@@ -146,8 +149,8 @@ function browserFallback(): ExiladoBridge {
       pickFolder: async () => null,
       pickXml: async () => null,
       // Browser test: #/upgrader?demo=1 (upgrader-demo.ts).
-      loadBuild: async (o) => (upgraderDemo() ? { ok: true, data: demoLoad(o.context, o.skill) } : { ok: false, error: appOnly() }),
-      setPreset: async (o) => (upgraderDemo() ? { ok: true, data: demoLoad(o.context, o.skill) } : { ok: false, error: appOnly() }),
+      loadBuild: async (o) => (upgraderDemo() ? { ok: true, data: demoLoad(o.context, o.skill, o.weaponSet) } : { ok: false, error: appOnly() }),
+      setPreset: async (o) => (upgraderDemo() ? { ok: true, data: demoLoad(o.context, o.skill, o.weaponSet) } : { ok: false, error: appOnly() }),
       evaluate: async (o) => (upgraderDemo() ? { ok: true, data: demoEvaluate(o.itemRaw) } : { ok: false, error: appOnly() }),
       damageSkills: async (o) => (upgraderDemo() ? { ok: true, data: demoSkills(o.context) } : { ok: false, error: appOnly() }),
       deleteXml: async () => false,

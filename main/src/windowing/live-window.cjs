@@ -23,6 +23,10 @@ const MAX_SIZE = 1400;
 const liveState = { visible: false, booting: false, awayHidden: false, width: 458, height: 240, panel: false, payload: null, pendingDing: false };
 
 let readPayload = () => null;
+let searchesOn = () => false;
+// A page that always crashes is not made again on every focus poll.
+const WARM_MS = 10_000;
+let warmedAt = 0;
 
 function createLiveWindow() {
   overlayDrag.unpin(KIND); // a pin from a previous session does not carry over
@@ -148,8 +152,16 @@ function toggleLivePanel() {
   openLive({ auto: false, ding: false }).catch((err) => dlog('busca ao vivo: lista falhou', { msg: err.message }));
 }
 
+// With a search on, the window is ready before the first listing: making it then took half a second.
+function warmLive() {
+  if (shared.liveWin || shared.config?.live?.card === false || !searchesOn() || Date.now() - warmedAt < WARM_MS) return;
+  warmedAt = Date.now();
+  createLiveWindow();
+}
+
 // Called on every focus poll: the card hides with the game and comes back with it.
 function setLiveGameFocus(focused) {
+  if (focused) warmLive();
   if (!focused && liveState.visible) {
     liveState.visible = false;
     liveState.awayHidden = true;
@@ -167,8 +179,9 @@ function resizeLiveWindow() {
   if (liveState.visible) placeLiveWindow();
 }
 
-function registerLiveWindowIpc({ onClose, payload }) {
+function registerLiveWindowIpc({ onClose, payload, running = () => false }) {
   readPayload = payload;
+  searchesOn = running;
   ipcMain.on('live:card-close', () => {
     closeLive();
     onClose();

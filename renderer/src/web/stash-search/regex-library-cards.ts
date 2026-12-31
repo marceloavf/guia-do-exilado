@@ -4,7 +4,7 @@ import type { SavedModSel, SavedString, SavedVendorSel } from '../background/mod
 import { mapSearchLang } from '../map-check/map-regex';
 import { BASE_CLASSES } from './base-classes';
 import { type ModLang, type RegexModData, statLines } from './mod-regex';
-import { RELIC_CLASS, TABLET_CLASS, rarityOptions } from './mod-search';
+import { KIND_CLASS, rarityOptions } from './mod-search';
 import type { ModKind } from './mod-selection';
 import { CLASS_ICON, CLASS_ITEM, savedIcon } from './regex';
 import { isModSel } from './saved-sel';
@@ -115,7 +115,7 @@ export function customCategory(s: SavedString, t: CardDeps['t']): string {
 }
 
 const CLASSES = [...VENDOR_CLASSES.flatMap((g) => g.options), ...BASE_CLASSES];
-const classPieces = (lang: ModLang): string[] => [...CLASSES.map((c) => optPattern(c, lang)), TABLET_CLASS[lang], RELIC_CLASS[lang]];
+const classPieces = (lang: ModLang): string[] => [...CLASSES.map((c) => optPattern(c, lang)), KIND_CLASS.tablet[lang], KIND_CLASS.relic[lang]];
 const CLASS_PIECES: Record<ModLang, string[]> = { en: classPieces('en'), pt: classPieces('pt') };
 
 // The item class (or the map lines) in the text tells the language; without them there is no telling.

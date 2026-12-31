@@ -266,6 +266,7 @@ export class RegexState {
       return this.importFailed();
     }
     if (!items.length) return this.importFailed();
+    // Before the comparison: the ones already saved were fixed when the app opened.
     items = savedInGame(refreshSavedSearches(items) ?? items, this.cfg.config().ui?.gameNames === 'pt' ? 'pt' : 'en');
     const sig = (s: SavedString) => `${s.kind ?? ''} ${JSON.stringify(s.variants)}`;
     // Skips searches already saved and repeats inside the collection itself.

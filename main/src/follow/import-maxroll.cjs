@@ -102,13 +102,14 @@ function itemOf(it) {
   const name = it?.name && it.name !== PLACEHOLDER_ITEM_NAME ? String(it.name) : unique?.name || '';
   const implicits = [...modTexts(it?.mods?.enchant), ...modTexts(it?.mods?.implicit)];
   const explicits = ['fractured', 'explicit', 'crafted'].flatMap((g) => modTexts(it?.mods?.[g]));
-  return {
+  const item = {
     name,
     base: unique?.base || common.baseById(it?.base),
     rarity: String(it?.rarity || ''),
     mods: [...implicits, ...explicits],
     implicitCount: implicits.length,
   };
+  return common.withSockets(item, arr(it?.sockets).map(common.runeById));
 }
 
 function itemsOf(variant, items, read) {

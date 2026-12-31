@@ -45,9 +45,11 @@ const many = (n, stash, from = 0) => Array.from({ length: n }, (_, i) => offer(s
 
 // The rate gate of the trade client on a clock of its own.
 function realGate() {
-  const src = fs.readFileSync(new URL('../main/src/trade/trade.cjs', import.meta.url), 'utf8');
+  const src = fs.readFileSync(new URL('../main/src/trade/rate-gate.cjs', import.meta.url), 'utf8');
   let time = 1_000_000;
-  const RateGate = new Function('Date', `${/^class RateGate \{[\s\S]*?^\}/m.exec(src)[0]}; return RateGate;`)({ now: () => time });
+  const file = { exports: {} };
+  new Function('Date', 'module', 'require', src)({ now: () => time }, file, () => ({}));
+  const { RateGate } = file.exports;
   const g = new RateGate([{ max: 5, period: 16 }, { max: 10, period: 91 }, { max: 30, period: 301 }]);
   const waits = [];
   const gate = async ({ reserve, maxWaitMs }) => {

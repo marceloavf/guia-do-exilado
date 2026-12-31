@@ -5,7 +5,7 @@
   "level": "intermediario",
   "readMin": 3,
   "desc": "Farm Delirium with Grand Mirrors and reach 200% Delirious.",
-  "cover": "cover.webp",
+  "cover": "cover.png",
   "creator": "zahduk",
   "about": [
     {
@@ -73,7 +73,8 @@
           "t": "code",
           "label": "Good Delirium Tablets",
           "pattern": "\"(liri)\" \"ndo|eness$|f rare m|rity$|fra|tac|har|nco\"",
-          "note": "Highlights only Delirium Tablets with the mods above or with good loot mods."
+          "patternPt": "",
+          "note": "Highlights only Delirium Tablets with the recommended mods or with good loot mods."
         },
         {
           "t": "goto",
@@ -107,7 +108,7 @@
       ]
     },
     {
-      "id": "c3",
+      "id": "chegar-a-200",
       "title": "How to reach 200%",
       "intro": "How to raise the fog of the Grand Mirror.",
       "blocks": [
@@ -147,7 +148,7 @@
       ]
     },
     {
-      "id": "c4",
+      "id": "arvore-e-mestre",
       "title": "Tree and master",
       "intro": "What to pick in the Atlas and Delirium trees.",
       "blocks": [
@@ -234,7 +235,7 @@
       ]
     },
     {
-      "id": "c5",
+      "id": "como-rodar",
       "title": "How to run the map",
       "intro": "Two ways to run and what to do with the Grand Mirror.",
       "blocks": [

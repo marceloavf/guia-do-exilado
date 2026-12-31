@@ -2,6 +2,7 @@ import { Injectable, computed, inject, signal } from '@angular/core';
 import type { PatrimonyProgress, PatrimonyResult, PatrimonyState, StashSetupAction, StashSetupCard } from '../../../../ipc/types';
 import { bridge } from '../background/bridge';
 import { I18n } from '../i18n/i18n';
+import { waitText } from '../ui/wait-text';
 
 // Lives while the app is open: a reading, its error and the open tab survive leaving the screen.
 @Injectable({ providedIn: 'root' })
@@ -68,7 +69,7 @@ export class PatrimonyService {
       if (s.account !== (this.state()?.account ?? s.account)) this.failure.set(null);
       this.state.set(s);
       this.reading.set(s.reading);
-      if (s.reading) this.progress.set(s.progress);
+      this.progress.set(s.reading ? s.progress : null);
     } catch {
       this.failure.set('failed');
     }
@@ -82,16 +83,18 @@ export class PatrimonyService {
     }
     this.failure.set(null);
     this.reading.set(true);
+    const account = this.state()?.account;
     try {
       const r = await bridge.patrimony.refresh();
+      // The account changed meanwhile: how this one ended is not about it.
+      if (r.data.account !== account) return;
       this.state.set(r.data);
       if (!r.ok) this.failure.set(r);
     } catch {
       this.failure.set('failed');
-    } finally {
-      this.reading.set(false);
-      this.progress.set(null);
     }
+    this.reading.set(false);
+    this.progress.set(null);
   }
 
   async toggleTab(name: string): Promise<void> {
@@ -141,7 +144,7 @@ export class PatrimonyService {
   private errorText(r: Extract<PatrimonyResult, { ok: false }> | 'failed' | null): string {
     if (!r) return '';
     if (r === 'failed') return this.i18n.t('pat.err.failed');
-    if (r.code === 'wait') return this.i18n.t('pat.err.wait', { s: r.retry ?? 0 });
+    if (r.code === 'wait') return this.i18n.t('pat.err.wait', { t: waitText(r.retry ?? 0) });
     if (r.code === 'cancelled') return this.i18n.t('pat.err.cancelled');
     if (r.code === 'account') return this.i18n.t('pat.err.account');
     if (r.code === 'busy') return this.i18n.t('pat.err.busy');

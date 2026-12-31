@@ -34,6 +34,20 @@ export interface UpdateStatus {
   checkedAt?: number;
 }
 
+export interface DiscordStatus {
+  connected: boolean;
+}
+
+// What other people see on the Discord profile; images are asset names of the Discord application.
+export interface DiscordPresence {
+  details?: string;
+  state?: string;
+  largeImage?: string;
+  largeText?: string;
+  smallImage?: string;
+  smallText?: string;
+}
+
 export interface ObsStatus {
   running: boolean;
   port: number;
@@ -130,6 +144,10 @@ export interface PobLoadBuildData {
     active_item_set_name?: string;
     // Chosen skill in use; '' with the build's own main skill.
     chosen_skill?: string;
+    // With a weapon set asked for: no skill that deals damage uses it, or the build's own skill can use it too.
+    weapon_set_unused?: boolean;
+    own_skill_fits?: boolean;
+    build?: { weapon_set?: number };
     normalized?: Record<string, unknown>;
     metrics?: Record<string, unknown>;
     [key: string]: unknown;
@@ -137,6 +155,20 @@ export interface PobLoadBuildData {
   presets: PobPresetsData;
   context: PobContext;
   reloaded: boolean;
+}
+
+// Last completed level of a character: the areas in the order they were played.
+export interface LastLevel {
+  level: number;
+  // Where the character was when the level started, from that moment on.
+  started: PlayedArea | null;
+  areas: PlayedArea[];
+}
+
+export interface PlayedArea {
+  areaId: string;
+  seed: string;
+  secs: number;
 }
 
 export interface PobDamageSkill {
@@ -232,11 +264,11 @@ export interface ExiladoPobApi {
   validate(pobPath: string): Promise<PobReply<PobValidationData>>;
   pickFolder(): Promise<string | null>;
   pickXml(): Promise<string | null>;
-  loadBuild(opts: { pobPath?: string; buildPath: string; context?: PobContext; itemSet?: string; treeSet?: string; loadout?: string; skill?: string }): Promise<PobReply<PobLoadBuildData>>;
-  setPreset(opts: { context?: PobContext; itemSet?: string; treeSet?: string; loadout?: string; skill?: string }): Promise<PobReply<PobLoadBuildData>>;
-  evaluate(opts: { itemRaw: string; buildPath?: string; pobPath?: string; context?: PobContext; itemSet?: string; treeSet?: string; loadout?: string; skill?: string; valueProfile?: string }): Promise<PobReply<PobEvaluateData>>;
+  loadBuild(opts: { pobPath?: string; buildPath: string; context?: PobContext; itemSet?: string; treeSet?: string; loadout?: string; skill?: string; weaponSet?: number }): Promise<PobReply<PobLoadBuildData>>;
+  setPreset(opts: { context?: PobContext; itemSet?: string; treeSet?: string; loadout?: string; skill?: string; weaponSet?: number }): Promise<PobReply<PobLoadBuildData>>;
+  evaluate(opts: { itemRaw: string; buildPath?: string; pobPath?: string; context?: PobContext; itemSet?: string; treeSet?: string; loadout?: string; skill?: string; weaponSet?: number; valueProfile?: string }): Promise<PobReply<PobEvaluateData>>;
   // Skills of the build that deal damage, best first.
-  damageSkills(opts: { pobPath?: string; buildPath: string; context?: PobContext; itemSet?: string; treeSet?: string; loadout?: string; skill?: string }): Promise<PobReply<PobDamageSkill[]>>;
+  damageSkills(opts: { pobPath?: string; buildPath: string; context?: PobContext; itemSet?: string; treeSet?: string; loadout?: string; skill?: string; weaponSet?: number }): Promise<PobReply<PobDamageSkill[]>>;
   deleteXml(filePath: string): Promise<boolean>;
   // Missing id = active build. Codes: NO_BUILD, INVALID_XML, READ_FAILED.
   buildData(profileId?: string): Promise<PobReply<PobBuildData>>;
@@ -451,6 +483,8 @@ export interface PobTraderItemCard {
   sockets: number;
   // Rune sockets the seller left empty.
   empty_sockets?: number;
+  // English name of what is in each socket, '' when empty.
+  runes?: string[];
   properties: { label: string; value: string; highlight?: boolean }[];
   requirements: string;
   enchant_mods: PobTraderCardMod[];
@@ -503,8 +537,8 @@ export interface PobTraderSearchResult {
   queryId: string;
   total: number;
   fetchedCount: number;
-  // Listings left out because the site stopped answering halfway.
-  missedCount?: number;
+  // The site stopped answering, or its limit ran out, before every page came.
+  partial: boolean;
   league: string;
   fullTradeUrl: string;
   usedAnonymousFallback: boolean;
@@ -744,11 +778,11 @@ export interface ExiladoLootfilterApi {
 }
 
 export interface ExiladoPobTraderApi {
-  getMeta(opts?: { buildPath?: string; pobPath?: string; context?: PobContext; itemSet?: string; treeSet?: string; loadout?: string; skill?: string }): Promise<PobReply<PobTraderMetaData>>;
-  detectSlot(opts: { buildPath?: string; pobPath?: string; context?: PobContext; itemSet?: string; treeSet?: string; loadout?: string; skill?: string; itemRaw: string; slotName?: string }): Promise<PobReply<PobTraderDetectSlotData>>;
-  listSlotMods(opts: { buildPath?: string; pobPath?: string; context?: PobContext; itemSet?: string; treeSet?: string; loadout?: string; skill?: string; slotName: string; nodeId?: number | null; jewelType?: 'Base' | 'Radius'; baselineItemRaw?: string }): Promise<PobReply<{ mods: PobTraderSlotMod[]; item_category?: string }>>;
-  searchUpgrades(opts: PobTraderSearchOpts): Promise<PobReply<PobTraderSearchResult> & { retry?: number }>;
-  evaluateUrl(opts: { url: string; league?: string; fetchPages?: number; buildPath?: string; pobPath?: string; context?: PobContext; itemSet?: string; treeSet?: string; loadout?: string; skill?: string; slotName: string; nodeId?: number | null; statWeights?: PobTraderStatWeight[]; augmentBehaviour?: 'Copy Current' | 'Keep' | 'Remove'; anointBehaviour?: 'Copy Current' | 'Keep' | 'Remove'; baselineItemRaw?: string }): Promise<PobReply<PobTraderSearchResult> & { retry?: number }>;
+  getMeta(opts?: { buildPath?: string; pobPath?: string; context?: PobContext; itemSet?: string; treeSet?: string; loadout?: string; skill?: string; weaponSet?: number }): Promise<PobReply<PobTraderMetaData>>;
+  detectSlot(opts: { buildPath?: string; pobPath?: string; context?: PobContext; itemSet?: string; treeSet?: string; loadout?: string; skill?: string; weaponSet?: number; itemRaw: string; slotName?: string }): Promise<PobReply<PobTraderDetectSlotData>>;
+  listSlotMods(opts: { buildPath?: string; pobPath?: string; context?: PobContext; itemSet?: string; treeSet?: string; loadout?: string; skill?: string; weaponSet?: number; slotName: string; nodeId?: number | null; jewelType?: 'Base' | 'Radius'; baselineItemRaw?: string }): Promise<PobReply<{ mods: PobTraderSlotMod[]; item_category?: string }>>;
+  searchUpgrades(opts: PobTraderSearchOpts): Promise<PobReply<PobTraderSearchResult> & { retry?: number; status?: number }>;
+  evaluateUrl(opts: { url: string; league?: string; fetchPages?: number; buildPath?: string; pobPath?: string; context?: PobContext; itemSet?: string; treeSet?: string; loadout?: string; skill?: string; weaponSet?: number; slotName: string; nodeId?: number | null; statWeights?: PobTraderStatWeight[]; augmentBehaviour?: 'Copy Current' | 'Keep' | 'Remove'; anointBehaviour?: 'Copy Current' | 'Keep' | 'Remove'; baselineItemRaw?: string }): Promise<PobReply<PobTraderSearchResult> & { retry?: number; status?: number }>;
   onProgress(cb: (p: PobTraderProgress) => void): Unsub;
   openFromItem(text: string): void;
   onOpenFromItem(cb: (payload: { raw: string; at: number }) => void): Unsub;
@@ -861,6 +895,8 @@ export interface ExiladoBridge {
     status(): Promise<{ file: string | null }>;
     restart(): Promise<{ file: string | null }>;
     candidates(): Promise<{ file: string; mtime: number; size: number }[]>;
+    // null when the log does not have the whole level.
+    lastLevel(character: string): Promise<LastLevel | null>;
     // `problem`: why that file cannot be the game's log ('' = it can).
     pick(): Promise<{ file: string; problem: '' | 'name' | 'network' } | null>;
   };
@@ -868,6 +904,11 @@ export interface ExiladoBridge {
   env: { onUpdate(cb: (env: EnvInfo) => void): Unsub; keyCapture(on: boolean): void };
   // Brings the main window up for the end-of-session card (only once the game is closed).
   sessions: { reveal(): void };
+  discord: {
+    status(): Promise<DiscordStatus>;
+    onStatus(cb: (status: DiscordStatus) => void): Unsub;
+    setPresence(presence: DiscordPresence | null): void;
+  };
   sessionStash: ExiladoSessionStashApi;
   stashSetup: ExiladoStashSetupApi;
   clipboard: { write(text: string): Promise<boolean> };
@@ -1150,7 +1191,7 @@ export interface ExiladoStashApi {
 }
 
 // --- slot: follow --- (followed build: the Minha build tab, the Alt+B card #/follow and the stage notice #/notice)
-export type FollowErrorCode = 'empty' | 'unsupported' | 'network' | 'blocked' | 'not-found' | 'invalid' | 'cancelled' | 'wait' | 'no-pob';
+export type FollowErrorCode = 'empty' | 'unsupported' | 'network' | 'blocked' | 'not-found' | 'invalid' | 'cancelled' | 'wait' | 'no-pob' | 'not-saved';
 export type FollowReply<T> = { ok: true; data: T } | { ok: false; code: FollowErrorCode; error: string };
 
 export type FollowSiteBuild = Pick<FollowBuild, 'id' | 'name' | 'className' | 'ascendancy' | 'importedAt'> & { kind: FollowBuild['source']['kind'] };
@@ -1344,6 +1385,8 @@ export interface LiveSearchInfo {
   expiresAt: number;
   // Its league is over: "Turn all on" leaves it out.
   ended?: boolean;
+  // The site's limit is used up: new listings are lost until then (0 = not waiting).
+  heldUntil: number;
   found: number;
   maxPrice: { amount: number; currency: LiveCurrency; text?: string; image?: string } | null;
 }
@@ -1766,7 +1809,8 @@ export interface ExiladoContentApi {
   // data URL.
   image(hash: string): Promise<ServicesReply<string | null>>;
   home(): Promise<ServicesReply<SubmissionsHome>>;
-  queue(): Promise<ServicesReply<{ items: QueuedSubmission[]; live: LiveSubmission[] }>>;
+  // sync: if what is live has already reached the public list.
+  queue(): Promise<ServicesReply<{ items: QueuedSubmission[]; live: LiveSubmission[]; sync?: 'done' | 'busy' | 'failed' }>>;
   open(id: number): Promise<ServicesReply<OpenedSubmission>>;
   // '' = ready to send; else the first field to fix ("title", "block:2:5"...).
   check(body: Content): Promise<string>;
