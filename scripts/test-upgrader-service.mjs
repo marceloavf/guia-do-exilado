@@ -168,7 +168,7 @@ for (const [lang, where] of [['pt-BR', 'Configurações → Preço'], ['en', 'Se
   const run = s.runSearch();
   await s.runSearch();
   progress({ stage: 'fetching', page: 2, pages: 10 });
-  same([s.searching(), s.canSearch(), s.progressText()], [true, false, 'Baixando anúncios: página 2 de 10'], 'enquanto busca, a tela mostra em que página está');
+  same([s.searching(), s.canSearch(), s.progressText()], [true, false, 'Arma 1 · Baixando anúncios: página 2 de 10'], 'enquanto busca, a tela mostra de que espaço e em que página está');
   busy.open();
   await run;
   const [asked, twice] = calls('searchUpgrades');
@@ -182,10 +182,10 @@ for (const [lang, where] of [['pt-BR', 'Configurações → Preço'], ['en', 'Se
   await s.runSearch();
   same(calls('searchUpgrades').length, 2, 'espaço que o PoB2 não busca não manda nada ao site');
   s.pickSlot('Ring 1', null);
-  s.onlyUnique.set(true);
+  s.setRarity('worn');
   await s.runSearch();
   s.pickSlot('Weapon 1', null);
-  same([calls('searchUpgrades')[2].onlyUnique, s.onlyUnique()], [true, false], '"Buscar só este único" vale para o anel escolhido e desliga em outro espaço');
+  same([calls('searchUpgrades')[2].uniqueName, s.rarity(), s.rarities()], ['Kalandra’s Touch', 'rare', ['rare', 'unique']], '"Só este único" vale para o anel escolhido e desliga em outro espaço');
 }
 {
   const s = await open();
@@ -204,20 +204,145 @@ for (const [lang, where] of [['pt-BR', 'Configurações → Preço'], ['en', 'Se
   same(picked(), [5, 'divine', 'online', false, true], 'preço máximo, tipo de anúncio e as duas caixas vão na busca como na tela');
 }
 
+// ---------- Uniques ----------
+{
+  const listing = (id, unique, score_percent) => ({ id, unique, score_percent });
+  const ranking = { uniques: [{ name: 'A' }, { name: 'B' }, { name: 'C', mirrored: true, search_base: 'Ruby' }], uniquesFound: { A: { total: 40, shown: 2 } }, items: [listing('a1', 'A', 5), listing('a2', 'A', 4)], total: 40, partial: false };
+  const copies = { items: [listing('a2', 'A', 3), listing('c1', 'C', 1)], uniquesFound: { C: { total: 7, shown: 1 } }, total: 7, partial: false };
+  const s = await open({ searchUpgrades: (o) => good(o.uniqueNames ? copies : o.rarity === 'unique' ? ranking : found(o.slotName)) });
+  same([s.rarity(), s.augmentBehaviour()], ['rare', 'Keep'], 'a busca começa nos raros, medidos como são vendidos');
+  s.setRarity('unique');
+  same([s.rarity(), s.augmentBehaviour(), s.anointBehaviour()], ['unique', 'Copy Current', 'Copy Current'], 'únicos são medidos com as runas do jogador');
+  s.pickSlot('Helmet', null);
+  s.maxPrice.set(5);
+  await s.runSearch();
+  const asked = calls('searchUpgrades')[0];
+  same([asked.slotName, asked.rarity, asked.uniqueName, asked.maxPrice], ['Helmet', 'unique', undefined, 5], 'a escolha vale para os outros espaços, com os filtros da tela');
+  s.maxPrice.set(99);
+  await s.searchCopies(ranking.uniques[2], 3);
+  const more = calls('searchUpgrades')[1];
+  same([more.uniqueNames, more.uniqueBase, more.fetchPages, more.maxPrice, more.includeMirrored], [['C'], 'Ruby', 3, 5, true], 'mais anúncios de um único: com os filtros da lista na tela, e espelhado se ele só existe assim');
+  const r = s.result();
+  same([r.items.map((x) => x.id), r.items[1].score_percent, r.uniques.length, r.total, r.uniquesFound], [['a1', 'a2', 'c1'], 3, 3, 47, { A: { total: 40, shown: 2 }, C: { total: 7, shown: 1 } }], 'os anúncios novos entram na lista, sem repetir, e a lista de únicos continua');
+  s.setRarity('rare');
+  same([s.rarity(), s.augmentBehaviour(), s.measuredAsSold()], ['rare', 'Keep', false], 'de volta aos raros, as runas voltam a ser as do anúncio; o que está na tela continua medido com as do jogador');
+  // The list stays usable while more copies come.
+  const busy = later();
+  site.searchUpgrades = async () => (await busy.wait, good(copies));
+  const joining = s.searchCopies(ranking.uniques[2]);
+  s.store.selectedId.set('a1');
+  s.store.result.update((x) => ({ ...x, items: x.items.map((i) => (i.id === 'a1' ? { ...i, price_amount: 77 } : i)) }));
+  busy.open();
+  await joining;
+  same([s.store.selectedId(), s.result().items.find((x) => x.id === 'a1').price_amount], ['a1', 77], 'mais cópias chegando: o anúncio aberto continua aberto, com o preço corrigido');
+}
+{
+  const s = await open({ getMeta: () => good(metaOf(92, [slot('Weapon 1'), slot('Ring 1', { equipped: { rarity: 'RELIC', name: 'Dream Fragments' } })])) });
+  s.pickSlot('Ring 1', null);
+  same(s.rarities(), ['rare', 'unique', 'worn'], 'único foil equipado também dá para buscar por outras cópias');
+}
+
+// ---------- Filters that do not fit the slot ----------
+{
+  const s = await open({ authStatus: () => good({ loggedIn: true, account: 'Eu' }), getMeta: () => good(metaOf(92, [slot('Body Armour', { is_augmentable: true }), slot('Ring 1'), slot('Weapon 2', { is_augmentable: true, category_query: 'armour.quiver' })])) });
+  await s.loadAuth(false);
+  const last = (key) => calls('searchUpgrades').at(-1)[key];
+  s.pickSlot('Body Armour', null);
+  s.minSockets.set(2);
+  s.minWeight.set(200);
+  same(s.optionsOn(), ['Peso mínimo', 'Encaixes mínimos'], 'com as opções fechadas, dá para saber quais filtros estão ligados');
+  await s.runSearch();
+  same([last('sockets'), last('minWeight')], [2, 200], 'armadura: os dois filtros vão');
+  s.pickSlot('Ring 1', null);
+  await s.runSearch();
+  same([last('sockets'), last('minWeight'), s.optionsOn()], [null, null, []], 'anel não tem encaixe de runa, e o peso mínimo da armadura não serve para ele');
+  s.pickSlot('Weapon 2', null);
+  await s.runSearch();
+  same(last('sockets'), null, 'nem aljava');
+  s.pickSlot('Body Armour', null);
+  same([s.minSockets(), s.emptyText()], [2, 'Nenhum item encontrado com estes filtros: Encaixes mínimos. Tire ou mude algum e busque de novo.'], 'na armadura o encaixe continua escolhido, e a tela vazia diz qual filtro está ligado');
+  s.minWeight.set(200);
+  site.detectSlot = (o) => good({ matched: true, slot_name: o.slotName, item: { name: 'Anel' }, needs_temp_baseline: true });
+  const send = async (slotName) => (s.pob.requestTradeUpgradeFromItem('Item Class: Rings', 1, slotName), await update(), last('minWeight'));
+  same([await send('Body Armour'), await send('Ring 1')], [200, null], 'item enviado do jogo para outro espaço: o peso mínimo do espaço de antes não vai junto');
+  s.pickSlot('Body Armour', null);
+  s.minSockets.set(null);
+  same(s.emptyText(), 'Nenhum item encontrado para este espaço.', 'sem filtro, não culpa nenhum');
+  s.maxPriceType.set('divine');
+  await s.runSearch();
+  s.maxPriceType.set('');
+  same([s.store.resultSlot().empty, s.emptyText()], ['Nenhum item encontrado com estes filtros: Moeda. Tire ou mude algum e busque de novo.', 'Nenhum item encontrado para este espaço.'], 'a tela vazia fala dos filtros da busca feita, e não dos campos mudados depois');
+  s.auth.set({ loggedIn: false, account: '' });
+  s.minWeight.set(200);
+  await s.runSearch();
+  same([last('minWeight'), s.minWeightHint()], [null, 'Só com login'], 'sem login a busca não tem peso mínimo, e o campo diz isso');
+  s.requiredMods.set([{ id: 'x' }]);
+  s.setJewelType('Radius');
+  same(s.requiredMods(), [], 'outro tipo de joia tem outros mods');
+}
+
+// ---------- The slot changed while the search ran ----------
+{
+  const busy = later();
+  const s = await open({ searchUpgrades: async (o) => (await busy.wait, good(found(o.slotName))) });
+  const run = s.runSearch();
+  s.pickSlot('Helmet', null);
+  same(s.otherResult(), null, 'enquanto busca não há resultado para mostrar');
+  busy.open();
+  await run;
+  same([onScreen(s), s.otherResult()?.label], [null, 'Arma 1'], 'o resultado da arma não aparece no elmo, mas a tela oferece abrir');
+  const showLast = () => UpgraderGearService.prototype.showResult.call({ search: s, pickSlot: (...a) => s.pickSlot(...a) }, s.otherResult());
+  showLast();
+  same([onScreen(s), s.otherResult()], ['Weapon 1', null], 'e abre com um clique');
+  // Regression: with an item sent from the game in that same slot, the link did nothing.
+  site.detectSlot = () => good({ matched: true, slot_name: 'Weapon 1', item: { name: 'Arco' }, needs_temp_baseline: true });
+  site.searchUpgrades = () => ({ ok: false, error: 'x', code: 'NO_MODS' });
+  s.pob.requestTradeUpgradeFromItem('Item Class: Bows');
+  await update();
+  same([onScreen(s), s.otherResult()?.label], [null, 'Arma 1'], 'a busca do item enviado falhou: o resultado de antes continua a um clique');
+  showLast();
+  same([onScreen(s), s.tempBaselineRaw()], ['Weapon 1', ''], 'e o clique volta ao item equipado');
+  site.searchUpgrades = () => ({ ok: false, error: 'x', code: 'NO_MODS' });
+  const failing = s.runSearch();
+  s.pickSlot('Helmet', null);
+  await failing;
+  ok(s.error().startsWith('Arma 1: '), 'erro da busca de outro espaço diz de qual é: ' + s.error());
+  s.pickSlot('Ring 1', null);
+  same(s.error(), '', 'e some ao escolher outro');
+  site.searchUpgrades = () => ({ ok: false, error: 'O site pediu uma verificação.', code: 'TRADER_BLOCKED', status: 403 });
+  await s.runSearch();
+  same([s.error(), s.blocked()], ['O site pediu uma verificação.', true], 'verificação do site: a tela mostra o botão que abre ela');
+  site.searchUpgrades = (o) => good(found(o.slotName));
+  await s.runSearch();
+  same([s.error(), s.blocked()], ['', false], 'e o botão some na busca seguinte');
+}
+
 // ---------- What was asked of a weapon, in the other pair ----------
 {
   const s = await open({ getMeta: (o) => good(metaOf(92, o.weaponSet === 2 ? [slot('Weapon 1 Swap'), ...SLOTS.slice(1)] : SLOTS)) });
   const picks = () => [s.requiredMods().length, s.blockedMods().length];
   const pick = () => (s.requiredMods.set([{ id: 'bow-1' }]), s.blockedMods.set([{ id: 'bow-2' }]));
   pick();
+  s.setRarity('worn');
   await s.pob.useWeaponSet(2);
   await update();
   same(picks(), [0, 0], 'Armas 2: o que foi exigido do arco não vai para a busca do cajado');
+  same(s.augmentBehaviour(), 'Keep', 'nem as runas de quem buscava outra cópia do arco único');
   s.pickSlot('Helmet', null);
   pick();
   await s.pob.useWeaponSet(1);
   await update();
   same(picks(), [1, 1], 'com o capacete escolhido, trocar de armas mantém os filtros dele');
+}
+
+// ---------- Only copies of the worn unique, in another item set ----------
+{
+  const s = await open({ getMeta: (o) => good(metaOf(92, o.itemSet === '2' ? SLOTS.map((x) => (x.slot_name === 'Ring 1' ? slot('Ring 1') : x)) : SLOTS)) });
+  s.pickSlot('Ring 1', null);
+  s.setRarity('worn');
+  await s.pob.updatePreset({ itemSetId: '2' });
+  await update();
+  same([s.activeSlot().equipped.rarity, s.rarity(), s.augmentBehaviour()], ['RARE', 'rare', 'Keep'], 'no outro conjunto o anel é raro: a busca volta aos raros por inteiro, com as runas do anúncio');
 }
 
 // ---------- The second pair of weapons ----------
@@ -438,14 +563,36 @@ for (const [lang, text] of [['pt-BR', 'Não deu para buscar agora. Detalhe: sem 
 {
   const s = await open();
   s.pickSlot('Ring 1', null);
-  s.onlyUnique.set(true);
+  s.setRarity('worn');
   site.detectSlot = () => good({ matched: true, slot_name: 'Ring 1', item: { name: 'Anel', base_name: 'Ruby Ring' }, needs_temp_baseline: true });
   s.pob.requestTradeUpgradeFromItem('Item Class: Rings');
   await update();
+  s.clearTempBaseline();
+  same([s.rarity(), s.augmentBehaviour()], ['rare', 'Keep'], 'de volta ao único equipado, "Só este único" não volta sozinho');
   s.pickSlot('Weapon 1', null);
   await s.runSearch();
-  same(calls('searchUpgrades').map((o) => [o.slotName, o.onlyUnique, o.baselineItemRaw]), [['Ring 1', false, 'Item Class: Rings'], ['Weapon 1', false, undefined]], 'o item enviado vale no lugar do único equipado, e só no espaço dele');
+  same(calls('searchUpgrades').map((o) => [o.slotName, o.uniqueName, o.baselineItemRaw]), [['Ring 1', undefined, 'Item Class: Rings'], ['Weapon 1', undefined, undefined]], 'o item enviado vale no lugar do único equipado, e só no espaço dele');
   same([s.tempBaselineLabel(), s.detectedNotice()], ['', ''], 'em outro espaço a tela não fala mais dele');
+}
+{
+  // Regression: a weak ring sent from the game kept standing in for the worn one, so a downgrade looked like an upgrade.
+  const s = await open();
+  s.pob.requestTradeUpgradeFromItem('Item Class: Helmets');
+  await update();
+  await s.runSearch();
+  UpgraderGearService.prototype.open.call({ search: s, pob: s.pob }, 'helmet', 0);
+  await s.runSearch();
+  same(calls('searchUpgrades').map((o) => o.baselineItemRaw), ['Item Class: Helmets', 'Item Class: Helmets', undefined], 'busca repetida na mesma aba compara com o item enviado; aberta pelo equipamento, com o que o personagem usa');
+  const page = fs.readFileSync(path.join(import.meta.dirname, '..', 'renderer/src/web/upgrader/upgrader.component.ts'), 'utf8');
+  for (const name of ['find', 'findByLink']) ok(new RegExp(`protected ${name}\\(\\): void \\{\\s*this\\.search\\.clearTempBaseline\\(\\)`).test(page), `botão de busca do equipamento (${name}) mede contra o item equipado`);
+}
+{
+  const s = await open({ detectSlot: () => good({ matched: false, flask: true, item: { name: 'Ultimate Life Flask' } }) });
+  s.pob.requestTradeUpgradeFromItem('Item Class: Life Flasks');
+  await update();
+  same([calls('searchUpgrades').length, /frasco|flask/i.test(s.itemNotice()), s.tempBaselineRaw()], [0, true, ''], 'frasco enviado do jogo: diz que a busca não vale para ele: ' + s.itemNotice());
+  await s.runSearch();
+  same(s.itemNotice(), '', 'e o aviso não fica por cima da busca seguinte');
 }
 {
   const s = await open();
@@ -465,7 +612,7 @@ for (const [lang, text] of [['pt-BR', 'Não deu para buscar agora. Detalhe: sem 
   dictionaries = 'offline';
   s.pob.requestTradeUpgradeFromItem(PT_ITEM);
   await update();
-  ok(/has to be translated for PoB2/.test(s.error()) && !calls('detectSlot').length && s.canSearch(), 'item em português sem os dicionários: avisa e não manda ao PoB2 um texto que ele não lê: ' + s.error());
+  ok(/translate the item from Portuguese for PoB2/.test(s.error()) && !calls('detectSlot').length && s.canSearch(), 'item em português sem os dicionários: avisa e não manda ao PoB2 um texto que ele não lê: ' + s.error());
   site.detectSlot = () => good({ matched: false, item: { base_name: 'Scroll of Wisdom' } });
   s.pob.requestTradeUpgradeFromItem('Item Class: Stackable Currency');
   await update();
@@ -481,7 +628,7 @@ for (const [lang, text] of [['pt-BR', 'Não deu para buscar agora. Detalhe: sem 
 // ---------- Errors ----------
 {
   const s = await open({ getMeta: () => ({ ok: false, error: 'engine: died', code: 'WORKER_UNHEALTHY' }) });
-  same([s.error(), s.canSearch()], ['Ele reinicia sozinho. Tente de novo em alguns segundos.', false], 'PoB2 parou ao abrir: explica, sem o texto cru do motor');
+  same([s.error(), s.canSearch()], ['O PoB2 parou de responder. Tente de novo; se continuar, feche e abra o Guia.', false], 'PoB2 parou ao abrir: explica, sem o texto cru do motor');
   site.getMeta = () => good(metaOf(92));
   await update();
   same([s.error(), s.canSearch()], ['', true], 'e a tela tenta de novo');

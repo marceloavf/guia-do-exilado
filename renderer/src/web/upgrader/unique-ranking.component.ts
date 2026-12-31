@@ -34,11 +34,11 @@ export class UniqueRankingComponent {
   protected readonly picked = computed(() => this.uniques().find((u) => u.name === this.store.uniquePicked()) ?? null);
   protected readonly shown = computed(() => (this.all() ? this.uniques() : this.uniques().filter((u, i) => i < FIRST || !!this.found(u) || u === this.picked())));
   protected readonly noneBetter = computed(() => !!this.uniques().length && !this.uniques().some((u) => u.score_percent > 0 && !u.wear_warnings?.length));
-  protected readonly ownRunes = computed(() => this.store.uniquesAsked()?.augmentBehaviour === 'Copy Current');
+  protected readonly ownRunes = computed(() => this.search.takesRunes() && this.store.uniquesAsked()?.augmentBehaviour === 'Copy Current');
   protected readonly maxLevel = computed(() => this.store.uniquesAsked()?.maxLevel ?? 0);
   protected readonly notCounted = computed(() => this.picked()?.lines.filter((l) => !l.counted).length ?? 0);
 
-  protected found(u: PobTraderUnique): { total: number; shown: number } | undefined {
+  protected found(u: PobTraderUnique): NonNullable<PobTraderSearchResult['uniquesFound']>[string] | undefined {
     return this.result().uniquesFound?.[u.name];
   }
 
@@ -50,7 +50,7 @@ export class UniqueRankingComponent {
   protected state(u: PobTraderUnique): { text: string; bad?: boolean } {
     const t = (key: string, params?: Record<string, string>) => this.i18n.t('upg.uniq.' + key, params);
     const f = this.found(u);
-    if (f?.shown) return { text: t('found', { n: this.search.fmtNum(f.shown, 0), total: this.search.fmtNum(f.total, 0) }) };
+    if (f?.shown) return { text: t('found', { shown: this.search.fmtNum(f.shown, 0), n: this.search.fmtNum(f.total, 0) }) };
     if (f && !f.total) return { text: t('zero') };
     if (!u.on_site) return { text: t('offSite') };
     if (u.wear_warnings?.length) return { text: this.i18n.t('compare.verdict.NOT_VIABLE'), bad: true };
@@ -65,7 +65,7 @@ export class UniqueRankingComponent {
     const small = u.price_div < 1 && !!exalted;
     const cur = this.trade.currencies().find((c) => c.id === (small ? 'exalted' : 'divine'));
     const value = small ? u.price_div / exalted : u.price_div;
-    return { amount: this.search.fmtNum(value, value < 10 ? 1 : 0), img: cur ? this.trade.currencyImage(cur) : '', name: cur ? this.data.gameName(cur.text) : small ? 'exalted' : 'divine' };
+    return { amount: this.search.fmtNum(value, value < 0.1 ? 2 : value < 10 ? 1 : 0), img: cur ? this.trade.currencyImage(cur) : '', name: cur ? this.data.gameName(cur.text) : small ? 'exalted' : 'divine' };
   }
 
   protected warnings(u: PobTraderUnique): string[] {
@@ -78,17 +78,17 @@ export class UniqueRankingComponent {
 
   protected canSearchMore(u: PobTraderUnique): boolean {
     const f = this.found(u);
-    return u.on_site && (!f || f.shown < f.total);
+    return u.on_site && (!f || f.more);
   }
 
   protected pick(u: PobTraderUnique): void {
     const off = this.store.uniquePicked() === u.name;
     this.store.uniquePicked.set(off ? '' : u.name);
     this.store.selectedId.set('');
-    if (!off && u.on_site && !this.found(u)) void this.search.searchCopies(u.name);
+    if (!off && u.on_site && !this.found(u)) void this.search.searchCopies(u);
   }
 
   protected more(u: PobTraderUnique): void {
-    void this.search.searchCopies(u.name, this.search.fetchPages());
+    void this.search.searchCopies(u, (this.found(u)?.pages ?? 0) + this.search.fetchPages());
   }
 }

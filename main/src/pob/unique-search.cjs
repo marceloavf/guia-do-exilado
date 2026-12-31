@@ -39,20 +39,24 @@ function pricePages(slotName, nodeId) {
   return [/^(Ring|Amulet|Belt)/.test(slot) ? 'UniqueAccessories' : 'UniqueArmours'];
 }
 
-/** Cheapest version of each unique in Divine: the same name comes once per base (the Runemastered one too). */
+// Grand Spectrum is three jewels with one name: PoB2 says which one it ranked.
+const priceKey = (name, base) => nameKey(name) + (base ? `|${base}` : '');
+
+/** Cheapest version of each unique in Divine: the same name comes once per base (the Runemastered one too). Also by name and base. */
 function cheapestPrices(pages) {
   const prices = new Map();
   for (const page of pages) {
     for (const line of Object.values(page?.lines ?? {})) {
-      const key = nameKey(line.name);
-      if (line.value > 0 && !(prices.get(key) <= line.value)) prices.set(key, line.value);
+      for (const key of [priceKey(line.name), priceKey(line.name, line.base)]) {
+        if (line.value > 0 && !(prices.get(key) <= line.value)) prices.set(key, line.value);
+      }
     }
   }
   return prices;
 }
 
-/** Search body for copies of one unique. By name only, so every base of it comes; an unidentified copy has nothing to measure. */
-function copiesQuery(name, o) {
+/** Search body for copies of one unique. Without `base` every version of it comes; an unidentified copy has nothing to measure. */
+function copiesQuery(name, o, base) {
   const misc = { identified: { option: 'true' } };
   if (o.includeMirrored !== true) misc.mirrored = { option: 'false' };
   if (o.includeCorrupted === false) misc.corrupted = { option: 'false' };
@@ -65,13 +69,17 @@ function copiesQuery(name, o) {
   const stats = [{ type: 'and', filters: mods(o.requiredMods) }];
   const blocked = mods(o.blockedMods);
   if (blocked.length) stats.push({ type: 'not', filters: blocked });
-  return { query: { status: { option: String(o.tradeType || 'securable') }, name, stats, filters }, sort: { price: 'asc' } };
+  return { query: { status: { option: String(o.tradeType || 'securable') }, name, ...(base && { type: String(base) }), stats, filters }, sort: { price: 'asc' } };
 }
 
 const within = (promise, ms) => {
   let timer;
   return Promise.race([promise, new Promise((resolve) => (timer = setTimeout(resolve, ms, null)))]).finally(() => clearTimeout(timer));
 };
+
+// The currency prices are asked with the search: once it ends, it does not wait longer than this for them.
+const RATES_WAIT_MS = 3_000;
+const ratesSoon = async (asked) => (await within(asked, RATES_WAIT_MS)) ?? { rates: { divine: 1 }, known: false };
 
 /** What poe.ninja and the site's own list say of each unique of the ranking. */
 async function describe(ranked, { trade, league, o, rates }) {
@@ -84,7 +92,7 @@ async function describe(ranked, { trade, league, o, rates }) {
   // Without a currency the site reads the limit in Exalted Orbs.
   const limit = positive(o.maxPrice) * (rates[o.maxPriceType || 'exalted'] || 0);
   return ranked.map((u) => {
-    const price = prices.get(nameKey(u.name)) ?? null;
+    const price = prices.get(priceKey(u.name, u.search_base)) ?? null;
     return { ...u, price_div: price, on_site: !known.size || known.has(nameKey(u.name)), over_price: !!(limit && price && price > limit * OVER_LIMIT) };
   });
 }
@@ -96,20 +104,23 @@ function pickForSearch(uniques, count = AUTO_UNIQUES) {
   return uniques.filter((u) => u.on_site && !u.over_price && wearable(u) && (!u.worn || u.top_percent > 0)).slice(0, count);
 }
 
-/** Copies of each unique, one after the other. What the site already sent is kept when its limit runs out midway. */
-async function fetchCopies(names, { trade, league, o, pages, emit }) {
+/** Copies of each unique, one after the other. What the site already sent is kept when it stops answering midway. */
+async function fetchCopies(names, { trade, league, o, pages, emit, mirrored, bases }) {
   const known = siteUniques(await trade.data().catch(() => null));
-  await trade.precheck(['search', 'fetch'], WAIT_MS);
+  const queryOf = (name) => copiesQuery(known.get(nameKey(name)) ?? name, mirrored.has(name) ? { ...o, includeMirrored: true } : o, bases.get(name));
+  // Searches still in memory spend nothing: coming back to a slot works even with the site's limit full.
+  if (!names.every((name) => trade.cachedSearch(league, queryOf(name), {}))) await trade.precheck(['search', 'fetch'], WAIT_MS);
+  const signedIn = await trade.hasLogin();
   const out = { items: [], found: {}, queryId: '', total: 0, partial: false };
   for (const [i, name] of names.entries()) {
     emit({ stage: 'copies', name, page: i + 1, pages: names.length });
-    const siteName = known.get(nameKey(name)) ?? name;
-    const seen = { total: 0, shown: 0 };
+    const seen = { total: 0, shown: 0, pages, more: false };
     try {
-      const res = await trade.search(league, copiesQuery(siteName, o), { maxWaitMs: WAIT_MS });
+      const res = await trade.search(league, queryOf(name), { maxWaitMs: WAIT_MS });
       out.queryId ||= res.id;
       out.total += seen.total = Number(res.total) || 0;
       const ids = res.result.slice(0, pages * PAGE);
+      seen.more = res.result.length > ids.length && pages < MAX_PAGES;
       // Registered before the listings: a limit here still says how many copies there are.
       out.found[name] = seen;
       for (let at = 0; at < ids.length; at += PAGE) {
@@ -124,12 +135,15 @@ async function fetchCopies(names, { trade, league, o, pages, emit }) {
         out.found[name] = seen;
         continue;
       }
-      if (!err?.retry || !out.items.length) throw err;
-      if (!seen.shown) delete out.found[name];
+      if (err?.blocked || !out.items.length) throw err;
+      if (seen.shown) seen.more = true;
+      else delete out.found[name];
       out.partial = true;
       break;
     }
   }
+  // The login died on the way: the client went on without it.
+  out.sessionExpired = signedIn && !(await trade.hasLogin());
   return out;
 }
 
@@ -140,7 +154,7 @@ async function fetchCopies(names, { trade, league, o, pages, emit }) {
 async function searchUniques(o, { worker, trade, emit, ratesOf }) {
   const league = String(o.league || 'Standard');
   const asked = (Array.isArray(o.uniqueNames) ? o.uniqueNames : []).map((n) => String(n)).filter(Boolean).slice(0, AUTO_UNIQUES);
-  const rates = await ratesOf(league);
+  const asking = ratesOf(league);
   let uniques;
   let aboveLevel = 0;
   let names = asked;
@@ -148,12 +162,16 @@ async function searchUniques(o, { worker, trade, emit, ratesOf }) {
     emit({ stage: 'ranking' });
     const ranking = await worker.traderRankUniques(o);
     if (!ranking.ok) return ranking;
-    uniques = await describe(ranking.data.uniques, { trade, league, o, rates });
+    uniques = await describe(ranking.data.uniques, { trade, league, o, rates: (await ratesSoon(asking)).rates });
     aboveLevel = Number(ranking.data.above_level) || 0;
     names = pickForSearch(uniques).map((u) => u.name);
   }
+  // Kalandra's Touch only exists mirrored.
+  const mirrored = new Set((uniques ?? []).filter((u) => u.mirrored).map((u) => u.name));
+  const bases = new Map(uniques ? uniques.map((u) => [u.name, u.search_base]) : asked.map((name) => [name, o.uniqueBase]));
   const pages = asked.length ? Math.max(1, Math.min(MAX_PAGES, Number(o.fetchPages) || 1)) : 1;
-  const copies = names.length ? await fetchCopies(names, { trade, league, o, pages, emit }) : { items: [], found: {}, queryId: '', total: 0, partial: false };
+  const copies = names.length ? await fetchCopies(names, { trade, league, o, pages, emit, mirrored, bases }) : { items: [], found: {}, queryId: '', total: 0, partial: false, sessionExpired: false };
+  const { rates, known: ratesKnown } = await ratesSoon(asking);
   let measured = { equipped_label: '', evaluated_count: 0, filtered_out_count: 0, items: [] };
   if (copies.items.length) {
     emit({ stage: 'evaluating', count: copies.items.length });
@@ -161,14 +179,15 @@ async function searchUniques(o, { worker, trade, emit, ratesOf }) {
       ...o,
       listings: copies.items.map((c) => c.row),
       // Each listing's own link: PoB2 writes its name, base, price and seller over this one.
-      lastQuery: copiesQuery('', o),
+      lastQuery: copiesQuery('', mirrored.size ? { ...o, includeMirrored: true } : o),
       league,
       currencyRates: rates,
     });
     if (!res.ok) return res;
     measured = res.data;
   }
-  const uniqueOf = new Map(copies.items.map((c) => [c.row.id, c.name]));
+  // PoB2 answers with the best ones first.
+  const place = new Map(copies.items.map((c, i) => [c.row.id, i]));
   return {
     ok: true,
     data: {
@@ -179,7 +198,7 @@ async function searchUniques(o, { worker, trade, emit, ratesOf }) {
       league,
       fullTradeUrl: '',
       usedAnonymousFallback: false,
-      sessionExpired: false,
+      sessionExpired: copies.sessionExpired,
       authenticated: await trade.hasLogin(),
       isWeapon: false,
       minWeight: 0,
@@ -190,12 +209,13 @@ async function searchUniques(o, { worker, trade, emit, ratesOf }) {
       equippedLabel: measured.equipped_label || '',
       evaluatedCount: measured.evaluated_count || 0,
       filteredOutCount: measured.filtered_out_count || 0,
-      items: (measured.items || []).map((item) => ({ ...item, unique: uniqueOf.get(item.id) ?? '' })),
+      items: (measured.items || []).map((item) => ({ ...item, unique: copies.items[place.get(item.id)]?.name ?? '', site_rank: place.get(item.id) })),
       currencyRates: rates,
+      ratesKnown,
       ...(uniques && { uniques, uniquesAboveLevel: aboveLevel }),
       uniquesFound: copies.found,
     },
   };
 }
 
-module.exports = { AUTO_UNIQUES, nameKey, siteUniques, pricePages, cheapestPrices, copiesQuery, pickForSearch, searchUniques, siteUniqueName };
+module.exports = { AUTO_UNIQUES, nameKey, siteUniques, pricePages, cheapestPrices, copiesQuery, pickForSearch, ratesSoon, searchUniques, siteUniqueName };

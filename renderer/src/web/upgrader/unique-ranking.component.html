@@ -45,7 +45,9 @@
       }
     </ul>
     <div class="notes">
-      <p>{{ 'upg.uniq.top' | t: { avg: search.fmtPct(u.score_percent), top: search.fmtPct(u.top_percent) } }}</p>
+      @if (search.fmtPct(u.score_percent) !== search.fmtPct(u.top_percent)) {
+        <p>{{ 'upg.uniq.top' | t: { avg: search.fmtPct(u.score_percent), top: search.fmtPct(u.top_percent) } }}</p>
+      }
       @if (u.varies) {
         <p>{{ (u.version ? 'upg.uniq.varies' : 'upg.uniq.variesAny') | t: { version: u.version } }}</p>
       }

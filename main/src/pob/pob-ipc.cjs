@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const { PobWorker } = require('./pob-worker.cjs');
 const { parseBuildData, isPobXml, MAX_POB_BYTES } = require('./pob-build-data.cjs');
 const pob2Data = require('./pob2-data.cjs');
-const { searchUniques, siteUniqueName } = require('./unique-search.cjs');
+const { ratesSoon, searchUniques, siteUniqueName } = require('./unique-search.cjs');
 const shared = require('../app/shared.cjs');
 const { tr } = require('../app/lang.cjs');
 const { dlog } = require('../app/debug-log.cjs');
@@ -63,18 +63,14 @@ const { SEARCH_LINK_RE: TRADE_SEARCH_URL } = require('../trade/trade-site.cjs');
 
 const asObj = (o) => (o && typeof o === 'object' ? o : {});
 
-/** Divine Orb price of each currency, to compare listings priced in different currencies. */
+/** Divine Orb price of each currency, to compare listings priced in different currencies; `known` false = no price came. */
 async function currencyRates(league) {
-  try {
-    const n = await shared.trade.ninja(String(league || ''), 'Currency');
-    const rates = { divine: 1 };
-    for (const [id, entry] of Object.entries(n?.lines || {})) {
-      if (typeof entry?.value === 'number' && entry.value > 0) rates[id] = entry.value;
-    }
-    return rates;
-  } catch {
-    return { divine: 1 };
+  const n = await shared.trade.ninja(String(league || ''), 'Currency').catch(() => null);
+  const rates = { divine: 1 };
+  for (const [id, entry] of Object.entries(n?.lines || {})) {
+    if (typeof entry?.value === 'number' && entry.value > 0) rates[id] = entry.value;
   }
+  return { rates, known: Object.keys(rates).length > 1 };
 }
 
 function progressSender(e) {
@@ -88,6 +84,7 @@ async function searchAndEvaluate(o, gen, emit) {
   // A pasted link keeps its own league; the PoB2 search uses the league picked on the screen.
   const league = String(gen.league || o.league || 'Standard');
   emit({ stage: 'searching' });
+  const asking = currencyRates(league);
   const found = await shared.trade.searchUpgradesPaginated({
     league,
     postBody: gen.postBody,
@@ -95,9 +92,10 @@ async function searchAndEvaluate(o, gen, emit) {
     isWeapon: gen.isWeapon,
     fetchPages: Number(o.fetchPages) || 10,
     adjustWeight: gen.adjustWeight,
+    keepMinimum: !!gen.keepMinimum,
     onProgress: emit,
   });
-  const rates = await currencyRates(league);
+  const { rates, known: ratesKnown } = await ratesSoon(asking);
   emit({ stage: 'evaluating', count: found.items.length });
   const evalRes = await shared.pobWorker.traderEvaluateResults({
     ...o,
@@ -109,6 +107,8 @@ async function searchAndEvaluate(o, gen, emit) {
     currencyRates: rates,
   });
   if (!evalRes.ok) return evalRes;
+  // PoB2 answers with the best ones first.
+  const siteRank = new Map(found.items.map((x, i) => [x.id, i]));
   return {
     ok: true,
     data: {
@@ -116,6 +116,7 @@ async function searchAndEvaluate(o, gen, emit) {
       total: found.total,
       fetchedCount: found.fetchedCount,
       partial: !!found.partial,
+      converted: !!gen.isLink && !!found.converted,
       league,
       fullTradeUrl: gen.fullTradeUrl || '',
       usedAnonymousFallback: !!found.usedAnonymousFallback,
@@ -130,8 +131,9 @@ async function searchAndEvaluate(o, gen, emit) {
       equippedLabel: evalRes.data.equipped_label || '',
       evaluatedCount: evalRes.data.evaluated_count || 0,
       filteredOutCount: evalRes.data.filtered_out_count || 0,
-      items: evalRes.data.items || [],
+      items: (evalRes.data.items || []).map((item) => ({ ...item, site_rank: siteRank.get(item.id) })),
       currencyRates: rates,
+      ratesKnown,
     },
   };
 }
@@ -146,7 +148,9 @@ function decodeLeague(raw) {
 
 function traderFailure(err, what) {
   dlog(`upgrade: ${what} falhou`, { msg: err?.message, status: err?.status, retry: err?.retry });
-  return { ok: false, error: String(err?.message || err), code: 'TRADER_ERROR', status: err?.status || 0, retry: err?.retry || 0 };
+  // 'blocked': the player can pass the site's check in its own window.
+  const code = err?.code === 'blocked' ? 'TRADER_BLOCKED' : 'TRADER_ERROR';
+  return { ok: false, error: String(err?.message || err), code, status: err?.status || 0, retry: err?.retry || 0 };
 }
 
 function openFromItem(text) {
@@ -184,6 +188,7 @@ function registerTraderIpc() {
           anonymousPostBody: g.anonymous_post_body,
           isWeapon: !!g.is_weapon,
           adjustWeight: o.adjustWeight !== false,
+          keepMinimum: typeof o.minWeight === 'number' && o.minWeight > 0,
           slotName: g.slot_name,
           fullTradeUrl: g.full_trade_url,
           minWeight: g.min_weight,
@@ -211,7 +216,7 @@ function registerTraderIpc() {
       const p = parsedRes.data;
       return await searchAndEvaluate(
         o,
-        { league: decodeLeague(p.league), postBody: p.post_body, anonymousPostBody: p.post_body, isWeapon: false, adjustWeight: false, fullTradeUrl: String(o.url || '') },
+        { league: decodeLeague(p.league), postBody: p.post_body, anonymousPostBody: p.post_body, isWeapon: false, adjustWeight: false, isLink: true, fullTradeUrl: String(o.url || '') },
         emit,
       );
     } catch (err) {

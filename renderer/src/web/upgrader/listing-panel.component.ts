@@ -56,7 +56,7 @@ export class ListingPanelComponent {
   protected readonly emptySockets = computed(() => {
     const n = this.item().card.empty_sockets ?? 0;
     // The other options already put runes in them, or judge the item without any.
-    return n && this.search.augmentBehaviour() === 'Keep' ? this.i18n.t(n === 1 ? 'upg.emptySockets.one' : 'upg.emptySockets', { n }) : '';
+    return n && this.search.measuredAsSold() ? this.i18n.t(n === 1 ? 'upg.emptySockets.one' : 'upg.emptySockets', { n }) : '';
   });
   protected readonly rows = computed<ChangeRow[]>(() => {
     const it = this.item();

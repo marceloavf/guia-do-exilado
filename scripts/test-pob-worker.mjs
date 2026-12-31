@@ -93,7 +93,7 @@ await test('every call about a build says which build, set and skill it is about
   w.request = async (_method, params) => ((sent = params), { ok: false });
   const build = { build_path: 'b.xml', pob_path: 'C:\\PoB', context: 'BOSS', item_set: '2', tree_set: '3', loadout: 'Fim', skill: '4' };
   const asked = { buildPath: 'b.xml', pobPath: 'C:\\PoB', context: 'BOSS', itemSet: '2', treeSet: '3', loadout: 'Fim', skill: '4' };
-  const calls = ['loadBuild', 'damageSkills', 'evaluateItem', 'traderGetMeta', 'traderDetectSlot', 'traderListSlotMods', 'traderGenerateQuery', 'traderEvaluateResults', 'traderParseUrl'];
+  const calls = ['loadBuild', 'damageSkills', 'evaluateItem', 'traderGetMeta', 'traderDetectSlot', 'traderListSlotMods', 'traderGenerateQuery', 'traderEvaluateResults', 'traderRankUniques', 'traderParseUrl'];
   for (const method of calls) {
     await w[method](asked);
     for (const [key, value] of Object.entries(build)) assert.equal(sent[key], value, `${method}: ${key}`);

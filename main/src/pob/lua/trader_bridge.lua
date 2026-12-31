@@ -393,12 +393,6 @@ local function normalize_category_for_query_mods(item_category, mod_table)
 	if item_category == "weapon.flail" then
 		return "Flail"
 	end
-	if item_category == "Life Flask" then
-		return "LifeFlask"
-	end
-	if item_category == "Mana Flask" then
-		return "ManaFlask"
-	end
 	return item_category
 end
 
@@ -453,17 +447,14 @@ local function resolve_category(slot_name, existing_item, jewel_type)
 		end
 	end
 	local q_str, cat = tradeHelpers.getTradeCategory(slot_name, existing_item)
-	if not cat then
+	-- PoB2 0.28 gives flasks a category of their own ("flask.life"), and they are not searched.
+	if not cat or q_str:find("^flask") then
 		return nil, nil
 	end
 	if cat == "Jewel" then
 		cat = tostring(jewel_type or "Base") .. "Jewel"
 	elseif cat == "weapon.flail" then
 		cat = "Flail"
-	elseif cat == "Life Flask" then
-		cat = "LifeFlask"
-	elseif cat == "Mana Flask" then
-		cat = "ManaFlask"
 	elseif cat == "Targe" then
 		-- PoB2 0.28 answers "armour.focus" here.
 		q_str = "armour.targe"
@@ -557,11 +548,16 @@ end
 
 -- unique search: begin
 -- By name only: the same unique can come on more than one base (the Runemastered one too).
-local function unique_search_target(name)
+-- Except Grand Spectrum: three jewels that only share the name.
+local function unique_search_base(name, base)
+	return name == "Grand Spectrum" and base or nil
+end
+
+local function unique_search_target(name, base)
 	if type(name) ~= "string" or name == "" then
 		return nil
 	end
-	return { name = name }
+	return { name = name, base = unique_search_base(name, base) }
 end
 
 local function search_rarity(target)
@@ -574,6 +570,7 @@ local function apply_unique_target(query, target, keep_min)
 		return false
 	end
 	query.name = target.name
+	query.type = target.base
 	local dropped = false
 	local kept = {}
 	for _, group in ipairs(query.stats or {}) do
@@ -637,6 +634,13 @@ local function without_main_skill(output)
 	for _, key in ipairs(LOST_DAMAGE) do copy[key] = 0 end
 	copy.Minion = nil
 	return copy
+end
+
+-- PoB2 keeps the stats of a Time-Lost jewel and gives the first passive in its radius those of the jewel tried before.
+local function output_with(calc_func, phys_slot, item)
+	local cache = GlobalCache.cachedData.CALCULATOR
+	if cache then cache.radiusJewelData = nil end
+	return calc_func({ repSlotName = phys_slot, repItem = item })
 end
 
 -- Same rules as the comparison: the skills of the item under test replace those of the equipped one and keep their supports.
@@ -799,8 +803,8 @@ function M.detect_slot_for_item(params)
 	for _, slot_name in ipairs(BASE_SLOTS) do
 		local slot = it.slots[slot_name]
 		if is_slot_in_use(slot) then
-			local q_str, cat = resolve_category(slot_name, item, jewel_type)
-			if cat ~= nil and q_str ~= "flask" and it:IsItemValidForSlot(item, slot_name) then
+			local _, cat = resolve_category(slot_name, item, jewel_type)
+			if cat ~= nil and it:IsItemValidForSlot(item, slot_name) then
 				local existing = slot.selItemId and it.items[slot.selItemId] or nil
 				t_insert(candidates, {
 					slot_name = slot_name,
@@ -823,8 +827,8 @@ function M.detect_slot_for_item(params)
 	for _, node_id in ipairs(active_sockets) do
 		local sock = it.sockets[node_id]
 		local phys_slot = "Jewel " .. tostring(node_id)
-		local q_str, cat = resolve_category(phys_slot, item, jewel_type)
-		if cat ~= nil and q_str ~= "flask" and it:IsItemValidForSlot(item, phys_slot) then
+		local _, cat = resolve_category(phys_slot, item, jewel_type)
+		if cat ~= nil and it:IsItemValidForSlot(item, phys_slot) then
 			local existing = sock.selItemId and it.items[sock.selItemId] or nil
 			t_insert(candidates, {
 				slot_name = phys_slot,
@@ -840,6 +844,7 @@ function M.detect_slot_for_item(params)
 		return {
 			matched = false,
 			reason = "not_equippable",
+			flask = item.type == "Flask" or item.type == "Charm" or nil,
 			item_class = raw_class,
 			item_name = (item.title and item.title ~= "" and item.title) or item.baseName or raw_name,
 			item = build_item_summary(item),
@@ -922,7 +927,6 @@ function M.get_meta(_params)
 		local sname = slot_obj.slotName
 		local existing = slot_obj.selItemId and it.items[slot_obj.selItemId] or nil
 		local q_str, cat = resolve_category(sname, existing, "Base")
-		local supported = cat ~= nil and q_str ~= "flask"
 		t_insert(slots, {
 			slot_name = sname,
 			label = display_label or slot_obj.label or sname,
@@ -933,7 +937,7 @@ function M.get_meta(_params)
 			is_amulet = sname == "Amulet",
 			category_query = q_str,
 			category_label = cat,
-			supported = supported,
+			supported = cat ~= nil,
 			equipped = build_item_summary(existing),
 		})
 	end
@@ -1061,6 +1065,35 @@ function M.list_slot_mods(params)
 	end)
 end
 
+-- What an empty armour slot is measured on: the best plain base the character can wear for its highest attribute.
+-- PoB2's own stand-in is a jewel, and the mods that raise the item's own defences are worth almost nothing on it.
+local function plain_armour_base(slot_name)
+	local out = build.calcsTab.mainOutput
+	local has = { str = num(out.Str), dex = num(out.Dex), int = num(out.Int) }
+	local highest = m_max(has.str, has.dex, has.int)
+	local attribute = has.str == highest and "str" or has.dex == highest and "dex" or "int"
+	local best, best_level = nil, -1
+	for key, base in pairs(data.itemBases) do
+		if base.type == slot_name and base.armour and not base.hidden and not base.tags.runeforged then
+			local req, name = base.req or {}, base.name or key
+			local level, needs = num(req.level), num(req[attribute])
+			local wearable = needs > 0 and needs <= highest and needs == num(req.str) + num(req.dex) + num(req.int) and level <= build.characterLevel
+			if wearable and (level > best_level or level == best_level and name < best) then best, best_level = name, level end
+		end
+	end
+	return best
+end
+
+-- Kalandra's Touch only exists mirrored, and PoB2's text of it says so.
+local function always_mirrored(name)
+	for _, raws in pairs(data.uniques or {}) do
+		for _, raw in pairs(raws) do
+			if type(raw) == "string" and raw:match("^[^\n]*") == name then return raw:find("\nMirrored") ~= nil end
+		end
+	end
+	return false
+end
+
 function M.generate_query(params)
 	local mod_data = get_query_mods()
 	local slot, phys_slot, existing_item = resolve_slot_and_item(params.slot_name, params.node_id)
@@ -1073,15 +1106,17 @@ function M.generate_query(params)
 		local incomplete = complete_new_type(mod_data, active_item, item_category)
 
 		local stat_weights = resolve_stat_weights(params.stat_weights)
-		local test_item_type = active_item and active_item.baseName or "Diamond"
+		local test_item_type = active_item and active_item.baseName or plain_armour_base(phys_slot) or "Diamond"
 		local item_raw_str = "Rarity: RARE\nStat Tester\n" .. test_item_type
+		-- Bases of the same name can have other defences or damage.
+		if active_item and active_item.base and active_item.base.id then item_raw_str = item_raw_str .. "\nBase Type Id: " .. active_item.base.id end
 		if jewel_type == "Radius" then
 			item_raw_str = "Rarity: RARE\nStat Tester\nTime-Lost Sapphire\nRadius: Small\nImplicits: 0"
 		end
 		local test_item = parse_item_raw(item_raw_str)
 
 		local calc_func, base_output = build.calcsTab:GetMiscCalculator()
-		local base_item_output = calc_func({ repSlotName = phys_slot, repItem = test_item })
+		local base_item_output = output_with(calc_func, phys_slot, test_item)
 		local base_stat_value = weighted_ratio_outputs(base_output, base_item_output, stat_weights) * 1000
 
 		local mod_weights = {}
@@ -1124,7 +1159,7 @@ function M.generate_query(params)
 						test_item.explicitModLines[1] = { line = mod_line, custom = true }
 						test_item:BuildAndParseRaw()
 
-						local output = calc_func({ repSlotName = phys_slot, repItem = test_item })
+						local output = output_with(calc_func, phys_slot, test_item)
 						local mean_diff = weighted_ratio_outputs(base_output, output, stat_weights) * 1000 - base_stat_value
 						if mean_diff > 0.01 then
 							t_insert(mod_weights, {
@@ -1171,7 +1206,7 @@ function M.generate_query(params)
 			end
 		end
 		test_item:BuildAndParseRaw()
-		local original_output = active_item and calc_func({ repSlotName = phys_slot, repItem = test_item }) or base_output
+		local original_output = active_item and output_with(calc_func, phys_slot, test_item) or base_item_output
 		local current_stat_diff = weighted_ratio_outputs(base_output, original_output, stat_weights) * 1000 - base_stat_value
 
 		t_sort(mod_weights, function(a, b)
@@ -1193,7 +1228,8 @@ function M.generate_query(params)
 		local required_mods = type(params.required_mods) == "table" and params.required_mods or {}
 		local blocked_mods = type(params.blocked_mods) == "table" and params.blocked_mods or {}
 
-		local unique_target = unique_search_target(params.unique_name)
+		local unique_target = unique_search_target(params.unique_name, active_item and active_item.baseName)
+		local leaves_mirrored_out = params.include_mirrored ~= true and not (unique_target and always_mirrored(unique_target.name))
 
 		local function build_base_filters()
 			local filters = {
@@ -1209,7 +1245,7 @@ function M.generate_query(params)
 				budget = budget - 4
 			end
 			local misc = {}
-			if params.include_mirrored ~= true then
+			if leaves_mirrored_out then
 				budget = budget - 3
 				misc.mirrored = { option = "false" }
 			end
@@ -1478,8 +1514,26 @@ local function append_mod_entries(dst, list, prefix)
 	end
 end
 
+-- Numbers of a weapon and requirements (by the site's type): PoB2 tells bases of the same name apart by them.
+local WEAPON_PROPERTIES = { ["Physical Damage"] = true, ["Critical Hit Chance"] = true, ["Attacks per Second"] = true }
+local ATTRIBUTE_REQUIREMENTS = { [63] = "Str", [64] = "Dex", [65] = "Int" }
+
+-- "Reduced Attribute Requirements" changes the numbers PoB2 looks for: which attributes are asked is enough for an armour.
+local function base_id_by_attributes(base_name, asked)
+	local found, several
+	for _, base in ipairs(data.itemBasesByName and data.itemBasesByName[base_name] or {}) do
+		local req, same = base.req or {}, base.armour ~= nil
+		for _, attribute in pairs(ATTRIBUTE_REQUIREMENTS) do
+			same = same and (num(req[attribute:lower()]) > 0) == (asked[attribute] == true)
+		end
+		if same then found, several = base.id, found ~= nil end
+	end
+	return not several and found or nil
+end
+
 local function trade_entry_to_raw(trade_entry)
 	local item = trade_entry.item or {}
+	local weapon_lines = {}
 	local spirit, armour, evasion, es, charm_slots, quality, radius, limit
 
 	if type(item.properties) == "table" then
@@ -1503,6 +1557,8 @@ local function trade_entry_to_raw(trade_entry)
 					radius = val
 				elseif name == "Limited to" then
 					limit = val
+				elseif WEAPON_PROPERTIES[name] then
+					t_insert(weapon_lines, name .. ": " .. tostring(val))
 				end
 			end
 		end
@@ -1525,19 +1581,28 @@ local function trade_entry_to_raw(trade_entry)
 
 	if type(item.sockets) == "table" and #item.sockets > 0 then
 		local parts = {}
-		for _ = 1, #item.sockets do
-			t_insert(parts, "S")
+		for _, socket in ipairs(item.sockets) do
+			t_insert(parts, socket.type == "jewel" and "J" or "S")
 		end
 		t_insert(raw_lines, "Sockets: " .. table.concat(parts, " "))
 	end
 
 	if type(item.requirements) == "table" then
+		local level, attributes, asked = nil, "", {}
 		for _, req in ipairs(item.requirements) do
-			if req.name == "Level" and req.values and req.values[1] and req.values[1][1] then
-				t_insert(raw_lines, "LevelReq: " .. tostring(req.values[1][1]))
+			local value = req.values and req.values[1] and req.values[1][1]
+			if value and req.name == "Level" then
+				level = value
+			elseif value and ATTRIBUTE_REQUIREMENTS[req.type] then
+				attributes = s_format("%s, %s %s", attributes, tostring(value), ATTRIBUTE_REQUIREMENTS[req.type])
+				asked[ATTRIBUTE_REQUIREMENTS[req.type]] = true
 			end
 		end
+		if level then t_insert(raw_lines, "Requires Level " .. tostring(level) .. attributes) end
+		local base_id = base_id_by_attributes(item.baseType, asked)
+		if base_id then t_insert(raw_lines, "Base Type Id: " .. base_id) end
 	end
+	for _, line in ipairs(weapon_lines) do t_insert(raw_lines, line) end
 
 	if radius then t_insert(raw_lines, "Radius: " .. tostring(radius)) end
 	if limit then t_insert(raw_lines, "Limited to: " .. tostring(limit)) end
@@ -1738,23 +1803,25 @@ local function build_item_card(parsed_item, api_item)
 		icon = api_item.icon
 	end
 
-	-- What the site says is in each socket; "" when empty.
+	-- What the site says is in each rune socket; "" when empty.
 	local runes = {}
+	local empty_sockets = 0
 	if type(api_item.sockets) == "table" then
-		for i = 1, #api_item.sockets do runes[i] = "" end
+		local in_socket = {}
 		for n, inside in ipairs(type(api_item.socketedItems) == "table" and api_item.socketedItems or {}) do
 			local at = (tonumber(inside.socket) or n - 1) + 1
-			-- The skill the item grants comes in the same list, after the runes, with the place of the first socket.
-			if runes[at] == "" then runes[at] = tostring(inside.typeLine or inside.baseType or "") end
+			-- The skill the item grants comes in the same list (a gem, frame 4), after the runes, with no socket or the first one.
+			if inside.frameType ~= 4 and not in_socket[at] then in_socket[at] = tostring(inside.typeLine or inside.baseType or "") end
+		end
+		for i, socket in ipairs(api_item.sockets) do
+			if socket.type ~= "jewel" then
+				t_insert(runes, in_socket[i] or "")
+				if runes[#runes] == "" and socket.type == "rune" then empty_sockets = empty_sockets + 1 end
+			end
 		end
 	end
 
 	local sockets_count = type(parsed_item.sockets) == "table" and #parsed_item.sockets or 0
-	local empty_sockets = 0
-	for i, inside in ipairs(runes) do
-		local socket = api_item.sockets[i]
-		if inside == "" and type(socket) == "table" and socket.type == "rune" then empty_sockets = empty_sockets + 1 end
-	end
 
 	return {
 		name = parsed_item.title or parsed_item.name or "",
@@ -1918,7 +1985,7 @@ function M.evaluate_results(params)
 						end
 						new_output = calc_func({ addNodes = added_nodes })
 					else
-						new_output = with_granted_groups(phys_slot, item, function() return calc_func({ repSlotName = phys_slot, repItem = item }) end)
+						new_output = with_granted_groups(phys_slot, item, function() return output_with(calc_func, phys_slot, item) end)
 					end
 
 					local stat_value = weighted_ratio_outputs(base_output, new_output, stat_weights)
@@ -2019,13 +2086,16 @@ local NOT_SOLD = { ["No longer obtainable"] = true, ["Race Events"] = true }
 -- PoB2 takes over a second to read its whole list of uniques: those of another item type are left out by the base in the second line.
 local function base_fits_slot(raw, phys_slot)
 	local base_name = raw:match("^[^\n]*\n([^\n]+)")
-	local base = base_name and data.itemBases[base_name]
+	-- By name since PoB2 0.28; before, the list of bases itself was by name.
+	local base = base_name and (data.itemBasesByName and (data.itemBasesByName[base_name] or {})[1] or data.itemBases[base_name])
 	if not base then return true end
 	return build.itemsTab:IsItemValidForSlot({ rarity = "UNIQUE", baseName = base_name, base = base, type = base.type }, phys_slot)
 end
 
 -- As PoB2's own list shows it: middle rolls, newest version and the usual quality.
 local function read_unique(raw)
+	-- The level of a granted skill is not a roll, it follows the item level: copies of item level 80 have 18.
+	raw = raw:gsub("(Grants Skill: Level )%(1%-20%)", "%118")
 	local item = new("Item")
 	item:ParseRaw(sanitiseText and sanitiseText(raw) or raw, "UNIQUE", true)
 	return item
@@ -2119,7 +2189,8 @@ function M.rank_uniques(params)
 		local stat_weights = resolve_stat_weights(params.stat_weights)
 		local calc_func, base_output = build.calcsTab:GetMiscCalculator()
 		local base_dps, base_ehp = dps_of(base_output), num(base_output.TotalEHP)
-		local worn = active_item and active_item.rarity == "UNIQUE" and normalize_ws(active_item.title) or nil
+		-- PoB2 calls a foil unique RELIC.
+		local worn = active_item and (active_item.rarity == "UNIQUE" or active_item.rarity == "RELIC") and normalize_ws(active_item.title) or nil
 		local max_level = num(params.max_level)
 		local copies_runes, copies_anoint = params.augment_behaviour == "Copy Current", params.anoint_behaviour == "Copy Current"
 		local tries = { left = MAX_VERSION_TRIES }
@@ -2148,7 +2219,7 @@ function M.rank_uniques(params)
 				return before > 0 and sanitize_number((now / before - 1) * 100) or 0
 			end
 			local function measure()
-				local output = with_granted_groups(phys_slot, item, function() return calc_func({ repSlotName = phys_slot, repItem = item }) end)
+				local output = with_granted_groups(phys_slot, item, function() return output_with(calc_func, phys_slot, item) end)
 				local dps_pct, ehp_pct = change(dps_of(output), base_dps), change(num(output.TotalEHP), base_ehp)
 				return { value = weighted_ratio_outputs(base_output, output, stat_weights), gain = dps_pct + ehp_pct, dps_pct = dps_pct, ehp_pct = ehp_pct, output = output }
 			end
@@ -2165,10 +2236,11 @@ function M.rank_uniques(params)
 			end
 			item:BuildAndParseRaw()
 			local top = measure()
+			local search_base = unique_search_base(item.title, item.baseName)
 			by_name[item.title] = { best = best, entry = {
 				name = item.title,
 				base_name = item.baseName or "",
-				item_type = item.type or "",
+				search_base = search_base,
 				level = level,
 				stat_value = best.value,
 				score_percent = score_of(best.output),
@@ -2178,7 +2250,8 @@ function M.rank_uniques(params)
 				ehp_pct = best.ehp_pct,
 				varies = varies,
 				version = version,
-				worn = worn ~= nil and normalize_ws(item.title) == worn,
+				worn = worn ~= nil and normalize_ws(item.title) == worn and (not search_base or search_base == active_item.baseName),
+				mirrored = item.mirrored or nil,
 				lines = lines,
 				requirements = requirements,
 				metrics = wear_metrics(best.output),
@@ -2197,7 +2270,10 @@ function M.rank_uniques(params)
 
 		local ranked, uniques = {}, {}
 		for _, each in pairs(by_name) do t_insert(ranked, each) end
-		t_sort(ranked, function(a, b) return beats(a.best, b.best) end)
+		t_sort(ranked, function(a, b)
+			if beats(a.best, b.best) or beats(b.best, a.best) then return beats(a.best, b.best) end
+			return a.entry.name < b.entry.name
+		end)
 		for i, each in ipairs(ranked) do uniques[i] = each.entry end
 		return {
 			slot_name = phys_slot,
@@ -2297,7 +2373,7 @@ function M.compare_lines(params)
 		return { lines = {} }
 	end
 	local calc_func, base_output = build.calcsTab:GetMiscCalculator()
-	local new_output = with_granted_groups(phys_slot, item, function() return calc_func({ repSlotName = phys_slot, repItem = item }) end)
+	local new_output = with_granted_groups(phys_slot, item, function() return output_with(calc_func, phys_slot, item) end)
 	local lines = {}
 	local collector = {
 		AddLine = function(_self, _size, text)

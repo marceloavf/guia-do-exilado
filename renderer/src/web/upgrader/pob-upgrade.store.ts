@@ -19,6 +19,16 @@ export type Behaviour = 'Copy Current' | 'Keep' | 'Remove';
 // 'rare' = anything that is not unique; 'worn' = copies of the unique in the slot.
 export type Rarity = 'rare' | 'unique' | 'worn';
 
+export interface SearchedSlot {
+  slotName: string;
+  nodeId: number | null;
+  label: string;
+  // What to say when it finds nothing: the filters it was made with.
+  empty: string;
+  // Runes: measured as sold, or with the ones the player chose.
+  asSold: boolean;
+}
+
 // PoB2's default: damage counts twice as much as the effective hit pool.
 export const DEFAULT_WEIGHTS: PobTraderStatWeight[] = [
   { stat: 'FullDPS', label: 'Full DPS', weightMult: 1 },
@@ -57,6 +67,8 @@ export class PobUpgradeStore {
   readonly searching = signal(false);
   readonly progress = signal<PobTraderProgress | null>(null);
   readonly error = signal('');
+  // The site wants to see a person: only its own page solves that error.
+  readonly blocked = signal(false);
   readonly tempBaselineRaw = signal('');
   readonly tempBaselineLabel = signal('');
   readonly itemNotice = signal('');
@@ -67,6 +79,7 @@ export class PobUpgradeStore {
   readonly tradeType = signal<TradeType>(this.cfg.config().price.listing ?? 'securable');
   readonly fetchPages = signal(MAX_PAGES);
   readonly sortMode = signal<SortMode>('statValue');
+  readonly onlyBetter = signal(false);
   readonly maxPrice = signal<number | null>(null);
   // Empty = any currency: a chosen one hides every listing priced in another.
   readonly maxPriceType = signal('');
@@ -76,7 +89,7 @@ export class PobUpgradeStore {
   readonly minSockets = signal<number | null>(null);
   readonly includeCorrupted = signal(true);
   readonly includeMirrored = signal(false);
-  private readonly slotPicked = computed(() => `${this.pob.activeProfile()?.id ?? ''}|${this.pastedAt()}|${this.selectedSlot()}|${this.selectedNodeId() ?? ''}`);
+  private readonly slotPicked = computed(() => `${this.pob.activeProfile()?.id ?? ''}|${this.pastedAt()}|${this.selectedSlot()}|${this.selectedNodeId() ?? ''}|${this.pob.weaponSet()}`);
   readonly uniques = signal(false);
   // Off again whenever the slot or the character changes.
   readonly onlyWorn = linkedSignal({
@@ -99,6 +112,8 @@ export class PobUpgradeStore {
   readonly uniquePicked = signal('');
   // Slot and temporary item the result is for.
   readonly resultKey = signal('');
+  readonly resultSlot = signal<SearchedSlot | null>(null);
+  readonly searchingSlot = signal('');
   readonly selectedId = signal('');
 
   constructor() {
@@ -123,6 +138,7 @@ export class PobUpgradeStore {
         this.slotMods.set([]);
         this.requiredMods.set([]);
         this.blockedMods.set([]);
+        this.minWeight.set(null);
       }
       lastId = id;
     });

@@ -16,7 +16,7 @@ const { classArt } = await import(web + '../ui/class-art.ts');
 const { weaponSetOf, weaponSets } = await import(web + '../builds/follow/weapon-sets.ts');
 const { gearSlots, keepsPickedSlot, pobSlotName, screenSlot, slotKey } = await import(web + 'gear-slots.ts');
 const { cardOfEquipped, cardOfListing } = await import(web + 'item-card.ts');
-const { SORT_MODES, sortListings } = await import(web + 'listings.ts');
+const { SORT_MODES, joinCopies, sortListings } = await import(web + 'listings.ts');
 const { PT_BR } = await import('../renderer/src/web/i18n/pt-BR.ts');
 const { EN } = await import('../renderer/src/web/i18n/en.ts');
 const { activeStageFromPobXml } = createRequire(import.meta.url)('../main/src/follow/pob-follow.cjs');
@@ -145,7 +145,32 @@ test('listing order in each mode, without changing the original', () => {
   assert.equal(order('weight'), 'abcd');
   assert.equal(order('statValuePrice'), 'dbac');
   assert.equal(SORT_MODES.length, 6);
+  const placed = list.map((x, i) => ({ ...x, site_rank: 3 - i }));
+  assert.equal(sortListings(placed, 'weight').map((x) => x.id).join(''), 'dcba', 'the order of the site is its own, not the one of the engine');
   assert.deepEqual(list.map((x) => x.id), ['a', 'b', 'c', 'd']);
+});
+
+test('same score: the bigger gain comes first', () => {
+  // PoB2 stops counting a stat at twice what it was.
+  const same = [it('a', 2, 120, 0, 1), it('b', 2, 300, 0, 1), it('c', 2, 150, 10, 1)];
+  assert.equal(sortListings(same, 'statValue').map((x) => x.id).join(''), 'bca');
+  // Copies of a unique, all alike for the build.
+  assert.equal(sortListings([it('a', 2, 5, 0, 10), it('b', 2, 5, 0, 2), it('c', 2, 5, 0, 4)], 'statValue').map((x) => x.id).join(''), 'bca', 'the cheapest first');
+});
+
+test('without poe.ninja prices, each currency stays together and in order', () => {
+  const priced = (id, price_amount, price_currency, price_div, stat_value = 1) => ({ ...it(id, stat_value, 0, 0, price_div), price_amount, price_currency });
+  const ads = [priced('a', 24, 'exalted'), priced('b', 5, 'divine', 5), priced('c', 2, 'exalted', undefined, 2), priced('d', 1, 'chaos', null), priced('e', 3, 'divine', 3), { ...it('f', 9, 0, 0, null), price_amount: null, price_currency: null }];
+  assert.equal(sortListings(ads, 'price').map((x) => x.id).join('').replace('f', ''), 'ebdca');
+  const money = sortListings(ads, 'statValuePrice').map((x) => x.id);
+  assert.deepEqual([money[0], money.at(-1)], ['c', 'f'], 'an unknown price does not send a good item to the end; no price at all does');
+});
+
+test('more copies of a unique replace the ones already listed', () => {
+  const shown = { uniques: [1], items: [{ id: 'a', unique: 'A' }, { id: 'b', unique: 'B' }], uniquesFound: { A: { total: 30, shown: 1 }, B: { total: 5, shown: 1 } }, partial: false };
+  const r = joinCopies({ ...shown, queryId: '' }, { queryId: 'q2', sessionExpired: true, items: [{ id: 'b', unique: 'B', again: true, site_rank: 0 }, { id: 'c', unique: 'B', site_rank: 1 }], uniquesFound: { B: { total: 6, shown: 2 } }, partial: true });
+  assert.deepEqual([r.queryId, r.sessionExpired, r.items.map((x) => x.site_rank)], ['q2', true, [undefined, 1, 2]], 'a login that died meanwhile shows, and the site order goes on');
+  assert.deepEqual([r.items.map((x) => x.id), r.items[1].again, r.total, r.evaluatedCount, r.partial, r.uniques], [['a', 'b', 'c'], true, 36, 3, true, [1]]);
 });
 
 test('a listing the character cannot wear goes last, except in the order of the site', () => {
@@ -213,11 +238,12 @@ test('Busca começa em qualquer moeda: a moeda da checagem de preço é só para
   provide(services.DataService, { namesMode: () => game.lang, ptName: (en, kind) => PT_NAMES[kind]?.[en] });
   provide(services.I18n, { t: (k, p) => (EN[k] ?? k).replace(/\{(\w+)\}/g, (_, name) => p[name]), locale: () => 'en-US' });
   const result = signal(null);
-  const store = { sold: signal(new Set()), sortMode: signal('dps'), selectedId: signal(''), result };
+  const store = { sold: signal(new Set()), sortMode: signal('dps'), selectedId: signal(''), onlyBetter: signal(false), uniquePicked: signal(''), resultSlot: signal({ empty: 'EMPTY' }), result };
+  const searching = signal(false);
   provide(services.PobUpgradeStore, store);
-  provide(services.UpgradeSearchService, { result, itemName: (n) => n });
+  provide(services.UpgradeSearchService, { result, itemName: (n) => n, fmtNum: String, slotName: () => 'Ring 1', activeSlot: () => null, searching, measuredAsSold: () => false });
   provide(services.WaystoneTradeService, {});
-  provide(services.UpgraderGearService, {});
+  provide(services.UpgraderGearService, { selected: () => null });
   const { TradeSiteService } = await import('../renderer/src/web/background/trade-site.service.ts');
   provide(TradeSiteService, new TradeSiteService());
   const { ListingActionsService } = await import(web + 'listing-actions.service.ts');
@@ -246,6 +272,42 @@ test('Busca começa em qualquer moeda: a moeda da checagem de preço é só para
     pick('a');
     await late;
     assert.equal(panel.notice().text, '');
+  });
+
+  await test('resultado: só os que melhoram, os números que o jogador escolheu e nenhum melhor que o dele', async () => {
+    const tab = new SearchTabComponent();
+    const stat = (name, percent_change, weight_mult = 1) => ({ stat: name, label: name, percent_change, weight_mult });
+    const ad = (id, score_percent, extra) => ({ id, name: id, score_percent, stat_value: score_percent, dps_pct: 0, ehp_pct: 0, price_currency: 'divine', price_div: 1, card: {}, compare_lines: [], stat_details: [stat('FullDPS', -35.9), stat('EffectiveLootRarityMod', 46.7), stat('Mana', 0.01), stat('Life', 9, 0)], ...extra });
+    store.sortMode.set('statValue');
+    result.set({ items: [ad('up', 5), ad('down', -3), ad('heavy', 9, { wear_warnings: [{ code: 'X' }] })], ratesKnown: true });
+    assert.deepEqual([tab.better(), tab.noneBetter(), tab.items().map((x) => x.id)], [1, false, ['up', 'down', 'heavy']]);
+    assert.deepEqual(tab.otherStats(tab.items()[0]).map((d) => d.stat), ['EffectiveLootRarityMod']);
+    store.onlyBetter.set(true);
+    assert.deepEqual(tab.items().map((x) => x.id), ['up']);
+    result.set({ items: [ad('down', -3)], ratesKnown: true });
+    assert.deepEqual([tab.noneBetter(), tab.items().length, tab.none(result())], [false, 0, EN['upg.noneBetter'].replace('{n}', '1')]);
+    store.onlyBetter.set(false);
+    assert.equal(tab.noneBetter(), true, 'said once: over the list, or in its place');
+    result.set({ items: [ad('a', 1), ad('b', 1, { price_currency: 'exalted', price_div: null })], ratesKnown: false });
+    store.sortMode.set('price');
+    assert.equal(tab.pricesUnknown(), true);
+    store.sortMode.set('dps');
+    assert.equal(tab.pricesUnknown(), false);
+    result.set({ items: [], filteredOutCount: 100 });
+    assert.match(tab.none(result()), /do not fit in Ring 1/);
+    result.set({ items: [], filteredOutCount: 0 });
+    assert.equal(tab.none(result()), 'EMPTY');
+    // Uniques: the count and the words are about the one picked, and nothing is said about copies nobody asked for yet.
+    const [found, none] = [{ total: 9, shown: 1 }, { total: 0, shown: 0 }];
+    result.set({ uniques: [1], uniquesFound: { A: found, B: found, C: none }, items: [ad('a', 5, { unique: 'A' }), ad('b', -5, { unique: 'B' })] });
+    const says = (name) => (store.uniquePicked.set(name), [tab.better(), tab.items().length, tab.items().length ? '' : tab.none(result())]);
+    store.onlyBetter.set(true);
+    assert.deepEqual(['', 'A', 'B', 'C', 'D'].map(says), [[1, 1, ''], [1, 1, ''], [0, 0, EN['upg.noneBetter'].replace('{n}', '1')], [0, 0, EN['upg.uniq.none']], [0, 0, '']]);
+    store.onlyBetter.set(false);
+    searching.set(true);
+    assert.deepEqual(says('C'), [0, 0, ''], 'still asking the site');
+    searching.set(false);
+    store.uniquePicked.set('');
   });
 
   await test('viajar ao refúgio: um pedido por clique, a resposta fica no anúncio dela e o botão continua até o item ser vendido', async () => {

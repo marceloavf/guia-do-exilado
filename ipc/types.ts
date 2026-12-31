@@ -504,7 +504,8 @@ export interface PobTraderResultItem {
   price_amount: number | null;
   price_currency: string | null;
   price_label: string;
-  price_div: number | null;
+  // Missing when poe.ninja has no price for its currency.
+  price_div?: number | null;
   price_type: string;
   whisper: string;
   // Instant buyout listings only; short-lived, works once.
@@ -531,6 +532,8 @@ export interface PobTraderResultItem {
   card: PobTraderItemCard;
   item_raw: string;
   exact_search_url: string;
+  // Place in the answer of the trade site.
+  site_rank?: number;
   // Search for uniques: the name in the ranking.
   unique?: string;
 }
@@ -539,7 +542,8 @@ export interface PobTraderResultItem {
 export interface PobTraderUnique {
   name: string;
   base_name: string;
-  item_type: string;
+  // Other uniques have the same name (Grand Spectrum): the search needs the base too.
+  search_base?: string;
   level: number;
   stat_value: number;
   score_percent: number;
@@ -560,6 +564,8 @@ export interface PobTraderUnique {
   price_div: number | null;
   // Far above the maximum price of the search.
   over_price: boolean;
+  // Every copy is mirrored (Kalandra's Touch).
+  mirrored?: boolean;
   // Not in the list of the trade site (old copies only).
   on_site: boolean;
 }
@@ -570,6 +576,10 @@ export interface PobTraderSearchResult {
   fetchedCount: number;
   // The site stopped answering, or its limit ran out, before every page came.
   partial: boolean;
+  // The site refused the pasted link as it was, so the app asked for its most important mods.
+  converted?: boolean;
+  // false = no prices from poe.ninja to compare listings in different currencies.
+  ratesKnown?: boolean;
   league: string;
   fullTradeUrl: string;
   usedAnonymousFallback: boolean;
@@ -589,7 +599,8 @@ export interface PobTraderSearchResult {
   // Search for uniques: the ranking (only when it was asked again), those above the level limit and the copies seen of each one.
   uniques?: PobTraderUnique[];
   uniquesAboveLevel?: number;
-  uniquesFound?: Record<string, { total: number; shown: number }>;
+  // `pages` were read; more = the site has other copies to give.
+  uniquesFound?: Record<string, { total: number; shown: number; pages: number; more: boolean }>;
 }
 
 export interface PobTraderProgress {
@@ -637,6 +648,7 @@ export interface PobTraderSearchOpts {
   rarity?: 'unique';
   // With rarity 'unique': only these, without ranking again.
   uniqueNames?: string[];
+  uniqueBase?: string;
   // Without rarity: only copies of this unique, with the weights of the build.
   uniqueName?: string;
   minWeight?: number | null;
@@ -656,6 +668,8 @@ export interface PobTraderDetectSlotData {
   equipped?: PobTraderItemSummary | null;
   needs_temp_baseline?: boolean;
   item_class?: string;
+  // A flask or charm: the search does not cover them.
+  flask?: boolean;
   item_name?: string;
 }
 

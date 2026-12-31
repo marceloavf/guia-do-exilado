@@ -52,7 +52,7 @@ export function demoMeta(): PobTraderMetaData {
     node_id: s.nodeId,
     is_jewel: s.kind === 'jewel',
     is_weapon: s.slotName.startsWith('Weapon'),
-    is_augmentable: s.kind === 'gear',
+    is_augmentable: s.kind === 'gear' && !/^(Ring|Amulet|Belt)/.test(s.slotName),
     is_amulet: s.slotName === 'Amulet',
     supported: s.kind !== 'flask' && s.kind !== 'charm',
   }));
@@ -151,7 +151,6 @@ const UNIQUES: [string, string, number, Partial<PobTraderUnique>][] = [
 const unique = ([name, base_name, score, extra]: (typeof UNIQUES)[number]): PobTraderUnique => ({
   name,
   base_name,
-  item_type: 'Wand',
   level: 65,
   stat_value: 1.5 + score / 100,
   score_percent: score,
@@ -186,7 +185,7 @@ function demoUniqueSearch(names?: string[]): PobTraderSearchResult {
     items,
     currencyRates: { divine: 1, exalted: 0.005 },
     ...(!names && { uniques: UNIQUES.map(unique), uniquesAboveLevel: 2 }),
-    uniquesFound: Object.fromEntries(searched.map((name) => [name, { total: 412, shown: 3 }])),
+    uniquesFound: Object.fromEntries(searched.map((name) => [name, { total: 412, shown: 3, pages: 1, more: true }])),
   };
 }
 

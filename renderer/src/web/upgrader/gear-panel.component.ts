@@ -16,22 +16,26 @@ import { UpgraderGearService } from './upgrader-gear.service';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (gear.selected(); as s) {
-      <app-item-card [image]="gear.image(s)" [icon]="gear.icon(s)" [label]="gear.label(s)" [name]="gear.name(s)" [base]="base()" [baseEn]="s.item?.base ?? ''" [sockets]="s.item?.sockets" [card]="card()" [compact]="options()" />
-      @if (options()) {
-        <app-search-options (linkSearch)="linkSearch.emit()" />
-      }
+      <app-item-card [image]="gear.image(s)" [icon]="gear.icon(s)" [label]="gear.label(s)" [name]="gear.name(s)" [base]="base()" [baseEn]="s.item?.base ?? ''" [sockets]="s.item?.sockets" [card]="card()" [compact]="open()" />
       @if (pob.weaponsUnused()) {
         <p class="note">{{ 'weapons.unused' | t: { n: pob.weaponSetInUse() } }}</p>
-      } @else if (s.kind === 'flask' || s.kind === 'charm') {
+      } @else if (noSearch()) {
         <p class="note">{{ 'upg.noFlask' | t }}</p>
       } @else {
-        <app-search-filters />
+        @if (open()) {
+          <div class="more">
+            <app-search-filters (enter)="find.emit()" />
+            <app-search-options (linkSearch)="linkSearch.emit()" />
+          </div>
+        } @else {
+          <app-search-filters (enter)="find.emit()" />
+        }
         <button type="button" class="btn buy big" [disabled]="!search.canSearch()" (click)="find.emit()">
-          <app-icon name="cart" [size]="16" /> {{ 'upg.find' | t }}
+          <app-icon name="cart" [size]="16" /> {{ (search.searching() ? 'pob.up.searching' : 'upg.find') | t }}
         </button>
         <div class="two">
           <button type="button" class="btn" (click)="test.emit()"><app-icon name="swords" [size]="15" /> {{ 'upg.test' | t }}</button>
-          <button type="button" class="btn" [attr.aria-expanded]="options()" (click)="toggle()"><app-icon name="sliders" [size]="15" /> {{ (options() ? 'upg.viewItem' : 'upg.more') | t }}</button>
+          <button type="button" class="btn" [attr.aria-expanded]="options()" (click)="toggle()"><app-icon name="sliders" [size]="15" /> {{ (options() ? 'upg.viewItem' : 'upg.more') | t }}{{ !options() && search.optionsOn().length ? ' (' + search.optionsOn().length + ')' : '' }}</button>
         </div>
       }
     }
@@ -44,23 +48,27 @@ import { UpgraderGearService } from './upgrader-gear.service';
       min-width: 0;
     }
     app-item-card,
-    app-search-options {
+    .more {
       flex: 1 1 0;
       min-height: 0;
       overflow: auto;
       scrollbar-color: #4a3f33 transparent;
       scrollbar-width: thin;
     }
-    app-item-card:has(+ app-search-options) {
+    app-item-card:has(+ .more) {
       flex: none;
     }
-    app-search-options {
+    /* The filters scroll with the options: fixed below them, they left no room in a small window. */
+    .more {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
       min-height: 8rem;
     }
     /* One column: the panel has no fixed height to share. */
     @container upgrader (max-width: 880px) {
       app-item-card,
-      app-search-options {
+      .more {
         flex: none;
       }
     }
@@ -97,12 +105,13 @@ export class GearPanelComponent {
   readonly test = output<void>();
   readonly linkSearch = output<void>();
   protected readonly options = signal(false);
+  protected readonly noSearch = computed(() => ['flask', 'charm'].includes(this.gear.selected()?.kind ?? ''));
+  protected readonly open = computed(() => this.options() && !this.noSearch() && !this.pob.weaponsUnused());
   protected readonly base = computed(() => this.gear.baseName(this.gear.selected()?.item?.base));
   protected readonly card = computed(() => {
     const it = this.gear.selected()?.item;
     return it ? cardOfEquipped(it) : EMPTY_CARD;
   });
-
 
   protected toggle(): void {
     this.options.update((v) => !v);

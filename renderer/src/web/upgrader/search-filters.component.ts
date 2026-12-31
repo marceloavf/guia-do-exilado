@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, output } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { TPipe } from '../i18n/i18n';
 import { SelectComponent } from '../ui/select.component';
@@ -28,7 +28,7 @@ import { UpgradeSearchService } from './upgrade-search.service';
     </div>
     <label>
       <span>{{ 'pob.up.maxPrice' | t }}</span>
-      <input type="number" min="0" [placeholder]="'pob.up.noLimit' | t" [ngModel]="s.maxPrice()" (ngModelChange)="s.maxPrice.set(s.numOrNull($event))" (change)="s.tidyLimits()" />
+      <input type="number" min="0" [placeholder]="'pob.up.noLimit' | t" [ngModel]="s.maxPrice()" (ngModelChange)="s.maxPrice.set(s.numOrNull($event))" (change)="s.tidyLimits()" (keydown.enter)="s.canSearch() && enter.emit()" />
     </label>
     <div>
       <span>{{ 'pob.up.currency' | t }}</span>
@@ -92,4 +92,5 @@ import { UpgradeSearchService } from './upgrade-search.service';
 })
 export class SearchFiltersComponent {
   protected readonly s = inject(UpgradeSearchService);
+  readonly enter = output<void>();
 }

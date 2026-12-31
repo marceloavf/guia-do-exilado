@@ -28,7 +28,8 @@ const pass = async (minutes) => {
 const invite = (n) => `convite-do-vendedor-${n}.${Buffer.from(JSON.stringify({ exp: Date.now() / 1000 + 300 })).toString('base64url')}.x`;
 // `session`: the cookie value it accepts. `check`: what the "is this account signed in" page answers instead of the truth.
 // `noSearch`: why it refuses every search. `price`: of the only listing, null once it is sold. Each hideout invite works once; `trips`: what the hideout button sent.
-const site = { online: true, session: 'S1', check: null, slow: null, noSearch: '', checks: 0, searches: 0, refused: 0, price: 1, invites: 0, used: new Set(), trips: [] };
+// `sent`: the kind of each search and if the account went with it.
+const site = { online: true, session: 'S1', check: null, slow: null, noSearch: '', checks: 0, searches: 0, refused: 0, price: 1, invites: 0, used: new Set(), trips: [], sent: [] };
 async function answer(url, cookie, body) {
   if (!site.online) throw new Error('net::ERR_INTERNET_DISCONNECTED');
   const signed = !!cookie && cookie === site.session;
@@ -38,6 +39,8 @@ async function answer(url, cookie, body) {
     await site.slow;
     return reply;
   }
+  const isSearch = url.includes('/search/');
+  if (isSearch) site.sent.push([JSON.parse(body).query.stats?.[0].type ?? '', !!cookie]);
   if (cookie && !signed) {
     site.refused++;
     return new Response('{"error":{"message":"Unauthorized"}}', { status: 401 });
@@ -49,7 +52,6 @@ async function answer(url, cookie, body) {
     site.used.add(token);
     return new Response('{"success":true}');
   }
-  const isSearch = url.includes('/search/');
   if (isSearch) site.searches++;
   if (isSearch && site.noSearch) return new Response(JSON.stringify({ error: { code: 2, message: site.noSearch } }), { status: 400 });
   if (isSearch && site.broken) return new Response(JSON.stringify({ error: { message: site.broken[1] } }), { status: site.broken[0] });
@@ -136,7 +138,7 @@ function openApp(lang = 'pt-BR') {
   };
   const trade = ['trade-ipc', 'trade', 'trade-upgrade', 'trade-auth', 'trade-site', 'trade-live', 'request-item', 'hideout-token'].map((name) => `trade/${name}.cjs`);
   const real = ['app/shared.cjs', 'app/lang.cjs', 'app/security.cjs', 'host-files/store.cjs', 'trade/rate-gate.cjs', ...trade];
-  const stubs = { 'trade/trade-check-window.cjs': { siteSession: () => ({ fetch: (url) => answer(url, '') }), siteUserAgent: () => 'x' }, 'app/win32.cjs': { foregroundInfo: () => ({ poeFocused: true }) } };
+  const stubs = { 'trade/trade-check-window.cjs': { siteSession: () => ({ fetch: (url, init) => answer(url, '', init?.body) }), siteUserAgent: () => 'x' }, 'app/win32.cjs': { foregroundInfo: () => ({ poeFocused: true }) } };
   live = requireMain('trade/trade-live-ipc.cjs', { electron, real, stubs });
   require('../main/src/trade/trade-ipc.cjs').registerTradeIpc();
   live.registerTradeLiveIpc();
@@ -211,6 +213,35 @@ await reopenApp();
 await signedIn();
 await settle();
 same([disk.map((c) => c.sealed), await signedIn()], [[true, true], true], 'sessão guardada sem cifra por uma versão antiga: é gravada de novo cifrada e continua valendo');
+
+// ---------- The Upgrader's search right after the app opens ----------
+{
+  const group = (type) => ({ query: { stats: [{ type, value: { min: 1 }, filters: [{ id: 'explicit.stat_1', value: { weight: 1 } }] }] } });
+  const upgrades = async () => {
+    await reopenApp();
+    site.sent.length = 0;
+    const { trade } = require('../main/src/app/shared.cjs');
+    const r = await trade.searchUpgradesPaginated({ league: 'Standard', postBody: group('weight'), anonymousPostBody: group('count'), adjustWeight: false });
+    return [[...site.sent], r.authenticated, r.sessionExpired, !!r.items[0].listing.hideout_token];
+  };
+  same(await upgrades(), [[['weight', true]], true, false, true], 'upgrades: com a conta conectada, a busca vai com ela');
+  for (const status of [503, 403]) {
+    site.check = status;
+    same(await upgrades(), [[['weight', true]], true, false, true], `upgrades: o site não diz se a conta está conectada (${status}): vale a que ficou guardada`);
+  }
+  // The site gives a session cookie to who only opens the login page.
+  const mine = disk;
+  disk = mine.map((c) => ({ ...c, value: 'visitante' }));
+  const noAnswer = await upgrades();
+  same([noAnswer[0].at(-1), ...noAnswer.slice(1)], [['count', false], false, false, false], 'upgrades: quem nunca entrou não lê que o login venceu, nem quando o site não responde');
+  site.check = null;
+  same(await upgrades(), [[['count', false]], false, false, false], 'upgrades: quem nunca entrou pesquisa uma vez só, sem conta e sem aviso de login vencido');
+  disk = mine;
+  await reopenApp();
+  await signedIn();
+  await pass(6);
+  site.refused = 0;
+}
 
 // ---------- The site does not say, or says no ----------
 {

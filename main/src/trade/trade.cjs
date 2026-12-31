@@ -435,10 +435,18 @@ class TradeClient {
     }
   }
 
+  searchCacheKey(league, query, opts) {
+    return 'search:' + (opts.forceAnonymous ? 'anon:' : '') + league + searchKey(query);
+  }
+
+  cachedSearch(league, query, opts) {
+    return this.cached(this.searchCacheKey(league, query, opts), CACHE_TTL_MS);
+  }
+
   // Long readings skip the cache both ways, so they never push out the price check entries.
   async search(league, query, opts = {}) {
     if (opts.noCache) return this.askSearch(league, query, opts);
-    const key = 'search:' + (opts.forceAnonymous ? 'anon:' : '') + league + searchKey(query);
+    const key = this.searchCacheKey(league, query, opts);
     // A click must not get the refusal of a background search that leaves room for it.
     const flying = `${opts.reserve || 0}:${key}`;
     const hit = this.cached(key, CACHE_TTL_MS) ?? this.searching.get(flying);
@@ -467,7 +475,7 @@ class TradeClient {
   async fetchListings(ids, queryId, opts = {}) {
     if (!Array.isArray(ids) || !ids.length || ids.length > 10) throw new TradeError(tr('Lote inválido', 'Invalid batch'));
     if (!/^[A-Za-z0-9_-]+$/.test(queryId) || ids.some((i) => !/^[a-f0-9]+$/i.test(i))) throw new TradeError(tr('Consulta inválida', 'Invalid query'));
-    const key = 'fetch:' + (opts.forceAnonymous ? 'anon:' : '') + ids.join(',');
+    const key = 'fetch:' + (opts.forceAnonymous ? 'anon:' : '') + (opts.weights || '') + ids.join(',');
     const hit = !opts.noCache && this.cached(key, CACHE_TTL_MS);
     if (hit) return hit;
     const j = await this.httpOrAnonymous(`${API}/fetch/${ids.join(',')}?query=${queryId}&realm=poe2`, {

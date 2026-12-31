@@ -599,7 +599,7 @@ export class PobService implements OnDestroy {
   }
 }
 
-const ERROR_KEYS: Record<string, string> = {
+export const ERROR_KEYS: Record<string, string> = {
   UNSUPPORTED_GAME_LANGUAGE: 'pob.err.lang',
   TRANSLATION_FAILED: 'pob.err.translate',
   ITEM_PARSE_FAILED: 'pob.err.item',
