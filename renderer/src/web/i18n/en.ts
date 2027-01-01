@@ -1025,10 +1025,6 @@ export const EN: Record<string, string> = {
 
   'follow.items.swap': 'new',
   'follow.items.hint': 'Hover over an item to see what it has.',
-  'follow.items.leftOut': 'Not shown here: {list}.',
-  'follow.items.jewels': '{n} jewels',
-  'follow.items.jewels.one': '1 jewel',
-  'follow.items.secondWeapon': 'second weapon set',
   'follow.items.hintMenu': 'Hover to see the item. Click for more options.',
   'follow.items.hintPick': 'Hover over an item to see what it has. Click to simulate it in Craft.',
   'follow.items.noMods': 'The author did not list this item\'s stats.',

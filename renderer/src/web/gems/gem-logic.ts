@@ -26,7 +26,6 @@ export interface GemInfoLike {
   support: boolean;
   color: 'red' | 'green' | 'blue' | 'white';
   tags: string[];
-  tier?: number;
 }
 
 export type GemType = 'skill' | 'support' | 'spirit';
@@ -136,13 +135,10 @@ export function stepSet(count: number, current: number, step: number): number {
   return (((current + step) % count) + count) % count;
 }
 
-// spirit = PoB2 tag "persistent" (heralds, auras, meta gems). The skeletons and Tame Beast have it too, but are cut from
-// an Uncut Skill Gem: those have odd tiers (1 to 13), the Uncut Spirit Gems' are 4, 8 and 14, and 0 is not cut at all.
+// spirit = PoB2 tag "persistent" (heralds, auras, minions, meta gems).
 export function gemTypeOf(gem: Pick<GemLike, 'name' | 'support'>, info?: GemInfoLike | null): GemType {
   if (gem.support || info?.support) return 'support';
-  // A companion starts as a Tame Beast gem.
-  if (boundTo(gem.name) === 'Companion') return 'skill';
-  if (info?.tags?.includes('persistent') && !((info.tier ?? 0) % 2)) return 'spirit';
+  if (info?.tags?.includes('persistent')) return 'spirit';
   return 'skill';
 }
 

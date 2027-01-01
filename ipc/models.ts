@@ -157,9 +157,6 @@ export interface FollowStage {
   groups: FollowGroup[];
   tree: FollowTree | null;
   items: FollowItem[];
-  // Used by the stage and not in items: jewels, and a second weapon set.
-  jewelCount?: number;
-  secondWeapon?: boolean;
   notes: string;
 }
 
@@ -545,8 +542,6 @@ export interface TimerRun {
 export interface GuideProgress {
   stepId: string | null;
   finished?: boolean;
-  // Steps done ahead of the current one, or skipped behind it; every other one follows the order of the guide.
-  outOfOrder?: string[];
 }
 
 export interface TimerProgress {

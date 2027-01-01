@@ -76,7 +76,7 @@ export const HELP_PT: HelpSection[] = [
         t: 'list',
         items: [
           'Ao entrar na área de destino da etapa, o guia passa para a próxima.',
-          'Quem pula etapas não precisa mexer em nada: o guia acompanha a área em que você entra e volta na etapa pulada quando você for fazer ela.',
+          'Quem pula etapas não precisa voltar: ao entrar numa área mais à frente, o guia se acerta.',
           'Morrer ou voltar ao checkpoint não conta como avanço.',
           'Conteúdo opcional (chefes extras, baús) aparece junto da etapa, sem desviar a rota.',
         ],

@@ -32,7 +32,7 @@ export class CampaignState {
   }
 
   // The current step only counts once the campaign is finished.
-  readonly stepsDone = this.guide.doneCount;
+  readonly stepsDone = computed(() => this.guide.index() + (this.guide.finished() ? 1 : 0));
 
   isTown(s: FlatStep): boolean {
     return s.kind === 'town' || /town/i.test(s.area ?? '');
@@ -45,11 +45,12 @@ export class CampaignState {
 
   readonly perfActs = computed(() => {
     const all = this.guide.steps();
+    const behind = this.stepsDone();
     const run = this.timer.run();
     const best = this.best();
     return this.guide.acts().map((act) => {
       const steps = all.filter((s) => s.act === act);
-      const done = steps.filter((s) => this.guide.done().has(s.id)).length;
+      const done = steps.filter((s) => all.indexOf(s) < behind).length;
       const secs = act <= TIMER_ACTS ? (run?.acts[act - 1] ?? 0) : 0;
       const rec = act <= TIMER_ACTS ? (best?.acts[act - 1] ?? 0) : 0;
       // The live act only counts once over or already slower than the record (earlier it would always look ahead).

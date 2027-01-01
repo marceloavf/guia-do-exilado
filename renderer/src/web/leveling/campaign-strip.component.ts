@@ -21,9 +21,10 @@ export class CampaignStripComponent {
 
   protected readonly strip = computed(() => {
     const all = this.guide.steps();
+    const behind = this.state.stepsDone();
     return this.guide.acts().map((act) => {
       const steps = all.filter((s) => s.act === act);
-      const done = steps.filter((s) => this.guide.done().has(s.id)).length;
+      const done = steps.filter((s) => all.indexOf(s) < behind).length;
       return { act, pct: steps.length ? (done / steps.length) * 100 : 0, current: this.guide.currentAct() === act };
     });
   });
