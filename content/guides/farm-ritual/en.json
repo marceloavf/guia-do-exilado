@@ -1,0 +1,542 @@
+{
+  "id": "farm-ritual",
+  "title": "Ritual: Omens",
+  "category": "farm",
+  "level": "intermediario",
+  "readMin": 6,
+  "desc": "How to farm Omens in Rituals, with a low or high investment.",
+  "cover": "cover.webp",
+  "creator": "zahduk",
+  "about": [
+    {
+      "t": "p",
+      "text": "The focus is **Omens**. The ones that pay for the farm:"
+    },
+    {
+      "t": "p",
+      "text": "**Omen of Whittling**, **Sinistral Annulment**, **Dextral Annulment**, **Sinistral Erasure** and **Dextral Erasure**."
+    },
+    {
+      "t": "p",
+      "text": "**Mageblood** and **Headhunter** can also show up, but that is luck. Don't count on them."
+    },
+    {
+      "t": "p",
+      "text": "Prices change with the market. Adapt what you invest to your build and your currency."
+    },
+    {
+      "t": "links",
+      "items": [
+        {
+          "label": "See the full tree on Mobalytics",
+          "url": "https://mobalytics.gg/poe-2/profile/zahduk-yrhbbw/atlas-trees/f6334410-414e-4dcc-ad91-083bce5109fd"
+        }
+      ]
+    }
+  ],
+  "chapters": [
+    {
+      "id": "baixo-setup",
+      "title": "Low investment: Tablets and Waystones",
+      "intro": "How to start on a low budget.",
+      "blocks": [
+        {
+          "t": "p",
+          "text": "Do the Ritual quest in **Caer Tarth**. To complete the tree fast, collect or buy five **Call of the Shadows** and kill the **Bodach**. It gives 3 points each time."
+        },
+        {
+          "t": "p",
+          "text": "Any map works. **Grass** and **Swamp** are a bit better, because the tree gives Pack Size in them."
+        },
+        {
+          "t": "h",
+          "text": "Tablets"
+        },
+        {
+          "t": "table",
+          "head": [
+            "Tablet",
+            "What to look for"
+          ],
+          "rows": [
+            [
+              "1x **Freedom of Faith**",
+              "Doubles the rerolls. It is the most important one"
+            ],
+            [
+              "1x **Ritual Tablet**",
+              "**Ritual Favours in Map have #% increased chance to be Omens**"
+            ],
+            [
+              "1x **Ritual Tablet**",
+              "**Monsters Sacrificed at Ritual Altars in Map grant #% increased Tribute**"
+            ]
+          ]
+        },
+        {
+          "t": "code",
+          "label": "Ritual Tablets for Omens or Tribute",
+          "pattern": "\"tual t\" \"[5-7].%.*omen|grant 2[5-9]|grant 3\"",
+          "patternPt": "",
+          "note": "Highlights Ritual Tablets with a high Omen chance or high Tribute."
+        },
+        {
+          "t": "goto",
+          "label": "Build a search in Regex → Tablets",
+          "route": "/regex?type=tablet"
+        },
+        {
+          "t": "p",
+          "text": "**Even cheaper:** Freedom of Faith and any two Ritual Tablets."
+        },
+        {
+          "t": "p",
+          "text": "**Easier:** a 4-mod Waystone with only two Tablets, Freedom of Faith and the Omen one."
+        },
+        {
+          "t": "h",
+          "text": "Waystones"
+        },
+        {
+          "t": "p",
+          "text": "Use **6-mod T15** Waystones, to fit three Tablets. Look for **20% Pack Size or more**: more monsters in the circle means more Tribute."
+        },
+        {
+          "t": "code",
+          "label": "Waystones with 20% Pack Size or more",
+          "pattern": "\"ack si.*[2-9].%\"",
+          "patternPt": "",
+          "note": "Highlights Waystones with 20% Pack Size or more."
+        },
+        {
+          "t": "goto",
+          "label": "Build a search in Regex → Maps",
+          "route": "/regex?type=maps"
+        }
+      ]
+    },
+    {
+      "id": "baixo-arvore",
+      "title": "Low investment: tree and master",
+      "intro": "What to pick in the Atlas and Ritual trees.",
+      "blocks": [
+        {
+          "t": "h",
+          "text": "Atlas tree"
+        },
+        {
+          "t": "table",
+          "head": [
+            "Point",
+            "Choice"
+          ],
+          "rows": [
+            [
+              "**The Journey Ahead**",
+              "Pack Size"
+            ],
+            [
+              "**Evolving Throngs**",
+              "Magic Pack Size"
+            ],
+            [
+              "**Swamp Mastery**",
+              "Pack Size"
+            ],
+            [
+              "**Nemesis Rising**",
+              "Option 3"
+            ],
+            [
+              "**The Chosen Path**",
+              "Summoning Circles"
+            ],
+            [
+              "**Overlord's Domain**",
+              "Summoning Circles"
+            ],
+            [
+              "**Gift of the Cleansed**",
+              "Summoning Circles"
+            ]
+          ]
+        },
+        {
+          "t": "p",
+          "text": "With **Summoning Circles**, the boss comes back in the Ritual and gives more Tribute."
+        },
+        {
+          "t": "h",
+          "text": "Ritual tree"
+        },
+        {
+          "t": "p",
+          "text": "Take **Tempting Offers** and **Patient Devotion** first: one more reroll and Defer at half the cost."
+        },
+        {
+          "t": "table",
+          "head": [
+            "Point",
+            "Choice"
+          ],
+          "rows": [
+            [
+              "**Traveller's Woe**",
+              "Tainted, which favours belts"
+            ],
+            [
+              "**Invigorated Sacrifices**",
+              "Option 3, which gives more Tribute. If your build can't handle it, option 1"
+            ]
+          ]
+        },
+        {
+          "t": "h",
+          "text": "Atlas Master"
+        },
+        {
+          "t": "table",
+          "head": [
+            "Master",
+            "Points"
+          ],
+          "rows": [
+            [
+              "**Jado** (main)",
+              "**Partial Translations**, **Unexpected Missions**, **Long Days** and **Unforeseen Threats**"
+            ],
+            [
+              "**Doryani** (also works)",
+              "**Stitch the Flesh**, **Improved Calibration**, **Hidden Patterns** and **Remnants of Greatness**"
+            ]
+          ]
+        },
+        {
+          "t": "p",
+          "text": "What matters on Jado is **Partial Translations**, which raises the effect of the Tablets. Use **Doryani** if you die a lot, because he gives one more revive."
+        }
+      ]
+    },
+    {
+      "id": "baixo-como-rodar",
+      "title": "Low investment: how to run",
+      "intro": "The map, the Ritual window and the Head of the King.",
+      "blocks": [
+        {
+          "t": "h",
+          "text": "In the map"
+        },
+        {
+          "t": "p",
+          "text": "**1.** Kill everything inside the circle before you activate the Ritual."
+        },
+        {
+          "t": "p",
+          "text": "**2.** Do every Ritual and only then open the reward window."
+        },
+        {
+          "t": "h",
+          "text": "Ritual window"
+        },
+        {
+          "t": "p",
+          "text": "**1.** Use **Defer** on what is worth it and keep rerolling. The item comes back cheaper in another map."
+        },
+        {
+          "t": "p",
+          "text": "**2.** Buy on the last rerolls, if you have Tribute."
+        },
+        {
+          "t": "p",
+          "text": "**3.** Save around 1,500 Tribute for the last Defer."
+        },
+        {
+          "t": "p",
+          "text": "**4.** A red border means last chance. Buy it or use Defer again."
+        },
+        {
+          "t": "h",
+          "text": "Head of the King"
+        },
+        {
+          "t": "p",
+          "text": "**1.** Offer the King any Tribute left. When the bar is full, **An Audience with the King** drops."
+        },
+        {
+          "t": "p",
+          "text": "**2.** Keep it in your inventory and look for the **Crux of Nothingness** on the Atlas."
+        },
+        {
+          "t": "p",
+          "text": "**3.** Kill the **King in the Mists** with a Waystone above 100% Waystone Drop Chance. That way he can drop two **Head of the King**."
+        },
+        {
+          "t": "p",
+          "text": "Sell it or use it in the high investment farm."
+        }
+      ]
+    },
+    {
+      "id": "alto-setup",
+      "title": "High investment: Tablets and Waystones",
+      "intro": "The Rite of the Nameless and the reroll Tablets.",
+      "blocks": [
+        {
+          "t": "p",
+          "text": "The focus is Omens with as many rerolls as possible, always inside the **Rite of the Nameless**. More rerolls also mean more chances at Mageblood and Headhunter."
+        },
+        {
+          "t": "h",
+          "text": "Rite of the Nameless"
+        },
+        {
+          "t": "p",
+          "text": "Buy a **Head of the King** and use it in **Caer Tarth**. It links up to 6 maps, and each one gives more rerolls and Tribute than the one before."
+        },
+        {
+          "t": "table",
+          "head": [
+            "Reward",
+            "What to take"
+          ],
+          "rows": [
+            [
+              "**Foretold Proliferation**",
+              "Carries over to the next maps. Take Tribute, Favours, cheaper rerolls or extra monsters early"
+            ],
+            [
+              "**Foretold Bounty**",
+              "A guaranteed item in the window. Take Divine Orbs and expensive uniques"
+            ]
+          ]
+        },
+        {
+          "t": "p",
+          "text": "Don't like the path? Press Esc and start from another map. Choose an open area, or the chain ends early."
+        },
+        {
+          "t": "h",
+          "text": "Tablets"
+        },
+        {
+          "t": "table",
+          "head": [
+            "Tablet",
+            "What to look for"
+          ],
+          "rows": [
+            [
+              "1x **Freedom of Faith**",
+              "Doubles the rerolls"
+            ],
+            [
+              "1x **Ritual Tablet**",
+              "**Ritual Altars in Map allow rerolling Favours 3 additional times**"
+            ],
+            [
+              "1x **Ritual Tablet**",
+              "**Ritual Favours in Map have #% increased chance to be Omens** (50% or more) and **Rerolling Favours at Ritual Altars in Map costs #% reduced Tribute** (26% or more)"
+            ]
+          ]
+        },
+        {
+          "t": "code",
+          "label": "Ritual Tablets with 3 rerolls",
+          "pattern": "\"tual t\" \"vours 3\"",
+          "patternPt": "",
+          "note": "Highlights Ritual Tablets with 3 more rerolls."
+        },
+        {
+          "t": "code",
+          "label": "Ritual Tablets for Omens with cheap rerolls",
+          "pattern": "\"tual t\" \"[5-7].%.*omen\" \"roll.*s (2[6-9]|30)%\"",
+          "patternPt": "",
+          "note": "Highlights only the ones that have both mods with high values."
+        },
+        {
+          "t": "goto",
+          "label": "Build a search in Regex → Tablets",
+          "route": "/regex?type=tablet"
+        },
+        {
+          "t": "p",
+          "text": "**To save money:** use the 3-reroll one only on the last two maps. On the others, swap it for a Tribute one."
+        },
+        {
+          "t": "p",
+          "text": "**City:** you can use a 4th Tablet. Add another 3-reroll one. It isn't required, because Tablets lose 25% of their effect there."
+        },
+        {
+          "t": "h",
+          "text": "Waystones"
+        },
+        {
+          "t": "p",
+          "text": "Use **6-mod T15** Waystones, to fit three Tablets. Look for **20% Pack Size or more**: more monsters in the circle means more Tribute."
+        },
+        {
+          "t": "code",
+          "label": "Waystones with 20% Pack Size or more",
+          "pattern": "\"ack si.*[2-9].%\"",
+          "patternPt": "",
+          "note": "Highlights Waystones with 20% Pack Size or more."
+        },
+        {
+          "t": "goto",
+          "label": "Build a search in Regex → Maps",
+          "route": "/regex?type=maps"
+        },
+        {
+          "t": "callout",
+          "kind": "warn",
+          "text": "With 6 mods you only have one life. If you die, you lose the map and what you had built up in the Rite."
+        }
+      ]
+    },
+    {
+      "id": "alto-arvore",
+      "title": "High investment: tree and master",
+      "intro": "What changes in the tree.",
+      "blocks": [
+        {
+          "t": "h",
+          "text": "Atlas tree"
+        },
+        {
+          "t": "table",
+          "head": [
+            "Point",
+            "Choice"
+          ],
+          "rows": [
+            [
+              "**The Journey Ahead**",
+              "Pack Size"
+            ],
+            [
+              "**Evolving Throngs**",
+              "Magic Pack Size"
+            ],
+            [
+              "**Swamp Mastery**",
+              "Pack Size"
+            ],
+            [
+              "**Nemesis Rising**",
+              "Option 3"
+            ],
+            [
+              "**The Chosen Path**",
+              "Summoning Circles"
+            ],
+            [
+              "**Overlord's Domain**",
+              "Summoning Circles"
+            ],
+            [
+              "**Gift of the Cleansed**",
+              "Summoning Circles"
+            ],
+            [
+              "**History of the Precursors**",
+              "Cartography, for the 4th Tablet in a City"
+            ]
+          ]
+        },
+        {
+          "t": "p",
+          "text": "With **Summoning Circles**, the boss comes back in the Ritual and gives more Tribute."
+        },
+        {
+          "t": "h",
+          "text": "Ritual tree"
+        },
+        {
+          "t": "table",
+          "head": [
+            "Point",
+            "Choice"
+          ],
+          "rows": [
+            [
+              "**Traveller's Woe**",
+              "Tainted"
+            ],
+            [
+              "**Invigorated Sacrifices**",
+              "Option 2, which gives more Favours. If your build can't handle it, option 3"
+            ]
+          ]
+        },
+        {
+          "t": "h",
+          "text": "Atlas Master"
+        },
+        {
+          "t": "table",
+          "head": [
+            "Master",
+            "Points"
+          ],
+          "rows": [
+            [
+              "**Jado** (main)",
+              "**Partial Translations**, **Unexpected Missions**, **Long Days** and **Unforeseen Threats**"
+            ],
+            [
+              "**Doryani** (also works)",
+              "**Stitch the Flesh**, **Improved Calibration**, **Hidden Patterns** and **Remnants of Greatness**"
+            ]
+          ]
+        },
+        {
+          "t": "p",
+          "text": "What matters on Jado is **Partial Translations**, which raises the effect of the Tablets. Use **Doryani** if you die a lot, because he gives one more revive."
+        }
+      ]
+    },
+    {
+      "id": "alto-como-rodar",
+      "title": "High investment: how to run",
+      "intro": "The map and the Ritual window.",
+      "blocks": [
+        {
+          "t": "h",
+          "text": "In the map"
+        },
+        {
+          "t": "p",
+          "text": "**1.** Run to the boss and kill it inside the circle."
+        },
+        {
+          "t": "p",
+          "text": "**2.** Do the boss Ritual first. Then the one with a Summoning Circle."
+        },
+        {
+          "t": "p",
+          "text": "**3.** Do the others and only open the window at the end."
+        },
+        {
+          "t": "h",
+          "text": "Ritual window"
+        },
+        {
+          "t": "p",
+          "text": "**1.** Use **Defer** on anything worth 0.5 Divine or more and keep rerolling."
+        },
+        {
+          "t": "p",
+          "text": "**2.** Above 10 thousand Tribute, only if it is worth 2 Divines or more."
+        },
+        {
+          "t": "p",
+          "text": "**3.** Buy on the last rerolls and save around 1,500 Tribute for the last Defer."
+        },
+        {
+          "t": "p",
+          "text": "**4.** A red border means last chance. Don't keep items on Defer forever."
+        }
+      ]
+    }
+  ]
+}

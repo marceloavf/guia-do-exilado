@@ -24,3 +24,9 @@
     }
   </div>
 </div>
+<div class="f" role="group" [attr.aria-label]="'mp.t.mods' | t">
+  <span>{{ 'mp.t.mods' | t }}</span>
+  <div class="flags">
+    <button class="flag" [class.yes]="f.eightMods" [attr.aria-pressed]="f.eightMods" (click)="trade.patchFilters({ eightMods: !f.eightMods })" [title]="'mp.t.eightMods.hint' | t">{{ 'mp.t.eightMods' | t }}</button>
+  </div>
+</div>

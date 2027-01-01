@@ -1,17 +1,13 @@
 // Profile × waystone, without Angular: the stash search and the Ctrl+Alt+C card share these rules (tests: npm run test:map-regex).
 import type { ParsedItem } from '../../parser/item-parser';
 import { type MapInfo, type MapModDef, type MapModHit, parseMap } from '../../parser/map-parser';
+import type { RegexPrice } from '../stash-search/price-note';
 import { MAP_PROP_MODS } from './map-mods-pt';
 import { MAP_PROPS, type MapLang, type MapSearch, atLeastNum, buildMapSearch, effectiveMin } from './map-regex';
 
-// 0 = none, 1 = caution (rating 2), 2 = dangerous (3), 3 = avoid (4); rating 1 (easy) counts as none.
-export function skullsOf(rank: number): number {
-  return rank >= 2 ? Math.min(3, rank - 1) : 0;
-}
-
 export type MapMark = '' | 'want' | 'avoid';
 
-// What a new mark stores: the top level of the scale the Waystone card still shows.
+// Ratings 2 to 4 of older versions all mean "avoid"; a new mark stores the top one.
 export const AVOID_RANK = 4;
 export const WANT_STARS = 3;
 
@@ -57,8 +53,10 @@ export interface StatTile {
   ok?: boolean;
 }
 
-// Rating 1 = easy, no skull.
+// Rating 1 = easy, no danger.
 const DANGER_RANK = 2;
+// Risk by how many mods to avoid the waystone has; more than three stay at the last one.
+const RISK_BY_COUNT: MapVerdictKind[] = ['low', 'mid', 'high'];
 const UNKNOWN_ID = '000';
 const MAX_TILES = 4;
 const LEGACY_PROPS = new Set(MAP_PROP_MODS.filter((p) => p.legacy).map((p) => p.key));
@@ -84,7 +82,7 @@ export function inSearch(m: MapModDef): boolean {
   return m.id !== UNKNOWN_ID && !m.legacy;
 }
 
-export function searchFor(defs: MapModDef[], p: MapProfile, o: MapSearchPrefs, tokens: Map<string, string>, lang: MapLang): MapSearch {
+export function searchFor(defs: MapModDef[], p: MapProfile, o: MapSearchPrefs, tokens: Map<string, string>, lang: MapLang, price: RegexPrice | null = null): MapSearch {
   const mods = defs.filter(inSearch);
   const avoid = mods
     .filter((m) => markOf(p, m.id) === 'avoid')
@@ -100,7 +98,7 @@ export function searchFor(defs: MapModDef[], p: MapProfile, o: MapSearchPrefs, t
     const prop = MAP_PROPS.find((x) => x.key === pm.key);
     if (prop) withProps.set(pm.id, (lang === 'pt' ? prop.ptPrefix : prop.prefix) + atLeastNum(Math.max(1, p.mins[pm.key] ?? 0), !!o.round) + '%');
   }
-  return buildMapSearch({ avoid, want, findMode: o.all ? 'all' : 'any', mins: {}, useAvoid: true, useFind: true }, withProps);
+  return buildMapSearch({ avoid, want, findMode: o.all ? 'all' : 'any', mins: {}, useAvoid: true, useFind: true, price }, withProps);
 }
 
 export function rateMap(item: ParsedItem, defs: MapModDef[], p: MapProfile, round: boolean): MapInfo {
@@ -144,9 +142,8 @@ export function mapVerdict(mp: MapInfo, p: MapProfile, o: MapSearchPrefs, search
   const missing = mp.unidentified ? [] : missingWants(mp, p, o, search.wantUsed);
   const found = mp.unknown.length ? [...mp.ids, UNKNOWN_ID] : mp.ids;
   const hiddenAvoid = found.filter((id) => p.hidden(id) && p.rank(id) >= DANGER_RANK).length;
-  const danger: MapVerdictKind = mp.danger >= 4 ? 'high' : mp.danger === 3 ? 'mid' : mp.danger === 2 ? 'low' : 'good';
   const calm: MapVerdictKind = mp.unidentified ? 'unid' : hiddenAvoid ? 'hid' : missing.length ? 'miss' : 'good';
-  return { key, wanted, rest, missing, hiddenAvoid, kind: danger === 'good' ? calm : danger };
+  return { key, wanted, rest, missing, hiddenAvoid, kind: key.length ? RISK_BY_COUNT[Math.min(key.length, RISK_BY_COUNT.length) - 1] : calm };
 }
 
 const TILES: { key: string; props: string[]; term: string }[] = [

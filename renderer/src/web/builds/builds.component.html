@@ -1,3 +1,4 @@
+<app-content-shell kind="build" [reading]="!!build()">
 @if (!build()) {
   <div class="page">
     <div class="fbar">
@@ -8,7 +9,7 @@
       }
       <app-select [compact]="true" [options]="purposeOptions()" [value]="purpose()" [sort]="false" [prefix]="'builds.pick.goal' | t" (valueChange)="purpose.set($any($event))" />
       <app-select [compact]="true" [options]="langOptions()" [value]="lang()" [sort]="false" [prefix]="'builds.pick.lang' | t" (valueChange)="lang.set($any($event))" />
-      <button type="button" class="tog" [class.on]="onlyFavs()" [attr.aria-pressed]="onlyFavs()" (click)="onlyFavs.set(!onlyFavs())"><app-icon name="star" [size]="15" /> {{ 'builds.favs' | t }} <small>{{ svc.favs().length }}</small></button>
+      <button type="button" class="tog" [class.on]="onlyFavs()" [attr.aria-pressed]="onlyFavs()" (click)="onlyFavs.set(!onlyFavs())"><app-icon name="star" [size]="15" /> {{ 'builds.favs' | t }} <small>{{ favCount() }}</small></button>
       @if (hasFilter()) {
         <button type="button" class="tog clear" (click)="clear()">{{ 'builds.clear' | t }}</button>
       }
@@ -60,7 +61,12 @@
               <small class="kd">{{ gn(b.class) }}@if (b.ascendancy) { · {{ gn(b.ascendancy) }} }</small>
               <h3><button type="button" class="open" [title]="'builds.view' | t" (click)="openId.set(b.id)">{{ b.name }}</button></h3>
               <p>{{ loc(b.summary) }}</p>
-              <div class="ft"><span>{{ svc.creator(b.creator)?.name ?? '—' }} · {{ goals(b) }}</span></div>
+              <div class="ft">
+                <span>{{ svc.creator(b.creator)?.name ?? '—' }} · {{ goals(b) }}</span>
+                @if (svc.creator(b.creator)?.partner) {
+                  <i class="ptag">{{ 'content.partner' | t }}</i>
+                }
+              </div>
               <div class="ft last">
                 <span>{{ languages(b) }}</span>
                 @if (isFollowed(b)) {
@@ -76,7 +82,7 @@
         }
       </div>
       @if (!filtered().length) {
-        <p class="empty">{{ (!svc.loaded() ? 'builds.loading' : onlyFavs() && !svc.favs().length ? 'builds.emptyFavs' : 'builds.empty') | t }}</p>
+        <p class="empty">{{ (!svc.loaded() ? 'builds.loading' : onlyFavs() && !favCount() ? 'builds.emptyFavs' : 'builds.empty') | t }}</p>
       }
     </div>
   </div>
@@ -194,3 +200,4 @@
     }
   </div>
 }
+</app-content-shell>

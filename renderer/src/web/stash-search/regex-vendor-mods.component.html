@@ -38,11 +38,11 @@
         }
       </div>
     }
-    @if (!state.modQuery().trim() && (!onlyMarked() || state.moveSpeed())) {
+    @if (moveShown()) {
       <div class="block">
         <div class="grp">
           <app-icon [name]="icon['move']" [size]="14" [stroke]="1.7" />
-          <h3 class="nm">{{ 'regex.vendor.move' | t }}</h3>
+          <h3 class="nm">{{ state.label(moveName).main }}</h3>
         </div>
         <div class="chips">
           @for (m of moveOptions; track m) {
@@ -55,7 +55,7 @@
       </div>
     }
   </div>
-  @if (!modsFiltered().length && (state.modQuery().trim() || (onlyMarked() && !state.moveSpeed()))) {
+  @if (!modsFiltered().length && !moveShown()) {
     <p class="none">{{ 'map.noMatch' | t }}</p>
   }
 </div>

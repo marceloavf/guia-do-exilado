@@ -25,6 +25,12 @@
   filter: drop-shadow(0 3px 4px rgba(0, 0, 0, 0.75));
 }
 
+.pic app-item-art {
+  --art-w: 80px;
+  --art-h: 80px;
+  --art-filter: drop-shadow(0 3px 4px rgba(0, 0, 0, 0.75));
+}
+
 .pic svg {
   width: 62px;
   color: rgba(var(--k), 0.55);

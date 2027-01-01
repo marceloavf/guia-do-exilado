@@ -1,6 +1,9 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, signal } from '@angular/core';
 import { bridge } from '../../background/bridge';
+import { ConfigService } from '../../background/config.service';
 import { I18n, TPipe } from '../../i18n/i18n';
+import { closeKey } from '../../ui/hotkey-state';
+import { ignoreSecondClick } from '../../ui/second-click';
 import { PriceCheckState } from '../price-check.state';
 import { PriceService } from '../trade/price.service';
 import { divRateLines, pickDivRate } from './div-rate';
@@ -16,9 +19,11 @@ export class PriceTopbarComponent {
   protected state = inject(PriceCheckState);
   protected svc = inject(PriceService);
   private i18n = inject(I18n);
+  private cfg = inject(ConfigService);
 
   protected readonly leagueMenu = signal(false);
   protected readonly rateOpen = signal(false);
+  protected readonly closeKey = computed(() => closeKey(this.cfg.config()));
 
   protected readonly rate = computed(() => {
     const r = this.svc.divRates();
@@ -70,7 +75,8 @@ export class PriceTopbarComponent {
     if (open) void this.svc.loadLeagues();
   }
 
-  protected chooseLeague(id: string): void {
+  protected chooseLeague(id: string, ev?: Event): void {
+    ignoreSecondClick(ev);
     this.leagueMenu.set(false);
     this.state.changeLeague(id);
   }

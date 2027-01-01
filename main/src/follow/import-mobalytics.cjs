@@ -6,6 +6,7 @@ const { buildFromPobText, decodePobCode } = require('./import-paste.cjs');
 const { withPobXml, pobXmlOf } = require('./pob-follow.cjs');
 const { isPobXml } = require('../pob/pob-build-data.cjs');
 const { fail } = require('./follow-errors.cjs');
+const { MAX_STAGES } = require('./follow-payloads.cjs');
 
 const MAX_FIND_DEPTH = 12;
 
@@ -102,31 +103,33 @@ function itemsOf(equipment) {
     equipment && typeof equipment === 'object' ? equipment : {},
   )) {
     const slot = model.slotOf(key);
-    const item = entry?.commonItem || entry?.set1?.commonItem;
+    const held = entry?.commonItem ? entry : entry?.set1;
+    const item = held?.commonItem;
     if (!slot || !item?.name) continue;
     const mods = (Array.isArray(item.explicitDescriptions) ? item.explicitDescriptions : [])
       .map((d) => String(d?.description || '').trim())
       .filter(Boolean);
-    out.push({
+    const read = {
       slot,
       name: String(item.name),
       base: item.isUnique ? '' : String(item.name),
       rarity: rarityOf(item, mods.length),
       mods,
       implicitCount: 0,
-    });
+    };
+    out.push(common.withSockets(read, (Array.isArray(held.runes) ? held.runes : []).map((r) => common.runeBySlug(r?.slug))));
   }
   return out;
 }
 
 // Notes the author wrote in the variant's widgets (equipment, gems, tree).
-function notesOf(variant, widgets) {
-  const parts = [common.richText(variant?.description?.value)];
+function notesOf(variant, widgets, read) {
+  const parts = [read(variant?.description?.value)];
   for (const id of Array.isArray(variant?.childrenIds) ? variant.childrenIds : []) {
     const data = widgets.get(id)?.data;
     if (!data || typeof data !== 'object') continue;
     for (const [k, v] of Object.entries(data))
-      if (k.startsWith('description') && v?.value) parts.push(common.richText(v.value));
+      if (k.startsWith('description') && v?.value) parts.push(read(v.value));
   }
   return common.joinNotes(parts);
 }
@@ -147,15 +150,18 @@ function stagesOf(doc) {
   const listed =
     content.find((c) => Array.isArray(c?.data?.childrenVariants))?.data.childrenVariants || [];
   const order = listed.length ? listed : values.map((v) => ({ id: v.id, title: '' }));
-  return order.map((variant, i) => {
-    const v = values.find((x) => x.id === variant.id) || {};
+  const [read, groups, tree, gear] = [common.richText, groupsOf, treeOf, itemsOf].map(model.once);
+  // With a repeated id the first one wins.
+  const byId = new Map(values.toReversed().map((v) => [v.id, v]));
+  return order.slice(0, MAX_STAGES).map((variant, i) => {
+    const v = byId.get(variant.id) || {};
     return model.makeStage({
       id: String(variant.id ?? i + 1),
       title: variant.title,
-      groups: groupsOf(v.skillGems),
-      tree: treeOf(v.passiveTree),
-      items: itemsOf(v.equipment),
-      notes: notesOf(variant, widgets),
+      groups: groups(v.skillGems),
+      tree: tree(v.passiveTree),
+      items: gear(v.equipment),
+      notes: notesOf(variant, widgets, read),
     });
   });
 }

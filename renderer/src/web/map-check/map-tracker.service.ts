@@ -1,6 +1,7 @@
 import { Injectable, computed, effect, inject, signal } from '@angular/core';
 import { Subject } from 'rxjs';
 import { LogWatcherService } from '../background/log-watcher.service';
+import { isInsideMap, runWithoutMapId } from './session-core';
 
 export interface AtlasMap {
   id: string;
@@ -21,19 +22,11 @@ export interface MapRun {
 }
 
 const KEY = 'gde.maptracker.v1';
+// The visit in progress, on its own: closing the app inside a map must not lose it.
+const TRIP_KEY = 'gde.maptracker.trip.v1';
 const MAX_RUNS = 2000;
 /** A longer stay is not play time: closing the game inside a map logs nothing until it is opened again. */
 const MAX_TRIP_SECS = 60 * 60;
-
-export function bossLabel(b: string | null): string {
-  if (!b) return '';
-  return b
-    .replace(/\d+$/, '')
-    .split(' ')
-    // Small words stay lowercase, except at the start of the name.
-    .map((w, i) => (i > 0 && ['+', 'of', 'the', 'in'].includes(w) ? w : w.charAt(0).toUpperCase() + w.slice(1)))
-    .join(' ');
-}
 
 // Only from Client.txt ("Generating level ...", "has been slain"); reads neither the screen nor the game.
 @Injectable({ providedIn: 'root' })
@@ -43,7 +36,7 @@ export class MapTrackerService {
   readonly maps = signal<AtlasMap[]>([]);
   private readonly byId = computed(() => new Map(this.maps().flatMap((m) => [m.id, ...(m.aliases ?? [])].map((id) => [id, m] as const))));
 
-  readonly runs = signal<MapRun[]>(this.load());
+  readonly runs = signal<MapRun[]>(this.withSavedTrip(this.load()));
   readonly current = signal<AtlasMap | null>(null);
 
   // Runs taken out by a clear: an open session still counts them.
@@ -80,11 +73,15 @@ export class MapTrackerService {
     });
   }
 
+  find(mapId: string): AtlasMap | undefined {
+    return this.byId().get(mapId);
+  }
+
   private load(): MapRun[] {
     try {
       const raw = localStorage.getItem(KEY);
       const list: unknown = raw ? JSON.parse(raw) : [];
-      // A damaged value must not stop the Map history screen from opening.
+      // A damaged value must not stop the Maps and sessions screen from opening.
       if (!Array.isArray(list)) return [];
       return list
         .filter((r): r is MapRun => !!r && typeof r === 'object' && typeof r.mapId === 'string' && typeof r.secs === 'number')
@@ -94,14 +91,46 @@ export class MapTrackerService {
     }
   }
 
+  private withSavedTrip(list: MapRun[]): MapRun[] {
+    const last = list.at(-1);
+    try {
+      const t = JSON.parse(localStorage.getItem(TRIP_KEY) ?? 'null') as { mapId?: string; at?: number; secs?: number } | null;
+      const secs = Math.min(MAX_TRIP_SECS, Math.round(Number(t?.secs)));
+      if (!last || !t || t.mapId !== last.mapId || t.at !== last.at || !(secs > 0)) return list;
+      this.storeTrip(null);
+      return [...list.slice(0, -1), { ...last, secs: last.secs + secs }];
+    } catch {
+      return list;
+    }
+  }
+
+  // Called every few seconds of play.
+  saveTrip(): void {
+    if (!this.open) return;
+    const { run, since } = this.open;
+    const secs = Math.round((Date.now() - since) / 1000);
+    this.storeTrip(secs > MAX_TRIP_SECS ? null : { mapId: run.mapId, at: run.at, secs });
+  }
+
+  private storeTrip(trip: { mapId: string; at: number; secs: number } | null): void {
+    try {
+      localStorage.setItem(TRIP_KEY, JSON.stringify(trip));
+    } catch {
+      /* no space left: carries on without saving */
+    }
+  }
+
   // The boss-only variant ("_noboss") counts as the same map.
   private mapKey(areaId: string): string | null {
+    const special = runWithoutMapId(areaId);
+    if (special) return special;
     const id = areaId.toLowerCase();
     if (!id.startsWith('map') || id.startsWith('maphideout')) return null;
     return id.slice(3).replace(/_noboss$/, '');
   }
 
   private onArea(areaId: string, level: number, seed: string | null): void {
+    if (this.open && isInsideMap(areaId)) return;
     this.closeOpen();
     const key = this.mapKey(areaId);
     const map = key ? this.byId().get(key) : undefined;
@@ -138,6 +167,8 @@ export class MapTrackerService {
     const next = { ...run, secs: run.secs + add };
     this.replace(run, next);
     this.open = { run: next, since: since + add * 1000 };
+    // Already in the run. If the app closes now the time away is left out; if the player comes back it still counts.
+    this.storeTrip(null);
   }
 
   // Game closed inside a map: the log says nothing more, so the trip ends now.
@@ -148,6 +179,7 @@ export class MapTrackerService {
 
   private closeOpen(): void {
     this.settle(Date.now());
+    if (this.open) this.storeTrip(null);
     this.open = null;
   }
 

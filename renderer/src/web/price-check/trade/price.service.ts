@@ -1,5 +1,7 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
-import { TRADE_HOME, tradeSiteUrl, travelSpent } from '../../background/trade-site';
+import type { TradeQuery } from '../../background/trade-link';
+import { TRADE_HOME, tradeSiteUrl } from '../../background/trade-site';
+import { TradeSiteService } from '../../background/trade-site.service';
 import { bridge } from '../../background/bridge';
 import { ConfigService } from '../../background/config.service';
 import { I18n } from '../../i18n/i18n';
@@ -39,6 +41,7 @@ export class PriceService {
   private cfg = inject(ConfigService);
   private data = inject(PriceDataService);
   private i18n = inject(I18n);
+  private site = inject(TradeSiteService);
 
   readonly league = signal('');
   readonly leagues = signal<{ id: string; text: string }[]>([]);
@@ -65,7 +68,6 @@ export class PriceService {
   private rates: Record<string, number> = {};
   private token = 0;
   private leagueFromSetting = false;
-  private leagueChecked = false;
   readonly core = computed(() => this.cfg.config().price.coreCurrency);
 
   async prepare(): Promise<string | null> {
@@ -73,18 +75,19 @@ export class PriceService {
     const [err, lerr] = await Promise.all([this.data.load(), this.resolveLeague()]);
     if (err || lerr) return err || lerr;
     void this.loadCurrency();
+    void this.site.prepare();
     return null;
   }
 
   private async resolveLeague(): Promise<string | null> {
     const wanted = this.cfg.config().price.league;
-    if (this.league() && (!wanted || this.leagueChecked)) return null;
+    // Every check asks again (the main process answers from memory): a new league may have started, or the chosen one ended.
+    if (this.league() && !wanted && !this.autoLeague()) return null;
     const r = await bridge.price.leagues();
     if (r.ok) this.leagues.set(r.data.list);
     // The league was changed while the list was loading: starts over with the current choice.
     if (this.cfg.config().price.league !== wanted) return this.resolveLeague();
     if (wanted) {
-      this.leagueChecked = true;
       // An ended league goes back to automatic; offline, or a private league "(PL12345)" the public list never shows, keeps the saved one.
       if (!r.ok || !r.data.list.length || /\(PL\d+\)$/.test(wanted) || r.data.list.some((l) => l.id === wanted)) {
         this.league.set(wanted);
@@ -92,10 +95,11 @@ export class PriceService {
         return null;
       }
       this.leagueFromSetting = false;
-      this.values.clear();
+      this.forgetPrices();
       this.cfg.patch('price', { league: '' });
     }
-    if (!r.ok) return r.error;
+    if (!r.ok) return this.league() ? null : r.error;
+    if (this.league() !== r.data.suggested) this.forgetPrices();
     this.league.set(r.data.suggested);
     this.autoLeague.set(true);
     return null;
@@ -113,9 +117,7 @@ export class PriceService {
     this.league.set(id);
     this.autoLeague.set(false);
     this.leagueFromSetting = true;
-    this.values.clear();
-    this.rates = {};
-    this.oilValues.set({});
+    this.forgetPrices();
     void this.loadCurrency();
     this.cfg.patch('price', { league: id });
   }
@@ -125,14 +127,19 @@ export class PriceService {
     if (wanted && wanted !== this.league()) {
       this.league.set(wanted);
       this.autoLeague.set(false);
-      this.values.clear();
-      this.rates = {};
+      this.forgetPrices();
     } else if (!wanted && this.leagueFromSetting) {
       this.league.set('');
-      this.values.clear();
-      this.rates = {};
+      this.forgetPrices();
     }
     this.leagueFromSetting = !!wanted;
+  }
+
+  // The prices of one league say nothing about another.
+  private forgetPrices(): void {
+    this.values.clear();
+    this.rates = {};
+    this.oilValues.set({});
   }
 
   reset(): void {
@@ -288,18 +295,16 @@ export class PriceService {
   readonly travelMsg = signal<{ ok: boolean; text: string } | null>(null);
   readonly travelling = signal(false);
 
-  // One request per click, same as the site's "Travel to Hideout"; an expired token asks for a new search.
+  // One request per click, same as the site's "Travel to Hideout"; the button stays for another try.
   async travel(row: ListingRow): Promise<void> {
     if (!row.hideoutToken || this.travelling()) return;
     this.travelMsg.set(null);
     this.travelling.set(true);
     const my = this.token;
-    const token = row.hideoutToken;
     try {
-      const r = await bridge.price.travel(token);
+      const r = await bridge.price.travel(row.hideoutToken, row.id, this.queryId());
       if (my !== this.token) return;
-      // A token works once: after the site read it, it never goes back (a wait, login or 429 keeps it).
-      if (travelSpent(r)) this.listings.update((rows) => rows.map((x) => (x.hideoutToken === token ? { ...x, hideoutToken: '' } : x)));
+      if (!r.ok && r.code === 'sold') this.listings.update((rows) => rows.map((x) => (x.id === row.id ? { ...x, gone: true } : x)));
       this.travelMsg.set(r.ok && r.data.success ? { ok: true, text: this.i18n.t('price.travelOk') } : { ok: false, text: this.i18n.t('price.travelFail', { why: r.ok ? '' : r.error }) });
     } finally {
       this.travelling.set(false);
@@ -332,14 +337,10 @@ export class PriceService {
   readonly tradeUrl = computed(() => {
     const req = this.lastRequest();
     if (!req) return '';
-    let url: string;
-    if (req.mode === 'search') url = searchSiteUrl(this.league(), this.queryId(), req.body);
-    else {
-      // No offers to pick from: pays with the low-price currency (or divine).
-      const have = this.bulkHave() || [this.core(), 'divine', 'exalted'].find((h) => h !== req.want)!;
-      url = exchangeSiteUrl(this.league(), req.want, have, req.listing, req.minimum);
-    }
-    return tradeSiteUrl(url, this.siteLang());
+    if (req.mode === 'search') return this.site.localize(searchSiteUrl(this.league(), this.queryId(), req.body), (req.body as { query: TradeQuery }).query);
+    // No offers to pick from: pays with the low-price currency (or divine).
+    const have = this.bulkHave() || [this.core(), 'divine', 'exalted'].find((h) => h !== req.want)!;
+    return tradeSiteUrl(exchangeSiteUrl(this.league(), req.want, have, req.listing, req.minimum), this.siteLang());
   });
 
   async run(plan: PricePlan, listing: Listing): Promise<void> {
@@ -373,6 +374,7 @@ export class PriceService {
     let body = buildSearchQuery(plan, listing);
     this.lastRequest.set({ mode: 'search', body });
     let s = await bridge.price.search(league, body);
+    if (my !== this.token) return;
     // The site refuses searches with many filters (each "special OR normal" group counts as 2): tries again without those groups.
     if (!s.ok && /too complex/i.test(s.error) && plan.stats.some((x) => (x.enabled && x.kind === 'stat' && statIds(x).length > 1) || (!x.enabled && x.kind === 'stat'))) {
       body = buildSearchQuery(plan, listing, undefined, true);
@@ -381,7 +383,6 @@ export class PriceService {
       this.lastRequest.set({ mode: 'search', body });
       if (s.ok) this.simplified.set(true);
     }
-    if (my !== this.token) return;
     if (!s.ok) return this.fail(s);
     this.total.set(s.data.total);
     this.queryId.set(s.data.id);

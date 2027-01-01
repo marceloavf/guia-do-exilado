@@ -1,60 +1,36 @@
 {
   "format": 1,
   "order": 80,
-  "notes": "Restructured again on 12/06/2026 at the author's request into the same layout for all five farm guides: About (with all requirements: Atlas tree, mechanic tree picks, Atlas Master and nodes), Tablets, Waystones, How to run, Common mistakes. Data now comes mainly from the author's own Mobalytics page \"0.5.5 Estratégias de farm\" (v9, 09/13/2026), read in the browser on 12/06/2026, including the Atlas Master nodes shown in each variant's tree; gaps filled with the complementary Mobalytics atlas strats page (0.5, 09/10/2026) and the earlier text. No creators, sites or sources are named in the visible text. Written for patch 0.5.5 (Forbidden Rites); version 1.0 (Conquerors of Wraeclast) comes out on 12/11/2026 and may change the Atlas, the trees, the Tablets and the masters: review the whole guide after launch. The Regex searches were taken from the author's page and were not tested in game (English client); no Portuguese versions yet. From the author's page: use together with Boss rush; 3 Delirium Tablets (Alch and go, or buy Simulacrum Splinter stack size, Unique Bosses, Fracturing Mirrors); regex \"(liri)\" \"ndo|eness$|f rare m|rity$|fra|tac|har|nco\"; goal is a Grand Mirror to spread Delirium; two ways to run (Map rush, which he uses most, and Boss rush with the checkpoint); 6-mod Waystone, mods don't matter, corrupt and sell T16s; Doryani with Stitch the Flesh, Improved Calibration, Hidden Patterns, Remnants of Greatness. Left out on purpose: \"Cities\" and \"200% Delirious\" (taken out in an earlier review); Clear Skies Delirium Tablet (not on the author's page); the 0.5.1 fog rule callout, the waystone-with-Delirium mistake and the 1.0 warning callout. Delirium tree table kept from the earlier text (not on the author's page). Still unconfirmed: exact name of the Grand Mirror chance nodes; whether Fracturing Mirrors really raise rewards; Simulacrum wave count; current Liquid Emotion prices.",
+  "notes": "Rewritten on 12/29/2026 for 1.0 from the author's own Mobalytics page (published and approved by the author), same strategies and numbers; replaces the 0.5.5 text. Regexes: English client only, not tested in game.",
   "id": "farm-delirium",
   "title": "Delirium: Grand Mirrors",
   "category": "farm",
   "level": "intermediario",
   "readMin": 3,
-  "desc": "Farme Delirium com Grand Mirrors e chegue ao Simulacrum.",
+  "desc": "Farme Delirium com Grand Mirrors e chegue a 200% Delirious.",
   "cover": "cover.png",
   "creator": "zahduk",
   "about": [
     {
       "t": "p",
-      "text": "Antes de começar, complete a sua árvore do Atlas e a sua árvore do Delirium."
+      "text": "O foco é **Simulacrum Splinters** e **Grand Mirrors**, para espalhar Delirium na região onde você vai farmar."
     },
     {
       "t": "p",
-      "text": "Pontos do Delirium que fazem diferença. Alguns só liberam depois do primeiro Grand Mirror e do primeiro Simulacrum."
+      "text": "Combina com o Boss Rush. Dá para fazer os dois juntos."
     },
     {
-      "t": "table",
-      "head": [
-        "Ponto",
-        "Efeito"
-      ],
-      "rows": [
-        [
-          "Pontos de chance de Grand Mirror",
-          "Aumentam a chance de aparecer Grand Mirror quando você mata o chefe na névoa"
-        ],
-        [
-          "\"I see your true nature now!\"",
-          "Pode aparecer na névoa um fragmento que garante um Grand Mirror"
-        ],
-        [
-          "\"Are you sure you want to do that?\"",
-          "Mapas com Grand Mirror também ganham um espelho de Delirium"
-        ],
-        [
-          "\"Is this about me... or you?\"",
-          "Faz cair Simulacrum Splinter em áreas de nível 75 ou mais. Sem ele, quase não caem splinters"
-        ],
-        [
-          "\"You can't scare me anymore!\"",
-          "Monstros únicos na névoa podem soltar Potent Liquid Emotions"
-        ],
-        [
-          "\"Recurring Nightmares\"",
-          "Mais delírio e névoa que vai mais longe. Libera depois de matar o chefe do Delirium"
-        ]
+      "t": "p",
+      "text": "Os preços mudam com o mercado. Adapte o investimento à sua build e à sua currency."
+    },
+    {
+      "t": "links",
+      "items": [
+        {
+          "label": "Ver a árvore pronta no Mobalytics",
+          "url": "https://mobalytics.gg/poe-2/profile/zahduk-yrhbbw/atlas-trees/c0b292e9-3bcc-4537-b0c8-72173edc4393"
+        }
       ]
-    },
-    {
-      "t": "p",
-      "text": "**Mestre do Atlas.** Recomendado: **Doryani** com **Stitch the Flesh**, **Improved Calibration**, **Hidden Patterns** e **Remnants of Greatness**."
     }
   ],
   "chapters": [
@@ -65,7 +41,7 @@
       "blocks": [
         {
           "t": "p",
-          "text": "Use três **Delirium Tablets**. Dá para usar com Orb of Alchemy e ir, ou comprar com os mods abaixo para lucrar mais."
+          "text": "Use três **Delirium Tablets**. Dá para usar Orb of Alchemy e ir, ou comprar com estes mods:"
         },
         {
           "t": "table",
@@ -76,24 +52,32 @@
           "rows": [
             [
               "**#% increased Stack size of Simulacrum Splinters found in Map**",
-              "Mais Simulacrum Splinters por pilha"
+              "Mais Splinters por pilha"
             ],
             [
               "**Delirium Encounters in Map are #% more likely to spawn Unique Bosses**",
-              "Mais chefes únicos na névoa"
+              "Mais chefes na névoa"
             ],
             [
               "**Delirium Fog in Map spawns #% increased Fracturing Mirrors**",
               "Mais espelhos na névoa"
+            ],
+            [
+              "**Monsters have #% increased Effectiveness**",
+              "O melhor prefixo"
             ]
           ]
+        },
+        {
+          "t": "p",
+          "text": "**Opção barata:** a Tablet única **Clear Skies**. A névoa não some, então fica mais fácil matar o chefe com o Delirium ativo."
         },
         {
           "t": "code",
           "label": "Delirium Tablets boas",
           "pattern": "\"(liri)\" \"ndo|eness$|f rare m|rity$|fra|tac|har|nco\"",
           "patternPt": "",
-          "note": "Destaca só Delirium Tablets com os mods acima ou com mods bons de loot."
+          "note": "Destaca só Delirium Tablets com os mods recomendados ou com mods bons de loot."
         },
         {
           "t": "goto",
@@ -109,11 +93,15 @@
       "blocks": [
         {
           "t": "p",
-          "text": "Basta uma Waystone com **6 mods**, para poder usar as três Tablets. Os mods dela não importam neste farm."
+          "text": "Qualquer Waystone de **6 mods**, para poder usar três Tablets. Se não ficar caro, prefira **Monster Rarity** e **Pack Size**."
         },
         {
           "t": "p",
-          "text": "Se cair uma **T16**, corrompa e venda para um lucro extra."
+          "text": "O mapa precisa ser nível 75 ou mais para cair Simulacrum Splinter."
+        },
+        {
+          "t": "p",
+          "text": "Se cair **T16**, corrompa e venda."
         },
         {
           "t": "goto",
@@ -123,21 +111,181 @@
       ]
     },
     {
-      "id": "como-rodar",
-      "title": "Como rodar",
-      "intro": "Duas formas de rodar o mapa e o que fazer com o Grand Mirror.",
+      "id": "chegar-a-200",
+      "title": "Como chegar a 200%",
+      "intro": "Como subir a névoa do Grand Mirror.",
       "blocks": [
         {
           "t": "p",
-          "text": "O objetivo é conseguir um **Grand Mirror** e espalhar Delirium nas regiões do Atlas onde você vai farmar. Este farm combina com o Boss rush: rode os dois juntos."
+          "text": "A névoa do Grand Mirror começa em 10% e sobe a cada mapa:"
         },
+        {
+          "t": "table",
+          "head": [
+            "O que soma",
+            "Quanto"
+          ],
+          "rows": [
+            [
+              "Mapa completo",
+              "10%"
+            ],
+            [
+              "Cada chefe",
+              "3%"
+            ],
+            [
+              "Cada raro",
+              "1%"
+            ]
+          ]
+        },
+        {
+          "t": "p",
+          "text": "Suba com mapas comuns. Guarde **Cities** e os seus melhores mapas para quando chegar a 200%."
+        },
+        {
+          "t": "p",
+          "text": "**Jeito rápido:** três **Expedition Tablets** com **Expeditions contain # buried Strongboxes in Map** e **Monster Rarity**, com a **Hilda** de mestre. Use Orb of Alchemy e Exalted Orb nos Strongboxes antes de abrir."
+        }
+      ]
+    },
+    {
+      "id": "arvore-e-mestre",
+      "title": "Árvore e mestre",
+      "intro": "O que escolher no Atlas e no Delirium.",
+      "blocks": [
+        {
+          "t": "h",
+          "text": "Árvore do Atlas"
+        },
+        {
+          "t": "table",
+          "head": [
+            "Ponto",
+            "Escolha"
+          ],
+          "rows": [
+            [
+              "**The Journey Ahead**",
+              "Effectiveness"
+            ],
+            [
+              "**Grass Mastery**",
+              "Effectiveness"
+            ],
+            [
+              "**Desert Mastery**",
+              "Effectiveness"
+            ]
+          ]
+        },
+        {
+          "t": "h",
+          "text": "Árvore do Delirium"
+        },
+        {
+          "t": "table",
+          "head": [
+            "Ponto",
+            "Escolha"
+          ],
+          "rows": [
+            [
+              "**Recurring Nightmares**",
+              "Opção 2: a névoa chega a +4 mapas"
+            ],
+            [
+              "**Is this about me... or you?**",
+              "Obrigatório. Sem ele não cai Simulacrum Splinter"
+            ],
+            [
+              "**I know your childhood fears...**",
+              "Deixe sem marcar"
+            ]
+          ]
+        },
+        {
+          "t": "callout",
+          "kind": "warn",
+          "text": "**I know your childhood fears...** transforma 20% das Liquid Emotions em Ancient, que só servem para Timelost Jewels e costumam valer menos. Ponto dessa árvore não volta."
+        },
+        {
+          "t": "h",
+          "text": "Mestre do Atlas"
+        },
+        {
+          "t": "table",
+          "head": [
+            "Mestre",
+            "Pontos"
+          ],
+          "rows": [
+            [
+              "**Doryani** (principal)",
+              "**Stitch the Flesh**, **Improved Calibration**, **Hidden Patterns** e **Remnants of Greatness**"
+            ],
+            [
+              "**Jado** (também funciona)",
+              "**Unexpected Missions**, **Unforeseen Threats**, **Partial Translations** e **Keen Appraisal**"
+            ]
+          ]
+        },
+        {
+          "t": "p",
+          "text": "O **Jado** vale mais a pena com Tablets de mods altos."
+        }
+      ]
+    },
+    {
+      "id": "como-rodar",
+      "title": "Como fazer o mapa",
+      "intro": "Duas formas de rodar e o que fazer com o Grand Mirror.",
+      "blocks": [
         {
           "t": "h",
           "text": "Map rush (recomendado)"
         },
         {
           "t": "p",
-          "text": "Ative o espelho de Delirium no começo e corra direto ao chefe. No caminho, faça os espelhos laranjas, que soltam chefes únicos. Ignore as outras mecânicas. Mate o chefe, encerre o Delirium e vá para o próximo mapa."
+          "text": "**1.** Ative o espelho no começo e corra até o chefe."
+        },
+        {
+          "t": "p",
+          "text": "**2.** No caminho, passe pelos cristais laranjas, roxos e azuis. Ignore o resto."
+        },
+        {
+          "t": "p",
+          "text": "**3.** Mate o chefe e só depois encerre o Delirium."
+        },
+        {
+          "t": "h",
+          "text": "Cristais da barra"
+        },
+        {
+          "t": "table",
+          "head": [
+            "Cor",
+            "O que é"
+          ],
+          "rows": [
+            [
+              "**Laranja**",
+              "Chefe, ou um Grand Mirror garantido"
+            ],
+            [
+              "**Roxo**",
+              "Monstros mais fortes e com mais recompensa. Pule se a build estiver sofrendo"
+            ],
+            [
+              "**Azul**",
+              "Segura a névoa"
+            ],
+            [
+              "**Vermelho**",
+              "Loathsome Mire. Pode pular"
+            ]
+          ]
         },
         {
           "t": "h",
@@ -145,7 +293,15 @@
         },
         {
           "t": "p",
-          "text": "Não ative o espelho no começo. Corra até liberar o checkpoint do chefe, volte e ative o espelho. Vá pelo checkpoint até o chefe e mate com o Delirium ativo. Só encerre o Delirium depois do chefe."
+          "text": "**1.** Corra até o checkpoint do chefe sem ativar o espelho."
+        },
+        {
+          "t": "p",
+          "text": "**2.** Volte, ative o espelho e use o checkpoint."
+        },
+        {
+          "t": "p",
+          "text": "**3.** Mate o chefe com o Delirium ativo."
         },
         {
           "t": "h",
@@ -153,38 +309,7 @@
         },
         {
           "t": "p",
-          "text": "Quando aparecer o aviso do Grand Mirror, procure **\"Grand Mirror\"** na busca do Atlas e rode esse mapa logo. Depois de matar o chefe e o reflexo, rode os mapas vizinhos para levar a névoa a 100% e abrir o Simulacrum."
-        }
-      ]
-    },
-    {
-      "id": "erros-comuns",
-      "title": "Erros comuns",
-      "blocks": [
-        {
-          "t": "callout",
-          "kind": "bad",
-          "text": "**Encerrar o Delirium antes do chefe.** Só encerre depois de matar o chefe."
-        },
-        {
-          "t": "callout",
-          "kind": "bad",
-          "text": "**Ficar fora da névoa.** A névoa anda e some atrás de você. Fique dentro dela e continue matando."
-        },
-        {
-          "t": "callout",
-          "kind": "bad",
-          "text": "**Não alocar \"Is this about me... or you?\".** Sem esse ponto, quase não caem splinters e o farm perde boa parte do lucro."
-        },
-        {
-          "t": "callout",
-          "kind": "bad",
-          "text": "**Delírio alto com personagem fraco.** Quanto mais delírio, mais fortes os monstros. Aumente aos poucos."
-        },
-        {
-          "t": "callout",
-          "kind": "bad",
-          "text": "**Usar o Simulacrum no Map Device.** Use direto no Atlas, num mapa com 100% de névoa."
+          "text": "Procure **Grand Mirror** na busca do Atlas e faça esse mapa. São dois chefes: mate os dois, clique no espelho e escolha onde espalhar a névoa."
         }
       ]
     }

@@ -69,6 +69,11 @@
   justify-content: space-between;
   gap: 8px;
   white-space: nowrap;
+  h3 {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
 }
 .clear {
   flex: none;
@@ -342,6 +347,17 @@
   }
 }
 
+// Shared with the Maps regex box.
+.in-rx {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  align-self: flex-start;
+  color: var(--text-2);
+  font-size: var(--fs-xs);
+  cursor: pointer;
+}
+
 .rx {
   border: 1px solid var(--line);
   border-radius: 10px;
@@ -429,7 +445,7 @@
     display: flex;
     gap: 6px;
     input {
-      width: 4.5rem;
+      width: 4rem;
       flex: none;
       padding: 4px 8px;
       appearance: textfield;
@@ -442,6 +458,16 @@
       min-width: 0;
     }
   }
+}
+
+.left {
+  flex: none;
+  margin: 0;
+  padding: 7px 16px;
+  border-top: 1px solid rgba(240, 160, 75, 0.35);
+  background: rgba(240, 160, 75, 0.08);
+  color: var(--text-2);
+  font-size: var(--fs-xs);
 }
 
 // Only the body scrolls, so the buttons always stay in view.

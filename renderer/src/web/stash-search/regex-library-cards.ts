@@ -36,6 +36,7 @@ export interface CardDeps {
   // Null while the file loads (the keys are shown meanwhile).
   data: (fileId: string) => RegexModData | null;
   selOf: (s: SavedString) => SavedString['sel'];
+  currency?: (id: string) => string;
 }
 
 export const GROUP_LABEL: Record<LibGroup, string> = { vendor: 'regex.cat.vendor', map: 'regex.cat.maps', tablet: 'regex.cat.tablet', relic: 'regex.cat.relic', base: 'regex.cat.base' };
@@ -67,6 +68,7 @@ function modChips(kind: ModKind, sel: SavedModSel, d: CardDeps): LibChip[] {
     ...[...bases, ...rarity].map((text): LibChip => ({ type: 'b', text })),
     ...(sel.minUses ? [{ type: 'b' as const, text: d.t('regex.sum.uses', { n: sel.minUses }) }] : []),
     ...(sel.minItemLevel ? [{ type: 'b' as const, text: d.t('rxl.chip.ilvl', { n: sel.minItemLevel }) }] : []),
+    ...(sel.price ? [{ type: 'b' as const, text: d.t('rxl.chip.price', { n: sel.price.max, cur: d.currency?.(sel.price.currency) ?? sel.price.currency }) }] : []),
     ...Object.entries(sel.mods).map(([k, min]): LibChip => ({ type: 'w', text: min ? `${lineName(k)} ≥ ${min}` : lineName(k) })),
     ...(sel.avoid ?? []).map((k): LibChip => ({ type: 'x', text: lineName(k) })),
   ];

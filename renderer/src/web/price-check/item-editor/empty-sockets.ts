@@ -1,8 +1,10 @@
 import type { ParsedItem } from '../../../parser/item-parser';
+import { augmentFactor } from '../../craft/craft-runes';
 import { augCategoryOf } from '../filters/item-classes';
 import { lineText } from '../filters/util';
 import type { Augment } from '../trade/price-data.service';
 import { normalizeStat } from '../trade/stat-match';
+import { socketedAugments } from './price-extraction';
 
 interface Line {
   key: string;
@@ -53,6 +55,16 @@ function socketedCount(item: ParsedItem, augments: Augment[]): number {
     count += (line.values.length ? fewest(line.values, runes) : null) ?? 1;
   }
   return count;
+}
+
+// What is in each socket of a copied item, for the picture: the game only writes the effects. The ones nobody knows stay without a name.
+export function socketNames(item: ParsedItem, augments: Augment[]): string[] {
+  const total = (item.sockets?.match(/S/g) ?? []).length;
+  // "increased effect of Socketed Augment Items" is already in the numbers of the item.
+  const factor = augmentFactor(item.mods.filter((m) => m.kind !== 'rune').flatMap((m) => m.lines.map(lineText)));
+  const pool = factor === 1 ? augments : augments.map((a) => ({ ...a, effects: a.effects.map((e) => ({ ...e, values: e.values.map((v) => Math.trunc(v * factor + 1e-6)) })) }));
+  const known = socketedAugments(item, pool).flatMap(({ name, count }) => Array.from({ length: count }, () => name));
+  return Array.from({ length: total }, (_, i) => known[i] ?? '');
 }
 
 export function emptySockets(item: ParsedItem, augments: Augment[]): number {

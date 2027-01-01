@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, model } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import type { ComparePresentation, PobEvaluateData } from '../background/bridge';
+import { DataService } from '../background/data.service';
 import { I18n, TPipe } from '../i18n/i18n';
 import { ItemArtService } from '../item-check/item-art.service';
 import { IconComponent } from '../ui/icon.component';
@@ -26,6 +27,7 @@ const COMPACT_FROM = 10_000_000;
 export class CompareCardComponent {
   private i18n = inject(I18n);
   private art = inject(ItemArtService);
+  private names = inject(DataService);
 
   readonly data = input.required<PobEvaluateData>();
   // The copied text: a Portuguese copy keeps its own name (PoB2 only knows the English one).
@@ -47,7 +49,7 @@ export class CompareCardComponent {
     const raw = this.raw();
     const copied = raw && isPtItemText(raw) ? readItemText(raw)?.name : '';
     const p = this.pres();
-    return copied || (p ? itemTitle(p).name : '');
+    return copied || (p ? this.gameName(itemTitle(p).name) : '');
   });
 
   protected readonly newImage = computed(() => {
@@ -62,7 +64,7 @@ export class CompareCardComponent {
     const name = p?.compared_against ? p.compared_against.name : p?.baseline_line;
     return { name: stripBase(name || '', base), base };
   });
-  protected readonly oldName = computed(() => this.equipped().name || this.i18n.t('compare.emptySlot'));
+  protected readonly oldName = computed(() => this.gameName(this.equipped().name) || this.i18n.t('compare.emptySlot'));
   // PoB2 does not say its rarity: a known unique's name brings its own picture, else the base's.
   protected readonly oldImage = computed(() => {
     const { name, base } = this.equipped();
@@ -83,6 +85,12 @@ export class CompareCardComponent {
 
   constructor() {
     this.art.load();
+  }
+
+  // Uniques and bases in the game's language; the random name of a rare stays as it is.
+  private gameName(name: string): string {
+    const unique = this.names.gameName(name, 'uniques');
+    return unique !== name ? unique : this.names.gameName(name, 'bases');
   }
 
   protected slotName(label: string): string {

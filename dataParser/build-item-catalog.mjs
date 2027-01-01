@@ -61,7 +61,7 @@ function parseUniqueBases() {
     const text = fs.readFileSync(path.join(dir, file), 'utf8');
     for (const block of text.matchAll(/\[\[\s*\n([^\n]+)\n([\s\S]*?)\]\]/g)) {
       const name = block[1].trim();
-      if (!bases[name]) bases[name] = currentBase(block[2].split('\n'));
+      (bases[name] ??= []).push(currentBase(block[2].split('\n')));
     }
   }
   return bases;
@@ -76,8 +76,11 @@ for (const file of MOD_FILES) {
 }
 const baseOf = parseUniqueBases();
 const uniques = {};
+const used = {};
 for (const [id, name] of Object.entries(parseUniqueIds(read('FlavourText.lua')))) {
-  uniques[id] = { name, base: baseOf[name] || '' };
+  // One name on several bases (Grand Spectrum): the ids and the blocks come in the same order.
+  const n = (used[name] = (used[name] ?? -1) + 1);
+  uniques[id] = { name, base: baseOf[name]?.[n] || baseOf[name]?.[0] || '' };
 }
 if (!Object.keys(uniques).length) throw new Error('FlavourText.lua: no uniques read, item-catalog.json kept as it was');
 

@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { TPipe } from '../i18n/i18n';
 import { EconomyAmountComponent } from './economy-amount.component';
-import { EconomyBarsComponent } from './economy-bars.component';
+import { EconomyConfidenceComponent } from './economy-confidence.component';
 import { EconomyFlipItemComponent } from './economy-flip-item.component';
 import { EconomyFlipLoopComponent } from './economy-flip-loop.component';
 import { EcoLoop, EcoPair, filterItems, filterLoops, filterPairs, loopItem } from './economy-history';
@@ -20,7 +20,7 @@ type FlipView = 'margin' | 'loops' | 'trend';
 // "Flip": where there was a margin in the last hour, loops back to the same currency and what is rising.
 @Component({
   selector: 'app-economy-flip',
-  imports: [TPipe, EconomyAmountComponent, EconomyBarsComponent, EconomyFlipItemComponent, EconomyFlipLoopComponent, EconomyItemComponent, EconomyRouteComponent, EconomySearchBoxComponent],
+  imports: [TPipe, EconomyAmountComponent, EconomyConfidenceComponent, EconomyFlipItemComponent, EconomyFlipLoopComponent, EconomyItemComponent, EconomyRouteComponent, EconomySearchBoxComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './economy-flip.component.html',
   styleUrl: './eco2.scss',

@@ -1,15 +1,18 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { DataService } from '../background/data.service';
 import { I18n, TPipe } from '../i18n/i18n';
 import { CraftDataService } from './craft-data.service';
-import { apply, essenceType, firstUnrevealed, isBound, modText, revealOptions } from './craft-engine';
-import type { CraftMod, CraftSocket, Material, Rarity } from './craft-types';
+import { apply, firstUnrevealed, isBound, markTargets, revealOptions, waitsReveal } from './craft-engine';
+import type { CraftSocket, Rarity } from './craft-types';
+import { CraftSlotsComponent } from './craft-slots.component';
 import { CraftState, MAX_HISTORY } from './craft.state';
+import { RuneSocketComponent } from '../ui/rune-socket.component';
 
 @Component({
   selector: 'app-craft-card',
   host: { style: 'display: contents' },
-  imports: [TPipe],
+  imports: [TPipe, NgTemplateOutlet, CraftSlotsComponent, RuneSocketComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './craft-card.component.html',
   styleUrls: ['./shared.scss', './craft-card.component.scss'],
@@ -20,64 +23,79 @@ export class CraftCardComponent {
   private readonly game = inject(DataService);
   protected readonly state = inject(CraftState);
 
-  protected applyOnItem(ev: MouseEvent): void {
+  // Keys on a socket or another button of the card already become a click there.
+  protected onKey(ev: KeyboardEvent): void {
+    if (ev.target !== ev.currentTarget) return;
+    ev.preventDefault();
+    this.applyOnItem(ev);
+  }
+
+  protected canMark(m: { uid: number }): boolean {
+    const [mat, it] = [this.state.sel(), this.state.item()];
+    return mat?.action === 'mark' && !!it && markTargets(it, mat).some((x) => x.uid === m.uid);
+  }
+
+  protected onModKey(m: { uid: number; unrevealed: boolean }, ev: KeyboardEvent): void {
+    if (!this.canMark(m) && !m.unrevealed) return;
+    ev.preventDefault();
+    ev.stopPropagation();
+    this.onMod(m, ev);
+  }
+
+  protected onMod(m: { uid: number; unrevealed: boolean }, ev: MouseEvent | KeyboardEvent): void {
+    if (this.state.sel()?.action === 'mark') {
+      ev.stopPropagation();
+      this.applyOnItem(ev, m.uid);
+    } else if (m.unrevealed) {
+      ev.stopPropagation();
+      this.openReveal();
+    }
+  }
+
+  protected applyOnItem(ev: MouseEvent | KeyboardEvent, target?: number): void {
     const m = this.state.sel();
     const it = this.state.item();
     const d = this.state.data();
     if (!m || !it || !d) return;
     const os = this.state.omens();
     const keep = this.state.keepOmens();
-    const n = Math.max(1, this.state.repeat());
+    const n = m.action === 'mark' ? 1 : Math.max(1, this.state.repeat());
     let cur = it;
     let live = os;
     let done = 0;
-    let res = apply(it, d, m, live, Math.random);
+    let res = apply(it, d, m, live, Math.random, target);
     let err: Extract<ReturnType<typeof apply>, { ok: false }> | null = res.ok ? null : res;
-    let allAdded: CraftMod[] = [];
-    let lastRemoved: CraftMod[] = [];
-    let lastRerolled = false;
+    let last: Extract<ReturnType<typeof apply>, { ok: true }> | null = null;
     while (res.ok) {
       done++;
       cur = res.item;
-      allAdded = res.added;
-      lastRemoved = res.removed;
-      lastRerolled = res.rerolled;
+      last = res;
       if (done >= n) break;
-      if (!keep) live = [];
+      if (!keep) live = os.filter(waitsReveal);
       res = apply(cur, d, m, live, Math.random);
       if (!res.ok) err = res;
     }
-    if (!done && err) {
-      this.state.say(this.i18n.t('craft.blocked', { why: this.i18n.t(err.key, err.params) }), 'err');
+    if (!last) {
+      if (err) this.state.say(this.i18n.t('craft.blocked', { why: this.i18n.t(err.key, err.params) }), 'err');
       this.state.shake.set(true);
       setTimeout(() => this.state.shake.set(false), 450);
       return;
     }
     this.state.history.update((h) => [...h.slice(-(MAX_HISTORY - 1)), { item: it, used: this.state.used(), label: m.name + (done > 1 ? ` ×${done}` : '') }]);
     this.state.item.set(cur);
+    const spent = os.filter((o) => !last.unspent?.includes(o.id));
     this.state.used.update((u) => {
       const out = { ...u, [m.id]: (u[m.id] ?? 0) + done };
-      for (const o of os) out[o.id] = (out[o.id] ?? 0) + (keep ? done : 1);
+      for (const o of spent) out[o.id] = (out[o.id] ?? 0) + (keep ? done : 1);
       return out;
     });
-    if (os.length && !keep) this.state.omens.set([]);
-    const ids = new Set(allAdded.map((x) => x.uid));
-    if (lastRerolled) for (const x of cur.mods) ids.add(x.uid);
+    if (os.length && !keep) this.state.omens.set(os.filter((o) => !spent.includes(o)));
+    const ids = new Set(last.added.map((x) => x.uid));
+    if (last.rerolled) for (const x of cur.mods) ids.add(x.uid);
     this.state.flashUids(ids);
     const stopped = done < n && err ? ' · ' + this.i18n.t('craft.stoppedAt', { n: done, why: this.i18n.t(err.key, err.params) }) : '';
-    this.state.say((done > 1 ? this.i18n.t('craft.appliedN', { name: this.state.shown(m.name), n: done }) + ' · ' : '') + this.resultText(m, allAdded, lastRemoved, lastRerolled) + stopped, 'ok');
+    this.state.say((done > 1 ? this.i18n.t('craft.appliedN', { name: this.state.shown(m.name), n: done }) + ' · ' : '') + [this.i18n.t('craft.applied', { name: this.state.shown(m.name) }), this.state.resultText(m, last)].filter(Boolean).join(' · ') + stopped, 'ok');
     if (!ev.shiftKey) this.state.sel.set(null);
-  }
-
-  private resultText(m: Material, added: CraftMod[], removed: CraftMod[], rerolled: boolean): string {
-    const lang = this.state.lang();
-    const parts: string[] = [this.i18n.t('craft.applied', { name: this.state.shown(m.name) })];
-    for (const x of removed) parts.push(this.i18n.t('craft.removed', { mod: modText(x, lang) }));
-    for (const x of added) parts.push(x.unrevealed ? this.i18n.t('craft.addedUnrevealed') : this.i18n.t('craft.added', { mod: modText(x, lang) }));
-    if (rerolled) parts.push(this.i18n.t('craft.rerolled'));
-    if (m.action === 'fracture') parts.push(this.i18n.t('craft.fracturedMsg'));
-    if (m.action === 'socket' && m.socket) parts.push(lang === 'pt' && m.socket.pt ? m.socket.pt : m.socket.en);
-    return parts.join(' · ');
   }
 
   protected onSocketClick(i: number, ev: MouseEvent): void {
@@ -105,21 +123,17 @@ export class CraftCardComponent {
     return this.state.shown(s.name.en);
   }
 
-  protected socketIcon(s: CraftSocket): string {
-    this.cd.info();
-    return this.cd.iconAny([s.name.en, essenceType(s.name.en)]);
-  }
-
   protected openReveal(): void {
     const it = this.state.item();
     const d = this.state.data();
     if (!it || !d || !firstUnrevealed(it)) return;
-    this.state.sel.set(null);
-    this.state.revealing.set({ opts: revealOptions(it, d), rerolled: false, for: it });
+    this.state.showReveal(it, () => revealOptions(it, d));
   }
 
-  protected range(n: number): number[] {
-    return Array.from({ length: n }, (_, i) => i);
+  // "Armour: 100" in two tones, as in the game.
+  protected pair(line: string): { label: string; value: string } {
+    const at = line.indexOf(':') + 1;
+    return at ? { label: line.slice(0, at), value: line.slice(at).trim() } : { label: line, value: '' };
   }
 
   protected rarityName(r: Rarity): string {

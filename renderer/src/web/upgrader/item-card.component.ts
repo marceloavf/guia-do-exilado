@@ -1,16 +1,17 @@
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 import { IconComponent } from '../ui/icon.component';
+import { ItemArtComponent } from '../ui/item-art.component';
 import { EMPTY_CARD, type CardView } from './item-card';
 
 @Component({
   selector: 'app-item-card',
-  imports: [IconComponent],
+  imports: [IconComponent, ItemArtComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <header>
       <span class="pic">
         @if (image()) {
-          <img [src]="image()" alt="" />
+          <app-item-art [src]="image()" [sockets]="sockets()" [base]="baseEn()" />
         } @else {
           <app-icon [name]="icon()" [size]="34" [stroke]="1.2" />
         }
@@ -23,6 +24,7 @@ import { EMPTY_CARD, type CardView } from './item-card';
         }
       </div>
     </header>
+    <ng-content />
     @if (!compact()) {
       @if (card().props.length) {
         <dl>
@@ -59,6 +61,9 @@ export class ItemCardComponent {
   readonly label = input('');
   readonly name = input('');
   readonly base = input('');
+  // What is in each socket and the base, by their English names.
+  readonly baseEn = input('');
+  readonly sockets = input<readonly string[] | undefined>();
   readonly card = input<CardView>(EMPTY_CARD);
   // Header only.
   readonly compact = input(false);

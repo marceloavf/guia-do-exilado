@@ -57,8 +57,8 @@ async function clearToken() {
   await ses.cookies.flushStore().catch(() => {});
 }
 
-async function readCapped(res) {
-  if (Number(res.headers.get('content-length')) > MAX_REPLY) throw new ServiceError('server');
+async function readCapped(res, max) {
+  if (Number(res.headers.get('content-length')) > max) throw new ServiceError('server');
   if (!res.body) return '';
   const reader = res.body.getReader();
   const chunks = [];
@@ -67,7 +67,7 @@ async function readCapped(res) {
     const { done, value } = await reader.read();
     if (done) break;
     size += value.byteLength;
-    if (size > MAX_REPLY) {
+    if (size > max) {
       void reader.cancel().catch(() => {});
       throw new ServiceError('server');
     }
@@ -77,7 +77,7 @@ async function readCapped(res) {
 }
 
 // → parsed JSON. Throws ServiceError with a stable code; no network = 'offline'.
-async function call(method, path, { body, auth = false } = {}) {
+async function call(method, path, { body, auth = false, maxBody, maxReply = MAX_REPLY, timeoutMs = TIMEOUT_MS } = {}) {
   const headers = { accept: 'application/json' };
   let used = '';
   if (auth) {
@@ -86,17 +86,17 @@ async function call(method, path, { body, auth = false } = {}) {
     headers.authorization = `Bearer ${used}`;
   }
   // no-store: the app keeps its own short list memo, which a create or delete clears.
-  const init = { method, headers, signal: AbortSignal.timeout(TIMEOUT_MS), redirect: 'error', cache: 'no-store' };
+  const init = { method, headers, signal: AbortSignal.timeout(timeoutMs), redirect: 'error', cache: 'no-store' };
   if (body !== undefined) {
     headers['content-type'] = 'application/json';
-    init.body = bodyOf(body);
+    init.body = bodyOf(body, maxBody);
   }
   let res;
   let text;
   try {
     res = await net.fetch(BASE_URL + path, init);
     skew = skewOf(res.headers.get('date'), Date.now()) ?? skew;
-    text = await readCapped(res);
+    text = await readCapped(res, maxReply);
   } catch (err) {
     if (err instanceof ServiceError) throw err;
     dlog('serviços: sem resposta', { path: path.split('?')[0], msg: String(err?.message || err).slice(0, 80) });

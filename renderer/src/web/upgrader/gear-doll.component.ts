@@ -31,7 +31,12 @@ import { UpgraderGearService } from './upgrader-gear.service';
         <span>{{ 'upg.jewels' | t }}</span>
         @for (s of gear.jewels(); track s.key) {
           <button type="button" [class.on]="s.key === search.selectedKey()" [class.free]="!s.item" [attr.aria-pressed]="s.key === search.selectedKey()" [title]="gear.name(s)" (click)="gear.pick(s)">
-            <app-icon name="diamond" [size]="13" /> {{ gear.label(s) }}
+            @if (gear.image(s); as src) {
+              <img [src]="src" alt="" />
+            } @else {
+              <app-icon name="diamond" [size]="13" />
+            }
+            {{ gear.label(s) }}
           </button>
         }
       </div>

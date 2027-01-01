@@ -54,6 +54,12 @@ export class FollowImportStore {
     }
   }
 
+  // A stage skipped or a level typed: the page tells when it was not kept.
+  async mark(saving: Promise<boolean>): Promise<void> {
+    this.clearError();
+    if (!(await saving.catch(() => false))) this.error.set('not-saved');
+  }
+
   private coolDown(): void {
     this.cooling.set(true);
     setTimeout(() => this.cooling.set(false), REFRESH_GAP_MS);

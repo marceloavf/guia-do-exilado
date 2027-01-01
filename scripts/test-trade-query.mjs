@@ -2,6 +2,7 @@
 // Queries from the real items need the trade lists the app saved (open one price check before running); without them that part is skipped.
 // Usage: node --no-warnings scripts/test-trade-query.mjs
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import zlib from 'node:zlib';
 import { checkQuery, EMPTY_DATA, fixtureText, LISTINGS, loadFixtures, loadTradeData, makePriceData, ptTranslator, runner } from './item-fixtures.mjs';
 
@@ -12,6 +13,7 @@ const { buildExchangeQuery, exchangeMinimum, exchangeSiteUrl } = await import('.
 const { toListingRows, groupListings, needMorePages, timeAgo, sellerStatus, normalizedPrice } = await import('../renderer/src/web/price-check/trade/listing-rows.ts');
 const { siteErrorKey } = await import('../renderer/src/web/price-check/trade/site-error.ts');
 const { cleanMarkup, toTip } = await import('../renderer/src/web/price-check/trade/price-tip.ts');
+const { ptQuery, tradeLinkQuery, tradeSearchUrl, withTradeQuery } = await import('../renderer/src/web/background/trade-link.ts');
 
 const { test, note, done } = runner('busca no trade');
 const fixtures = loadFixtures();
@@ -23,6 +25,7 @@ test('erro cru do site vira texto do app; mensagem do próprio app passa como es
   assert.equal(siteErrorKey({ error: 'Unknown item name' }), 'price.siteUnknownItem');
   assert.equal(siteErrorKey({ error: 'Invalid query', status: 400 }), 'price.siteRefused');
   assert.equal(siteErrorKey({ error: 'Query is too complex. Please reduce the amount of filters used.', status: 400 }), 'price.siteComplex');
+  assert.equal(siteErrorKey({ error: 'Unauthorized', status: 401 }), 'price.siteLogin');
   for (const status of [0, 403, 429, 503]) assert.equal(siteErrorKey({ error: 'Limite de pesquisas atingido. Aguarde 10 s.', status }), null);
 });
 
@@ -72,7 +75,7 @@ test('filtros do item: ilvl, qualidade, encaixes, nível exigido (só máximo), 
   const f = buildSearchQuery(p, 'online').query.filters;
   assert.deepEqual(f.type_filters.filters.ilvl, { min: 79, max: 82 });
   assert.equal(f.type_filters.filters.quality, undefined, 'mínimo 0 sem máximo fica de fora');
-  assert.deepEqual(f.equipment_filters.filters.rune_sockets, { min: 2 });
+  assert.deepEqual(f.equipment_filters.filters.total_augment_sockets, { min: 2 });
   assert.deepEqual(f.req_filters.filters.lvl, { max: 59 });
   assert.equal(f.map_filters, undefined, 'tier desligado não entra');
   p.filters.tier.enabled = true;
@@ -292,6 +295,38 @@ test('links do site: busca com id, busca sem id (falhou) e câmbio com a moeda e
   assert.equal(inPath(exchangeSiteUrl('Standard', 'chaos', 'divine', 'any'), '/trade/exchange/poe2/Standard/').minimum, undefined);
 });
 
+// The Portuguese site answers "Failed to load search state" to a name or base in English (28/12/2026).
+const PT = { uniques: { Greentusk: 'Presa Verde' }, types: { 'Sanctuary Sword': 'Espada do Santuário', 'Ruby Ring': 'Anel de Rubi' } };
+const ptOf = (en, kind) => PT[kind][en];
+
+test('site em português: nome e base da busca vão em português, e o resto fica igual', () => {
+  const stats = [{ type: 'and', filters: [{ id: 'explicit.stat_1' }] }];
+  assert.deepEqual(ptQuery({ name: 'Greentusk', type: 'Sanctuary Sword', stats }, ptOf), { name: 'Presa Verde', type: 'Espada do Santuário', stats });
+  assert.deepEqual(ptQuery({ type: { option: 'Ruby Ring', discriminator: 'x' } }, ptOf), { type: { option: 'Anel de Rubi', discriminator: 'x' } });
+  assert.deepEqual(ptQuery({ stats }, ptOf), { stats }, 'busca só com atributos não muda');
+  assert.equal(ptQuery({ name: 'Greentusk', type: 'New Base' }, ptOf), null, 'faltou uma tradução: não vai meio a meio');
+});
+
+{
+  const query = { type: 'Ruby Ring', status: { option: 'any' } };
+  const url = tradeSearchUrl('HC Dawn', { query });
+  const pt = withTradeQuery(url, { type: 'Anel de Rubi' });
+  const read = await Promise.all([url, url + '==', url.replace('.com/', '.com/br/'), pt].map(tradeLinkQuery));
+  const bad = ['', 'https://pathofexile2.com/trade/search/poe2/Dawn', 'https://pathofexile2.com/trade/search/poe2/Dawn/AbC123', 'https://pathofexile2.com/trade/search/poe2/Dawn?q=%7B%7D', 'https://example.com/trade/search/poe2/Dawn/H4sI'];
+  const refused = await Promise.all(bad.map(tradeLinkQuery));
+  test('link do trade: a busca é lida do endereço e trocada nele', () => {
+    assert.deepEqual(read, [query, query, query, { type: 'Anel de Rubi' }]);
+    assert.ok(pt.startsWith('https://pathofexile2.com/trade/search/poe2/HC%20Dawn/'), pt);
+    assert.deepEqual(refused, bad.map(() => null));
+  });
+}
+
+test('nomes que o site em português usa', () => {
+  const data = (f) => JSON.parse(readFileSync(new URL(`../renderer/public/data/${f}`, import.meta.url), 'utf8'));
+  const { bases } = data('names-pt.json');
+  assert.deepEqual([bases['Sanctuary Sword'], bases['Clamping Trap']], ['Espada do Santuário', 'Armadilha de Trava']);
+});
+
 // ---------- every real item, with the site lists ----------
 
 const trade = loadTradeData();
@@ -331,7 +366,7 @@ if (!trade) {
       ['desecrated.stat_2694482655', 'explicit.stat_2694482655'],
       ['crafted.stat_3035140377', 'explicit.stat_3035140377'],
     ]);
-    assert.deepEqual(q.query.filters.equipment_filters.filters.dps, { min: 533.61 });
+    assert.deepEqual(q.query.filters.equipment_filters.filters.dps, { min: 548 });
     assert.deepEqual(q.query.filters.type_filters.filters.category, { option: 'weapon.bow' });
   });
 
@@ -538,6 +573,25 @@ test('toTip: propriedades, requisitos, mods com tier, pilha e estados', () => {
   assert.deepEqual(tip.sections.find((s) => s[0].kind === 'fractured').map((l) => [l.text, l.tier]), [['frac', undefined], ['+92 to maximum Mana', 'P5'], ['plain', undefined]]);
   assert.deepEqual(tip.sections.at(-1).map((l) => l.text), ['Corrupted', 'Unidentified']);
   assert.ok(tip.sections.every((s) => s.length && s.every((l) => l.text)), 'seção ou linha vazia');
+});
+
+test('toTip: o site marca espelhado, corrompido duas vezes e os mods especiais dentro dos explícitos', () => {
+  const mod = (description, flag) => ({ description, mods: [{ tier: 'P1' }], ...(flag ? { flags: { [flag]: true } } : {}) });
+  const tip = toTip({
+    name: 'Test Name',
+    typeLine: 'Volatile Wand',
+    corrupted: true,
+    doubleCorrupted: true,
+    duplicated: true,
+    grantedSkills: [{ name: 'Grants Skill', values: [['Level 16 [Fulmination]', 25]], displayMode: 0 }],
+    explicitMods: [mod('a', 'fractured'), mod('b', 'desecrated'), mod('c', 'mutated'), mod('d', 'crafted'), mod('e')],
+    veiledMods: ['Prefix01'],
+  });
+  assert.deepEqual(tip.sections.map((s) => s.map((l) => `${l.kind}: ${l.label ?? ''}${l.text}`)), [
+    ['prop: Grants Skill: Level 16 Fulmination'],
+    ['fractured: a', 'desecrated: b', 'desecrated: c', 'crafted: d', 'explicit: e', 'desecrated: 1 Unrevealed Modifiers'],
+    ['state: Twice Corrupted', 'state: Mirrored'],
+  ]);
 });
 
 // ---------- low-price currency (EE2 autoCurrency) ----------

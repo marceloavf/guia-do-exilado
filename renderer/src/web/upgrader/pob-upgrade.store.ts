@@ -23,6 +23,8 @@ export const DEFAULT_WEIGHTS: PobTraderStatWeight[] = [
   { stat: 'TotalEHP', label: 'Effective Hit Pool', weightMult: 0.5 },
 ];
 export const MAX_PAGES = 10;
+export const MAX_LEVEL = 100;
+export const MAX_SOCKETS = 6;
 
 export const UPGRADER_TABS = ['gear', 'upgrade', 'compare'] as const;
 export type UpgraderTab = (typeof UPGRADER_TABS)[number];
@@ -35,15 +37,19 @@ export class PobUpgradeStore {
   // Build whose level already filled "Max level": a value the player typed for it is kept.
   maxLevelFor = '';
   lastModsKey = '';
+  // Weapon set the required and blocked modifiers were picked for.
+  choicesSet = 0;
 
+  // Slots already read, by the choices they are of: going back to them does not wait for PoB2.
+  readonly metas = new Map<string, PobTraderMetaData>();
   readonly meta = signal<PobTraderMetaData | null>(null);
   readonly slotMods = signal<PobTraderSlotMod[]>([]);
   // Reads of the slots under way.
   readonly loads = signal(0);
   readonly loadingMeta = computed(() => this.loads() > 0);
   readonly pastedAt = computed(() => this.cfg.config().character?.pastedAt ?? 0);
-  // Hideout tokens already used: each works once.
-  readonly usedTravel = signal<ReadonlySet<string>>(new Set());
+  // Listings the site no longer has.
+  readonly sold = signal<ReadonlySet<string>>(new Set());
   // The page reopens where it was, so a search left running is still on screen.
   readonly tab = signal<UpgraderTab>('gear');
   readonly searching = signal(false);
@@ -68,9 +74,10 @@ export class PobUpgradeStore {
   readonly minSockets = signal<number | null>(null);
   readonly includeCorrupted = signal(true);
   readonly includeMirrored = signal(false);
+  private readonly slotPicked = computed(() => `${this.pob.activeProfile()?.id ?? ''}|${this.pastedAt()}|${this.selectedSlot()}|${this.selectedNodeId() ?? ''}`);
   // Off again whenever the slot or the character changes.
   readonly onlyUnique = linkedSignal({
-    source: () => `${this.pob.activeProfile()?.id ?? ''}|${this.pastedAt()}|${this.selectedSlot()}|${this.selectedNodeId() ?? ''}`,
+    source: this.slotPicked,
     computation: () => false,
   });
   // Listings are measured as sold, with their own runes and anoint, like the in-game card.
@@ -101,6 +108,7 @@ export class PobUpgradeStore {
         this.maxLevelFor = '';
         this.lastModsKey = '';
         for (const s of [this.tempBaselineRaw, this.tempBaselineLabel, this.itemNotice, this.detectedNotice]) s.set('');
+        this.metas.clear();
         this.meta.set(null);
         this.maxLevel.set(null);
         this.slotMods.set([]);

@@ -3,6 +3,7 @@ import { bridge } from '../background/bridge';
 import { DataService } from '../background/data.service';
 import { LogWatcherService } from '../background/log-watcher.service';
 import { I18n, TPipe } from '../i18n/i18n';
+import { shortPath } from '../settings/short-path';
 import { ClickOutsideDirective } from '../ui/click-outside.directive';
 import { IconComponent } from '../ui/icon.component';
 import { CampaignPerfChartComponent } from './campaign-perf-chart.component';
@@ -62,7 +63,7 @@ export class CampaignPerfComponent {
     this.exportOpen.set(false);
     const file = await this.timer.exportCsv().catch(() => null);
     if (file === null) return; // the warning below the buttons explains it
-    this.flash(this.i18n.t('timer.saved', { file }));
+    this.flash(this.i18n.t('timer.saved', { file: shortPath(file) }));
   }
 
   private flashTimer = 0;
@@ -79,12 +80,14 @@ export class CampaignPerfComponent {
     const cur = this.guide.current();
     const curPos = cur ? all.findIndex((s) => s.id === cur.id) : -1;
     const finished = this.guide.finished();
+    // Maps and hideouts are not in the area data: only the log's id would show.
+    const area = this.data.area(this.log.areaId())?.id;
     return {
       exportedAt: new Date().toISOString(),
       character: run?.character || this.log.character(),
       className: this.log.className(),
       level: this.log.level(),
-      area: this.state.areaName(this.log.areaId() ?? undefined),
+      area: this.state.areaName(area),
       finished: !!run?.finished || finished,
       totalSecs: this.timer.totalSeconds(),
       totalTime: this.timer.totalLabel(),
@@ -109,7 +112,7 @@ export class CampaignPerfComponent {
     this.exportOpen.set(false);
     const d = this.snapshot();
     const file = await bridge.files.saveExport(campaignJsonName(d.character, d.exportedAt), campaignJson(d)).catch(() => null);
-    this.flash(file === null ? this.i18n.t('timer.jsonError') : this.i18n.t('timer.saved', { file }));
+    this.flash(file === null ? this.i18n.t('timer.jsonError') : this.i18n.t('timer.saved', { file: shortPath(file) }));
   }
 
   protected openFolder(): void {

@@ -49,14 +49,16 @@ function fakeClock() {
   };
 }
 
-function setup({ signed = true, fetchNew, canSign, saved } = {}) {
+function setup({ signed = true, fetchNew, canSign, saved, openFails } = {}) {
   const clock = fakeClock();
   const sockets = [];
   const found = [];
   const warned = [];
+  const stopped = [];
   const fetches = [];
   const live = new LiveSearches({
     openSocket: async (url) => {
+      openFails?.();
       const s = {
         url,
         closed: false,
@@ -69,19 +71,20 @@ function setup({ signed = true, fetchNew, canSign, saved } = {}) {
     },
     fetchNew:
       fetchNew ??
-      (async (_search, what) => {
+      (async (_search, { signal: _signal, ...what }) => {
         fetches.push(what);
         return (what.ids ?? ['b'.repeat(32)]).map((id) => ({ id, listing: {}, item: {} }));
       }),
     canSign: canSign ?? (async () => signed),
     onFound: (id, list) => found.push({ id, list }),
     onWarn: (id) => warned.push(id),
+    onStop: (_id, reason) => stopped.push(reason),
     onSave: (list) => saved?.push(list),
     now: clock.now,
     timers: clock.timers,
     jitter: () => 0,
   });
-  return { live, clock, sockets, found, warned, fetches };
+  return { live, clock, sockets, found, warned, stopped, fetches };
 }
 
 const ID = 'a'.repeat(32);
@@ -291,21 +294,127 @@ await test('remover fecha a conexão', async () => {
 
 await test('erros seguidos do site pausam a busca; bloqueio pausa na hora', async () => {
   let n = 0;
-  const { live, sockets } = setup({ fetchNew: async () => { n++; throw Object.assign(new Error('x'), { status: 500 }); } });
+  const { live, sockets, clock, stopped } = setup({ fetchNew: async () => { n++; throw Object.assign(new Error('x'), { status: 500 }); } });
   await live.add({ league: 'Standard', searchId: 'Ab12Cd34Ef' });
   sockets[0].onopen();
   for (let i = 0; i < MAX_FETCH_FAILS; i++) {
+    if (i === 1) sockets[0].onmessage({ data: JSON.stringify({ new: ['9'.repeat(32)] }) });
     sockets[0].onmessage({ data: JSON.stringify({ new: [String(i).repeat(32)] }) });
     await flush();
+    await clock.advance(6000);
   }
-  assert.equal(n, MAX_FETCH_FAILS);
+  assert.equal(n, MAX_FETCH_FAILS + 1, 'dois erros no mesmo segundo contam uma vez');
   assert.equal(live.list()[0].reason, 'failed');
-  const b = setup({ fetchNew: async () => { throw Object.assign(new Error('x'), { status: 429 }); } });
+  assert.deepEqual(stopped, ['failed'], 'e o jogador é avisado');
+  const b = setup({ fetchNew: async () => { throw Object.assign(new Error('x'), { status: 403 }); } });
   await b.live.add({ league: 'Standard', searchId: 'Ab12Cd34Ef' });
   b.sockets[0].onopen();
   b.sockets[0].onmessage({ data: JSON.stringify({ new: [ID] }) });
   await flush();
   assert.equal(b.live.list()[0].reason, 'failed');
+  assert.deepEqual(b.stopped, ['failed']);
+});
+
+await test('limite do site (429): espera o tempo pedido e volta sozinha; três recusas seguidas pausam', async () => {
+  let refuse = true;
+  const { live, sockets, clock, found, stopped } = setup({ fetchNew: async (_s, { ids }) => { if (refuse) throw Object.assign(new Error('x'), { status: 429, retry: 600 }); return ids.map((id) => ({ id })); } });
+  await live.add({ league: 'Standard', searchId: 'Ab12Cd34Ef' });
+  await live.add({ league: 'Standard', searchId: 'Zz12Cd34Ef' });
+  for (const s of sockets) s.onopen();
+  const push = async (c) => { sockets[0].onmessage({ data: JSON.stringify({ new: [c.repeat(32)] }) }); await flush(); };
+  const view = () => live.list().map((s) => [s.status, s.heldUntil && s.heldUntil - clock.now()]);
+  await push('1');
+  assert.deepEqual(view(), [['live', 600_000], ['live', 600_000]], 'as duas dizem quando volta: o limite é o mesmo');
+  await clock.advance(600_000);
+  refuse = false;
+  await push('2');
+  assert.deepEqual([view()[0], found.length, stopped], [['live', 0], 1, []], 'voltou sozinha, sem aviso de pausa');
+  refuse = true;
+  for (const c of ['3', '4', '5']) { await push(c); await clock.advance(600_000); }
+  assert.deepEqual([live.list()[0].reason, stopped, live.list()[1].status], ['limit', ['limit'], 'live']);
+});
+
+await test('sem vaga no limite: a busca continua ligada e diz até quando', async () => {
+  let fail = Object.assign(new Error('x'), { retry: 3 });
+  const { live, sockets, clock } = setup({ fetchNew: async (_s, what) => { if (fail) throw fail; return what.ids.map((id) => ({ id })); } });
+  await live.add({ league: 'Standard', searchId: 'Ab12Cd34Ef' });
+  sockets[0].onopen();
+  const push = async (c) => { sockets[0].onmessage({ data: JSON.stringify({ new: [c.repeat(32)] }) }); await flush(); return live.list()[0]; };
+  assert.equal((await push('1')).heldUntil - clock.now(), 3000, 'o anúncio se perdeu: até a espera curta aparece');
+  fail = Object.assign(new Error('x'), { retry: 600 });
+  assert.deepEqual((({ status, heldUntil }) => [status, heldUntil - clock.now()])(await push('2')), ['live', 600_000]);
+  await clock.advance(600_000);
+  assert.equal(live.list()[0].heldUntil, 0, 'some quando a espera acaba');
+  await push('3');
+  fail = null;
+  assert.equal((await push('4')).heldUntil, 0, 'some quando volta a baixar');
+});
+
+await test('a espera de uma busca não some quando outra, pedida antes, responde', async () => {
+  const answers = [];
+  const { live, sockets, clock } = setup({ fetchNew: () => new Promise((ok, no) => answers.push({ ok, no })) });
+  await live.add({ league: 'Standard', searchId: 'Ab12Cd34Ef' });
+  await live.add({ league: 'Standard', searchId: 'Zz12Cd34Ef' });
+  for (const s of sockets) s.onopen();
+  sockets[0].onmessage({ data: JSON.stringify({ new: ['1'.repeat(32)] }) });
+  sockets[1].onmessage({ data: JSON.stringify({ new: ['2'.repeat(32)] }) });
+  answers[0].no(Object.assign(new Error('x'), { retry: 7 }));
+  await flush();
+  answers[1].ok([{ id: '2'.repeat(32) }]);
+  await flush();
+  assert.deepEqual(live.list().map((s) => s.heldUntil - clock.now()), [7000, 7000]);
+});
+
+await test('link já salvo acompanhado com outro nome fica com o nome novo', async () => {
+  const { live } = setup();
+  const id = await live.add({ league: 'Standard', searchId: 'Ab12Cd34Ef', name: 'Anel' });
+  live.stop(id);
+  await live.add({ league: 'Standard', searchId: 'Ab12Cd34Ef', name: 'Anel caro' });
+  live.stop(id);
+  await live.add({ league: 'Standard', searchId: 'Ab12Cd34Ef' });
+  assert.equal(live.list()[0].name, 'Anel caro');
+});
+
+await test('o mesmo anúncio com outro preço aparece de novo', async () => {
+  let amount = 5;
+  const { live, sockets, found } = setup({ fetchNew: async () => [{ id: ID, listing: { price: { amount, currency: 'divine' } } }] });
+  await live.add({ league: 'Standard', searchId: 'Ab12Cd34Ef' });
+  sockets[0].onopen();
+  const push = async () => { sockets[0].onmessage({ data: JSON.stringify({ result: 'x'.repeat(40), count: 1 }) }); await flush(); };
+  await push();
+  await push();
+  assert.equal(found.length, 1);
+  amount = 3;
+  await push();
+  assert.equal(found.length, 2);
+});
+
+await test('desligar cancela o que esperava vaga e não conta como erro', async () => {
+  const signals = [];
+  const { live, sockets, stopped } = setup({ fetchNew: (_s, { signal }) => new Promise((_ok, no) => { signals.push(signal); signal.addEventListener('abort', () => no(Object.assign(new Error('x'), { code: 'cancelled' }))); }) });
+  const id = await live.add({ league: 'Standard', searchId: 'Ab12Cd34Ef' });
+  sockets[0].onopen();
+  sockets[0].onmessage({ data: JSON.stringify({ new: [ID] }) });
+  await flush();
+  live.stop(id);
+  assert.equal(signals[0].aborted, true);
+  await live.renew(id);
+  await flush();
+  assert.deepEqual([live.get(id).fails, stopped], [0, []], 'desligada pelo jogador: sem aviso');
+});
+
+await test('o site pede para esperar: a conexão tenta de novo sem gastar as tentativas', async () => {
+  let held = true;
+  let tries = 0;
+  const { live, sockets, clock, stopped } = setup({ openFails: () => { tries++; if (held) throw Object.assign(new Error('x'), { code: 'limited', waitMs: 20 * 60_000 }); } });
+  await live.add({ league: 'Standard', searchId: 'Ab12Cd34Ef' });
+  assert.equal(live.list()[0].heldUntil - clock.now(), 20 * 60_000, 'ligada durante a espera, já diz quando volta');
+  await clock.advance(20 * 60_000);
+  assert.deepEqual([live.list()[0].status, stopped], ['retrying', []]);
+  assert.ok(tries <= 45, `espera longa não enche o registro: ${tries} tentativas em 20 min`);
+  held = false;
+  await clock.advance(60_000);
+  assert.equal(sockets.length, 1);
 });
 
 await test('o mesmo anúncio não é buscado duas vezes ao mesmo tempo', async () => {
@@ -509,6 +618,35 @@ await test('depois de fechar o app nada grava lista vazia nem liga busca', async
   live.save();
   assert.equal(saved.length, writes);
   assert.equal(sockets.length, 1);
+});
+
+await test('card sobre o jogo: a janela fica pronta antes do primeiro anúncio, só com busca ligada', async () => {
+  const { requireMain } = await import('./fixtures/test-harness.mjs');
+  const run = (searches, card = true) => {
+    const made = [];
+    class BrowserWindow {
+      constructor() {
+        made.push(this);
+        this.webContents = { on: () => undefined };
+      }
+      setAlwaysOnTop() {}
+      loadURL() {}
+      on() {}
+    }
+    const shared = { config: { live: { card } }, liveWin: null };
+    const w = requireMain('windowing/live-window.cjs', { electron: { BrowserWindow, ipcMain: { on: () => undefined } }, stubs: { 'app/shared.cjs': shared, 'app/win32.cjs': { foregroundInfo: () => ({ poeFocused: true }) }, 'windowing/overlay-resize.cjs': { createCardResize: () => ({}) }, 'windowing/overlay-drag.cjs': { createWindowDrag: () => ({}), unpin: () => undefined } } });
+    w.registerLiveWindowIpc({ onClose: () => undefined, payload: () => ({ searches, rows: [], warnings: [] }), running: () => searches.some((s) => s.status !== 'paused') });
+    w.setLiveGameFocus(false);
+    const away = made.length;
+    w.setLiveGameFocus(true);
+    w.setLiveGameFocus(true);
+    shared.liveWin = null;
+    w.setLiveGameFocus(true);
+    return [away, made.length, w.isLiveOpen()];
+  };
+  assert.deepEqual(run([{ status: 'paused' }, { status: 'connected' }]), [0, 1, false], 'uma janela só, escondida, e se a página cair não abre outra na mesma hora');
+  assert.deepEqual(run([{ status: 'paused' }]), [0, 0, false], 'buscas desligadas');
+  assert.deepEqual(run([{ status: 'connected' }], false), [0, 0, false], 'card desligado nas configurações');
 });
 
 console.log(errors ? `\n${errors} de ${checked} teste(s) falharam.` : `busca ao vivo: ${checked} testes OK`);

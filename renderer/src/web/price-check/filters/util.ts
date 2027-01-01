@@ -96,6 +96,18 @@ export function uniqueRange(v: number, percent: number, b: { lo: number; hi: num
 export const spreadRange = (v: number, percent: number, b: { lo: number; hi: number }): { min: number | null; max: number | null } =>
   uniqueRange(Math.floor(v), percent, { lo: Math.floor(b.lo), hi: Math.floor(b.hi) });
 
+// Like EE2: a unique widens by its spread; the others lower the value by the percentage, never past the worst roll.
+export const rolledRange = (v: number, percent: number, b: { lo: number; hi: number }, unique: boolean): { min: number | null; max: number | null } =>
+  unique ? spreadRange(v, percent, b) : withRange(v, percent, { lo: Math.floor(b.lo + 1e-9), hi: b.hi });
+
+const DEFENCES = new Set(['ar', 'ev', 'es']);
+
+// The total of a property. Like EE2, a defence is searched by a whole number.
+export function totalRange(propKey: string, v: number, percent: number, b: { lo: number; hi: number } | null, unique: boolean): { min: number | null; max: number | null } {
+  const r = b ? rolledRange(v, percent, b, unique) : withRange(v, percent);
+  return DEFENCES.has(propKey) && r.min !== null ? { ...r, min: Math.floor(r.min + 1e-9) } : r;
+}
+
 // The value of a line and the range it can roll; a fixed number is its own range.
 export function lineRoll(parts: ModPart[]): { v: number; lo: number; hi: number } {
   const values = [...lineText(parts).matchAll(NUMBER)].map((m) => Number(m[0]));

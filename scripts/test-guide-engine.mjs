@@ -1,8 +1,10 @@
 // Usage: node --no-warnings scripts/test-guide-engine.mjs
 // Campaign guide (GuideEngine) driven by log events, with the real guide.json/areas.json and some small made-up guides.
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { runInInjectionContext } from '@angular/core';
 import { createApp, clock, defaultConfig, realGuide } from './leveling-harness.mjs';
 
 const { guideStyleOf, optionalShown, showsLeague, visibleOptionals } = await import(pathToFileURL(path.resolve('renderer/src/web/leveling/guide-style.ts')).href);
@@ -112,12 +114,73 @@ test('Act 3 optional areas (g3_4, g3_7, g3_9) never take the place of the main s
   }
 });
 
-test('Act 5 optional side areas (g5_6, g5_8_2, g5_4) never take the place of the main step', () => {
-  for (const [step, area, side] of [['a5-05', 'g5_5', 'g5_6'], ['a5-07', 'g5_8_1', 'g5_8_2'], ['a5-09', 'g5_10', 'g5_4']]) {
+// Side areas with a permanent bonus: [step before, its area, side area, its step, main area after it, step there].
+const ACT5_BONUS_AREAS = [
+  ['a5-05', 'g5_5', 'g5_6', 'a5-05b', 'g5_7', 'a5-06'],
+  ['a5-07', 'g5_8_1', 'g5_8_2', 'a5-07b', 'g5_9', 'a5-08'],
+  ['a5-09', 'g5_10', 'g5_4', 'a5-09b', 'g5_11', 'a5-10'],
+];
+
+test('Act 5: each side area with a permanent bonus has its own step, and the way back keeps it until the next main area', () => {
+  for (const [step, area, side, sideStep, next, nextStep] of ACT5_BONUS_AREAS) {
     const { go, id } = open({ step, initial: area });
     go(side);
-    assert.equal(id(), step, side);
+    assert.equal(id(), sideStep, side);
+    go('g5_town', area);
+    assert.equal(id(), sideStep, `${side} → ${area}`);
+    go(next);
+    assert.equal(id(), nextStep, next);
   }
+});
+
+test('Act 5: who skips a side area goes on with the main route, and entering it later does not go back', () => {
+  for (const [step, area, side, , next, nextStep] of ACT5_BONUS_AREAS) {
+    const { go, id } = open({ step, initial: area });
+    go(next);
+    assert.equal(id(), nextStep, next);
+    go(area, side);
+    assert.equal(id(), nextStep, side);
+  }
+});
+
+test('Act 5: a player in the middle of it keeps the place saved by the version before', () => {
+  const before = ['a5-01', 'a5-02', 'a5-03', 'a5-04', 'a5-05', 'a5-06', 'a5-07', 'a5-08', 'a5-09', 'a5-10', 'a5-11', 'a5-12', 'a5-13', 'a5-14', 'a5-15', 'a6-01', 'a6-02', 'a6-03', 'a6-04', 'a6-05'];
+  for (const step of before) assert.equal(open({ step }).id(), step);
+  // The app was closed with these steps saved and the player already inside the side area.
+  for (const [step, , side, sideStep] of ACT5_BONUS_AREAS) assert.equal(open({ step, initial: side }).id(), sideStep, side);
+});
+
+test('Act 5: the bonus of a side area walked past is not counted as done before the act ends', () => {
+  const { app } = open({ step: 'a5-06' });
+  const bonuses = JSON.parse(fs.readFileSync(path.join(import.meta.dirname, '../renderer/public/data/campaign-bonuses.json'), 'utf8')).bonuses;
+  app.data.bonusesPt.set(bonuses);
+  const stepsOf = (area) => {
+    const { stepId, doneId } = app.rewards().stepsOfBonus(app.data.bonuses().find((b) => b.area === area));
+    return { stepId, doneId };
+  };
+  for (const [, , side, sideStep] of ACT5_BONUS_AREAS) assert.deepEqual(stepsOf(side), { stepId: sideStep, doneId: 'a5-15' }, side);
+  // On the main route the step itself is the proof.
+  assert.deepEqual(stepsOf('g5_3_1'), { stepId: 'a5-04', doneId: 'a5-04' });
+});
+
+test('Act 5 from start to end, area by area', () => {
+  const { go, id } = open({ step: 'a5-01', initial: 'g5_1' });
+  const route = [
+    ['g5_town', 'a5-02'], ['g5_2', 'a5-03'], ['g5_3_1', 'a5-04'], ['g5_5', 'a5-05'], ['g5_6', 'a5-05b'], ['g5_7', 'a5-06'], ['g5_8_1', 'a5-07'], ['g5_8_2', 'a5-07b'], ['g5_9', 'a5-08'],
+    ['g5_10', 'a5-09'], ['g5_4', 'a5-09b'], ['g5_11', 'a5-10'], ['g5_12', 'a5-11'], ['g5_13', 'a5-12'], ['g5_14', 'a5-13'], ['g5_15', 'a5-14'], ['g5_16', 'a5-15'], ['g6_town', 'a6-01'],
+  ];
+  for (const [area, step] of route) {
+    go(area);
+    assert.equal(id(), step, area);
+  }
+});
+
+test('no permanent bonus is left as an optional: each one is a reward of its own step', () => {
+  const permanent = /Passive Skill Points|maximum (Life|Mana)|\+\d+ Spirit|Resistance/i;
+  for (const s of realGuide.acts.flatMap((a) => a.steps)) for (const o of s.optionals ?? []) assert.ok(!permanent.test(o.reward?.items ?? ''), `${s.id}: ${o.text}`);
+  const act5 = realGuide.acts.find((a) => a.act === 5).steps;
+  const got = act5.filter((s) => (s.rewards ?? []).some((r) => permanent.test(r.items))).map((s) => [s.id, s.area]);
+  assert.deepEqual(got, [['a5-04', 'g5_3_1'], ['a5-05b', 'g5_6'], ['a5-07b', 'g5_8_2'], ['a5-09b', 'g5_4']]);
 });
 
 test('Act 6 dreams in any order stay on the dreams step until Oriana\'s Dream', () => {
@@ -233,6 +296,30 @@ test('mid Act 6, walking into the endgame town ends the campaign on the last ste
   assert.equal(e.finished(), true);
 });
 
+test('last acts played with the app closed: levelling up in a map finishes the guide', () => {
+  const { app, e, go, id } = open({ step: 'a5-15', initial: 'g_endgame_town' });
+  go('mapaugury');
+  assert.equal(id(), 'a5-15');
+  app.level('Zed', 66);
+  assert.deepEqual([id(), e.finished()], ['a6-05', true]);
+});
+
+test('levelling up in a map leaves the step alone: picked by hand, automatic advance off, or a low level character', () => {
+  const s = open({ step: 'a6-05', finished: true, initial: 'g_endgame_town' });
+  s.e.goTo('a3-05');
+  s.go('mapaugury');
+  s.app.level('Zed', 80);
+  assert.equal(s.id(), 'a3-05');
+  const off = open({ step: 'a5-15', config: defaultConfig({ guide: { autoAdvance: false } }) });
+  off.go('mapaugury');
+  off.app.level('Zed', 66);
+  assert.equal(off.id(), 'a5-15');
+  const low = open({ step: 'a3-05' });
+  low.go('mapaugury');
+  low.app.level('Zed', 40);
+  assert.equal(low.id(), 'a3-05');
+});
+
 // ---------- skipped steps (lookahead) ----------
 
 test('skipping ahead in the same act syncs to the step of that area (within 8 steps)', () => {
@@ -321,6 +408,26 @@ test('after the character selection, a town in the same act does not move the st
   app.login();
   go('g1_town');
   assert.equal(id(), 'a1-14');
+});
+
+test('log read again (a change in the settings) while visiting an old act keeps the progress', () => {
+  const { app, go, id } = open({ step: 'a3-11', initial: 'g3_town' });
+  go('g1_town');
+  app.area('g1_town', true);
+  assert.equal(id(), 'a3-11');
+  go('g3_town');
+  assert.equal(id(), 'a3-11');
+  const done = open({ step: 'a6-05', finished: true, initial: 'g_endgame_town' });
+  done.go('g1_1');
+  done.app.area('g1_1', true);
+  assert.deepEqual([done.id(), done.e.finished()], ['a6-05', true]);
+});
+
+test('log read again after the character selection: another character may be further back', () => {
+  const { app, id } = open({ step: 'a3-11', initial: 'g3_town' });
+  app.login();
+  app.area('g1_4', true);
+  assert.equal(id(), 'a1-06');
 });
 
 // ---------- deaths, reloads and manual moves ----------
@@ -512,11 +619,10 @@ test('guide not loaded yet: no current step and area events do nothing', () => {
 
 const realSteps = realGuide.acts.flatMap((a) => a.steps.map((s) => ({ ...s, act: a.act, draft: false })));
 const shownEn = (style) => realSteps.flatMap((s) => visibleOptionals(s, style).map((o) => `${s.id} ${typeof o === 'string' ? o : o.en}`));
-const RUSH = ['a5-04 Restoring the Supply', 'a5-05 Thrax, Cyclops of Trarthus (The Grand Arena)', 'a5-07 Heart of the Blight (Blighted Crypt)', 'a5-09 Armando, the Showman (Den of Pleasure)'];
-const BASIC_ONLY = [
+const BASIC = [
   'a1-05 The Devourer (Mud Burrow)', 'a1-05 Mysterious Camp', "a1-06 The Brambleghast (arena)", "a1-06 Witch's Hut", 'a1-11 The Rotten Druid', 'a1-13 Tomb treasure',
   'a1-15 Forgotten Riches', 'a1-18 Extra ritual', 'a1-20 Crop Circle', 'a2-01 Raided Camp', 'a2-17 Tomb', 'a3-01 Rootdredge (arena)',
-  'a3-17 Treasures of Utzaal (optional quest)', 'a4-09 Whakapanu Island quest', 'a4-12 Abandoned Prison quest', 'a5-10 Gemling Apparatus', 'a5-11 Rescue Rafe in the Makeshift Prison',
+  'a3-17 Treasures of Utzaal (optional quest)', 'a4-09 Whakapanu Island quest', 'a4-12 Abandoned Prison quest', 'a5-10 Gemling Apparatus',
 ];
 const total = realSteps.reduce((n, s) => n + (s.optionals?.length ?? 0), 0);
 const startsWithAny = (list) => (x) => list.some((p) => x.startsWith(p));
@@ -525,16 +631,14 @@ test('style Complete: every optional of the guide shows', () => {
   assert.equal(shownEn('complete').length, total);
 });
 
-test('style Rush: only the four permanent-bonus optionals', () => {
-  const got = shownEn('rush');
-  assert.equal(got.length, RUSH.length);
-  assert.ok(got.every(startsWithAny(RUSH)), got.join(' | '));
+test('style Rush: no extras (every permanent bonus is a step)', () => {
+  assert.deepEqual(shownEn('rush'), []);
 });
 
-test('style Basic: the Rush ones plus the gem/bonus extras', () => {
+test('style Basic: only the gem/bonus extras', () => {
   const got = shownEn('basic');
-  assert.equal(got.length, RUSH.length + BASIC_ONLY.length);
-  assert.ok(got.every(startsWithAny([...RUSH, ...BASIC_ONLY])), got.join(' | '));
+  assert.equal(got.length, BASIC.length);
+  assert.ok(got.every(startsWithAny(BASIC)), got.join(' | '));
   assert.ok(!got.some((x) => /Refined Arms|Venom Crypts|Fair Marylene|Profane Colossus|Discarded Prototype/.test(x)));
 });
 
@@ -549,6 +653,39 @@ test('style: untagged optionals and plain strings show only in Complete', () => 
 test('style: league rewards hidden only in Rush; unknown values act as Complete', () => {
   assert.deepEqual(['complete', 'basic', 'rush'].map(showsLeague), [true, true, false]);
   assert.deepEqual([guideStyleOf('rush'), guideStyleOf('fast'), guideStyleOf(undefined), guideStyleOf(true)], ['rush', 'complete', 'complete', 'complete']);
+});
+
+// The sentence as the screen shows it: "[npc]" stands for the sign before a word.
+const { GuideTextComponent } = await import(pathToFileURL(path.resolve('renderer/src/web/ui/guide-text.component.ts')).href);
+const namesPt = JSON.parse(fs.readFileSync('renderer/public/data/names-pt.json', 'utf8'));
+function shownText(text, { lang = 'pt-BR', gameNames = 'en', localized = false } = {}) {
+  const app = createApp({ config: { ...defaultConfig(), ui: { lang, gameNames } } });
+  app.data.namesPt.set(namesPt);
+  const line = runInInjectionContext(app.injector, () => new GuideTextComponent());
+  line.text = () => (localized ? app.data.localize(text) : text);
+  line.localized = () => localized;
+  return line.parts().map((p) => (p.icon ? `[${p.icon}]` : '') + p.text).join('');
+}
+const noteOf = (id, i = 0) => realGuide.acts.flatMap((a) => a.steps).find((s) => s.id === id).notes[i];
+
+test('guide text: the NPC sign stays out of area and boss names', () => {
+  const pt = { gameNames: 'pt' };
+  assert.equal(shownText('Atravesse Halani Gates e enfrente Jamanra', pt), 'Atravesse Os Portões Halani e enfrente Jamanra');
+  assert.equal(shownText('Cross Halani Gates and face Jamanra', { ...pt, lang: 'en' }), 'Cross Os Portões Halani and face Jamanra');
+  assert.equal(shownText('Atravesse Halani Gates e enfrente Jamanra'), 'Atravesse Halani Gates e enfrente Jamanra');
+  assert.equal(shownText("Asala's Dream e Doryani's Dream", pt), 'Sonho de Asala e Sonho de Doryani');
+  for (const line of ['Derrote Doryani', 'Defeat Doryani']) assert.equal(shownText(line), line);
+  assert.equal(shownText('Chefes: Asala, the Divine Sekhema; Doryani, the Prodigium.'), 'Chefes: Asala, the Divine Sekhema; Doryani, the Prodigium.');
+  assert.equal(shownText("Vá até Asala's Dream e fale com Asala.", pt), 'Vá até Sonho de Asala e fale com [npc]Asala.');
+  assert.equal(shownText('Fale com Una, depois use o waypoint'), 'Fale com [npc]Una, depois use o [waypoint]waypoint');
+});
+
+test('guide text: bonuses inside a sentence follow the game language', () => {
+  assert.equal(shownText(noteOf('a5-07')), 'Blighted Crypt dá +40 Spirit.');
+  assert.equal(shownText(noteOf('a5-07'), { gameNames: 'pt' }), 'Cripta Infestada dá +40 de espírito.');
+  assert.ok(!/Resistance/.test(shownText(noteOf('a5-15'), { gameNames: 'pt' })));
+  const { bonuses } = JSON.parse(fs.readFileSync('renderer/public/data/campaign-bonuses.json', 'utf8'));
+  for (const b of bonuses) assert.ok(!/Sun Clan|Charm Slot|Spirit\b/.test(shownText(b.how, { gameNames: 'pt', localized: true })), b.how);
 });
 
 console.log(errors ? `\n${errors} de ${checked} testes falharam.` : `guia da campanha: ${checked} testes OK`);

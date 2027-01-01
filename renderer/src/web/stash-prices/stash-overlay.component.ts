@@ -66,7 +66,7 @@ export class StashOverlayComponent implements OnDestroy {
   protected readonly tabs = computed(() => tabIds(this.data()).map((id) => ({ id, label: 'stashov.tab.' + id, icon: TAB_ICON[id] ?? '' })));
   private readonly core = computed<CoreCurrency>(() => (this.cfg.config().price.coreCurrency === 'chaos' ? 'chaos' : 'exalted'));
 
-  // On an ultrawide screen the stash window starts after the empty side band.
+  // On a screen wider than 21:9 the stash starts after the game's black bar.
   private readonly band = computed(() => Number(this.frame()?.bandX) || 0);
 
   private readonly placed = computed(() => {
@@ -132,6 +132,7 @@ export class StashOverlayComponent implements OnDestroy {
 
   private subs: (() => void)[] = [];
   private league = '';
+  private pricesLeague = '';
   private loadToken = 0;
   private readonly onResize = () => this.fitScale();
 
@@ -198,6 +199,13 @@ export class StashOverlayComponent implements OnDestroy {
     if (!this.prices().size || this.status() === 'offline') this.status.set('loading');
     try {
       const league = await this.currentLeague();
+      if (my !== this.loadToken) return;
+      // Another league: the old prices must not stay on the items until the new ones arrive.
+      if (league !== this.pricesLeague) {
+        this.prices.set(new Map());
+        this.status.set('loading');
+      }
+      this.pricesLeague = league;
       const replies = await Promise.all(types.map((t) => bridge.price.ninja(league, t)));
       if (my !== this.loadToken) return;
       const map = new Map<string, number>();
@@ -218,11 +226,11 @@ export class StashOverlayComponent implements OnDestroy {
 
   private async currentLeague(): Promise<string> {
     const wanted = this.cfg.config().price.league;
-    if (wanted) return wanted;
-    if (this.league) return this.league;
     const l = await bridge.price.leagues();
-    if (!l.ok) throw new Error(l.error);
-    this.league = l.data.suggested;
+    // Same rule as the price check: only a league that ended gives way to the current one.
+    if (wanted && (!l.ok || !l.data.list.length || /\(PL\d+\)$/.test(wanted) || l.data.list.some((x) => x.id === wanted))) return wanted;
+    if (l.ok) this.league = l.data.suggested;
+    else if (!this.league) throw new Error(l.error);
     return this.league;
   }
 

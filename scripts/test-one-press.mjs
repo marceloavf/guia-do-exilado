@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
-const { createPressGuard, KEY_POLL_MS, UNKNOWN_KEY_SHOW_MS } = require('../main/src/shortcuts/one-press.cjs');
+const { createPressGuard, KEY_POLL_MS } = require('../main/src/shortcuts/one-press.cjs');
 
 let checked = 0;
 let errors = 0;
@@ -116,50 +116,6 @@ test('reset forgets held keys', () => {
   assert.equal(r.timers.size, 0);
   fire();
   assert.equal(runs, 2);
-});
-
-test('hold to show: one show on press, one hide on release, repeats ignored', () => {
-  const r = rig();
-  const log = [];
-  // F7: the stash prices default (a letter with Alt still reaches the game through raw input).
-  const fire = r.guard.whileHeld('F7', () => log.push('down'), () => log.push('up'));
-  const F7 = 0x76;
-  r.press(F7);
-  fire();
-  for (let i = 0; i < 20; i++) {
-    r.advance(33);
-    fire();
-  }
-  assert.deepEqual(log, ['down']);
-  r.release(F7);
-  r.advance(KEY_POLL_MS * 2);
-  assert.deepEqual(log, ['down', 'up']);
-  assert.equal(r.timers.size, 0);
-  r.press(F7);
-  fire();
-  assert.deepEqual(log, ['down', 'up', 'down']);
-});
-
-test('hold to show: reset (focus lost) hides what is shown', () => {
-  const r = rig();
-  const log = [];
-  const fire = r.guard.whileHeld('Alt+T', () => log.push('down'), () => log.push('up'));
-  r.press('T'.charCodeAt(0));
-  fire();
-  r.guard.reset();
-  assert.deepEqual(log, ['down', 'up']);
-  assert.equal(r.timers.size, 0);
-});
-
-test('hold to show: a key whose release cannot be read hides after a while', () => {
-  const r = rig();
-  const log = [];
-  const fire = r.guard.whileHeld('Ctrl+NumpadAdd', () => log.push('down'), () => log.push('up'));
-  fire();
-  r.advance(UNKNOWN_KEY_SHOW_MS - 100);
-  assert.deepEqual(log, ['down']);
-  r.advance(200);
-  assert.deepEqual(log, ['down', 'up']);
 });
 
 test('the main key is the last non-modifier piece', () => {

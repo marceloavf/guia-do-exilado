@@ -2,7 +2,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-const UA = { 'User-Agent': 'guia-do-exilado-data-import (open source, github.com/zahduk/guia-do-exilado)' };
+const UA = { 'User-Agent': 'guia-do-exilado-data-import (github.com/zahduk/guia-do-exilado)' };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const BOSSES = [
@@ -24,7 +24,7 @@ for (const b of BOSSES) {
   if (data.monsters[b]) continue;
   const short = b.split(',')[0];
   for (const cand of [b, short, 'The ' + short, short.replace(/^The /, '')]) {
-    const res = await fetch('https://poe2db.tw/pt/' + slug(cand), { headers: UA });
+    const res = await fetch('https://poe2db.tw/br/' + slug(cand), { headers: UA });
     await sleep(450);
     if (!res.ok) continue;
     const m = /<title>([^<]+?) - PoE2DB/.exec(await res.text());

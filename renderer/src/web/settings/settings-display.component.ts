@@ -4,9 +4,9 @@ import { ConfigService } from '../background/config.service';
 import { I18n, TPipe } from '../i18n/i18n';
 import { SelectComponent, type SelectOption } from '../ui/select.component';
 
-const MODES: readonly UltrawideMode[] = ['auto', 'always', 'never'];
+const MODES: readonly UltrawideMode[] = ['auto', 'never'];
 
-// Settings > Interface > Overlays: ultrawide mode (overlays inside the centred 16:9 area).
+// Settings > Interface > Overlays: ultrawide mode (leaves out the game's black bars).
 @Component({
   selector: 'app-settings-display',
   imports: [TPipe, SelectComponent],

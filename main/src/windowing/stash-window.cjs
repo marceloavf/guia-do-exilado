@@ -12,8 +12,8 @@ const { sideBand, ultrawideMode } = require('./ultrawide.cjs');
 const overlays = require('./overlays.cjs');
 const overlayExclusive = require('./overlay-exclusive.cjs');
 
-// held: a slow first load must not show the window after the key was let go.
-const stashState = { held: false, visible: false, booting: false, strip: [], follow: [], hit: false, mouseDown: false, timer: null };
+// wanted: a second press while the page still loads must keep the window closed.
+const stashState = { wanted: false, visible: false, booting: false, strip: [], follow: [], hit: false, mouseDown: false, timer: null };
 const HIT_MS = 15;
 // Released a bit before reaching the strip, so the first click is not lost.
 const HIT_MARGIN = 8;
@@ -43,6 +43,7 @@ function createStashWindow() {
   shared.stashWin.webContents.on('did-finish-load', () => applyZoom(shared.stashWin));
   shared.stashWin.on('closed', () => {
     shared.stashWin = null;
+    stashState.wanted = false;
     stashState.visible = false;
     stopHitTest();
   });
@@ -61,9 +62,9 @@ function stashArea() {
 }
 
 async function showStash() {
-  stashState.held = true;
   if (shared.config?.stash?.enabled === false) return;
   if (!foregroundInfo().poeFocused) return dlog('baú: tecla ignorada', { motivo: 'jogo sem foco' });
+  stashState.wanted = true;
   if (stashState.booting) return;
   if (!shared.stashWin || !shared.stashWin.__ready) {
     stashState.booting = true;
@@ -74,8 +75,12 @@ async function showStash() {
     } finally {
       stashState.booting = false;
     }
-    if (!ok || !shared.stashWin) return dlog('baú: janela não abriu', { pronto: ok });
-    if (!stashState.held || !foregroundInfo().poeFocused) return;
+    if (!ok || !shared.stashWin) {
+      stashState.wanted = false;
+      return dlog('baú: janela não abriu', { pronto: ok });
+    }
+    if (!foregroundInfo().poeFocused) stashState.wanted = false;
+    if (!stashState.wanted) return;
   }
   overlayExclusive.closeOthers('stash');
   const area = stashArea();
@@ -91,13 +96,19 @@ async function showStash() {
 }
 
 function hideStash() {
-  stashState.held = false;
+  stashState.wanted = false;
   if (!stashState.visible) return;
   stashState.visible = false;
   stopHitTest();
   if (!shared.stashWin || shared.stashWin.isDestroyed()) return;
   shared.stashWin.setIgnoreMouseEvents(true);
   shared.stashWin.hide();
+}
+
+function toggleStash() {
+  if (!stashState.wanted) return showStash();
+  hideStash();
+  return Promise.resolve();
 }
 
 function isStashOpen() {
@@ -169,7 +180,7 @@ function resizeStashWindow() {
   if (shared.stashWin && !shared.stashWin.isDestroyed()) applyZoom(shared.stashWin);
 }
 
-// A held key counts as open even while the page loads.
-overlayExclusive.registerOverlay('stash', { isOpen: () => stashState.held || stashState.visible, close: hideStash, isShown: isStashOpen });
+// Counts as open even while the page loads.
+overlayExclusive.registerOverlay('stash', { isOpen: () => stashState.wanted, close: hideStash, isShown: isStashOpen });
 
-Object.assign(exports, { showStash, hideStash, isStashOpen, resizeStashWindow, registerStashIpc });
+Object.assign(exports, { toggleStash, hideStash, isStashOpen, resizeStashWindow, registerStashIpc });

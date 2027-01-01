@@ -43,7 +43,7 @@ export class MapsFiltersComponent {
   // Filters in use behind "More filters", so they are never forgotten there.
   protected readonly hiddenCount = computed(() => {
     const f = this.trade.filters();
-    return [f.rarity !== 'any', f.priceMin > 0, f.corrupted !== 'any', f.delirious !== 'any', f.sanctified !== 'any'].filter(Boolean).length;
+    return [f.rarity !== 'any', f.priceMin > 0, f.corrupted !== 'any', f.delirious !== 'any', f.sanctified !== 'any', f.eightMods].filter(Boolean).length;
   });
 
   protected setTier(key: 'tierMin' | 'tierMax', el: HTMLInputElement): void {

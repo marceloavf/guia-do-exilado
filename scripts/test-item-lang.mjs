@@ -20,12 +20,13 @@ try {
   pt = read('trade-data-pt.json');
 } catch {
   console.log('Sem as listas do trade salvas pelo app (price-data). Abra uma checagem de preço em português no app e rode de novo.');
-  // GitHub CI has no app data: skipped there, a failure on the maintainer's PC.
-  process.exit(process.env.CI ? 0 : 1);
+  // GitHub CI has no app data: skipped there (77), a failure on the maintainer's PC.
+  process.exit(process.env.CI ? 77 : 1);
 }
 const names = JSON.parse(fs.readFileSync(path.join(root, 'renderer', 'public', 'data', 'names-pt.json'), 'utf8'));
+const gemsPt = JSON.parse(fs.readFileSync(path.join(root, 'renderer', 'public', 'data', 'gem-names-pt.json'), 'utf8')).gems;
 const dicts = {
-  ...lang.buildDicts(names, lang.buildStatMap(pt.stats, en.stats), lang.buildNameMap(en.items, pt.items, en.static, pt.static)),
+  ...lang.buildDicts(names, lang.buildStatMap(pt.stats, en.stats), lang.withGemNames(lang.buildNameMap(en.items, pt.items, en.static, pt.static), en.items, gemsPt)),
   byId: lang.buildStatTexts(pt.stats, en.stats),
 };
 const g = game.buildGameDicts(dicts);
@@ -129,6 +130,8 @@ if (g.names.get('Chaos Orb') !== 'Orbe do Caos') fail(`moeda Chaos Orb → ${g.n
     ['Arcos', LIFE, 'Leeches 8.88(8-8.9)% of Physical Damage as Life'],
     ['Arcos', LIFE.replace('vida', 'mana'), 'Leeches 8.88(8-8.9)% of Physical Damage as Mana'],
     ['Anéis', LIFE, 'Leech 8.88(8-8.9)% of Physical Attack Damage as Life'],
+    ['Anéis', LIFE.replace('vida', 'mana'), 'Leech 8.88(8-8.9)% of Physical Attack Damage as Mana'],
+    ['Amuletos', LIFE.replace('vida', 'mana'), 'Leech 8.88(8-8.9)% of Physical Attack Damage as Mana'],
     ['Luvas', LIFE, 'Leech 8.88(8-8.9)% of Physical Attack Damage as Life'],
   ]) {
     checked++;
@@ -201,6 +204,26 @@ if (g.names.get('Chaos Orb') !== 'Orbe do Caos') fail(`moeda Chaos Orb → ${g.n
   parseItem(`Item Class: Bows\nRarity: Rare\nTest\n--------\n${long}`);
   const ms = performance.now() - t0;
   if (ms > 1500) fail(`texto hostil levou ${Math.round(ms)} ms`);
+}
+
+// Gems share Portuguese names, so the two trade lists slip against each other: the name of the game's own list wins.
+{
+  const gem = (name, kind) => parseItem(lang.translateItemText(`Classe do Item: Gemas de ${kind}\nRaridade: Gema\n${name}\n--------\n${kind}`, dicts)).name;
+  for (const [ptName, enName] of [['Geada', 'Rime'], ['Perturbação', 'Derange'], ['Forja Atordoante', 'Stunforged'], ['Tempestade de Areia', 'Sandstorm'], ['Implacável', 'Ruthless'], ['Areia e Morte', 'Sand and Death'], ['Pelespinho II', 'Thornskin II'], ['Incansável', 'Tireless']]) {
+    checked++;
+    const got = gem(ptName, 'Reforço');
+    if (got !== enName) fail(`gema ${ptName}: ${got}, esperado ${enName}`);
+  }
+}
+
+// Leftover markup of the site's Portuguese texts ("até 75]%", "|raros"): the game's own line has none.
+for (const [line, enPart] of [
+  ['Quantidade de monstros raros da Expedição no mapa aumentada em 20%', 'Rare'],
+  ['Ganha 1 Vínculo Rúnico ao atingir com magias, limitado a uma vez a cada 0,5 segundo\nPerde todas as Vínculos Rúnicos ao se transformar para ganhar uma quantidade equivalente de Potencial Ilimitado', 'Unbound Potential'],
+]) {
+  checked++;
+  const got = lang.translateItemText(`Classe do Item: Peitorais\nRaridade: Único\nTeste\n--------\nNível do Item: 80\n--------\n{ Modificador Único }\n${line}`, dicts);
+  if (!got.includes(enPart)) fail(`texto do site com marcação: ${line.slice(0, 40)} saiu ${got.split('\n').slice(-2).join(' / ')}`);
 }
 
 if (notRead.length) console.log(`Ficam em inglês (sem par no trade em português), ${notRead.length}:\n  ` + notRead.join('\n  '));
