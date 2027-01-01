@@ -1,0 +1,29 @@
+# Abre no original (zahduk/guia-do-exilado) o pull request descrito em pedido/.
+# Só existe neste branch e só roda quando pedido/ muda aqui. Veja o README.md.
+name: Abrir PR no original
+
+on:
+  push:
+    branches: [claude/project-thread-wy5lsi]
+    paths: ['pedido/**']
+
+permissions:
+  contents: read
+
+jobs:
+  pedido:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Conferir o pedido
+        run: bash abrir-pr.sh conferir
+        env:
+          GH_TOKEN: ${{ github.token }}
+      # O token pessoal só chega a este passo.
+      - name: Conferir o token e abrir
+        run: bash abrir-pr.sh enviar
+        env:
+          GH_TOKEN: ${{ secrets.UPSTREAM_PR_TOKEN }}

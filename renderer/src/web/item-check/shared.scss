@@ -1,9 +1,0 @@
-@use '../ui/overlay-panel' as panel;
-
-// The medal sticks out on the left (item-head).
-.card {
-  @include panel.panel;
-  margin-left: var(--over);
-  padding: 11px 14px 12px;
-  background: radial-gradient(230px 180px at 0 66px, rgba(var(--glow, 201, 120, 55), 0.17), transparent), #1a1613;
-}
