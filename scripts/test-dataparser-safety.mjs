@@ -107,7 +107,7 @@ await test('area importer never saves an act without areas', () => {
 await test('EE2 stats importer never saves an empty read', () => {
   const files = { 'renderer/src/web/price-check/trade/fixed-stats.ts': 'old 1', 'renderer/src/web/price-check/trade/stat-wordings.ts': 'old 2' };
   const empty = inCopy('import-ee2-fixed-stats.mjs', { ...files, 'stats.ndjson': '', 'site.json': '{"stats":[]}' }, 'stats.ndjson', 'site.json');
-  assert.match(empty.stderr, /nenhum texto lido/);
+  assert.match(empty.stderr, /fonte incompleta \(0 textos fixos/);
   for (const [f, text] of Object.entries(files)) assert.equal(empty.saved[f], text);
 });
 const tab = (id, name, prop, req) =>
