@@ -1,6 +1,6 @@
 {
   "abrir": true,
-  "branch": "claude/atlas-dados-atuais",
-  "commit": "1cb833e4694aa3bab9bfbb538b0cb2b45b7bc9fa",
-  "titulo": "fix: árvores do atlas com os dados da versão atual do jogo"
+  "branch": "claude/mods-de-mapa-mantidos",
+  "commit": "90d6b1d89803c399e25ea359848a4ee544219926",
+  "titulo": "fix: importar os mods de mapa de novo não apaga mais os de abismo"
 }
