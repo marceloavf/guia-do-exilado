@@ -29,11 +29,8 @@ export class MacrosComponent {
   private readonly nameEl = viewChild<ElementRef<HTMLInputElement>>('nameEl');
   protected readonly items = computed(() => this.cfg.config().macros.items);
   protected readonly max = MAX;
-  // Shown as it is written: the text of the screen would take it for one of its own values.
-  protected readonly LAST = '{last}';
   protected readonly icons = MACRO_ICONS;
   protected readonly isVisit = isVisitMacro;
-  protected readonly isCommand = isMacroCommand;
 
   // Macro open in the editor: its id, 'new' or none.
   protected readonly editing = signal<string | null>(null);

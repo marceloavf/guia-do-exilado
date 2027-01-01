@@ -225,17 +225,13 @@
         <div class="set-label">
           <span class="t">{{ 'wb.set.show' | t }}</span>
           <span class="d">{{ 'wb.set.show.d' | t }}</span>
+          @if (!state.c().hotkeys.whiteboard) {
+            <span class="d">{{ 'wb.set.noKey' | t }}</span>
+          }
         </div>
         <div class="set-ctrl"><input type="checkbox" class="toggle" [checked]="state.c().whiteboard.enabled" (change)="wa.setEnabled($event)" /></div>
       </label>
       <div class="sub" [class.off]="!state.c().whiteboard.enabled">
-        <div class="set-row">
-          <div class="set-label">
-            <span class="t">{{ 'wb.set.key' | t }}</span>
-            <span class="d">{{ 'wb.set.key.d' | t }}</span>
-          </div>
-          <div class="set-ctrl"><app-hotkey-field name="whiteboard" [label]="'wb.set.key' | t" /></div>
-        </div>
         <div class="set-row">
           <div class="set-label">
             <span class="t">{{ 'set.ov.pos' | t }}</span>

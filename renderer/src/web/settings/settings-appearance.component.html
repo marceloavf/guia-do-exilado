@@ -12,9 +12,6 @@
 <div class="set-row" data-sr-words="idioma língua português inglês nomes language portuguese english names">
   <div class="set-label">
     <span class="t">{{ 'set.gameLang' | t }}</span>
-    @if (!state.c().ui.gameNamesManual) {
-      <span class="d">{{ 'set.gameLang.d' | t }}</span>
-    }
   </div>
   <div class="set-ctrl">
     <app-select [options]="gameNameOptions()" [value]="state.c().ui.gameNames" (valueChange)="cfg.patch('ui', { gameNames: $any($event), gameNamesManual: true })" />

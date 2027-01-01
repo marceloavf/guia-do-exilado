@@ -465,7 +465,6 @@ registerHooks({
   resolve: (spec, ctx, next) => (/^\.\.?\//.test(spec) && !path.extname(spec) && /\.ts(\?|$)/.test(ctx.parentURL ?? '') ? next(spec + '.ts', ctx) : next(spec, ctx)),
 });
 const data = await import('../renderer/src/web/castles/castles-data.ts');
-const { castlePower } = await import('../renderer/src/web/castles/castles-power.ts');
 
 await test('liga: nome curto das quatro', () => {
   const names = ['Conquerors of Wraeclast', 'HC Conquerors of Wraeclast', 'SSF Conquerors of Wraeclast', 'HC SSF Conquerors of Wraeclast'];
@@ -516,18 +515,9 @@ await test('melhor alvo: só inimigos vizinhos, pelo index oficial', () => {
   assert.deepEqual(best[0].from.map((c) => c.index), [78]);
   assert.equal(best[0].join, null);
   assert.equal(best[0].split, null);
-  assert.ok(Math.abs(best[0].score - (0.55 * (1 - 0.1 / 0.9) + 0.1 + 0.15 / 4)) < 1e-9);
-  assert.deepEqual(data.bestTargets(list, 'Ezomyte', undefined, 1).map((b) => b.castle.index), [81]);
+  assert.ok(Math.abs(best[0].score - (0.45 * 0.9 + 0.2 + 0.15 / 4)) < 1e-9);
+  assert.deepEqual(data.bestTargets(list, 'Ezomyte', 1).map((b) => b.castle.index), [81]);
   assert.deepEqual(data.bestTargets([], 'Ezomyte'), []);
-});
-
-await test('melhor alvo: pesa o poder do castelo, maior na facção com poucos castelos, e pula o que já está sob ataque', () => {
-  const karui = Array.from({ length: 30 }, (_, i) => C(20 + i, 'Karui', { strength: 1, adjacent: i ? [] : [1] }));
-  const maraketh = Array.from({ length: 12 }, (_, i) => C(60 + i, 'Maraketh', { strength: 0.9, commanders: i === 1 ? 0 : 10, underAttack: i === 1, adjacent: i < 2 ? [1] : [] }));
-  const list = [C(1, 'Ezomyte', { adjacent: [20, 60, 61] }), ...karui, ...maraketh];
-  const held = new Map([['Ezomyte', 1], ['Karui', 30], ['Maraketh', 12]]);
-  assert.deepEqual(data.bestTargets(list, 'Ezomyte', (c) => castlePower(c, held)).map((b) => b.castle.index), [20, 60]);
-  assert.deepEqual(data.bestTargets(list, 'Ezomyte').map((b) => b.castle.index), [60, 20], 'só pela força seria o contrário');
 });
 
 await test('melhor alvo: junta grupos seus e corta o inimigo', () => {
@@ -541,7 +531,7 @@ await test('melhor alvo: junta grupos seus e corta o inimigo', () => {
     C(6, 'Ezomyte', { adjacent: [5] }),
     C(7, 'Ezomyte', { adjacent: [3] }),
   ];
-  const byId = new Map(data.bestTargets(list, 'Ezomyte', undefined, 10).map((b) => [b.castle.index, b]));
+  const byId = new Map(data.bestTargets(list, 'Ezomyte', 10).map((b) => [b.castle.index, b]));
   assert.deepEqual([...byId.keys()].sort(), [2, 3, 4]);
   assert.deepEqual(byId.get(3).split, [1, 1]);
   assert.equal(byId.get(3).join, null);

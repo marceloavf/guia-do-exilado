@@ -2,7 +2,7 @@
 export const SCREEN_WORDS: Readonly<Record<string, string>> = {
   '/templo': 'templo atziri architect smithy smithies layout',
   '/upgrader': 'comparador comparar compare comparator',
-  '/servicos?tab=services': 'serviços services boost carry mercado market vouch',
+  '/servicos?tab=services': 'serviços services boost carry mercado market vouch contratar hire',
   '/filtro': 'filtro de loot loot filter',
   '/economia': 'cotações rates flip gamble conversor converter ritual omen presságio',
   '/patrimonio': 'stash tracker baú patrimônio profit lucro',
@@ -26,7 +26,6 @@ export const TOPIC_WORDS: Readonly<Record<string, string>> = {
   guias: 'importar build import maxroll mobalytics',
   preco: 'preço valor do item price value of item',
   upgrader: 'melhorar equipamento upgrade gear',
-  servicos: 'boost carry contratar vender comprar hire',
   classes: 'respec refund resetar árvore passiva passive tree',
   defences: 'resistência caos chaos resistance',
   flasks: 'flask frasco poção potion charm patuá',

@@ -91,10 +91,6 @@ for (const [lang, list] of [['pt', HELP_PT], ['en', HELP_EN]]) {
   }
 }
 
-for (const [lang, list] of [['pt', HELP_PT], ['en', HELP_EN]]) {
-  ok(list.some((s) => s.blocks.some((b) => b.t === 'goto' && b.route === '/patrimonio')), `${lang}: a Ajuda explica e abre o Stash Tracker`);
-}
-
 // Start page: every key of the config shows once, and its short name exists in both languages.
 const dict = (f) => new Set([...fs.readFileSync(path.join(root, 'renderer/src/web/i18n', f), 'utf8').matchAll(/^\s*'([^']+)':/gm)].map((m) => m[1]));
 const pt = dict('pt-BR.ts');
@@ -225,7 +221,7 @@ for (const [run, q, want, top] of [
   [search, 'letra', 'configuracoes', 1],
   [search, 'respec', 'classes', 1],
   [search, 'resistencia caos', 'defences', 1],
-  [search, 'como contratar alguém', 'servicos', 3],
+  [search, 'como contratar alguém', '/servicos?tab=services', 1],
   [searchEn, 'change key', '/ajuda?v=keys', 1],
   [searchEn, 'price of item', 'preco', 3],
   [searchEn, 'overlay not showing', 'overlay', 1],
@@ -266,8 +262,8 @@ for (const [lang, d] of [['pt', rawDict('pt-BR.ts')], ['en', rawDict('en.ts')]])
   for (const k of ['craft.actions']) ok(!/\(s\)/.test(d[k] ?? ''), `${lang}: ${k} com (s)`);
   for (const k of ['craft.action', 'help.hk.movedTo', 'help.hk.movedNone', 'tools.removeSure', 'help.st.log', 'help.st.logWait', 'help.st.noLog', 'log.error']) ok(!!d[k], `${lang}: falta ${k}`);
   ok(/Upgrader/.test(d['pob.up.fromItem.noBuild'] ?? ''), `${lang}: item sem personagem aponta para o Upgrader`);
+  ok(/Comece aqui|Start here/.test(d['wb.set.noKey'] ?? ''), `${lang}: Lousa aponta para Comece aqui`);
 }
-ok(/<app-hotkey-field name="whiteboard"/.test(src('web/settings/settings-overlays.component.html')), 'Lousa, que vem sem tecla: dá para escolher a tecla nas configurações dela');
 
 // Regression: with the game closed the Start here badge said "not found" and the footer said "following the game".
 const { shownLogStatus } = await import(web + 'background/log-status.ts');

@@ -30,8 +30,7 @@ const QUOTES_RE = /["'`\u2018\u2019\u201c\u201d\u00ab\u00bb]/g;
 const LIMITS = { title: [3, 60], needs: [0, 80], details: [0, 300], vouchText: [0, 300] };
 const MAX_BODY = 4096;
 const WHISPER_MAX = 256;
-// The Worker sends the 100 newest and up to 80 of the best rated ones.
-const MAX_SERVICES = 180;
+const MAX_SERVICES = 100;
 const MAX_LINKS = 10;
 const MAX_REQUESTS = 200;
 

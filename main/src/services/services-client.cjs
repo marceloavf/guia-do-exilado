@@ -10,7 +10,7 @@ const BASE_URL = 'https://guia-servicos.zahduk.workers.dev';
 const TOKEN_PARTITION = 'persist:guia-servicos';
 const TOKEN_COOKIE = 'gde_session';
 const TIMEOUT_MS = 10_000;
-// The fullest list (180 listings, every field at its limit) is about 440 KB.
+// The fullest list (100 listings, every field at its limit) is about 270 KB.
 const MAX_REPLY = 512 * 1024;
 // The Worker keeps a session for 30 days.
 const TOKEN_DAYS = 30;

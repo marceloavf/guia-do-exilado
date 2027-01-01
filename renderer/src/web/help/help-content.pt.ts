@@ -18,7 +18,7 @@ export const HELP_PT: HelpSection[] = [
         items: [
           'Abra o Guia do Exilado e depois o jogo.',
           'Entre com um personagem. O rodapé do app passa a mostrar **Acompanhando o jogo**, com o nome, a classe e o nível do personagem.',
-          'Se o rodapé avisar que o registro não foi encontrado mesmo com o jogo aberto, escolha o arquivo Client.txt em **Configurações → Integrações**.',
+          'Se o rodapé avisar que o log não foi encontrado, escolha o arquivo Client.txt em **Configurações → Integrações**.',
         ],
       },
       { t: 'demo', demo: 'status', caption: 'Rodapé com o jogo conectado: personagem, nível e cronômetro da campanha.' },
@@ -101,7 +101,7 @@ export const HELP_PT: HelpSection[] = [
         t: 'p',
         text: 'A etapa atual também aparece por cima do jogo, num painel pequeno chamado **HUD**. O clique atravessa o painel: só os botões pegam o mouse. Dá para arrastar pela imagem do ato e fechar no X.',
       },
-      { t: 'demo', demo: 'hud', caption: 'HUD no Ato 2: chefe da área, bônus permanente, próximo destino, tempos e nível (verde perto do nível da área, vermelho longe demais).' },
+      { t: 'demo', demo: 'hud', caption: 'HUD no Ato 2: chefe da área, bônus permanente, próximo destino, tempos e nível (em vermelho quando abaixo do nível da área).' },
       { t: 'goto', label: 'Abrir a Campanha', route: '/campanha' },
     ],
   },
@@ -370,7 +370,7 @@ export const HELP_PT: HelpSection[] = [
         t: 'keys',
         rows: [
           { hk: 'zoneLayouts', text: 'Mostra os layouts da área atual. Escolha o desenho igual ao seu minimapa.' },
-          { hk: 'passiveTree', text: 'Mostra a árvore da sua build por cima da árvore do jogo. A legenda no painel diz a cor dos pontos novos, dos que você já tem, dos que saem e dos de cada conjunto de armas.' },
+          { hk: 'passiveTree', text: 'Mostra a árvore da sua build por cima da árvore do jogo. As cores estão na legenda do painel.' },
           { hk: 'stashPrices', text: 'Aperte com uma aba especial do baú aberta, como Moedas ou Essências, para ver o preço de cada item. Aperte de novo para fechar.' },
           { hk: 'runeshape', text: 'Mostra as recompensas possíveis das runas, com o preço de cada uma.' },
         ],
@@ -413,26 +413,6 @@ export const HELP_PT: HelpSection[] = [
       },
       { t: 'tip', text: '**Dica:** a pesquisa procura em todas as categorias de uma vez.' },
       { t: 'goto', label: 'Abrir a Economia', route: '/economia' },
-      { t: 'h', text: 'Stash Tracker' },
-      { t: 'p', text: 'Mostra quanto vale o seu baú, aba por aba, com os preços do poe.ninja, e quanto ele mudou desde as outras atualizações.' },
-      {
-        t: 'steps',
-        items: [
-          'No jogo, clique com o botão direito no nome da aba e marque **Pública**. Não precisa pôr preço nos itens. As abas comuns, que vêm com o jogo, não podem ficar públicas.',
-          'No app, abra o **Stash Tracker**, escreva a sua conta (Nome#1234) e entre no site de trade, se ele pedir.',
-          'Clique em **Atualizar**. Dá para atualizar de novo depois de 30 minutos, ou na hora se nenhum item foi achado.',
-        ],
-      },
-      {
-        t: 'list',
-        items: [
-          '**Abas que não aparecem**: o app só vê o que o site de trade mostra, então as abas que não são públicas ficam de fora.',
-          '**Sem preço**: itens que não têm um preço certo, como raros, waystones e gemas de habilidade. Eles não entram no total.',
-          '**Não lidos**: o site mostra no máximo 200 itens por busca. O que passa disso fica fora do total.',
-          '**Mudança**: escolha ver em Divine ou em Exalted. Quando o Divine sobe, o mesmo baú vale menos em Divine.',
-        ],
-      },
-      { t: 'goto', label: 'Abrir o Stash Tracker', route: '/patrimonio' },
     ],
   },
   {
@@ -521,32 +501,6 @@ export const HELP_PT: HelpSection[] = [
     ],
   },
   {
-    id: 'servicos',
-    icon: 'users',
-    title: 'Serviços',
-    short: 'Contrate outros jogadores, ou compre e venda em quantidade.',
-    intro: 'Em Serviços os jogadores anunciam ajuda, como matar um chefe, subir na campanha ou fazer um craft. No **Mercado** eles vendem itens em quantidade. O pagamento é sempre com moeda do jogo, combinado entre vocês: o app não guarda nem entrega nada.',
-    blocks: [
-      {
-        t: 'steps',
-        items: [
-          'Ache um anúncio e veja o horário e as avaliações do jogador.',
-          'Com o jogo aberto, clique em **Solicitar** ou **Sussurrar**. O app manda um sussurro no jogo, e o resto se combina por lá.',
-          'Depois, dê uma nota em **Histórico**. Para isso, entre com o Discord antes de pedir.',
-        ],
-      },
-      {
-        t: 'list',
-        items: [
-          '**Anunciar**: entre com o Discord em **Meus anúncios**. O anúncio fica 7 dias no ar e renova com um clique.',
-          '**Receber pedidos**: o sussurro de quem quer contratar abre o card de pedidos por cima do jogo, com os botões de convidar e responder.',
-          '**Público**: anúncios, notas e comentários aparecem também no nosso Discord.',
-        ],
-      },
-      { t: 'goto', label: 'Abrir Serviços', route: '/servicos' },
-    ],
-  },
-  {
     id: 'ferramentas',
     icon: 'sliders',
     title: 'Ferramentas',
@@ -559,11 +513,6 @@ export const HELP_PT: HelpSection[] = [
         text: 'Os macros enviam comandos de chat por você. [[hk:hideout]] leva ao hideout e [[hk:macroMenu]] abre um menu com os seus comandos, como /exit e /dnd.',
       },
       { t: 'demo', demo: 'macros', caption: 'Menu de macros com os comandos de chat cadastrados.' },
-      { t: 'h', text: 'Busca ao vivo' },
-      {
-        t: 'p',
-        text: 'Cole o link de uma busca do site de trade e o app avisa quando aparecer um anúncio novo. Cada busca dura 1 hora. No jogo, [[hk:liveSearch]] abre a lista. O app só avisa, nunca compra nada.',
-      },
       { t: 'h', text: 'Simulador de Craft' },
       {
         t: 'p',
@@ -581,11 +530,6 @@ export const HELP_PT: HelpSection[] = [
           '**Alarmes**: crie um temporizador ou escolha um horário. O aviso toca um som e aparece por cima do jogo.',
           '**Notas**: um caderno com modelos e lista de objetivos. Você pode fixar uma nota por cima do jogo.',
         ],
-      },
-      { t: 'h', text: 'Lousa' },
-      {
-        t: 'p',
-        text: 'Desenhe por cima do jogo com marcador, setas e formas, e salve como imagem. O desenho também aparece no OBS. Ela vem sem tecla: escolha uma em **Configurações → Geral e interface → Lousa**.',
       },
       { t: 'goto', label: 'Abrir os Macros', route: '/ferramentas' },
     ],
