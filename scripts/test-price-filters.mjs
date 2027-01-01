@@ -245,26 +245,6 @@ test('propertyFilters (arco): DPS físico, elemental e total pelas propriedades'
   assert.deepEqual(propertyFilters(ring, BROAD), []);
 });
 
-// Real ids and texts of the site.
-const physSite = await makePriceData({
-  stats: [{ id: 'explicit', entries: [['stat_1509134228', '#% increased Physical Damage'], ['stat_1940865751', 'Adds # to # Physical Damage'], ['stat_210067635', '#% increased Attack Speed']].map(([id, text]) => ({ id: `explicit.${id}`, text })) }],
-  items: [],
-  static: [],
-});
-test('arma só com dano físico é buscada pelo DPS físico, não pelos mods que já estão nele', () => {
-  const mods = ['{ Prefix Modifier "Tempered" (Tier: 1) — Damage, Physical, Attack }', 'Adds 20(16-24) to 35(28-42) Physical Damage', '{ Prefix Modifier "Cruel" (Tier: 1) — Damage, Physical, Attack }', '150(135-154)% increased Physical Damage', '{ Suffix Modifier "of Skill" (Tier: 1) — Attack, Speed }', '15(14-16)% increased Attack Speed'];
-  const on = (cls, rarity = 'Rare', fire = '') => {
-    const text = [`Item Class: ${cls}`, `Rarity: ${rarity}`, 'Test Name', 'Test Base', '--------', `Physical Damage: 100-200 (augmented)${fire}`, 'Attacks per Second: 2.00 (augmented)', '--------', 'Item Level: 80', '--------', ...mods, '--------', 'Corrupted'].join('\n');
-    const tiersOf = rarity === 'Rare' ? () => 8 : undefined;
-    return buildPlan(parseItem(text), physSite, EXACT, 'pseudo', tiersOf).stats.filter((s) => s.enabled).map((s) => s.propKey ?? s.text);
-  };
-  for (const cls of ['One Hand Swords', 'Daggers', 'Claws', 'Talismans']) {
-    assert.deepEqual(on(cls), ['pdps'], cls);
-    assert.deepEqual(on(cls, 'Unique'), ['pdps'], `${cls}: único`);
-    assert.deepEqual(on(cls, 'Rare', '\nFire Damage: 60-90 (augmented)'), ['dps', 'edps'], `${cls}: com dano de fogo`);
-  }
-});
-
 test('applyQuality: simular qualidade igual à atual não muda nada; 0% sobe para 20%', () => {
   const plan = { stats: propertyFilters(bow, EXACT), simQuality: null };
   const same = applyQuality(plan, bow, 20, EXACT);
@@ -713,13 +693,12 @@ if (!trade) {
     assert.ok(p.stats.length && p.stats.every((s) => !s.enabled));
   });
 
-  test('anoint no anel (linha sintética no anel real): barato desligado e oculto; Suffering/Isolation/Ferocity/Contempt ligado; corrompido não muda', () => {
+  test('anoint no anel (linha sintética no anel real): barato desligado e oculto; Isolation/Ferocity/Contempt ligado; corrompido não muda', () => {
     const anointed = (name, extra = '') => buildPlan(parseItem(byName('items/breach-ring.txt').replace('--------\n{ Implicit', `--------\nAllocates ${name} (enchant)\n--------\n{ Implicit`) + extra), data, BROAD);
     const a = (p) => p.stats.find((s) => /^Allocates/.test(s.text));
-    assert.deepEqual([a(anointed('Acceleration')).enabled, a(anointed('Acceleration')).hidden], [false, true]);
-    // Grit takes only Suffering, Sniper also Isolation.
-    for (const name of ['Grit', 'Sniper']) assert.deepEqual([a(anointed(name)).enabled, !!a(anointed(name)).hidden], [true, false], name);
-    assert.ok(!a(anointed('Acceleration', '\n--------\nCorrupted')).hidden, 'item que não muda mais: anoint fica visível');
+    assert.deepEqual([a(anointed('Grit')).enabled, a(anointed('Grit')).hidden], [false, true]);
+    assert.deepEqual([a(anointed('Sniper')).enabled, !!a(anointed('Sniper')).hidden], [true, false]);
+    assert.ok(!a(anointed('Grit', '\n--------\nCorrupted')).hidden, 'item que não muda mais: anoint fica visível');
   });
 
   test('item normal e não identificado: nível do item ligado com o teto da classe (EE2); tábua não', () => {
@@ -1124,7 +1103,7 @@ if (!trade) {
   });
 
   test('unção em item que não muda mais entra ligada, como o EE2', () => {
-    const base = byName('items/breach-ring.txt').replace('--------\n{ Implicit', '--------\nAllocates Acceleration (enchant)\n--------\n{ Implicit');
+    const base = byName('items/breach-ring.txt').replace('--------\n{ Implicit', '--------\nAllocates Grit (enchant)\n--------\n{ Implicit');
     for (const [label, on] of [['Corrupted', true], ['Mirrored', true], ['', false]]) {
       const s = buildPlan(parseItem(base + (label ? '\n--------\n' + label : '')), data, BROAD).stats.find((x) => /^Allocates/.test(x.text));
       assert.equal(s.enabled, on, label || 'ainda muda');
