@@ -107,8 +107,6 @@ async function searchAndEvaluate(o, gen, emit) {
     currencyRates: rates,
   });
   if (!evalRes.ok) return evalRes;
-  // PoB2 answers with the best ones first.
-  const siteRank = new Map(found.items.map((x, i) => [x.id, i]));
   return {
     ok: true,
     data: {
@@ -131,7 +129,7 @@ async function searchAndEvaluate(o, gen, emit) {
       equippedLabel: evalRes.data.equipped_label || '',
       evaluatedCount: evalRes.data.evaluated_count || 0,
       filteredOutCount: evalRes.data.filtered_out_count || 0,
-      items: (evalRes.data.items || []).map((item) => ({ ...item, site_rank: siteRank.get(item.id) })),
+      items: evalRes.data.items || [],
       currencyRates: rates,
       ratesKnown,
     },

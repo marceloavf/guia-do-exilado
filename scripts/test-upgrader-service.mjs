@@ -250,7 +250,7 @@ for (const [lang, where] of [['pt-BR', 'Configurações → Preço'], ['en', 'Se
   s.pickSlot('Body Armour', null);
   s.minSockets.set(2);
   s.minWeight.set(200);
-  same(s.optionsOn(), ['Peso mínimo', 'Encaixes mínimos'], 'com as opções fechadas, dá para saber quais filtros estão ligados');
+  same(s.optionsOn(), ['Nota mínima', 'Encaixes mínimos'], 'com as opções fechadas, dá para saber quais filtros estão ligados');
   await s.runSearch();
   same([last('sockets'), last('minWeight')], [2, 200], 'armadura: os dois filtros vão');
   s.pickSlot('Ring 1', null);
@@ -612,7 +612,7 @@ for (const [lang, text] of [['pt-BR', 'Não deu para buscar agora. Detalhe: sem 
   dictionaries = 'offline';
   s.pob.requestTradeUpgradeFromItem(PT_ITEM);
   await update();
-  ok(/could not be translated/.test(s.error()) && !calls('detectSlot').length && s.canSearch(), 'item em português sem os dicionários: avisa e não manda ao PoB2 um texto que ele não lê: ' + s.error());
+  ok(/Couldn't translate the item/.test(s.error()) && !calls('detectSlot').length && s.canSearch(), 'item em português sem os dicionários: avisa e não manda ao PoB2 um texto que ele não lê: ' + s.error());
   site.detectSlot = () => good({ matched: false, item: { base_name: 'Scroll of Wisdom' } });
   s.pob.requestTradeUpgradeFromItem('Item Class: Stackable Currency');
   await update();

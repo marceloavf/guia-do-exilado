@@ -67,7 +67,6 @@ async function run(o = {}, { search, list, ninja, cached = () => null, signedIn 
   assert.ok(pages.length === 5 && pages.every((p) => p.length === 10), 'as dez cópias mais baratas de cada um');
   assert.deepEqual([data.uniques.length, data.uniquesAboveLevel, data.uniquesFound.A, data.uniquesFound.F, data.total, data.items.length], [7, 2, { total: 40, shown: 10, pages: 1, more: true }, undefined, 200, 50]);
   assert.equal(data.items.find((x) => x.id === 'C3').unique, 'C', 'cada anúncio sabe de que único é, em qualquer ordem que o PoB2 devolva');
-  assert.deepEqual(['A0', 'A9', 'C3'].map((id) => data.items.find((x) => x.id === id).site_rank), [0, 9, 23], 'e em que lugar o site o mandou');
   assert.deepEqual([progress[0], progress[1], progress.at(-1)], ['ranking', 'copies', 'evaluating']);
   assert.equal(evaluated.league, 'Dawn');
 }

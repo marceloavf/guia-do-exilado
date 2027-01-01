@@ -5,9 +5,8 @@ import type { SortMode } from './pob-upgrade.store';
 export const SORT_MODES: readonly SortMode[] = ['statValue', 'statValuePrice', 'price', 'dps', 'ehp', 'weight'];
 
 // PoB2's "value for money": a small penalty per order of magnitude of the price in Divine.
-// A price that cannot be compared counts as one Divine; without a price at all, the listing goes last.
 const forTheMoney = (x: PobTraderResultItem): number =>
-  x.price_div && x.price_div > 0 ? x.stat_value - 0.1 * Math.log10(Math.max(x.price_div, 1e-4)) : x.stat_value - (x.price_amount ? 0 : 10);
+  x.price_div && x.price_div > 0 ? x.stat_value - 0.1 * Math.log10(Math.max(x.price_div, 1e-4)) : x.stat_value - 10;
 
 type Order = (a: PobTraderResultItem, b: PobTraderResultItem) => number;
 // Divine value first; then, currency by currency, the ones poe.ninja has no price for.
@@ -32,7 +31,7 @@ export const isBetter = (x: PobTraderResultItem): boolean => x.score_percent > 0
 
 // 'weight' = the site's own order; in the others, what the character cannot wear goes last.
 export function sortListings(items: readonly PobTraderResultItem[], mode: SortMode): PobTraderResultItem[] {
-  if (mode === 'weight') return [...items].sort((a, b) => (a.site_rank ?? 0) - (b.site_rank ?? 0));
+  if (mode === 'weight') return [...items];
   return [...items].sort((a, b) => Number(cannotWear(a)) - Number(cannotWear(b)) || ORDER[mode](a, b));
 }
 
@@ -48,8 +47,7 @@ export function repriced(items: readonly PobTraderResultItem[], id: string, { li
 export function joinCopies(shown: PobTraderSearchResult, more: PobTraderSearchResult): PobTraderSearchResult {
   const fresh = new Set(more.items.map((x) => x.id));
   const kept = shown.items.filter((x) => !fresh.has(x.id));
-  const after = Math.max(-1, ...kept.map((x) => x.site_rank ?? 0)) + 1;
-  const items = [...kept, ...more.items.map((x) => ({ ...x, site_rank: after + (x.site_rank ?? 0) }))];
+  const items = [...kept, ...more.items];
   const uniquesFound = { ...shown.uniquesFound, ...more.uniquesFound };
   const total = Object.values(uniquesFound).reduce((sum, f) => sum + f.total, 0);
   return {

@@ -145,8 +145,6 @@ test('listing order in each mode, without changing the original', () => {
   assert.equal(order('weight'), 'abcd');
   assert.equal(order('statValuePrice'), 'dbac');
   assert.equal(SORT_MODES.length, 6);
-  const placed = list.map((x, i) => ({ ...x, site_rank: 3 - i }));
-  assert.equal(sortListings(placed, 'weight').map((x) => x.id).join(''), 'dcba', 'the order of the site is its own, not the one of the engine');
   assert.deepEqual(list.map((x) => x.id), ['a', 'b', 'c', 'd']);
 });
 
@@ -163,13 +161,13 @@ test('without poe.ninja prices, each currency stays together and in order', () =
   const ads = [priced('a', 24, 'exalted'), priced('b', 5, 'divine', 5), priced('c', 2, 'exalted', undefined, 2), priced('d', 1, 'chaos', null), priced('e', 3, 'divine', 3), { ...it('f', 9, 0, 0, null), price_amount: null, price_currency: null }];
   assert.equal(sortListings(ads, 'price').map((x) => x.id).join('').replace('f', ''), 'ebdca');
   const money = sortListings(ads, 'statValuePrice').map((x) => x.id);
-  assert.deepEqual([money[0], money.at(-1)], ['c', 'f'], 'an unknown price does not send a good item to the end; no price at all does');
+  assert.deepEqual(money.slice(0, 2), ['e', 'b'], 'value for money: a currency without a price on poe.ninja goes last');
 });
 
 test('more copies of a unique replace the ones already listed', () => {
   const shown = { uniques: [1], items: [{ id: 'a', unique: 'A' }, { id: 'b', unique: 'B' }], uniquesFound: { A: { total: 30, shown: 1 }, B: { total: 5, shown: 1 } }, partial: false };
-  const r = joinCopies({ ...shown, queryId: '' }, { queryId: 'q2', sessionExpired: true, items: [{ id: 'b', unique: 'B', again: true, site_rank: 0 }, { id: 'c', unique: 'B', site_rank: 1 }], uniquesFound: { B: { total: 6, shown: 2 } }, partial: true });
-  assert.deepEqual([r.queryId, r.sessionExpired, r.items.map((x) => x.site_rank)], ['q2', true, [undefined, 1, 2]], 'a login that died meanwhile shows, and the site order goes on');
+  const r = joinCopies({ ...shown, queryId: '' }, { queryId: 'q2', sessionExpired: true, items: [{ id: 'b', unique: 'B', again: true }, { id: 'c', unique: 'B' }], uniquesFound: { B: { total: 6, shown: 2 } }, partial: true });
+  assert.deepEqual([r.queryId, r.sessionExpired], ['q2', true], 'a login that died meanwhile shows');
   assert.deepEqual([r.items.map((x) => x.id), r.items[1].again, r.total, r.evaluatedCount, r.partial, r.uniques], [['a', 'b', 'c'], true, 36, 3, true, [1]]);
 });
 

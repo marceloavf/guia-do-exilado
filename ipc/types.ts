@@ -532,8 +532,6 @@ export interface PobTraderResultItem {
   card: PobTraderItemCard;
   item_raw: string;
   exact_search_url: string;
-  // Place in the answer of the trade site.
-  site_rank?: number;
   // Search for uniques: the name in the ranking.
   unique?: string;
 }

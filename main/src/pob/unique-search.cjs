@@ -209,7 +209,7 @@ async function searchUniques(o, { worker, trade, emit, ratesOf }) {
       equippedLabel: measured.equipped_label || '',
       evaluatedCount: measured.evaluated_count || 0,
       filteredOutCount: measured.filtered_out_count || 0,
-      items: (measured.items || []).map((item) => ({ ...item, unique: copies.items[place.get(item.id)]?.name ?? '', site_rank: place.get(item.id) })),
+      items: (measured.items || []).map((item) => ({ ...item, unique: copies.items[place.get(item.id)]?.name ?? '' })),
       currencyRates: rates,
       ratesKnown,
       ...(uniques && { uniques, uniquesAboveLevel: aboveLevel }),
