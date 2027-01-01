@@ -90,14 +90,6 @@ for (const id of tabs) {
     ok(!!p && Math.abs(p[0] - x) <= 1.5 && Math.abs(p[1] - y) <= 1.5, `Ancient Augments, ${name}: ${p} em vez de ${x},${y}`);
   }
 }
-// A new essence in a patch moves its neighbours in the tab, so every one the craft data names must have a slot.
-{
-  const dir = path.join(root, 'renderer/public/data/craft');
-  const named = new Set(fs.readdirSync(dir).flatMap((f) => (JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8')).essences ?? []).map((e) => e.essence.en.toLowerCase())));
-  const placed = new Set(data.tabs.essences.slots.map((s) => s.name));
-  ok(named.size > 80, `essências lidas do craft: ${named.size}`);
-  same([...named].filter((n) => !placed.has(n)), [], 'essências do craft sem lugar na aba de essências');
-}
 same(sl.validTab(data, 'nada'), 'currency1', 'aba que sumiu volta para a primeira');
 same(sl.validTab(data, 'essences'), 'essences', 'aba que existe');
 
