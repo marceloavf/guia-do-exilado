@@ -77,8 +77,6 @@ export interface StatFilter {
   hi?: number;
   // No number: it only exists or not.
   variant?: boolean;
-  // From the Vaal Cultivation Orb: it sets the price of the unique.
-  mutated?: boolean;
   // A lower number is better (EE2 "better": -1): searched with a maximum.
   lowerBetter?: boolean;
   // Not on the item: the player put it in the search (see addable-mods.ts).
@@ -131,7 +129,6 @@ export interface ItemFilterState {
   mirrored: 'any' | 'yes' | 'no';
   sanctified: 'any' | 'yes' | 'no';
   foil: 'any' | 'yes';
-  mutated: 'any' | 'yes';
   noFractured: boolean;
   listed: ListedOption;
   currency: string;
@@ -154,7 +151,6 @@ export interface PricePlan {
   fixedLabel: string;
   unique: { name: string; type: string } | null;
   foilItem?: boolean;
-  mutatedItem?: boolean;
   gem: string | null;
   // Sellers to search when the player's choice (instant buyout) has none for this item.
   listing?: Listing;
