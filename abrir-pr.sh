@@ -54,7 +54,7 @@ enviar() {
   validade=$(sed -n '/^$/q; s/^github-authentication-token-expiration: *//Ip' <<<"$resposta")
   [[ $login == "$DONO" ]] || erro "o token é de outra conta"
   [[ $escopos == public_repo ]] || erro "o token precisa só da permissão public_repo, e tem: ${escopos:-nenhuma}"
-  aviso "Token conferido" "conta $login, permissão $escopos, vence em ${validade:-nunca}"
+  aviso "Token conferido" "conta $login, permissão $escopos, vencimento: ${validade:-sem data}"
 
   if [[ $abrir != true ]]; then
     aviso "Nada foi aberto" "o pedido está só para conferir"
