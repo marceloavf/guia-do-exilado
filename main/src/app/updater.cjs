@@ -1,5 +1,5 @@
 'use strict';
-// Only this repo's release files; size and GitHub's SHA-256 are checked (no SHA-256 = refused).
+// Only this repo's release files, signed by the author; size and SHA-256 are checked too.
 const { app } = require('electron');
 // The plain fs: Electron's own takes an .asar file for a folder and cannot delete it.
 const plainFs = require('original-fs').promises;
@@ -213,9 +213,8 @@ class Updater {
     this.busy = true;
     try {
       const asset = this.pickAsset();
-      const sha256 = String(asset?.digest || '').replace(/^sha256:/, '');
-      const signature = asset && (await this.signatureOf(asset));
-      if (!signature || !isSigned(version, sha256, signature, this.publicKey)) {
+      const signed = asset && (await this.signedBy(asset, version));
+      if (!signed) {
         this.log('update: versão sem assinatura válida', version);
         return;
       }
@@ -223,7 +222,7 @@ class Updater {
       fs.mkdirSync(this.pending.dir, { recursive: true });
       this.set({ state: 'downloading', progress: 0 });
       await this.download(asset, this.pending.path(asset.name));
-      this.pending.write({ version, file: path.basename(asset.name), sha256, signature });
+      this.pending.write({ version, file: path.basename(asset.name), ...signed });
       this.set({ state: this.isAuto() ? 'ready' : 'available' });
       this.log('update pronta', version);
     } catch (err) {
@@ -235,13 +234,21 @@ class Updater {
     }
   }
 
+  // { sha256, signature } when the author signed this file for this version, or null.
+  async signedBy(asset, version) {
+    const sha256 = String(asset.digest || '').replace(/^sha256:/, '');
+    const signature = await this.signatureOf(asset);
+    return signature && isSigned(version, sha256, signature, this.publicKey) ? { sha256, signature } : null;
+  }
+
   async signatureOf(asset) {
     const sig = (this.release?.assets || []).find((a) => a.name === asset.name + '.sig');
     if (!sig) return '';
     const url = new URL(sig.browser_download_url);
     if (url.hostname !== 'github.com') return '';
     const res = await fetch(url, { headers: { 'User-Agent': HEADERS['User-Agent'] }, signal: AbortSignal.timeout(CHECK_TIMEOUT_MS) });
-    return res.ok ? (await res.text()).trim().slice(0, 200) : '';
+    if (!res.ok) throw new UpdateError(tr('Falha no download (', 'Download failed (') + res.status + ')');
+    return (await res.text()).trim().slice(0, 200);
   }
 
   // Runs what is downloaded, once per version. true = the installer started.
@@ -394,7 +401,8 @@ class Updater {
       if (!this.release) await this.check();
       // A failed check already shows its own error (offline, GitHub down).
       if (!this.release) return;
-      if (!isNewer(String(this.release.tag_name || '').replace(/^v/i, ''), this.current)) {
+      const version = String(this.release.tag_name || '').replace(/^v/i, '');
+      if (!isNewer(version, this.current)) {
         this.set({ state: 'none' });
         return;
       }
@@ -403,10 +411,13 @@ class Updater {
       this.busy = true;
       this.set({ state: 'downloading', progress: 0, error: undefined, installError: undefined });
       const dir = this.kind === 'portable' ? path.dirname(this.portableFile) : app.getPath('temp');
-      const ready = this.kind === 'installed' && this.pending.installer(this.status.latest);
+      const ready = this.kind === 'installed' && this.pending.installer(version);
       // basename: the file always lands in dir, whatever the release lists as its name.
       const dest = ready || path.join(dir, path.basename(asset.name));
-      if (!ready) await this.download(asset, dest);
+      if (!ready) {
+        if (!(await this.signedBy(asset, version))) throw new UpdateError(tr('Esta versão não tem a assinatura do autor e não foi instalada.', 'This version is not signed by the author and was not installed.'));
+        await this.download(asset, dest);
+      }
       this.set({ state: 'installing' });
       this.log('update instalando', { kind: this.kind, file: asset.name });
       // --updated: the shortcuts stay as the player left them.

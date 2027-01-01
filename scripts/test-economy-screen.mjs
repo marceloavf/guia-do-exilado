@@ -336,7 +336,7 @@ for (const [what, answer, expected] of [
 for (const [from, answers, pt, en] of [
   ['ligas', { leagues: () => ({ ok: false, error: 'Sem conexão com o site de trade.', code: 'offline-trade' }) }, 'Sem conexão com o site de trade.', 'No connection to the trade site.'],
   ['preços', { ninja: () => ({ ok: false, error: 'Sem conexão com o poe.ninja.', code: 'offline-ninja' }) }, 'Sem conexão com o poe.ninja.', 'No connection to poe.ninja.'],
-  ['site fora do ar', { leagues: () => ({ ok: false, error: 'fora', code: 'down' }) }, 'O site de trade parece estar fora do ar ou em manutenção. Tente de novo em alguns minutos.', 'The trade site seems to be down or under maintenance. Try again in a few minutes.'],
+  ['site fora do ar', { leagues: () => ({ ok: false, error: 'fora', code: 'down' }) }, 'O site de trade parece fora do ar. Tente de novo em alguns minutos.', 'The trade site seems to be down. Try again in a few minutes.'],
 ]) {
   const { state, ready } = open({ answers });
   await ready;

@@ -412,7 +412,7 @@ for (const [why, harm] of [['vazio', (f) => fs.writeFileSync(f, '')], ['que sumi
   problems.report({ kind: 'corrupt', file, restored: true });
   same(shown, [], 'aviso de arquivo: espera o app ficar pronto para mostrar');
   problems.ready();
-  same(shown.splice(0), ['O arquivo config.json estava danificado. O Guia voltou para a última cópia boa; o arquivo danificado ficou guardado na mesma pasta.'], 'arquivo danificado: diz que voltou para a cópia boa');
+  same(shown.splice(0), ['O arquivo config.json estava danificado. O Guia voltou para a última cópia boa.'], 'arquivo danificado: diz que voltou para a cópia boa');
   problems.report({ kind: 'corrupt', file: path.join(tmpRoot, 'state.json'), restored: false });
   ok(/state\.json.*começou com o padrão/.test(shown.splice(0)[0]), 'arquivo danificado sem cópia: diz que começou com o padrão');
   // A full disk: the app tries to save every few seconds.
@@ -625,8 +625,8 @@ for (let v = 1; v <= DEFAULTS.version; v++) {
   const { cfg } = await load({ version: 12, ui: { lang: 'pt-BR' }, hotkeys: { stashPrices: 'Alt+S', next: 'F7' }, regex: { seeded: true, saved: [] } });
   ok(cfg.hotkeys.stashPrices !== 'Alt+S', `v13: Alt+S sai do baú mesmo com F7 ocupado (ficou ${cfg.hotkeys.stashPrices})`);
   same(globalDupes(cfg.hotkeys), [], 'v12→18 com F7 ocupado: sem atalho repetido');
-  // Stash prices on F8 and runes on their F9 default: live search still gets a key.
-  same([cfg.hotkeys.stashPrices, cfg.hotkeys.runeshape, cfg.hotkeys.liveSearch], ['F8', 'F9', 'F10'], 'v17: busca ao vivo vai para F10 com F8 e F9 ocupados');
+  // Stash prices on F8 and runes on the F9 of that time: live search still gets a key, and v25 finds another one for the runes.
+  same([cfg.hotkeys.stashPrices, cfg.hotkeys.liveSearch, cfg.hotkeys.runeshape, cfg.hotkeys.rewardsScan], ['F8', 'F10', 'F11', 'F9'], 'v17 e v25: cada ação com a sua tecla');
 }
 {
   const { cfg } = await load({ version: 16, ui: { lang: 'en' }, hotkeys: { liveSearch: 'Alt+W' }, regex: { seeded: true, saved: [] } });
@@ -668,20 +668,20 @@ for (const [label, guide, want] of [
   same(again.cfg.guide.style, 'rush', 'v22: config já migrada não é migrada de novo');
 }
 
-// v23: the Ritual / Well / Remnant reading is open to everyone and starts off; every old config was saved with it on.
+// v23 turned the Ritual / Well / Remnant reading off for who had no key; v25 turns it on, on F9.
 for (const [label, key, enabled, want] of [
-  ['sem tecla', '', true, false],
+  ['sem tecla', '', true, true],
   ['com tecla escolhida', 'Alt+R', true, true],
   ['com tecla e desligada', 'Alt+R', false, false],
 ]) {
   const { cfg, error } = await load({ version: 22, ui: { lang: 'en' }, hotkeys: { rewardsScan: key }, rewardsScan: { enabled, minExalted: 80 }, regex: { seeded: true, saved: [] } });
   ok(!error, `v23 ${label}: não quebra`);
-  same([cfg.rewardsScan, cfg.hotkeys.rewardsScan], [{ enabled: want, minExalted: 80 }, key], `v23 ${label}`);
+  same([cfg.rewardsScan, cfg.hotkeys.rewardsScan], [{ enabled: want, minExalted: 80 }, key || 'F9'], `v23 e v25 ${label}`);
 }
 {
   const { cfg } = await load({ version: 23, ui: { lang: 'en' }, rewardsScan: { enabled: true, minExalted: 50 }, regex: { seeded: true, saved: [] } });
   same(cfg.rewardsScan.enabled, true, 'v23: ligada antes de escolher a tecla continua ligada');
-  same([DEFAULTS.rewardsScan.enabled, DEFAULTS.hotkeys.rewardsScan], [false, ''], 'defaults: leitura desligada e sem tecla');
+  same([DEFAULTS.rewardsScan.enabled, DEFAULTS.hotkeys.rewardsScan], [true, 'F9'], 'defaults: leitura ligada no F9');
 }
 // v24: who checked for updates now updates by itself; who had turned it off stays off.
 for (const [label, updates, want] of [
@@ -695,6 +695,31 @@ for (const [label, updates, want] of [
 {
   const { cfg } = await load({ version: 24, ui: { lang: 'en' }, updates: { mode: 'check' }, regex: { seeded: true, saved: [] } });
   same(cfg.updates, { mode: 'check' }, 'v24: a escolha do jogador fica');
+}
+
+// v25: the Discord card and the reward reading start on; the runes leave F9 for it.
+for (const [label, hotkeys, want] of [
+  ['tudo de fábrica', { runeshape: 'F9', rewardsScan: '' }, { runeshape: 'F10', rewardsScan: 'F9' }],
+  ['sem as teclas no arquivo', {}, { runeshape: 'F10', rewardsScan: 'F9' }],
+  ['runas em outra tecla', { runeshape: 'Alt+R', rewardsScan: '' }, { runeshape: 'Alt+R', rewardsScan: 'F9' }],
+  ['runas sem tecla', { runeshape: '', rewardsScan: '' }, { runeshape: '', rewardsScan: 'F9' }],
+  ['F9 é de outra ação', { runeshape: 'Alt+R', rewardsScan: '', hideout: 'f9' }, { runeshape: 'Alt+R', rewardsScan: 'F10' }],
+  ['F10 ocupado', { runeshape: 'F9', rewardsScan: '', hideout: 'F10' }, { runeshape: 'F11', rewardsScan: 'F9' }],
+  ['F10 e F11 ocupados', { runeshape: 'F9', rewardsScan: '', hideout: 'F10', macroMenu: 'F11' }, { runeshape: 'F9', rewardsScan: '' }],
+  ['leitura em tecla escolhida', { runeshape: 'F9', rewardsScan: 'Alt+R' }, { runeshape: 'F9', rewardsScan: 'Alt+R' }],
+]) {
+  const { cfg, error } = await load({ version: 24, ui: { lang: 'en' }, hotkeys, discord: { presence: false }, rewardsScan: { enabled: false, minExalted: 80 }, regex: { seeded: true, saved: [] } });
+  ok(!error, `v25 ${label}: não quebra`);
+  same({ runeshape: cfg.hotkeys.runeshape, rewardsScan: cfg.hotkeys.rewardsScan }, want, `v25 ${label}`);
+  same(cfg.rewardsScan, { enabled: hotkeys.rewardsScan !== 'Alt+R', minExalted: 80 }, `v25 ${label}: ligada, menos para quem escolheu a tecla e desligou`);
+  same(cfg.discord.presence, true, `v25 ${label}: cartão no Discord ligado`);
+  same(globalDupes(cfg.hotkeys), [], `v25 ${label}: sem tecla repetida`);
+}
+{
+  const off = { version: 25, ui: { lang: 'en' }, hotkeys: { runeshape: 'F9', rewardsScan: '' }, discord: { presence: false }, rewardsScan: { enabled: false, minExalted: 50 }, regex: { seeded: true, saved: [] } };
+  const { cfg } = await load(off);
+  same([cfg.discord.presence, cfg.rewardsScan.enabled, cfg.hotkeys.runeshape, cfg.hotkeys.rewardsScan], [false, false, 'F9', ''], 'v25: quem desligar depois continua desligado');
+  same([DEFAULTS.discord.presence, DEFAULTS.hotkeys.runeshape], [true, 'F10'], 'defaults: Discord ligado e runas no F10');
 }
 
 // Missing sections / missing hotkeys.

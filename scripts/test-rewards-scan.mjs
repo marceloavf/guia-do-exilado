@@ -420,8 +420,8 @@ ok(/if \(rewardsScan\.rewardsScanOn\(\) && hk\.rewardsScan\) \{\s*bindFn\(hk\.re
 ok(/rewardsScan\.scanOnce\(\), \{ fakesRelease: true \}\)/.test(hotkeys), 'segurar a tecla não manda outra cópia');
 ok(hotkeys.indexOf('rewardsScan.stopRewardsScan()') < hotkeys.indexOf('if (!shared.hotkeysActive)'), 'desligar encerra o leitor na hora, mesmo com o jogo fora de foco');
 const cfgSrc = fs.readFileSync(path.join(root, 'renderer/src/web/background/config.service.ts'), 'utf8');
-ok(/rewardsScan: ''/.test(cfgSrc), 'tecla vazia por padrão');
-ok(/rewardsScan: \{ enabled: false,/.test(cfgSrc), 'desligada por padrão');
+ok(/rewardsScan: 'F9' \}/.test(cfgSrc), 'F9 por padrão');
+ok(/rewardsScan: \{ enabled: true,/.test(cfgSrc), 'ligada por padrão');
 const ipcSrc = fs.readFileSync(path.join(root, 'main/src/app/ipc.cjs'), 'utf8');
 ok(/const switched = \[[^\]]*'rewardsScan'/.test(ipcSrc), 'ligar ou desligar registra as teclas de novo na hora');
 ok(!/-EncodedCommand/.test(src['ocr.cjs']), 'sem comando codificado (o caminho da imagem vai por variável de ambiente)');

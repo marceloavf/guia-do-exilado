@@ -402,7 +402,7 @@ function liveMessage(err) {
     case 'price':
       return tr('Preço máximo inválido.', 'Invalid maximum price.');
     case 'complex':
-      return tr('O site achou essa busca grande demais. Confira se está com a conta do trade conectada ou tire alguns filtros da busca.', 'The site says this search is too big. Check that you are signed in to the trade site, or remove some filters from the search.');
+      return tr('Busca grande demais para o site. Entre na conta do trade ou tire alguns filtros.', 'Search too big for the site. Sign in to the trade site or remove some filters.');
     case 'item':
       return tr('O site de trade não conhece este item. Ele pode ter mudado de nome.', 'The trade site does not know this item. It may have been renamed.');
     case 'refused':
