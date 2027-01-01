@@ -43,7 +43,7 @@ function experimental() {
   return cache;
 }
 
-// Off unless the player turned it on: a missing or damaged value never reads the screen.
+// Only an explicit true: a missing or damaged value never reads the screen.
 const isRewardsScanOn = (config) => config?.rewardsScan?.enabled === true;
 
 module.exports = { readExperimental, experimental, isRewardsScanOn };

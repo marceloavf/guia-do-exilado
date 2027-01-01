@@ -52,7 +52,7 @@ export class HelpKeysService {
   }
 
   restoreAll(): void {
-    // Not on this screen: its key would vanish unseen. An action with that key by default stays without one.
+    // Not on this screen: its key would vanish unseen. An action with that key by default takes the reading's default instead.
     const { rewardsScan } = this.cfg.config().hotkeys;
     this.cfg.patch('hotkeys', assignHotkeys({ ...this.defaults }, [['rewardsScan', rewardsScan]]));
   }

@@ -40,7 +40,7 @@ export const HELP_EN: HelpSection[] = [
       { t: 'h', text: 'Open the app during a run' },
       {
         t: 'p',
-        text: 'With the game in focus, **hold** [[hk:guideHold]]. The Guide shows up on top of the game without pausing it. A quick tap on the key still works normally in the game. If you prefer a key you just press, pick one in **Open the Guide**, under **Start here → Hotkeys**. Clicking back on the game hides the Guide.',
+        text: 'With the game in focus, **hold** [[hk:guideHold]] and the Guide shows on top. A quick tap on the key still works in the game. If you prefer to just press, pick a key for **Open the Guide** in **Start here → Hotkeys**. Clicking the game hides the Guide.',
       },
       { t: 'h', text: 'Closing and updating' },
       {
@@ -84,17 +84,17 @@ export const HELP_EN: HelpSection[] = [
       { t: 'h', text: 'Area layouts' },
       {
         t: 'p',
-        text: 'In the current objective, **View area layouts** shows the possible maps of the area. Click the one that matches your minimap to see only that one. In the game, the same panel opens on top of the screen with [[hk:zoneLayouts]] and remembers the choice for that map.',
+        text: '**View area layouts** shows the possible maps of the area. Click the one that matches your minimap and the Guide remembers. In the game, open it with [[hk:zoneLayouts]].',
       },
       { t: 'h', text: 'Rewards' },
       {
         t: 'p',
-        text: 'A list of every permanent campaign bonus (passive points, Spirit, resistances, life and more), in act order. The **Should have by now** and **Still to get** filters show what was left behind and what comes next. The list follows the current step on its own.',
+        text: 'Every permanent campaign bonus, in act order. **Should have by now** shows what was left behind and **Still to get**, what comes next.',
       },
       { t: 'h', text: 'Performance and timer' },
       {
         t: 'p',
-        text: 'The **Performance** view shows the time of each act, the record, the difference and the deaths of the run. **Export** saves it all to a spreadsheet, copies a summary ready to paste on Discord or saves a data file. The timer pauses on its own when the game is closed and after 10 s idle (10 min on a controller). The rules are in **Settings → Campaign**.',
+        text: '**Performance** shows the time of each act, the record and the deaths. **Export** saves a spreadsheet or copies a summary for Discord. The timer pauses on its own when you stop playing.',
       },
       { t: 'h', text: 'HUD' },
       {
@@ -110,7 +110,7 @@ export const HELP_EN: HelpSection[] = [
     icon: 'search',
     title: 'Regex',
     short: 'Build, copy, paste in the game.',
-    intro: 'The Regex tool makes it easy to search for gear and modifiers inside the game. It is especially useful during the campaign, when you need to find better weapons, gear with resistances or boots with movement speed at vendors.',
+    intro: 'Regex finds gear and modifiers at vendors and in the stash. In the campaign, it helps you find better weapons, resistances and fast boots.',
     blocks: [
       {
         t: 'p',
@@ -126,13 +126,13 @@ export const HELP_EN: HelpSection[] = [
         t: 'list',
         items: [
           '**Create search**: pick what you want to find. The **Your search** panel shows what you marked, the ready Regex and the buttons to copy and save.',
-          '**My searches**: all your searches, split by category. Click one to copy it. The magnifier shows what it looks for, the star adds it to the quick menu ([[hk:regexMenu]]), and the three dots have **Edit**, **Rename** and **Delete**. Below are the vendor **Ready-made searches** for the campaign.',
+          '**My searches**: click one to copy it. The star adds it to the quick menu ([[hk:regexMenu]]), and the three dots have **Edit**, **Rename** and **Delete**. Below are the campaign **Ready-made searches**.',
         ],
       },
       { t: 'h', text: 'Tablets, Relics and Item bases' },
       {
         t: 'p',
-        text: 'Pick the type, the rarity and the modifiers. One click marks **Want**, the second marks **Don\'t want** and the third clears it. In **Must have** you choose whether the item needs all, at least some or any of the modifiers.',
+        text: 'Pick the type, the rarity and the modifiers. One click marks **Want**, the second **Don\'t want** and the third clears it. **Must have** sets whether it needs all, some or any.',
       },
       {
         t: 'p',
@@ -185,16 +185,16 @@ export const HELP_EN: HelpSection[] = [
       { t: 'h', text: 'Maps and sessions' },
       {
         t: 'p',
-        text: 'It is in the side menu, under **General**. Guia do Exilado keeps track of every map you run and every time you play. Pick a session in the list to see how much you made, how many maps you ran and how long you played. **What came in** shows the currency of the session and **Maps** shows its maps. In **Everything**, you see all the sessions together and the average time of each map.',
+        text: 'It is in the side menu, under **General**. Pick a session to see how much you made, how many maps you ran and how long you played. **What came in** shows its currency and **Maps** shows its maps. **Everything** shows all sessions together.',
       },
       {
         t: 'p',
-        text: 'The gain comes from your public tabs. Type your account name and the stash is read on the trade site when the game opens, every 30 minutes and when it closes. To read it only when you want, open the three dots, turn off **Read the stash on its own** and use **Read the stash now**.',
+        text: 'The gain comes from your public tabs. Type your account name and the stash is read every 30 minutes. To read it only when you want, turn off **Read the stash on its own** in the three dots and use **Read the stash now**.',
       },
       { t: 'h', text: 'Set up stashes' },
       {
         t: 'p',
-        text: 'In the **Stash Tracker**, click **Set up stashes**. A card opens over the game and shows one stash at a time. Copy the name, paste it as the tab name, tick **Public** and go to the next one. At the end, change area and the app checks the stashes. This way the whole stash counts and you do not need to price each item.',
+        text: 'In the **Stash Tracker**, click **Set up stashes**. A card shows one stash at a time in the game: copy the name, paste it as the tab name and tick **Public**. At the end, change area and the app checks.',
       },
       { t: 'p', text: 'The **Stash Tracker** shows which stash you are on. Your other public tabs still count.' },
       { t: 'p', text: 'The name puts a fake price on the items, only so the app can find the tab. If someone asks to buy, just ignore it. To sell, use another tab.' },
@@ -284,14 +284,14 @@ export const HELP_EN: HelpSection[] = [
       { t: 'h', text: 'Reading the score' },
       {
         t: 'p',
-        text: 'A score of **50** means the item is the same as the one you are already using. Above 50 it is better; below, it is worse. If the item drops a resistance below the cap or you lack mana, level or attributes to use it, the card warns you, even with a high score.',
+        text: '**50** is the same as the item you use. Above is better; below, worse. The card warns you if resistance, mana, level or attributes fall short, even with a high score.',
       },
       { t: 'h', text: 'My character' },
       {
         t: 'p',
-        text: 'The Upgrader always compares with **your character**. Import it in Path of Building 2, copy the code and paste it in the **Upgrader** or in **My character**: it is the same in both. Paste it again when you level up or change an item.',
+        text: 'The Upgrader compares with **your character**. Copy the code from Path of Building 2 and paste it in the **Upgrader** or in **My character**. Paste it again when you level up or change an item.',
       },
-      { t: 'tip', text: '**Tip:** the **My character** screen also shows what is missing to reach the current stage of the build you follow. Left or right click an item there to simulate it in Craft or find a better one. In Craft, the button next to **Item type** opens the same items. In the Upgrader top bar you choose whether to rate the item for **Map** or **Boss**.' },
+      { t: 'tip', text: '**Tip:** in **My character**, click an item to simulate it in Craft or find a better one. In the Upgrader top bar you choose whether to rate for **Map** or **Boss**.' },
       { t: 'goto', label: 'Open the Upgrader', route: '/upgrader' },
       { t: 'goto', label: 'Open My character', route: '/meu-personagem' },
     ],
@@ -327,7 +327,7 @@ export const HELP_EN: HelpSection[] = [
       { t: 'h', text: 'Adjusting the search' },
       {
         t: 'p',
-        text: 'Each modifier can be checked or unchecked, with a minimum and maximum value. Use **Exact** to look for items with the same values as yours or **Broad** to see slightly weaker items. You can also switch the league at the top of the window.',
+        text: 'Check or uncheck each modifier and set the minimum and maximum. **Exact** looks for the same values as your item; **Broad**, slightly weaker items. The league is at the top.',
       },
       {
         t: 'p',
@@ -445,7 +445,7 @@ export const HELP_EN: HelpSection[] = [
       { t: 'h', text: 'Guides' },
       {
         t: 'p',
-        text: 'Guides are split by topic (Campaign, Endgame, Farm, Crafting and Economy) and by level (beginner, intermediate and advanced). You can keep the ones you want in **Favorites** or **Read later**, and the **History** shows what you have already read.',
+        text: 'Guides are split by topic and level. Keep the ones you want in **Favorites** or **Read later**; the **History** shows what you have read.',
       },
       { t: 'h', text: 'Builds' },
       {
@@ -455,7 +455,7 @@ export const HELP_EN: HelpSection[] = [
       { t: 'h', text: 'Follow a build' },
       {
         t: 'p',
-        text: 'Click **Follow** on a library build, or paste a Path of Building code or a link (pobb.in, poe.ninja, Maxroll, Mobalytics) in the **Guide build** tab. The app splits the build into the stages the creator set and shows the gems, items, tree and notes of each one. In game, [[hk:followBuild]] shows the stage of your level. A build from a poe.ninja character has an **Update** button: when the build changes there, one click brings the new version.',
+        text: 'Click **Follow** on a library build, or paste a code or link (pobb.in, poe.ninja, Maxroll, Mobalytics) in the **Guide build** tab. In game, [[hk:followBuild]] shows the stage of your level. For a poe.ninja build, **Update** brings the new version.',
       },
       {
         t: 'tip',
@@ -476,7 +476,7 @@ export const HELP_EN: HelpSection[] = [
         t: 'list',
         items: [
           '**Scoreboard**: how many castles each faction holds, how many it took today and their average power.',
-          '**Map**: the land of each faction and its castles. The ring around a castle is the power it still has, and the dashed orange line links enemy castles. Click a castle to see its owner, its power and how much it gains or loses per hour.',
+          '**Map**: the land and castles of each faction. The ring is the power a castle still has and the dashed orange line links enemy castles. Click a castle to see the details.',
           '**Best target**: the easiest enemy castle to take near the faction you pick.',
           '**Journal, ranking and lists**: what changed in the last 24 h, who holds the most castles, the longest held, the most protected and the weakest.',
           '**War report**: how the war went in 24 hours, 7 days or the whole league. Press **Replay the war** to watch the map change.',
@@ -498,7 +498,7 @@ export const HELP_EN: HelpSection[] = [
     icon: 'diamond',
     title: 'Vaal Temple (beta)',
     short: "Plan Atziri's temple before spending your cards.",
-    intro: "Build Atziri's temple here at your own pace, outside the game. It helps most when you don't know where to place a room, or when you want to plan the whole temple before you start. You don't need to memorise the rules: the app shows where each room fits and, when it doesn't fit, tells you why.",
+    intro: 'Build Atziri\'s temple here at your own pace, outside the game. The app shows where each room fits and, when it doesn\'t, tells you why.',
     blocks: [
       {
         t: 'list',
@@ -556,7 +556,7 @@ export const HELP_EN: HelpSection[] = [
       { t: 'h', text: 'Macros' },
       {
         t: 'p',
-        text: 'Macros send chat commands without you having to type. Press [[hk:hideout]] to go straight to your hideout or [[hk:macroMenu]] to open a menu with your commands, such as /exit, /dnd and /played. Pick one with the mouse or with the numbers 1 to 9. The Guide opens the chat with [[k:Enter]]: if you changed that key in the game, the commands are not sent.',
+        text: 'Macros send chat commands for you. [[hk:hideout]] takes you to your hideout and [[hk:macroMenu]] opens a menu with your commands, such as /exit and /dnd.',
       },
       { t: 'demo', demo: 'macros', caption: 'Macro menu with the saved chat commands.' },
       { t: 'h', text: 'Live search' },
@@ -611,7 +611,7 @@ export const HELP_EN: HelpSection[] = [
       },
       {
         t: 'tip',
-        text: '**Tip:** **Interface scale** changes the size of the main window, and **General overlay size** changes every in-game panel at once. Most panels can also be changed one by one: drag the bottom corner; a double click brings back 100%.',
+        text: '**Tip:** **Interface scale** changes the main window and **General overlay size** changes the in-game panels. To change just one, drag its corner; a double click brings back 100%.',
       },
       { t: 'goto', label: 'Open Settings', route: '/configuracoes' },
     ],
