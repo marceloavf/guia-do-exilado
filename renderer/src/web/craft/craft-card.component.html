@@ -82,8 +82,7 @@
 </div>
 
 <ng-template #modRow let-m let-side="side">
-  <!-- On a short window a new modifier may land below the edge of the card. -->
-  <div class="mod" #row (animationstart)="row.scrollIntoView({ block: 'nearest' })" [class.flash]="state.flash().has(m.uid)" [class.frac]="m.fractured" [class.unrev]="m.unrevealed" [class.des]="m.origin === 'desecrated' && !m.unrevealed" [class.ess]="m.origin === 'essence'" [class.mark]="m.mark" [class.pick]="canMark(m)" [attr.role]="canMark(m) || m.unrevealed ? 'button' : null" [attr.tabindex]="canMark(m) || m.unrevealed ? 0 : null" (click)="onMod(m, $event)" (keydown.enter)="onModKey(m, $any($event))" (keydown.space)="onModKey(m, $any($event))">
+  <div class="mod" [class.flash]="state.flash().has(m.uid)" [class.frac]="m.fractured" [class.unrev]="m.unrevealed" [class.des]="m.origin === 'desecrated' && !m.unrevealed" [class.ess]="m.origin === 'essence'" [class.mark]="m.mark" [class.pick]="canMark(m)" [attr.role]="canMark(m) || m.unrevealed ? 'button' : null" [attr.tabindex]="canMark(m) || m.unrevealed ? 0 : null" (click)="onMod(m, $event)" (keydown.enter)="onModKey(m, $any($event))" (keydown.space)="onModKey(m, $any($event))">
     <span class="tr">{{ side }}{{ m.unrevealed || m.mark ? '' : m.tier }}</span>
     <span class="txt">
       {{ m.unrevealed ? ('craft.unrevealed' | t) : m.text }}
