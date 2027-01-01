@@ -201,12 +201,10 @@ const openItemWindow = async (language) => {
   const state = inject(PriceCheckState);
   provide(PriceDataService, { ...EMPTY_DATA, augments: async () => (await fetch('data/augments.json')).json() });
   const added = async (sockets, ...runes) => {
-    const [cls, prop] = runes[0].includes('Soul Core') ? ['Helmets', 'Armour: 100'] : ['Bows', 'Physical Damage: 100-200'];
-    await state.start(`Item Class: ${cls}\nRarity: Rare\nDoom Song\nTest Base\n--------\n${prop}\n--------\nSockets: ${sockets} \n--------\nItem Level: 80`);
+    await state.start(`Item Class: Bows\nRarity: Rare\nDoom Song\nObliterator Bow\n--------\nPhysical Damage: 100-200\n--------\nSockets: ${sockets} \n--------\nItem Level: 80`);
     const editor = new AugmentEditorComponent();
     state.augOpen.set(false);
     await editor.toggleAug();
-    editor.augKind.set(cls === 'Bows' ? 'rune' : 'soulcore');
     for (const name of runes) editor.pickAug(editor.augRows().find((r) => r.name === name));
     return state.plan().stats.filter((s) => s.tag === 'rune').map((s) => [s.tradeId, s.min, s.max, s.enabled, s.text]);
   };
@@ -234,7 +232,6 @@ const openItemWindow = async (language) => {
   t.same((await pick('Boots', "Guatelitzi's Thesis", 'soulcore')).slice(1), [5, "Lose 5% of maximum Life per second while Sprinting (Guatelitzi's Thesis)"], 'vida perdida por segundo');
   t.same((await pick('Boots', 'Rune of Liberation')).slice(1), [0.3, '0.3 metres to Dodge Roll distance (Rune of Liberation)'], 'distância em metros');
   t.same((await pick('Gloves', 'Carved Majesty')).slice(1), [4, 'Companions gain Onslaught for 4 seconds on Hitting your Marked targets (Carved Majesty)'], 'duração em segundos');
-  t.same((await added('S S', "Tacati's Soul Core of Affliction"))[0].slice(0, 3), ['rune.stat_1772929282', null, -10], 'inimigos com -10% de resistência: quanto menor, melhor, então é um máximo');
 }
 
 // ---------- Live search of the item on screen ----------

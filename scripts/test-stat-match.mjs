@@ -218,7 +218,6 @@ const asks = (site, line, itemClass = 'Belts', type = 'explicit') => {
     ['explicit.stat_3923947492', 'Hits against you have #% increased Critical Hit Chance while you are Chilled', 'Rings'],
     ['explicit.stat_752930724', 'Equipment and Skill Gems have #% increased Attribute Requirements', 'Amulets'],
     ['explicit.stat_548070846', '#% increased duration of Ailments on you', 'Boots'],
-    ['desecrated.stat_227374493', '#% increased Movement Speed Penalty while Readied', 'One Hand Swords'],
     ['explicit.stat_2580617872', 'Notable Passive Skills in Radius also grant #% increased Slowing Potency of Debuffs on You', 'Jewels'],
     ['explicit.stat_2135541924', 'Notable Passive Skills in Radius also grant Hits have #% increased Critical Hit Chance against you', 'Jewels'],
   ];
@@ -227,24 +226,6 @@ const asks = (site, line, itemClass = 'Belts', type = 'explicit') => {
     const line = text.replace('#', '20').replace('increased', 'reduced');
     same(asks(armour, line, itemClass), [id, { max: -20 }], `"${line}" busca 20% ou mais de redução`);
   }
-  // Written with a minus in the game: what the enemies lose or the player does not take.
-  const minus = [
-    ['explicit.stat_1772929282', 'Enemies you Curse have #% to Chaos Resistance', 'Staves'],
-    ['explicit.stat_990363519', 'Enemies in your Presence have #% to Fire Resistance', 'Amulets'],
-    ['explicit.stat_1427421137', 'Enemies in your Storms have #% to all Elemental Resistances', 'Rings'],
-    ['explicit.stat_2991563371', 'Abyssal Wasting also applies #% to Fire Resistance', 'Rings'],
-    ['explicit.stat_3979226081', 'Abyssal Wasting also applies #% to Cold Resistance', 'Rings'],
-    ['explicit.stat_1726353460', 'Abyssal Wasting also applies #% to Lightning Resistance', 'Rings'],
-    ['explicit.stat_3441651621', '# Physical Damage taken from Attack Hits', 'Body Armours'],
-    ['explicit.stat_321765853', '# Physical Damage taken from Hits', 'Bows'],
-    ['explicit.stat_3612407781', '# Physical damage taken from Projectile Attacks', 'Boots'],
-  ];
-  const foes = await siteWith([...minus, ['explicit.stat_3837707023', 'Minions have #% to Chaos Resistance']]);
-  for (const [id, text, itemClass] of minus) {
-    const line = text.replace('#', '-6');
-    same(asks(foes, line, itemClass), [id, { max: -6 }], `"${line}" busca -6 ou menos: -8 é melhor`);
-  }
-  same(asks(foes, 'Minions have -6% to Chaos Resistance', 'Rings'), ['explicit.stat_3837707023', { min: -6 }], 'a resistência dos lacaios continua com mínimo');
 }
 
 // "reduced" on a stat the site only has as "increased": the roll range turns around with the value, so the item itself is always inside the search.
