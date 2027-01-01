@@ -94,7 +94,7 @@ export class ActionBarComponent {
     this.watchBusy.set(true);
     try {
       const r = await bridge.live.addQuery(this.svc.league(), q, name, { amount, currency });
-      this.watchMsg.set(r.ok ? { text: this.i18n.t(r.data.oneCurrency ? 'live.startedOne' : 'live.started', { cur: this.i18n.t('price.currency.' + currency) }), bad: false } : { text: r.error, bad: true });
+      this.watchMsg.set(r.ok ? { text: this.i18n.t('live.started'), bad: false } : { text: r.error, bad: true });
     } finally {
       this.watchBusy.set(false);
     }

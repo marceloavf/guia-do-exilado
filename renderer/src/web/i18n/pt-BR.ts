@@ -3592,7 +3592,6 @@ export const PT_BR: Record<string, string> = {
   'live.start': 'Começar',
   'live.startHint': 'Avisa dos anúncios novos com os filtros de agora, por 1 hora.',
   'live.started': 'Acompanhando. Os anúncios novos aparecem por cima do jogo.',
-  'live.startedOne': 'Acompanhando só os anúncios em {cur}: a cotação das moedas não carregou.',
   'live.badPrice': 'Digite um preço maior que zero.',
   // --- slot: castles ---
   'nav.castles': 'Castelos',

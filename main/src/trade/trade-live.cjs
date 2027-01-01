@@ -157,9 +157,9 @@ const priceText = (r) => `${r.listing?.price?.amount ?? ''} ${r.listing?.price?.
 
 class LiveSearches {
   // fetchNew(search, { ids } | { token }) returns the site's listings; openSocket(url) returns a WebSocket.
-  // onSave(entries) gets the list to keep on disk whenever it changes. freshId(search) returns the site's id to use from now on.
-  constructor({ openSocket, fetchNew, canSign, freshId = async (s) => s.searchId, onChange = () => {}, onFound = () => {}, onWarn = () => {}, onStop = () => {}, onSave = () => {}, log = () => {}, now = Date.now, timers = { set: setTimeout, clear: clearTimeout }, jitter = () => Math.random() }) {
-    Object.assign(this, { openSocket, fetchNew, canSign, freshId, onChange, onFound, onWarn, onStop, onSave, log, now, timers, jitter });
+  // onSave(entries) gets the list to keep on disk whenever it changes.
+  constructor({ openSocket, fetchNew, canSign, onChange = () => {}, onFound = () => {}, onWarn = () => {}, onStop = () => {}, onSave = () => {}, log = () => {}, now = Date.now, timers = { set: setTimeout, clear: clearTimeout }, jitter = () => Math.random() }) {
+    Object.assign(this, { openSocket, fetchNew, canSign, onChange, onFound, onWarn, onStop, onSave, log, now, timers, jitter });
     this.searches = new Map();
     this.seq = 0;
     this.closed = false;
@@ -208,7 +208,7 @@ class LiveSearches {
     return [...this.searches.values()].find((s) => s.searchId === searchId && s.league === league) ?? null;
   }
 
-  // maxPrice: { amount, currency } when the search came from the price check. Such a search follows the rate of the day; a pasted link never changes.
+  // maxPrice: { amount, currency } when the search came from the price check.
   async add({ league, searchId, name = '', maxPrice = null }) {
     if (this.closed) throw new LiveError('closed');
     if (!league || !SEARCH_ID_RE.test(String(searchId))) throw new LiveError('invalid');
@@ -336,12 +336,6 @@ class LiveSearches {
     if (!this.searches.has(s.id) || s.gen !== gen) return;
     if (signed === null) return this.pause(s, 'failed');
     if (!signed) return this.pause(s, 'login');
-    const searchId = await this.freshId(s);
-    if (!this.searches.has(s.id) || s.gen !== gen) return;
-    if (searchId !== s.searchId) {
-      s.searchId = searchId;
-      this.save();
-    }
     this.arm(s);
     await this.connect(s);
   }
@@ -597,4 +591,4 @@ function closeQuietly(socket) {
   }
 }
 
-module.exports = { LiveSearches, LiveError, parseLink, describeQuery, queryOf, readMessage, readSaved, validPrice, LEAGUE_RE, MAX_SEARCHES, MAX_SAVED, RUN_MS, WARN_MS, RETRY_MS, MAX_RETRIES, MAX_FETCH_FAILS };
+module.exports = { LiveSearches, LiveError, parseLink, describeQuery, readMessage, readSaved, validPrice, LEAGUE_RE, MAX_SEARCHES, MAX_SAVED, RUN_MS, WARN_MS, RETRY_MS, MAX_RETRIES, MAX_FETCH_FAILS };

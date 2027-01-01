@@ -3598,7 +3598,6 @@ export const EN: Record<string, string> = {
   'live.start': 'Start',
   'live.startHint': 'Tells you about new listings with the current filters, for 1 hour.',
   'live.started': 'Watching. New listings show over the game.',
-  'live.startedOne': 'Watching only listings in {cur}: the currency rates did not load.',
   'live.badPrice': 'Type a price above zero.',
   // --- slot: castles ---
   'nav.castles': 'Castles',

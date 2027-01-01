@@ -1476,8 +1476,6 @@ export interface LiveState {
   warnMs: number;
   // The saved searches could not be written to disk (they still run this session).
   saveFailed?: boolean;
-  // Answer to addQuery: without the currency rates, only listings in the chosen currency are found.
-  oneCurrency?: boolean;
 }
 
 export interface LiveWarning {
