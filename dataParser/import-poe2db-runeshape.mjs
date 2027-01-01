@@ -22,9 +22,6 @@ function categoryOf(cls, name) {
   return null;
 }
 
-// Still on the page, but the game no longer gives them since 1.0.
-const GONE = /^(?:\w+ )?Vision Rune$/;
-
 function splitReward(text, category) {
   const m = /^(.*?)\s+x(\d+)$/.exec(text);
   let name = m ? m[1] : text;
@@ -49,7 +46,7 @@ for (let m; (m = CARD.exec(html)); ) {
     continue;
   }
   const category = categoryOf(cls, text);
-  if (!category || GONE.test(text)) {
+  if (!category) {
     skipped.add(text);
     continue;
   }
@@ -72,5 +69,5 @@ const out = {
 const head = JSON.stringify({ ...out, gems: '@', rewards: [] }, null, 1).replace('"@"', JSON.stringify(out.gems)).replace(/\[\]\n}$/, '');
 const body = rewards.map((r) => '  ' + JSON.stringify(r)).join(',\n');
 fs.writeFileSync(OUT, head + '[\n' + body + '\n ]\n}\n');
-console.log(`${cards} cards, ${rewards.length} rewards and ${gems.size} gems written, ${skipped.size} left out (no poe.ninja price or no longer given):`);
+console.log(`${cards} cards, ${rewards.length} rewards and ${gems.size} gems written, ${skipped.size} left out (no poe.ninja price):`);
 console.log([...skipped].sort().join(' | '));
