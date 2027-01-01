@@ -70,8 +70,8 @@ small {
     }
   }
 
-  .off > * {
-    opacity: 0.55;
+  .off b {
+    color: var(--muted);
   }
 
   button > img {

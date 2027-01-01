@@ -192,7 +192,7 @@ export class EconomyBynameComponent implements OnInit {
     this.watchMsg.set(null);
     try {
       const r = await bridge.live.addQuery(this.eco.league(), q, p.name, { amount, currency: this.watchCur() });
-      this.watchMsg.set(r.ok ? { text: this.i18n.t(r.data.oneCurrency ? 'live.startedOne' : 'live.started', { cur: this.i18n.t('price.currency.' + this.watchCur()) }), bad: false } : { text: r.error, bad: true });
+      this.watchMsg.set(r.ok ? { text: this.i18n.t('live.started'), bad: false } : { text: r.error, bad: true });
     } finally {
       this.watchBusy.set(false);
     }

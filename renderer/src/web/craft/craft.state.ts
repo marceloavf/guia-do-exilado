@@ -252,7 +252,7 @@ export class CraftState {
     for (const x of r.removed) parts.push(x.unrevealed ? this.i18n.t('craft.removedUnrevealed') : this.i18n.t('craft.removed', { mod: x.mark ? this.shown(x.mark.name) : shownMod(r.item, x, lang) }));
     for (const x of r.added) parts.push(x.unrevealed ? this.i18n.t('craft.addedUnrevealed') : this.i18n.t(r.item.enchants?.includes(x) ? 'craft.enchant' : 'craft.added', { mod: shownMod(r.item, x, lang) }));
     if (r.outcome === 'special') parts.push(this.i18n.t('craft.vaal.special', { what: vaalGivesQuality(this.data()!) ? this.i18n.t('craft.quality', { n: r.item.quality?.value ?? 0 }) : this.i18n.t('craft.vaal.socket') }));
-    else if (r.outcome === 'nothing' || r.outcome === 'destroyed') parts.push(this.i18n.t('craft.vaal.' + r.outcome));
+    else if (r.outcome === 'nothing' || r.outcome === 'values' || r.outcome === 'destroyed') parts.push(this.i18n.t('craft.vaal.' + r.outcome));
     else if (r.rerolled) parts.push(this.i18n.t('craft.rerolled'));
     if (m.action === 'catalyst' && r.item.quality) parts.push(this.i18n.t('craft.quality.of', { kind: this.i18n.t('craft.kind.' + r.item.quality.kind), n: r.item.quality.value }));
     if (values && r.item.implicitVals && m.action === 'divine') parts.push(...this.implicitLines(r.item));
@@ -433,6 +433,13 @@ export class CraftState {
     this.undoTo(this.history().length - 1);
   }
 
+  // Undo never turns back on an omen the player switched off.
+  switchOffOmens(ids: readonly string[]): void {
+    const keep = (list: Omen[]): Omen[] => (list.some((o) => ids.includes(o.id)) ? list.filter((o) => !ids.includes(o.id)) : list);
+    this.omens.update(keep);
+    this.history.update((h) => h.map((s) => ({ ...s, omens: keep(s.omens) })));
+  }
+
   private givenBack: Omen[] | null = null;
 
   // Item level field included.
@@ -489,7 +496,7 @@ export class CraftState {
         return this.i18n.t('craft.desc.socket') + ' ' + (lang === 'pt' && s.pt ? s.pt : s.en);
       }
       default:
-        return this.i18n.t('craft.desc.' + m.action + (m.action === 'vaal' && this.data()?.group === 'jewel' ? '.jewel' : ''));
+        return this.i18n.t('craft.desc.' + m.action);
     }
   }
 

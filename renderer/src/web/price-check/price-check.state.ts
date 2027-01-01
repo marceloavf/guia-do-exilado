@@ -10,7 +10,7 @@ import { ItemLangService } from '../item-check/item-lang.service';
 import { tierCount } from '../item-check/mod-tiers';
 import { classRows, classTiers, craftSlug } from '../item-check/mod-tiers-data';
 import { addableMods, canAddMods, withAdded, type ModRow } from './filters/addable-mods';
-import { applyRange, canWiden, keepChoices } from './filters/adjust-filters';
+import { applyRange, keepChoices } from './filters/adjust-filters';
 import { buildPlan } from './filters/create-plan';
 import { addNamesakes } from './filters/pseudo/anointments';
 import { applyQuality } from './filters/pseudo/item-property';
@@ -187,12 +187,6 @@ export class PriceCheckState {
     return this.isExact() ? 0 : this.broadPct();
   }
 
-  // The exact search asks for the item's own numbers or better: with no listing, the way out is the broad one.
-  readonly canWiden = computed(() => {
-    const p = this.plan();
-    return !!p && p.mode === 'search' && this.isExact() && canWiden(p, this.broadPct());
-  });
-
   setExact(exact: boolean): void {
     if (exact === this.isExact()) return;
     this.cfg.patch('price', { exact });
@@ -203,7 +197,7 @@ export class PriceCheckState {
     let next = applyRange(p, this.rangePct());
     if (it && q !== null) next = applyQuality(next, it, q, this.rangePct());
     this.plan.set(next);
-    void this.search(true);
+    void this.search();
   }
 
   // When a newer check starts, older ones give up after each wait.

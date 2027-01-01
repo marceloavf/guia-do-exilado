@@ -26,9 +26,8 @@ const main = {};
 const asked = [];
 // Live searches started from the tab.
 const watched = [];
-let oneCurrency = false;
 const tell = (name) => async (...args) => (asked.push([name, ...args]), main[name](...args));
-const bridge = { price: { ...Object.fromEntries(['leagues', 'ninja', 'history'].map((n) => [n, tell(n)])), forgetFailures: () => main.forgetFailures() }, live: { addQuery: async (...args) => (watched.push(args), { ok: true, data: { oneCurrency } }) } };
+const bridge = { price: { ...Object.fromEntries(['leagues', 'ninja', 'history'].map((n) => [n, tell(n)])), forgetFailures: () => main.forgetFailures() }, live: { addQuery: async (...args) => (watched.push(args), { ok: true, data: {} }) } };
 class ConfigService {}
 class DataService {}
 class PriceDataService {}
@@ -496,9 +495,6 @@ for (const [lang, own, none] of [['pt-BR', 'As rolagens mudam o preço. Para o s
   const base = { name: 'Silk Robe', base: 'Silk Robe', row: null };
   same(await start(unique, 'divine', '2,5'), [['Dawn', 'Headhunter', 'Heavy Belt', 'unique', { option: 'divine', max: 2.5 }, { amount: 2.5, currency: 'divine' }]], 'pelo nome: vigiar um único pede ao site só até o preço que o jogador escreveu');
   same(await start(base, 'exalted', '40'), [['Dawn', 'Silk Robe', 'Silk Robe', 'normal', { option: 'exalted', max: 40 }, { amount: 40, currency: 'exalted' }]], 'pelo nome: vigiar uma base também');
-  oneCurrency = true;
-  await start(base, 'exalted', '40');
-  same(byName.watchMsg(), { text: 'Acompanhando só os anúncios em Exalted Orb: a cotação das moedas não carregou.', bad: false }, 'pelo nome: sem a cotação das moedas, a tela diz que só a moeda escolhida é acompanhada');
   same([await start(base, 'exalted', ''), await start(base, 'exalted', '0'), byName.watchMsg().bad], [[], [], true], 'pelo nome: sem um preço válido nenhuma busca começa');
 }
 
@@ -541,7 +537,7 @@ for (const [lang, own, none] of [['pt-BR', 'As rolagens mudam o preço. Para o s
   same([hist.busy(), hist.failed(), hist.summary()], [false, true, null], 'histórico fora numa liga nova: avisa, sem mostrar a outra liga');
 }
 
-// ---------- Flip: gold ----------
+// ---------- Flip: rows and average price ----------
 {
   const pair = (item, cur, buy, sell, more = {}) => ({ item, cur, buy, sell, m: 0.1, vh: 60, vx: 900, hits: 20, seen: 24, conf: 4, ...more });
   const pairs = [pair(DIVINE, EXALTED, 180, 220), pair('novo', DIVINE, 1, 2), pair('omen', DIVINE, 3, 5)];
@@ -550,19 +546,18 @@ for (const [lang, own, none] of [['pt-BR', 'As rolagens mudam o preço. Para o s
   await ready;
   await settle();
   const flip = new EconomyFlipComponent();
-  const fee = JSON.parse(fs.readFileSync(path.join(ROOT, 'renderer/public/data/exchange-gold.json'), 'utf8')).items;
-  const omen = fee['Omen of Light'];
-  same([hist.pairGold(pairs[0]), hist.pairGold(pairs[1]), hist.pairGold(pairs[2])], [800 + 220 * 120, null, omen + 5 * 800], 'ouro de comprar e vender uma unidade; item sem custo conhecido fica sem número');
-  // 40 Exalted of gain = 0.2 Divine at 200 Exalted each.
-  same([hist.pairGoldPerDiv(pairs[0]), hist.pairGoldPerDiv(pairs[2])], [(800 + 220 * 120) / 0.2, (omen + 4000) / 2], 'ouro para cada Divine de ganho');
-  same(Math.round(hist.loopGold(loops[0])), Math.round(0.2 * omen + 0.6 * 800 + 110 * 120), 'ouro da volta: cada passo cobra pelo que se recebe');
-  same([hist.short(null), hist.short(136000), hist.short(1004126)], ['—', '136\u00a0mil', '1\u00a0mi'], 'número comprido fica curto na coluna');
   same(flip.pairs().map((p) => p.item), [DIVINE, 'novo', 'omen'], 'a ordem de sempre é a do arquivo');
-  flip.toggleGold();
-  same(flip.pairs().map((p) => p.item), ['omen', DIVINE, 'novo'], 'por ouro: quem gasta menos primeiro e o sem custo no fim');
+  same(flip.loops().map((l) => l.amounts.every(Number.isInteger)), [true], 'voltas: a lista mostra só quantidades inteiras');
   // The average only shows between the two ends of the hour.
   same([hist.pairAverage(pairs[0]), hist.pairAverage(pairs[2]), hist.pairAverage(pair(DIVINE, EXALTED, 210, 220))], [200, 4, null], 'preço médio só quando fica entre o menor e o maior');
-  same([hist.traded(900).text, hist.traded(900).alt], ['4,5', 'Orbe Divino'], 'volume das cotações em Divine');
+}
+
+// ---------- Columns of Flip and Rates ----------
+{
+  const html = (f) => fs.readFileSync(path.join(ROOT, `renderer/src/web/economy/economy-${f}.component.html`), 'utf8');
+  const margin = html('flip').split("@case ('loops')")[0];
+  same([...margin.matchAll(/<th[^>]*>\{\{ '([\w.]+)'/g)].map((m) => m[1]), ['eco.item', 'eco2.flip.buyAt', 'eco2.flip.sellAt', 'eco2.flip.gain', 'eco2.flip.margin', 'eco2.volume', 'eco2.confidence'], 'margem: compra, venda, ganho, margem e volume, sem ouro');
+  same([margin.includes('h.num(p.vh)'), html('rates').includes('h.num(r.vh)')], [true, true], 'volume por hora em unidades no Flip e nas Cotações');
 }
 
 for (const [lang, now8d, now20h, live] of [['pt-BR', 'Última troca há 8 dias', 'Última troca há 20 h', 'Agora'], ['en', 'Last trade 8 days ago', 'Last trade 20 h ago', 'Now']]) {

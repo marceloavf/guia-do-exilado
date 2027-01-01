@@ -21,7 +21,7 @@ mock.timers.enable({ apis: ['Date'], now: START });
 const settle = () => new Promise((r) => setImmediate(r));
 
 // ---------- The site ----------
-// `stash`: account -> [item, stack, tab]. `hidden`: listings over what a search shows. `asked`: every request to the trade site. `down`: price pages that fail and
+// `stash`: account -> [item, stack, tab]. `hidden`: listings over what a search shows, none of them gems. `asked`: every request to the trade site. `down`: price pages that fail and
 // with which status. `before`: runs as each request leaves,
 // `onPrice` as each page of prices does.
 const ME = 'Eu#1234';
@@ -60,7 +60,8 @@ const trade = {
     site.league = league;
     site.account = query.filters.trade_filters.filters.account.input;
     const own = site.stash[site.account] ?? [];
-    return { id: 'q', total: own.length + site.hidden, result: own.map((_, i) => `${i}`) };
+    const gems = query.filters.type_filters?.filters.category?.option === 'gem';
+    return { id: 'q', total: own.length + (gems ? 0 : site.hidden), result: own.map((_, i) => `${i}`) };
   },
   fetchListings: async (ids) => {
     await request('anúncios');

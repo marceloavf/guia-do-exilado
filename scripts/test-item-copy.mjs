@@ -217,13 +217,14 @@ await test('hold price Ctrl+D with Ctrl held (keep the held keys): only the lett
   assert.deepEqual(rep, { atPress: [], held: ['ctrl'], pressedCtrl: false });
 });
 
-await test('the key shield took the letter: held for the app, and nothing to lift in the game', async () => {
+await test('the key shield holds the letter back: still held for the app, and its release is faked as always', async () => {
   const D = 0x44;
   win32.setShieldedKeys((vk) => vk === D);
   kb.down.add(CTRL);
   assert.deepEqual([win32.isKeyDown(D), win32.isKeyDown(C)], [true, false]);
   win32.copyItemForPrice('Ctrl+D', true);
-  assert.deepEqual(kb.sent, [`+${C}`, `-${C}`]);
+  assert.deepEqual(kb.sent, ['-68', `+${C}`, `-${C}`]);
+  assert.deepEqual([win32.isKeyDown(D), win32.windowsKeyDown(D)], [true, false]);
   win32.setShieldedKeys(() => false);
 });
 

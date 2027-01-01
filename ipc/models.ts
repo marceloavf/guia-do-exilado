@@ -157,9 +157,6 @@ export interface FollowStage {
   groups: FollowGroup[];
   tree: FollowTree | null;
   items: FollowItem[];
-  // Used by the stage and not in items: jewels, and a second weapon set.
-  jewelCount?: number;
-  secondWeapon?: boolean;
   notes: string;
 }
 
@@ -382,7 +379,7 @@ export interface AppConfig {
   macros: { items: ChatMacro[] };
   updates: { mode: 'auto' | 'check' | 'off' };
   ui: { lang: UiLang; gameNames: GameNamesMode; /** Set by hand: automatic detection no longer changes it. */ gameNamesManual?: boolean; /** 1 = original; default 1.1. */ appScale?: number; /** The first-run welcome on the Help page was closed. */ welcomed?: boolean; /** Main-window animations; default full. */ motion?: MotionLevel; /** Side menu shows icons only. */ sideMini?: boolean; /** Side menu kept open where it would shrink by itself (narrow window, Economy, Filter). */ sidePinned?: boolean; };
-  window: { escMenu: boolean; startMinimized: boolean; disableGpu?: boolean; gameTitle?: string; /** Saves every item read to debug-itens.log. */ debugItems?: boolean };
+  window: { escMenu: boolean; /** Keeps a hotkey's letter from the game while it is held. */ keyShield: boolean; startMinimized: boolean; disableGpu?: boolean; gameTitle?: string; /** Saves every item read to debug-itens.log. */ debugItems?: boolean };
   obs?: { enabled: boolean; port: number; key: string };
   // tiers = tier and roll bar next to each modifier of the item card.
   itemInfo: { enabled: boolean; omnikey: boolean; tiers: boolean };
@@ -545,8 +542,6 @@ export interface TimerRun {
 export interface GuideProgress {
   stepId: string | null;
   finished?: boolean;
-  // Steps done ahead of the current one, or skipped behind it; every other one follows the order of the guide.
-  outOfOrder?: string[];
 }
 
 export interface TimerProgress {

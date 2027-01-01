@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, signal, type OnDestroy } from '@angular/core';
 import { bridge } from '../background/bridge';
-import { ConfigService } from '../background/config.service';
+import { ConfigService, defaultHotkeys } from '../background/config.service';
 import { I18n, TPipe } from '../i18n/i18n';
 import type { AppConfig } from '../background/models';
 import { MOVED_NOTE_MS, movedTexts } from './hotkey-moved';
@@ -129,7 +129,8 @@ export class HotkeyFieldComponent implements OnDestroy {
   protected readonly short = computed(() => keyLabel(this.value()));
   // Keys inside an open overlay are read by that window, so the graphics card overlay cannot take them.
   protected readonly overlayClash = computed(() => !this.single() && !this.waiting() && isOverlayKey(this.value()));
-  protected readonly gameClash = computed(() => !this.single() && !this.waiting() && isGameKey(this.value()));
+  // Not for the key the app itself comes with.
+  protected readonly gameClash = computed(() => !this.single() && !this.waiting() && this.value() !== defaultHotkeys()[this.name()] && isGameKey(this.value()));
 
   protected capture(ev: KeyboardEvent): void {
     if (ev.key === 'Tab') return; // Tab / Shift+Tab move between fields (never captured)

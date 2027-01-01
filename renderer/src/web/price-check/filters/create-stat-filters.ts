@@ -124,7 +124,6 @@ export function createStatFilters(item: ParsedItem, data: PriceDataService, rang
         same.score = Math.max(same.score ?? 0, more);
         same.modsAt = [...(same.modsAt ?? []), item.mods.indexOf(mod)];
       }
-      if (mod.origin === 'mutated') same.mutated = true;
       mergeStat(same, summed.get(same)!, hit.id, values, b!, mod, data, pct, ctx);
       continue;
     }
@@ -165,7 +164,6 @@ export function createStatFilters(item: ParsedItem, data: PriceDataService, rang
       lo: b?.lo,
       hi: b?.hi,
       variant: isUnique && values.length === 0 && (/^legacy of /i.test(text) || hit.id.startsWith(CRUCIBLE)) ? true : undefined,
-      mutated: mod.origin === 'mutated' || undefined,
       lowerBetter,
     };
     stats.push(filter);

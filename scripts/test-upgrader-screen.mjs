@@ -145,8 +145,6 @@ test('listing order in each mode, without changing the original', () => {
   assert.equal(order('weight'), 'abcd');
   assert.equal(order('statValuePrice'), 'dbac');
   assert.equal(SORT_MODES.length, 6);
-  const placed = list.map((x, i) => ({ ...x, site_rank: 3 - i }));
-  assert.equal(sortListings(placed, 'weight').map((x) => x.id).join(''), 'dcba', 'the order of the site is its own, not the one of the engine');
   assert.deepEqual(list.map((x) => x.id), ['a', 'b', 'c', 'd']);
 });
 
@@ -163,13 +161,13 @@ test('without poe.ninja prices, each currency stays together and in order', () =
   const ads = [priced('a', 24, 'exalted'), priced('b', 5, 'divine', 5), priced('c', 2, 'exalted', undefined, 2), priced('d', 1, 'chaos', null), priced('e', 3, 'divine', 3), { ...it('f', 9, 0, 0, null), price_amount: null, price_currency: null }];
   assert.equal(sortListings(ads, 'price').map((x) => x.id).join('').replace('f', ''), 'ebdca');
   const money = sortListings(ads, 'statValuePrice').map((x) => x.id);
-  assert.deepEqual([money[0], money.at(-1)], ['c', 'f'], 'an unknown price does not send a good item to the end; no price at all does');
+  assert.deepEqual([money.slice(0, 2), money.slice(2).sort()], [['e', 'b'], ['a', 'c', 'd', 'f']], 'value for money: a price that cannot be converted goes to the end, even on a better item');
 });
 
 test('more copies of a unique replace the ones already listed', () => {
   const shown = { uniques: [1], items: [{ id: 'a', unique: 'A' }, { id: 'b', unique: 'B' }], uniquesFound: { A: { total: 30, shown: 1 }, B: { total: 5, shown: 1 } }, partial: false };
-  const r = joinCopies({ ...shown, queryId: '' }, { queryId: 'q2', sessionExpired: true, items: [{ id: 'b', unique: 'B', again: true, site_rank: 0 }, { id: 'c', unique: 'B', site_rank: 1 }], uniquesFound: { B: { total: 6, shown: 2 } }, partial: true });
-  assert.deepEqual([r.queryId, r.sessionExpired, r.items.map((x) => x.site_rank)], ['q2', true, [undefined, 1, 2]], 'a login that died meanwhile shows, and the site order goes on');
+  const r = joinCopies({ ...shown, queryId: 'q1' }, { queryId: 'q2', sessionExpired: true, items: [{ id: 'b', unique: 'B', again: true }, { id: 'c', unique: 'B' }], uniquesFound: { B: { total: 6, shown: 2 } }, partial: true });
+  assert.deepEqual([r.queryId, r.sessionExpired], ['q1', true], 'a login that died meanwhile shows');
   assert.deepEqual([r.items.map((x) => x.id), r.items[1].again, r.total, r.evaluatedCount, r.partial, r.uniques], [['a', 'b', 'c'], true, 36, 3, true, [1]]);
 });
 
@@ -241,7 +239,9 @@ test('Busca começa em qualquer moeda: a moeda da checagem de preço é só para
   const store = { sold: signal(new Set()), sortMode: signal('dps'), selectedId: signal(''), onlyBetter: signal(false), uniquePicked: signal(''), resultSlot: signal({ empty: 'EMPTY' }), result };
   const searching = signal(false);
   provide(services.PobUpgradeStore, store);
-  provide(services.UpgradeSearchService, { result, itemName: (n) => n, fmtNum: String, slotName: () => 'Ring 1', activeSlot: () => null, searching, measuredAsSold: () => false });
+  const limits = { maxPrice: signal(null), maxPriceType: signal(''), copiesOld: signal(true) };
+  const asked = [];
+  provide(services.UpgradeSearchService, { ...limits, result, itemName: (n) => n, fmtNum: String, slotName: () => 'Ring 1', activeSlot: () => null, searching, measuredAsSold: () => false, fetchPages: () => 10, searchCopies: (u, pages) => void asked.push([u.name, pages]) });
   provide(services.WaystoneTradeService, {});
   provide(services.UpgraderGearService, { selected: () => null });
   const { TradeSiteService } = await import('../renderer/src/web/background/trade-site.service.ts');
@@ -308,6 +308,37 @@ test('Busca começa em qualquer moeda: a moeda da checagem de preço é só para
     assert.deepEqual(says('C'), [0, 0, ''], 'still asking the site');
     searching.set(false);
     store.uniquePicked.set('');
+    result.set({ uniques: [1], uniquesFound: {}, items: [] });
+    assert.deepEqual([tab.onlyRanked(), tab.none(result())], [true, EN['upg.uniq.pick']], 'only the ranking: says to click one, with no "0 listings"');
+    result.set({ uniques: [], uniquesFound: {}, items: [] });
+    assert.equal(tab.none(result()), '', 'no unique to click');
+  });
+
+  await test('ranking of uniques: what each card says, and only a click asks the site', async () => {
+    const { UniqueRankingComponent } = await import(web + 'unique-ranking.component.ts');
+    const box = new UniqueRankingComponent();
+    const [a, off] = [{ name: 'A', on_site: true, price_div: 3, lines: [] }, { name: 'X', on_site: false, lines: [] }];
+    box.result.set({ uniques: [a, off], uniquesFound: {}, currencyRates: { divine: 1, exalted: 0.01 } });
+    assert.deepEqual([box.state(a).text, box.state(off).text, asked], [EN['upg.uniq.search'], EN['upg.uniq.offSite'], []]);
+    limits.maxPrice.set(100);
+    assert.equal(box.state(a).text, EN['upg.uniq.overPrice'], 'by the price on screen now');
+    limits.maxPriceType.set('divine');
+    assert.equal(box.state(a).text, EN['upg.uniq.search']);
+    box.pick(off);
+    box.pick(a);
+    assert.deepEqual([asked, store.uniquePicked()], [[['A', undefined]], 'A']);
+    box.result.update((r) => ({ ...r, uniquesFound: { A: { total: 9, shown: 9, pages: 1 } } }));
+    box.pick(a);
+    assert.deepEqual([asked.length, store.uniquePicked()], [2, 'A'], 'filters changed: the same unique is asked again');
+    limits.copiesOld.set(false);
+    box.pick(a);
+    box.pick(a);
+    assert.deepEqual([asked.length, store.uniquePicked()], [2, 'A'], 'same filters: off and on again asks nothing');
+    store.uniquePicked.set('');
+  });
+
+  test('the ranking of uniques has no transparency, which made this screen stutter', () => {
+    assert.doesNotMatch(fs.readFileSync(path.join(root, 'renderer/src/web/upgrader/unique-ranking.component.scss'), 'utf8'), /opacity|backdrop/);
   });
 
   await test('viajar ao refúgio: um pedido por clique, a resposta fica no anúncio dela e o botão continua até o item ser vendido', async () => {

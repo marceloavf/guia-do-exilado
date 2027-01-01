@@ -180,7 +180,12 @@ ok(chipsReal.length > 20 && chipsReal[0].count >= chipsReal[chipsReal.length - 1
   same(screen.text(list[1]).stats, list[1].stats, 'nomes em português: efeito sem tradução para todas as linhas fica inteiro em inglês');
   await screen.searchInGame(list[0]);
   same([pasted, screen.toast()], ['^(Passos.Isolantes)$', 'anoints.pasted{"name":"Passos Isolantes"}'], 'nomes em português: a busca colada no jogo tem o nome em português');
-  same(screen.namesNote(), 'anoints.effectsEnglish', 'nomes em português: o aviso fala só dos efeitos');
+  same(['grit', 'sede de poder', 'passos isolantes', 'nada disso'].map((q) => (find(q), screen.namesNote())), ['anoints.effectsEnglish', 'anoints.effectsEnglish', '', ''], 'nomes em português: o aviso só aparece com um efeito em inglês na tela');
+  find('');
+  same(screen.namesNote(), 'anoints.effectsEnglish', 'nomes em português: a lista inteira tem efeito em inglês, e o aviso volta');
+  screen.hide(2, { currentTarget: { closest: () => null } });
+  screen.hide(3, { currentTarget: { closest: () => null } });
+  same(screen.namesNote(), '', 'nomes em português: com tudo traduzido na tela, sem aviso');
 }
 
 // The app's list against the player's PoB2 (skipped when it is not installed).

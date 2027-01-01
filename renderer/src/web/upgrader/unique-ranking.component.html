@@ -8,7 +8,7 @@
 @if (uniques().length) {
   <div class="grid" role="group" [attr.aria-label]="'upg.uniq.title' | t">
     @for (u of shown(); track u.name) {
-      <button type="button" [class.on]="picked() === u" [class.off]="!u.on_site || !!u.wear_warnings?.length" [attr.aria-pressed]="picked() === u" [disabled]="search.searching() && !found(u)" (click)="pick(u)">
+      <button type="button" [class.on]="picked() === u" [class.off]="!u.on_site || !!u.wear_warnings?.length" [attr.aria-pressed]="picked() === u" [disabled]="search.searching() && (!found(u) || search.copiesOld())" (click)="pick(u)">
         @if (image(u); as src) {
           <img [src]="src" alt="" loading="lazy" />
         } @else {
@@ -58,13 +58,13 @@
         <p class="neg">{{ w }}</p>
       }
       @if (canSearchMore(u)) {
-        <button type="button" class="btn small" [disabled]="search.searching()" (click)="more(u)"><app-icon name="search" [size]="14" /> {{ 'upg.uniq.moreCopies' | t }}</button>
+        <button type="button" class="btn small" [disabled]="search.searching()" (click)="more(u)"><app-icon name="search" [size]="14" /> {{ (found(u) ? 'upg.uniq.moreCopies' : 'upg.uniq.search') | t }}</button>
       }
     </div>
   </div>
 }
 <footer>
-  @if (picked()) {
+  @if (picked() && searched() > 1) {
     <button type="button" class="link-btn" (click)="store.uniquePicked.set('')">{{ 'upg.uniq.all' | t }}</button>
   }
   @if (all() || shown().length < uniques().length) {

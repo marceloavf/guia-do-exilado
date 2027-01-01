@@ -30,8 +30,6 @@ export class PatrimonyService {
   readonly showUnpriced = signal(false);
   readonly kind = signal('');
   readonly tab = signal('');
-  // Change and chart in Exalted instead of Divine.
-  readonly inEx = signal(false);
   private tabSeq = 0;
 
   constructor() {

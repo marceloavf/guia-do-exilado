@@ -259,11 +259,10 @@ test('arma só com dano físico é buscada pelo DPS físico, não pelos mods que
     const tiersOf = rarity === 'Rare' ? () => 8 : undefined;
     return buildPlan(parseItem(text), physSite, EXACT, 'pseudo', tiersOf).stats.filter((s) => s.enabled).map((s) => s.propKey ?? s.text);
   };
-  for (const cls of ['One Hand Swords', 'Daggers', 'Claws', 'Talismans']) {
-    assert.deepEqual(on(cls), ['pdps'], cls);
-    assert.deepEqual(on(cls, 'Unique'), ['pdps'], `${cls}: único`);
-    assert.deepEqual(on(cls, 'Rare', '\nFire Damage: 60-90 (augmented)'), ['dps', 'edps'], `${cls}: com dano de fogo`);
-  }
+  assert.deepEqual(on('One Hand Swords'), ['pdps']);
+  assert.deepEqual(on('One Hand Swords', 'Unique'), ['pdps'], 'único');
+  assert.deepEqual(on('One Hand Swords', 'Rare', '\nFire Damage: 60-90 (augmented)'), ['dps', 'edps'], 'com dano de fogo');
+  for (const cls of ['Daggers', 'Claws', 'Talismans']) for (const rarity of ['Rare', 'Unique']) assert.ok(!on(cls, rarity).includes('pdps'), `${cls} (${rarity}): o DPS físico começa desmarcado`);
 });
 
 const bellySite = await makePriceData({
@@ -271,7 +270,7 @@ const bellySite = await makePriceData({
   items: [],
   static: [],
 });
-test('único cultivado: o mod novo entra marcado e a busca pede só cópias cultivadas, em inglês e português', () => {
+test('único cultivado: a busca é a mesma de qualquer cópia, em inglês e português', () => {
   const none = new Map();
   const dicts = { statPtToEn: none, classes: new Map([['peitorais', 'Body Armours']]), bases: none, uniques: none, items: none, names: none };
   const mods = ['{ Unique Modifier — Defences, Armour }', '200(150-200)% increased Armour', '{ Unique Modifier — Life }', '90(60-100)% increased Flask Life Recovery rate', '{ Unique Modifier — Elemental, Resistance }', '+14(10-15)% to all Elemental Resistances', '{ Unique Modifier — Fire, Resistance }', '+30(20-40)% to Fire Resistance', '{ Unique Modifier — Cold, Resistance }', '+30(20-40)% to Cold Resistance'];
@@ -283,21 +282,12 @@ test('único cultivado: o mod novo entra marcado e a busca pede só cópias cult
     return { plan, on: plan.stats.filter((s) => s.enabled && s.kind === 'stat').map((s) => [s.text, s.min]), misc: buildSearchQuery(plan, 'securable').query.filters.misc_filters.filters };
   };
   const life = '8(5-10)% increased maximum Life';
-  assert.equal(check('{ Unique Modifier — Life }', life).misc.mutated, undefined, 'cópia comum');
-  assert.deepEqual(check('{ Unique Modifier — Life }', life).on, []);
+  const common = check('{ Unique Modifier — Life }', life);
   for (const [header, pt] of [['{ Vaal Unique Modifier — Life }', false], ['{ Modificador Único Vaal — Vida }', true]]) {
-    const { on, misc } = check(header, life, { pt });
-    assert.deepEqual(on, [['8% increased maximum Life', 7]], header);
-    assert.deepEqual(misc, { twice_corrupted: { option: 'false' }, mutated: { option: 'true' } }, header);
+    const { plan, on, misc } = check(header, life, { pt });
+    assert.deepEqual([on, misc], [common.on, common.misc], header);
+    assert.ok(plan.stats.some((s) => s.text === life.replace('(5-10)', '') && !s.enabled), `${header}: o mod novo aparece para marcar`);
   }
-  assert.deepEqual(check('{ Vaal Unique Modifier — Defences, Armour }', '180(150-300)% increased Armour').on, [['380% increased Armour', 360]], 'somado ao mod igual que já existia');
-  assert.deepEqual(check('{ Vaal Unique Modifier }', 'Line the site does not know').on, [], 'sem filtro no site não há o que marcar');
-  assert.deepEqual(check('{ Vaal Unique Modifier }', 'Line the site does not know').misc.mutated, { option: 'true' });
-  const twice = check('{ Vaal Unique Modifier — Life }', life, { tail: 'Twice Corrupted' });
-  assert.deepEqual([twice.on, twice.misc.mutated], [[], { option: 'true' }], 'corrompido duas vezes não marca mod nenhum');
-  const off = check('{ Vaal Unique Modifier — Life }', life).plan;
-  off.filters.mutated = 'any';
-  assert.equal(buildSearchQuery(off, 'securable').query.filters.misc_filters.filters.mutated, undefined, 'o jogador pode desligar');
 });
 
 test('applyQuality: simular qualidade igual à atual não muda nada; 0% sobe para 20%', () => {
@@ -748,13 +738,13 @@ if (!trade) {
     assert.ok(p.stats.length && p.stats.every((s) => !s.enabled));
   });
 
-  test('anoint no anel (linha sintética no anel real): barato desligado e oculto; Suffering/Isolation/Ferocity/Contempt ligado; corrompido não muda', () => {
+  test('anoint no anel (linha sintética no anel real): barato desligado e oculto; Isolation/Ferocity/Contempt ligado; corrompido não muda', () => {
     const anointed = (name, extra = '') => buildPlan(parseItem(byName('items/breach-ring.txt').replace('--------\n{ Implicit', `--------\nAllocates ${name} (enchant)\n--------\n{ Implicit`) + extra), data, BROAD);
     const a = (p) => p.stats.find((s) => /^Allocates/.test(s.text));
-    assert.deepEqual([a(anointed('Acceleration')).enabled, a(anointed('Acceleration')).hidden], [false, true]);
-    // Grit takes only Suffering, Sniper also Isolation.
-    for (const name of ['Grit', 'Sniper']) assert.deepEqual([a(anointed(name)).enabled, !!a(anointed(name)).hidden], [true, false], name);
-    assert.ok(!a(anointed('Acceleration', '\n--------\nCorrupted')).hidden, 'item que não muda mais: anoint fica visível');
+    // Grit's dearest oil is Suffering, as in EE2 a cheap one.
+    assert.deepEqual([a(anointed('Grit')).enabled, a(anointed('Grit')).hidden], [false, true]);
+    assert.deepEqual([a(anointed('Sniper')).enabled, !!a(anointed('Sniper')).hidden], [true, false]);
+    assert.ok(!a(anointed('Grit', '\n--------\nCorrupted')).hidden, 'item que não muda mais: anoint fica visível');
   });
 
   test('item normal e não identificado: nível do item ligado com o teto da classe (EE2); tábua não', () => {
@@ -1159,7 +1149,7 @@ if (!trade) {
   });
 
   test('unção em item que não muda mais entra ligada, como o EE2', () => {
-    const base = byName('items/breach-ring.txt').replace('--------\n{ Implicit', '--------\nAllocates Acceleration (enchant)\n--------\n{ Implicit');
+    const base = byName('items/breach-ring.txt').replace('--------\n{ Implicit', '--------\nAllocates Grit (enchant)\n--------\n{ Implicit');
     for (const [label, on] of [['Corrupted', true], ['Mirrored', true], ['', false]]) {
       const s = buildPlan(parseItem(base + (label ? '\n--------\n' + label : '')), data, BROAD).stats.find((x) => /^Allocates/.test(x.text));
       assert.equal(s.enabled, on, label || 'ainda muda');

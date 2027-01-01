@@ -595,7 +595,7 @@ await test('lista: com mais anúncios do que cabem, renovar traz o anúncio de v
   DB.raw.exec('DROP TABLE newer');
 });
 
-await test('lista: além dos 100 mais novos vão os mais bem avaliados, sem passar do tamanho que o app aceita', async () => {
+await test('lista: só os 100 anúncios mais novos, sem passar do tamanho que o app aceita', async () => {
   const league = 'L'.repeat(40);
   const insert = (table, row) => DB.raw.prepare(`INSERT INTO ${table} (${Object.keys(row)}) VALUES (${Object.keys(row).map(() => '?')})`).run(...Object.values(row)).lastInsertRowid;
   // Every text full, in letters of 4 bytes.
@@ -609,16 +609,12 @@ await test('lista: além dos 100 mais novos vão os mais bem avaliados, sem pass
     return discord_id;
   };
   const newest = post(0, 200, 100, clock + 5 * DAY);
-  const unrated = post(1, 4, 1, clock + 4 * DAY);
-  for (let n = 10; n < 95; n++) post(n, n, 1, clock + DAY);
+  post(1, 90, 1, clock + 4 * DAY);
   advance(61e3);
   const { text, data } = await call('GET', `/v1/services?league=${league}`);
   const owners = data.services.map((s) => s.owner.id);
-  assert.ok(owners.slice(0, 100).every((id) => id === newest), 'app 0.13.0 reads only the first 100: still the newest');
-  assert.deepEqual([owners.length, data.services[100].rep.count, data.services.at(-1).rep.count], [180, 94, 15], 'the best rated of the others');
-  assert.ok(!owners.includes(unrated));
+  assert.deepEqual([owners.length, owners.every((id) => id === newest)], [100, true]);
   assert.ok(Buffer.byteLength(text) < 512 * 1024, `${Buffer.byteLength(text)} bytes`);
-  assert.equal(new Set(data.services.map((s) => s.id)).size, 180, 'no ad twice');
   DB.raw.exec(`DELETE FROM services WHERE league = '${league}'; DELETE FROM links WHERE league = '${league}'; DELETE FROM users WHERE created_at = 1`);
 });
 

@@ -155,6 +155,23 @@ for (const [kind, getWin, open, close, sizeChannel, posKey] of cards) {
   const tall = Math.round(win.webContents.getZoomFactor() * 900);
   if (kind === 'follow') ok(sizeOf(kind) === 2, 'follow: com rolagem, chega a 200%');
   else ok(sizeOf(kind) > 1.1 && near(win.getBounds().height, tall, 1) && isInside(win.getBounds(), MONITOR), `${kind}: conteúdo comprido para de crescer quando chega na altura da tela (${tall} de ${win.getBounds().height})`);
+  // Already taller than the screen, or growing in the middle of the pull: pulling outwards never makes it smaller.
+  desk.say(win, 'overlay:resize-reset');
+  desk.say(win, sizeChannel, 400, 1000);
+  const at = press(win, { left: false });
+  const seen = [1];
+  for (const far of [40, 200, 800, 3000]) {
+    moveBy(at, far, far);
+    await desk.wait(20, 4);
+    seen.push(sizeOf(kind));
+    if (far === 200) desk.say(win, sizeChannel, 400, 2000);
+  }
+  await release();
+  moveBy(press(win, { left: false }), 300, 300);
+  await desk.wait(20, 4);
+  await release();
+  seen.push(sizeOf(kind));
+  ok(seen.every((size, i) => !i || size >= seen[i - 1]), `${kind}: puxar para aumentar nunca encolhe (${seen.join(' ')})`);
   desk.say(win, 'overlay:resize-reset');
   close();
 }

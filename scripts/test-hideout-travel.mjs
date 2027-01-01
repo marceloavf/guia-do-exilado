@@ -219,4 +219,47 @@ const listing = (token) => ({ id: REF.id, listing: { hideout_token: token } });
   assert.equal(c.calls.length, 0, 'e não gasta uma leitura do anúncio');
 }
 
+{
+  // The second click of an item in demand skips the app's own 5 s between trips, and only that one.
+  const { RateGate } = require('../main/src/trade/rate-gate.cjs');
+  const auth = require('../main/src/trade/trade-auth.cjs');
+  const travelClient = (answers, headers = {}) => {
+    const c = fakeClient();
+    delete c.http;
+    c.hostBlockedUntil = new Map();
+    c.gates = { travel: new RateGate([{ max: 1, period: 5 }, { max: 6, period: 60 }]) };
+    const sent = [];
+    Object.assign(auth, { authSession: () => ({ getUserAgent: () => 'ua', fetch: async (_url, init) => (sent.push(JSON.parse(init.body)), new Response(JSON.stringify(answers.shift()), { headers })) }) });
+    return { c, sent };
+  };
+  const demand = { success: false, continue: 'xyz' };
+  const [hot, next] = [jwt(10, 300), jwt(11, 300)];
+  const code = (want) => (err) => err.code === want;
+  const wait = (err) => err.retry > 0 && err.retry <= 60;
+
+  const a = travelClient([demand, { success: true }]);
+  await assert.rejects(() => a.c.travelToHideout(hot), code('demand'));
+  await assert.rejects(() => a.c.travelToHideout(next), wait, 'outro anúncio ainda espera os 5 segundos');
+  assert.deepEqual(await a.c.travelToHideout(hot), { success: true }, 'o segundo clique vai na hora');
+  assert.deepEqual(a.sent, [{ token: hot }, { token: hot, continue: 'xyz' }], 'um pedido por clique');
+  await assert.rejects(() => a.c.travelToHideout(next), wait, 'e a viagem seguinte volta a esperar');
+
+  const b = travelClient([demand, demand, { success: true }]);
+  await assert.rejects(() => b.c.travelToHideout(hot), code('demand'));
+  await assert.rejects(() => b.c.travelToHideout(hot), code('demand'));
+  await assert.rejects(() => b.c.travelToHideout(hot), wait, 'o site pediu de novo: clicar sem parar não fura a espera');
+  assert.equal(b.sent.length, 2);
+
+  const site = { 'x-rate-limit-rules': 'Account', 'x-rate-limit-account': '1:10:60', 'x-rate-limit-account-state': '1:10:0' };
+  const d = travelClient([demand, { success: true }], site);
+  await assert.rejects(() => d.c.travelToHideout(hot), code('demand'));
+  await assert.rejects(() => d.c.travelToHideout(hot), wait, 'limite do próprio site vale também para o segundo clique');
+  assert.equal(d.sent.length, 1);
+
+  const e = travelClient([demand, { success: true }]);
+  await assert.rejects(() => e.c.travelToHideout(hot), code('demand'));
+  for (let i = 0; i < 5; i++) e.c.gates.travel.record();
+  await assert.rejects(() => e.c.travelToHideout(hot), wait, 'seis viagens num minuto: o segundo clique espera');
+}
+
 console.log('viagem ao hideout: tudo certo');

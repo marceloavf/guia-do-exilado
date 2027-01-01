@@ -228,23 +228,22 @@ test('Vaal Orb: corrompe e trava; com Omen of Corruption sempre muda; fraturado 
   assert.ok(!always.has('nothing') && always.size === 3);
 });
 
-test('Vaal Orb em joia: um em quatro de cada, e a que põe ou tira um modificador passa do limite', () => {
+test('Vaal Orb em joia: metade das vezes nada, um quarto encantamento, um quarto muda os valores', () => {
   for (const [S, rarity] of [['Ruby', 'rare'], ['Ruby', 'magic'], ['Time-Lost_Sapphire', 'rare'], ['Diamond', 'rare']]) {
     const start = ok(use(fresh(S), cur(rarity === 'rare' ? 'alchemy' : 'transmute')));
     const [came, omen] = [{}, new Set()];
     const n = RUNS * 20;
     for (let i = 0; i < n; i++) {
       const r = use(start, cur('vaal'));
-      const kept = ok(r).mods.length === start.mods.length && r.item.mods.every((m, k) => m === start.mods[k] || JSON.stringify(m) === JSON.stringify(start.mods[k]));
-      const what = r.item.enchants ? 'enchant' : kept ? 'nothing' : r.added.length === r.removed.length ? 'reroll' : r.added.length ? 'add' : 'remove';
-      assert.equal(r.item.mods.length, start.mods.length + (what === 'add' ? 1 : what === 'remove' ? -1 : 0));
-      if (what === 'enchant') assert.ok(kept);
-      if (what === 'reroll') assert.ok(r.added.length >= 1 && r.added.length <= 3);
-      came[what] = (came[what] ?? 0) + 1 / n;
+      assert.deepEqual(ok(r).mods.map((m) => m.row), start.mods.map((m) => m.row), 'nenhum modificador entra ou sai');
+      assert.equal(!!r.item.enchants, r.outcome === 'enchant');
+      if (r.outcome !== 'values') assert.deepEqual(r.item.mods, start.mods);
+      came[r.outcome] = (came[r.outcome] ?? 0) + 1 / n;
       omen.add(use(start, cur('vaal'), om('om-corr')).outcome);
     }
-    for (const [what, share] of [['nothing', 0.25], ['enchant', 0.25], ['reroll', 0.25], ['add', 0.125], ['remove', 0.125]]) assert.ok(Math.abs((came[what] ?? 0) - share) < 0.03, `${S} ${rarity}: ${what} em ${came[what]}`);
-    assert.ok(!omen.has('nothing') && omen.size === 3);
+    assert.deepEqual(Object.keys(came).sort(), ['enchant', 'nothing', 'values']);
+    for (const [what, share] of [['nothing', 0.5], ['enchant', 0.25], ['values', 0.25]]) assert.ok(Math.abs(came[what] - share) < 0.03, `${S} ${rarity}: ${what} em ${came[what]}`);
+    assert.deepEqual([...omen].sort(), ['enchant', 'values']);
   }
   // Nothing to change on a normal item: the screen says so instead of showing an empty result.
   for (const S of ['Ruby', 'Rings'])
@@ -252,6 +251,21 @@ test('Vaal Orb em joia: um em quatro de cada, e a que põe ou tira um modificado
       const r = use(fresh(S), cur('vaal'));
       assert.ok(ok(r).rarity === 'normal' && !r.item.mods.length && r.outcome === (r.item.enchants ? 'enchant' : 'nothing'), `${S}: ${r.outcome}`);
     }
+});
+
+test('Vaal: valor decimal não vira zero', () => {
+  const S = 'Time-Lost_Ruby';
+  const row = [...load(S).desecrated, ...load(S).mods].find((r) => r.en.includes('(0.1—0.15)')) ?? assert.fail('sem linha decimal');
+  const it = ok(E.addManual(fresh(S), row, rnd));
+  let seen = 0;
+  for (let i = 0; i < RUNS; i++) {
+    const r = use(it, cur('vaal'));
+    if (r.outcome !== 'values') continue;
+    seen++;
+    const v = ok(r).mods[0].vals[0];
+    assert.ok(v >= 0.07 && v <= 0.19 && v === Number(v.toFixed(2)), String(v));
+  }
+  assert.ok(seen > 0);
 });
 
 test('item santificado não aceita runa', () => {

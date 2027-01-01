@@ -483,6 +483,8 @@ for (const sent of ['Ctrl+Alt+C', 'ctrl + c', 'CTRL+V', 'Ctrl+A']) {
   same(Object.entries(DEFAULT_HOTKEYS).filter(([, k]) => isGameKey(k)), [['liveSearch', 'F8']], 'teclas padrão que o jogo também usa');
   const game = (hotkeys, single = false) => field('runeshape', hotkeys, single).c.gameClash();
   same([game({ runeshape: 'Ctrl+E' }), game({ runeshape: 'Ctrl+D' }), game({ runeshape: 'F9' }), game({ runeshape: 'F1' }, true)], [true, false, false, false], 'campo avisa com tecla padrão do jogo');
+  const live = (key) => field('liveSearch', { liveSearch: key }).c.gameClash();
+  same([live('F8'), live('F1'), game({ runeshape: 'F8' })], [false, true, true], 'F8 não avisa na Busca ao vivo, onde já vem de fábrica; nos outros avisa');
   const keys = Object.values(DEFAULT_HOTKEYS).filter((k) => k && !['Q', 'E', '=', '-', 'Up', 'Down', 'Left', 'Right'].includes(k));
   same(keys.length, new Set(keys).size, 'padrão sem tecla repetida');
 }

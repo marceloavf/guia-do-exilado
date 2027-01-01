@@ -62,10 +62,9 @@ function isLayoutKey(accel) {
   return key.length === 1 && !/^[A-Za-z0-9=-]$/.test(key);
 }
 
-// The hotkeys Windows accepted, for the key shield.
-let accepted = [];
-// Windows only lets the app take the keyboard on a hotkey it delivered itself, and the Guide needs the keyboard.
+// The Guide takes the keyboard from the game: its letter has nowhere to go.
 const TAKES_KEYBOARD = { shield: false };
+const shieldOn = () => shared.config?.window?.keyShield !== false;
 
 function tryRegister(accel, fn, { shield = true } = {}) {
   if (SENT_KEYS.has(String(accel).toLowerCase().replace(/\s+/g, ''))) {
@@ -80,17 +79,11 @@ function tryRegister(accel, fn, { shield = true } = {}) {
   try {
     // register() returns false (no error) when another program already uses the combination.
     const onKey = () => {
+      if (shield && shieldOn()) keyShield.holdLetter(accel);
       shared.lastHotkeyAt = Date.now();
       fn();
     };
-    const fromWindows = () => {
-      if (shield) keyShield.shieldMissed(accel);
-      onKey();
-    };
-    if (globalShortcut.register(accel, fromWindows)) {
-      if (shield) accepted.push([accel, onKey]);
-      return true;
-    }
+    if (globalShortcut.register(accel, onKey)) return true;
     dlog('atalho NÃO registrado (outro programa usa a tecla?)', { key: accel });
   } catch (err) {
     dlog('atalho falhou', { key: accel, err: err.message });
@@ -125,8 +118,6 @@ function registerHotkeys() {
     rewardsWindow.freeRewards();
   }
 
-  accepted = [];
-  keyShield.unshieldKeys();
   globalShortcut.unregisterAll();
   pressGuard.reset();
   const hk = shared.config?.hotkeys || {};
@@ -233,7 +224,7 @@ function registerHotkeys() {
       gameFocus.pollEnv();
     });
   }
-  keyShield.shieldKeys(accepted);
+  if (shieldOn()) keyShield.prepareShield();
 }
 
 Object.assign(exports, { registerHotkeys });

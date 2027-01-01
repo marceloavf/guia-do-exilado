@@ -23,13 +23,11 @@ const test = (name, fn) => {
 };
 
 // One app session: saved step (or what another session saved), then the history area the log sends when it opens (if any).
-// `missed`: the player got there with the app closed.
-function open({ step = null, finished = false, after, initial, missed = false, config, guide, areas } = {}) {
+function open({ step = null, finished = false, after, initial, config, guide, areas } = {}) {
   clock.now += 60_000;
   const app = createApp({ config, guide, areas, saved: after?.state.get() ?? { guide: { stepId: step, finished }, timer: { run: null, currentAct: 1, manualPause: false }, history: [] } });
   const e = app.engine();
   e.init();
-  localStorage.setItem('gde.lastAreaAt', missed ? '' : String(clock.now));
   if (initial) app.area(initial, true);
   const go = (...ids) => {
     for (const id of ids) {
@@ -402,130 +400,38 @@ function walk({ go, id }, ...stops) {
   }
 }
 
-test('Act 1: a look into The Grim Tangle for its waypoint does not lose The Red Vale and the seals', () => {
+test('Act 1: a look into an area ahead for its waypoint does not lose the steps in between', () => {
   walk(open({ step: 'a1-06', initial: 'g1_4' }), ['g1_6', 'a1-11'], ['g1_4', 'a1-06'], ['g1_5', 'a1-07'], ['g1_town', 'a1-08'], ['g1_4', 'a1-09'], ['g1_6', 'a1-11'], ['g1_7', 'a1-12']);
-});
-
-test('Act 1: a look into Ogham Farmlands does not lose Freythorn, even with the Farmlands finished first', () => {
+  walk(open({ step: 'a1-06', initial: 'g1_4' }), ['g1_6', 'a1-11'], ['g1_town', 'a1-11'], ['g1_4', 'a1-06']);
   walk(open({ step: 'a1-18', initial: 'g1_11' }), ['g1_13_1', 'a1-20'], ['g1_11', 'a1-18'], ['g1_12', 'a1-19'], ['g1_13_1', 'a1-20'], ['g1_13_2', 'a1-21']);
-  walk(open({ step: 'a1-18', initial: 'g1_11' }), ['g1_13_1', 'a1-20'], ['g1_13_2', 'a1-21'], ['g1_12', 'a1-19'], ['g1_13_2', 'a1-21'], ['g1_12', 'a1-21']);
 });
 
-test('Act 1: Mausoleum before the Tomb: the guide asks for the Tomb next and then for the gate', () => {
-  walk(open({ step: 'a1-12', initial: 'g1_7' }), ['g1_8', 'a1-15'], ['g1_7', 'a1-12'], ['g1_9', 'a1-13'], ['g1_7', 'a1-16'], ['g1_8', 'a1-16'], ['g1_9', 'a1-16']);
-});
-
-test('a skipped step is still remembered after closing the app or going to the character selection', () => {
-  const first = open({ step: 'a1-06', initial: 'g1_4' });
-  first.go('g1_6');
-  const s = open({ after: first.app, initial: 'g1_town' });
-  assert.equal(s.id(), 'a1-11');
-  s.app.login();
-  walk(s, ['g1_town', 'a1-11'], ['g1_4', 'a1-06'], ['g1_5', 'a1-07']);
-});
-
-test('steps that are not coming back: left by the main route, before a step picked by hand, or in a finished act', () => {
+test('jumping ahead counts what is behind as done: the guide does not go back to it alone', () => {
+  walk(open({ step: 'a1-06', initial: 'g1_4' }), ['g1_6', 'a1-11'], ['g1_5', 'a1-11'], ['g1_4', 'a1-11']);
+  walk(open({ step: 'a1-18', initial: 'g1_11' }), ['g1_13_1', 'a1-20'], ['g1_13_2', 'a1-21'], ['g1_12', 'a1-21'], ['g1_11', 'a1-21']);
+  walk(open({ step: 'a1-12', initial: 'g1_7' }), ['g1_8', 'a1-15'], ['g1_7', 'a1-16'], ['g1_9', 'a1-16']);
+  walk(open({ step: 'a4-01', initial: 'g4_town' }), ['g4_3_1', 'a4-08'], ['g4_3_2', 'a4-09'], ['g4_town', 'a4-10'], ['g4_1_1', 'a4-10'], ['g4_2_1', 'a4-10']);
   // Lachlann dead and straight on to Hunting Grounds, without the town.
   walk(open({ step: 'a1-16', initial: 'g1_7' }), ['g1_11', 'a1-18'], ['g1_7', 'a1-18']);
-  const picked = open({ step: 'a1-06', initial: 'g1_4' });
-  picked.go('g1_6');
-  picked.e.goTo('a1-16');
-  walk(picked, ['g1_5', 'a1-16'], ['g1_9', 'a1-16']);
-  walk(open({ step: 'a1-18', initial: 'g1_11' }), ['g1_13_1', 'a1-20'], ['g2_1', 'a2-01'], ['g1_12', 'a2-01']);
 });
 
-test('Act 4 islands in another order: the guide follows, and in Kingsmarch asks for a trip still to do', () => {
-  // The order of a published guide.
-  const s = open({ step: 'a4-01', initial: 'g4_town' });
-  walk(s, ['g4_3_1', 'a4-08'], ['g4_3_2', 'a4-09'], ['g4_town', 'a4-01'], ['g4_2_1', 'a4-05'], ['g4_2_2', 'a4-06'], ['g4_town', 'a4-01'], ['g4_2_2', 'a4-06'], ['g4_town', 'a4-01']);
-  walk(s, ['g4_4_1', 'a4-16'], ['g4_4_2', 'a4-17'], ['g4_town', 'a4-01'], ['g4_5_1', 'a4-11'], ['g4_5_2', 'a4-12'], ['g4_town', 'a4-01']);
-  walk(s, ['g4_1_1', 'a4-02'], ['g4_1_2', 'a4-03'], ['g4_town', 'a4-13'], ['g4_7', 'a4-14'], ['g4_town', 'a4-18'], ['g4_8b', 'a4-19']);
-  // An island left in the middle.
-  walk(open({ step: 'a4-01', initial: 'g4_town' }), ['g4_7', 'a4-14'], ['g4_town', 'a4-01'], ['g4_1_1', 'a4-02'], ['g4_town', 'a4-02'], ['g4_2_1', 'a4-05'], ['g4_1_2', 'a4-03'], ['g4_town', 'a4-04'], ['g4_2_1', 'a4-05'], ['g4_2_2', 'a4-06'], ['g4_town', 'a4-07']);
-});
-
-test('Act 2 with Mastodon Badlands first, or with Valley of the Titans first', () => {
-  walk(open({ step: 'a2-09', initial: 'g2_town' }), ['g2_5_1', 'a2-14'], ['g2_5_2', 'a2-15'], ['g2_town', 'a2-09'], ['g2_4_1', 'a2-10'], ['g2_4_2', 'a2-11'], ['g2_4_3', 'a2-12'], ['g2_town', 'a2-16'], ['g2_6', 'a2-17'], ['g2_7', 'a2-18'], ['g2_town', 'a2-19']);
-  walk(open({ step: 'a2-09', initial: 'g2_town' }), ['g2_6', 'a2-17'], ['g2_7', 'a2-18'], ['g2_town', 'a2-09'], ['g2_4_1', 'a2-10'], ['g2_4_2', 'a2-11'], ['g2_4_3', 'a2-12'], ['g2_town', 'a2-13'], ['g2_5_1', 'a2-14'], ['g2_5_2', 'a2-15'], ['g2_town', 'a2-19'], ['g2_8', 'a2-20']);
-});
-
-test('Act 4 in another order after closing the app: a finished island stays finished, one still to do gets its step', () => {
-  const first = open({ step: 'a4-01', initial: 'g4_town' });
-  first.go('g4_3_1', 'g4_3_2', 'g4_town');
-  const s = open({ after: first.app, initial: 'g4_town' });
-  walk(s, ['g4_town', 'a4-01'], ['g4_3_1', 'a4-01'], ['g4_town', 'a4-01'], ['g4_5_1', 'a4-11']);
-  // Saved before the guide knew the order: what comes before the step is done.
-  walk(open({ step: 'a4-10', initial: 'g4_town' }), ['g4_3_1', 'a4-10'], ['g4_town', 'a4-10'], ['g4_1_1', 'a4-10'], ['g4_7', 'a4-14']);
-});
-
-test('trips done with the app closed: the guide does not ask for them again', () => {
-  // Kedge Bay done before the app opened, then the other islands.
-  walk(open({ step: 'a4-04', initial: 'g4_town', missed: true }), ['g4_3_1', 'a4-08'], ['g4_3_2', 'a4-09'], ['g4_town', 'a4-10'], ['g4_7', 'a4-14'], ['g4_town', 'a4-15']);
-  // Keth done before the app opened.
-  walk(open({ step: 'a2-09', initial: 'g2_town', missed: true }), ['g2_5_1', 'a2-14'], ['g2_5_2', 'a2-15'], ['g2_town', 'a2-16'], ['g2_6', 'a2-17'], ['g2_7', 'a2-18'], ['g2_town', 'a2-19']);
-  // The app installed halfway through the act.
-  const fresh = open({ initial: 'g4_town', missed: true });
-  walk(fresh, ['g4_town', 'a4-01'], ['g4_3_1', 'a4-08'], ['g4_3_2', 'a4-09'], ['g4_town', 'a4-10']);
-  assert.ok(fresh.e.done().has('a4-03'));
-  // The last trip skipped with the app open is still asked for.
-  const s = open({ step: 'a4-01', initial: 'g4_town' });
-  s.go('g4_2_1', 'g4_2_2', 'g4_town');
-  walk(open({ after: s.app, initial: 'g4_3_1', missed: true }), ['g4_3_2', 'a4-09'], ['g4_town', 'a4-01']);
-});
-
-test('the log tells whether the player went on with the app closed', () => {
-  const s = open({ step: 'a4-04', initial: 'g4_town' });
-  s.go('g4_2_1');
-  const last = String(clock.now);
-  const history = (time) => {
-    const { log } = createApp({ saved: s.app.state.get() });
-    log.handle({ type: 'area', areaId: 'g4_2_1', areaLevel: 46, seed: null, time, initial: true });
-    return log.missedAreas;
+test('a look ahead is forgotten on a level-up, a login, a closed app or a step picked by hand', () => {
+  const peek = () => {
+    const s = open({ step: 'a1-06', initial: 'g1_4' });
+    s.go('g1_6');
+    return s;
   };
-  assert.deepEqual([history(last), history(last), history(last + '9'), history(null)], [false, false, true, true]);
-});
-
-test('an island left for later: login before another island, or after the trips are over', () => {
-  const s = open({ step: 'a4-01', initial: 'g4_town' });
-  s.go('g4_2_1', 'g4_2_2', 'g4_town');
-  s.app.login();
-  walk(s, ['g4_3_1', 'a4-08'], ['g4_3_2', 'a4-09'], ['g4_town', 'a4-01']);
-  // On to Arastas without Isle of Kin: the towns after that are for the main route.
-  s.go('g4_4_1', 'g4_4_2', 'g4_town', 'g4_5_1', 'g4_5_2', 'g4_town', 'g4_7', 'g4_town');
-  assert.equal(s.id(), 'a4-01');
-  walk(s, ['g4_8b', 'a4-19'], ['g4_town', 'a4-19'], ['g4_10', 'a4-20'], ['g4_town', 'a4-20']);
-  assert.equal(s.e.done().has('a4-03'), false);
-  walk(s, ['g4_1_1', 'a4-02']);
-});
-
-test('the arrows leave alone a trip that was already done', () => {
-  const s = open({ step: 'a4-01', initial: 'g4_town' });
-  s.go('g4_2_1', 'g4_2_2', 'g4_town');
-  for (let i = 0; i < 6; i++) s.e.next();
-  for (let i = 0; i < 6; i++) s.e.prev();
-  assert.deepEqual([s.id(), ...['a4-02', 'a4-03', 'a4-04', 'a4-05', 'a4-06', 'a4-07'].filter((x) => s.e.done().has(x))], ['a4-01', 'a4-04', 'a4-05', 'a4-06']);
-  walk(s, ['g4_1_1', 'a4-02'], ['g4_1_2', 'a4-03'], ['g4_town', 'a4-07']);
-});
-
-test('areas done in another order: only what was done counts in the progress and in the permanent bonuses', () => {
-  const { app, go, e } = open({ step: 'a4-01', initial: 'g4_town' });
-  app.data.bonusesPt.set(bonuses);
-  const got = () => app.data.bonuses().filter((b) => b.act === 4 && e.done().has(app.rewards().stepsOfBonus(b).doneId)).map((b) => b.area);
-  const before = e.doneCount();
-  assert.deepEqual(got(), []);
-  go('g4_2_1', 'g4_2_2', 'g4_town');
-  assert.equal(e.current().id, 'a4-01');
-  assert.equal(e.doneCount(), before + 3, 'the trip to Kedge Bay and back');
-  assert.deepEqual(got(), ['g4_2_2']);
-});
-
-test('a skipped step is not lost when the arrows of the panel only look at the next one', () => {
-  const s = open({ step: 'a1-06', initial: 'g1_4' });
-  s.go('g1_6');
-  s.e.next();
-  s.e.prev();
-  assert.equal(s.id(), 'a1-11');
-  walk(s, ['g1_5', 'a1-07']);
+  const leveled = peek();
+  leveled.app.level('Zed', 9);
+  walk(leveled, ['g1_4', 'a1-11']);
+  const relogged = peek();
+  relogged.app.login();
+  walk(relogged, ['g1_town', 'a1-11'], ['g1_4', 'a1-11']);
+  walk(open({ after: peek().app, initial: 'g1_town' }), ['g1_4', 'a1-11']);
+  const picked = peek();
+  picked.e.next();
+  picked.e.prev();
+  walk(picked, ['g1_4', 'a1-11']);
 });
 
 // ---------- going backward ----------
@@ -881,6 +787,10 @@ const ng = await import('@angular/core');
 const { HudSyncService } = await web('leveling/hud-sync.service.ts');
 const { LevelService } = await web('leveling/level.service.ts');
 const { ToolsService } = await web('tools/tools.service.ts');
+globalThis.location ??= { hash: '' };
+const { CampaignState } = await web('leveling/campaign.state.ts');
+const { CampaignStripComponent } = await web('leveling/campaign-strip.component.ts');
+const { CampaignRewardsComponent } = await web('leveling/campaign-rewards.component.ts');
 
 // `press`: a button of the panel. `shown`: what the panel gets.
 function openHud(opts) {
@@ -905,6 +815,54 @@ test('panel over the game: the right arrow goes to the next step and the left on
   press('prev');
   press('prev');
   assert.equal(id(), 'a2-02');
+});
+
+// The Campaign screen on the same guide as the panel.
+function screenOf(app) {
+  const providers = [
+    { provide: ng.ɵChangeDetectionScheduler, useValue: { notify: () => undefined } },
+    { provide: CampaignState, useFactory: () => new CampaignState(), deps: [] },
+  ];
+  const injector = ng.Injector.create({ parent: app.injector, providers });
+  const make = (C) => runInInjectionContext(injector, () => new C());
+  return { state: injector.get(CampaignState), strip: make(CampaignStripComponent), rewards: make(CampaignRewardsComponent) };
+}
+
+test('panel over the game and the strip at the top count the same steps, also after a jump ahead', () => {
+  const s = openHud({ step: 'a1-06', initial: 'g1_4' });
+  const { state, strip } = screenOf(s.app);
+  const same = (id) => {
+    assert.equal(s.id(), id);
+    const inStrip = strip.strip().reduce((n, a) => n + (a.pct / 100) * s.e.stepsOfAct(a.act).length, 0);
+    assert.deepEqual([Math.round(s.shown().done * s.e.steps().length), Math.round(inStrip), state.stepsDone()], Array(3).fill(s.e.index()));
+  };
+  same('a1-06');
+  s.go('g1_6');
+  same('a1-11');
+  s.press('next');
+  same('a1-12');
+  s.press('prev');
+  same('a1-11');
+});
+
+test('next and previous: the permanent bonuses before the step count as done, and the ones after it do not', () => {
+  const { app, e } = openHud({ step: 'a4-03' });
+  const { rewards } = screenOf(app);
+  const got = () => rewards.rows().filter((r) => r.b.act === 4 && r.behind).map((r) => r.b.area);
+  const before = got();
+  assert.ok(!before.includes('g4_2_2'));
+  for (let i = 0; i < 4; i++) e.next();
+  assert.ok(got().includes('g4_2_2'));
+  for (let i = 0; i < 4; i++) e.prev();
+  assert.deepEqual(got(), before);
+});
+
+test('panel over the game: no step notes in the panel, two in the bar, and the Act 6 bosses are in them', () => {
+  const html = (file) => fs.readFileSync(path.resolve('renderer/src/web/leveling', file), 'utf8');
+  assert.doesNotMatch(html('hud.component.html'), /stepNotes/);
+  assert.match(html('hud-bar.component.html'), /stepNotes\.slice\(0, 2\)/);
+  assert.match(openHud({ step: 'a6-02' }).shown().stepNotes.slice(0, 2).join(' '), /Asala.*Doryani.*Tavakai/);
+  assert.match(enSteps['a6-02'].notes.slice(0, 2).join(' '), /Asala.*Doryani.*Tavakai/);
 });
 
 test('panel over the game: shows the permanent bonus of the step, and nothing on a step without one', () => {

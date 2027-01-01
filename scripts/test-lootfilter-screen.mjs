@@ -177,6 +177,12 @@ same([emptied, tier(s, 't1').enabled, tier(s, 't1').bases, s.view().intents.leng
   const off = [decor('border').enabled, decor('border').visibility, s.view().intents.at(-1).type];
   await s.setVisibility(decor('border'), 'Show');
   same([off, decor('border').enabled, s.view().intents.length], [[false, 'Show', 'set-enabled'], true, before], 'desmarcar um destaque desliga ele no filtro, e marcar de novo não deixa mudança');
+  // As an older version saved it.
+  await app.lootfilter.edit({ type: 'set-visibility', target: { type: 'decorators->rare', tier: 'border' }, visibility: 'Hide' });
+  await s.refresh();
+  const old = [decor('border').visibility, s.view().intents.length];
+  await s.setVisibility(decor('border'), 'Show');
+  same([old, decor('border').visibility, s.view().intents.length], [['Hide', before + 1], 'Show', before], 'destaque escondido por uma versão antiga: marcar de novo desfaz a mudança');
   await s.setVisibility(decor('large'), 'Show');
   const on = decor('large').enabled;
   await s.setVisibility(decor('large'), 'Hide');
@@ -246,7 +252,7 @@ await s.setVisibility(tier(s, 't2'), 'Hide');
   const asked = [];
   s.api = Object.fromEntries(Object.entries(app.lootfilter).map(([name, fn]) => [name, (...args) => (asked.push(name), fn(...args))]));
   for (const file of ['bbb', 'aaa']) await s.select(file);
-  same(asked, ['select', 'view', 'status', 'select', 'view', 'status'], 'escolher o filtro: o que falta aplicar é perguntado depois de abrir, porque abrir pode corrigir mudanças de uma versão antiga');
+  same(asked, ['select', 'view', 'select', 'view'], 'escolher o filtro só lê: nada é mudado nem aplicado');
   s.api = app.lootfilter;
 }
 s = await open();

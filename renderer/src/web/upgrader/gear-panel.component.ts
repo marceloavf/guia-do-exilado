@@ -17,21 +17,17 @@ import { UpgraderGearService } from './upgrader-gear.service';
   template: `
     @if (gear.selected(); as s) {
       <app-item-card [image]="gear.image(s)" [icon]="gear.icon(s)" [label]="gear.label(s)" [name]="gear.name(s)" [base]="base()" [baseEn]="s.item?.base ?? ''" [sockets]="s.item?.sockets" [card]="card()" [compact]="open()" />
+      @if (open()) {
+        <app-search-options (linkSearch)="linkSearch.emit()" />
+      }
       @if (pob.weaponsUnused()) {
         <p class="note">{{ 'weapons.unused' | t: { n: pob.weaponSetInUse() } }}</p>
       } @else if (noSearch()) {
         <p class="note">{{ 'upg.noFlask' | t }}</p>
       } @else {
-        @if (open()) {
-          <div class="more">
-            <app-search-filters (enter)="find.emit()" />
-            <app-search-options (linkSearch)="linkSearch.emit()" />
-          </div>
-        } @else {
-          <app-search-filters (enter)="find.emit()" />
-        }
+        <app-search-filters [compact]="true" (enter)="find.emit()" />
         <button type="button" class="btn buy big" [disabled]="!search.canSearch()" (click)="find.emit()">
-          <app-icon name="cart" [size]="16" /> {{ (search.searching() ? 'pob.up.searching' : 'upg.find') | t }}
+          <app-icon name="cart" [size]="16" /> {{ (search.searching() ? 'pob.up.searching' : search.rarity() === 'unique' ? 'upg.search' : 'upg.find') | t }}
         </button>
         <div class="two">
           <button type="button" class="btn" (click)="test.emit()"><app-icon name="swords" [size]="15" /> {{ 'upg.test' | t }}</button>
@@ -48,27 +44,23 @@ import { UpgraderGearService } from './upgrader-gear.service';
       min-width: 0;
     }
     app-item-card,
-    .more {
+    app-search-options {
       flex: 1 1 0;
       min-height: 0;
       overflow: auto;
       scrollbar-color: #4a3f33 transparent;
       scrollbar-width: thin;
     }
-    app-item-card:has(+ .more) {
+    app-item-card:has(+ app-search-options) {
       flex: none;
     }
-    /* The filters scroll with the options: fixed below them, they left no room in a small window. */
-    .more {
-      display: flex;
-      flex-direction: column;
-      gap: 14px;
+    app-search-options {
       min-height: 8rem;
     }
     /* One column: the panel has no fixed height to share. */
     @container upgrader (max-width: 880px) {
       app-item-card,
-      .more {
+      app-search-options {
         flex: none;
       }
     }

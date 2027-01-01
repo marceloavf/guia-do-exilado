@@ -1,9 +1,10 @@
 // Pure helpers of the Maps and sessions screen.
 import type { I18n } from '../i18n/i18n';
 import type { AtlasMap, MapRun } from './map-tracker.service';
+import { playedTime } from './session-core';
 import { type GainItem, type SessionGain, itemValue } from './session-gain';
 
-type MapVisit = Pick<MapRun, 'mapId' | 'level' | 'at' | 'secs'>;
+type MapVisit = Pick<MapRun, 'mapId' | 'level' | 'at' | 'secs' | 'played'>;
 
 export interface MapRow {
   map: AtlasMap;
@@ -36,7 +37,7 @@ export function waystoneIcon(areaLevel: number): string {
 type FindMap = (mapId: string) => AtlasMap | undefined;
 
 export function finishedRuns(runs: readonly MapRun[], find: FindMap): MapRun[] {
-  return runs.filter((r) => r.secs > 0 && find(r.mapId));
+  return runs.filter((r) => playedTime(r) > 0 && find(r.mapId));
 }
 
 export function mapRows(runs: readonly MapVisit[], find: FindMap): MapRow[] {
@@ -50,7 +51,7 @@ export function mapRows(runs: readonly MapVisit[], find: FindMap): MapRow[] {
     .flatMap(([id, own]) => {
       const map = find(id);
       if (!map) return [];
-      return [{ map, count: own.length, avg: Math.round(own.reduce((sum, r) => sum + r.secs, 0) / own.length), topLevel: Math.max(...own.map((r) => r.level)), last: Math.max(...own.map((r) => r.at)) }];
+      return [{ map, count: own.length, avg: Math.round(own.reduce((sum, r) => sum + playedTime(r), 0) / own.length), topLevel: Math.max(...own.map((r) => r.level)), last: Math.max(...own.map((r) => r.at)) }];
     })
     .sort((a, b) => b.count - a.count || b.last - a.last);
 }

@@ -27,11 +27,6 @@
             {{ 'price.foil.' + p.filters.foil | t }}
           </button>
         }
-        @if (p.mutatedItem) {
-          <button class="cp" [class.on]="p.filters.mutated === 'yes'" [class.red]="p.filters.mutated === 'yes'" (click)="cycleFlag('mutated')" [title]="'price.mutatedHint' | t">
-            {{ 'price.mutated.' + p.filters.mutated | t }}
-          </button>
-        }
         @if (!p.isWaystone) {
           @let cl = (p.filters.corrupted === 'yes' ? 'price.corrupted' : p.filters.corrupted === 'no' ? 'price.clean' : 'price.corruptedAny') | t;
           <button class="fi" [class]="'s-' + p.filters.corrupted" (click)="cycleCorrupted()" [title]="cl + ' · ' + ('price.corrHint' | t)" [attr.aria-label]="cl">

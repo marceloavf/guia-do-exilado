@@ -16,9 +16,8 @@ const TIE = 0.03;
 // Mean colour spread (0-255) of such a cell is 12 at most; the blue behind any other item gives 21 or more.
 const GREY_SPREAD = 16;
 const GREY_TIE = 0.06;
-// Pieces of other items look like orbs and idols up to 0.84 in colour, and too much in grey: there these get no name, not even an Omen's.
-const PLAIN = ['currency', 'idols'];
-const PLAIN_SCORE = 0.85;
+// Compared only so an orb or an idol is not taken for an Omen: they get no name.
+const UNNAMED = ['currency', 'idols'];
 // The title's position can be a few pixels off.
 const NUDGES = [-0.03, 0, 0.03];
 // Where the game draws an icon in its cell, in cells (real captures).
@@ -117,8 +116,8 @@ function matchCell(viewAt, colours, greys) {
       best = { t, score };
     } else second = Math.max(second, score);
   }
-  if (grey && PLAIN.includes(best.t.cat)) return null;
-  return best && best.score >= (PLAIN.includes(best.t.cat) ? PLAIN_SCORE : MIN_SCORE) && best.score - second >= (grey ? GREY_TIE : TIE) ? best : null;
+  if (!best || UNNAMED.includes(best.t.cat)) return null;
+  return best.score >= MIN_SCORE && best.score - second >= (grey ? GREY_TIE : TIE) ? best : null;
 }
 
 // grid = { x, y, cell, cols, rows } in pixels of the image. Hits: { name, cat, score, x, y, size }.

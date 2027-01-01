@@ -31,10 +31,11 @@ const SEARCHES = [
   { id: 'all', filters: {}, split: true },
 ];
 const category = (option) => ({ type_filters: { filters: { category: { option } } } });
+const EVERY_GEM = { of: 'all', filters: category('gem'), split: true };
 // Only when the search in `of` left something out: a narrower one shows its own 100 dearest and 100 cheapest.
 // map is the last one: most of it is waystones and tablets, which poe.ninja has no price for.
 const EXTRA = [
-  { of: 'all', filters: category('gem'), split: true },
+  EVERY_GEM,
   { of: 'currency', filters: category('currency.omen'), split: true },
   { of: 'currency', filters: category('currency.rune'), split: true },
   { of: 'currency', filters: category('currency.soulcore'), split: true },
@@ -274,6 +275,8 @@ async function readStash({ trade, league, account, signal, onProgress = () => {}
   if (!acc) throw new PatrimonyError('account');
   let used = 0;
   let capped = false;
+  // Every gem for sale was found: what only the last searches show has no price then.
+  let gemsFound = false;
   const take = () => {
     if (used >= budget) {
       capped = true;
@@ -306,9 +309,10 @@ async function readStash({ trade, league, account, signal, onProgress = () => {}
   let skipped = null;
   let error = null;
 
+  // true = the site showed everything there is.
   const lookUp = async (s, step, steps) => {
     check();
-    if (!take()) return;
+    if (!take()) return false;
     const kind = s.of ?? s.id;
     const mine = (byKind[kind] ??= new Set());
     const keep = (r) => {
@@ -325,10 +329,12 @@ async function readStash({ trade, league, account, signal, onProgress = () => {}
     if (s.id) totals[s.id] = total;
     keep(first);
     const got = Array.isArray(first?.result) ? first.result.length : 0;
-    if (!s.split || total <= got || got < SEARCH_IDS) return;
+    if (!s.split || total <= got || got < SEARCH_IDS) return total <= got;
     check();
-    if (!take()) return;
-    keep(await trade.search(league, buildQuery(s, acc, 'asc'), opts));
+    if (!take()) return false;
+    const last = await trade.search(league, buildQuery(s, acc, 'asc'), opts);
+    keep(last);
+    return total <= new Set([...first.result, ...(Array.isArray(last?.result) ? last.result : [])]).size;
   };
 
   const leftOut = (kind) => totals[kind] > (kind === 'all' ? every : byKind[kind])?.size;
@@ -371,20 +377,26 @@ async function readStash({ trade, league, account, signal, onProgress = () => {}
     const steps = list.length + 1;
     try {
       for (const s of whole ? EXTRA : []) {
-        if (leftOut(s.of) && budget - used - main.length >= EXTRA_COST) await lookUp(s, steps, steps);
+        if (!leftOut(s.of) || budget - used - main.length < EXTRA_COST) continue;
+        const shownAll = await lookUp(s, steps, steps);
+        if (s === EVERY_GEM) gemsFound = shownAll;
       }
     } catch (err) {
       // They only add to what was found: without them the reading goes on, unless the player has to act.
       if (signal?.aborted || err?.code === 'cancelled' || err?.code === 'login' || err?.code === 'blocked' || err?.authExpired || err?.blocked) throw err;
     }
 
-    const pages = [...main, ...batches(without(extra, ids)), ...batches(without(every, ids, extra))];
+    const priced = [...main, ...batches(without(extra, ids))];
+    const pages = [...priced, ...batches(without(every, ids, extra))];
+    const needed = gemsFound ? priced.length : pages.length;
+    // Gems the site did not show: this reading may have fewer than the last one.
+    const gemsOut = whole && !gemsFound && leftOut('all');
     const t0 = now();
     let done = 0;
     for (const page of pages) {
       check();
       if (!take()) {
-        capped = done < main.length;
+        capped = done < needed;
         break;
       }
       const etaS = done ? Math.ceil(((now() - t0) / done) * (pages.length - done) / 1000) : 0;
@@ -397,6 +409,7 @@ async function readStash({ trade, league, account, signal, onProgress = () => {}
       }
       done += 1;
     }
+    capped ||= gemsOut;
     check();
   } catch (err) {
     if (err?.code === 'cancelled' || signal?.aborted || (!listings.length && !rows.length)) throw err;

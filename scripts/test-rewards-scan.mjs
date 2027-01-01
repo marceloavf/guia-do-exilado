@@ -160,7 +160,7 @@ const shapes = {
   'chaos orb': (x, y) => ((x - 0.5) ** 2 + (y - 0.5) ** 2 < 0.12 ? [200, 120, 30] : [30, 20, 15]),
   'omen of light': (x, y) => [80, 220 * y, 220 * x],
 };
-const templates = Object.entries(shapes).map(([name, fn]) => ({ name, cat: 'currency', ...iconFeature(makeIcon(fn), ICON, ICON) }));
+const templates = Object.entries(shapes).map(([name, fn]) => ({ name, cat: 'ritual', ...iconFeature(makeIcon(fn), ICON, ICON) }));
 ok(templates.every((t) => t.at?.length && t.val?.length), 'molde de cada ícone');
 
 const W = 480;
@@ -312,13 +312,13 @@ const sold = ninja.filter(([, rel]) => /^icons\/ninja\/(ritual|currency|idols)-/
   const search = (bitmap) => findIconsOffThread({ bitmap, imgW: shot.w, imgH: shot.h, grid: { x: 10, y: 10, cell: 105.4, cols: 2, rows: 5 }, rendererDir: pub, log: () => undefined });
   const r = await search(withMore('divine orb', 'idol of eeshta', 'warding rune of hollowing'));
   ok(r.templates > 100 && r.templates <= sold.length, `só os itens do Ritual são comparados: ${r.templates} de ${ninja.length}`);
-  same(r.items.map((h) => [h.name, h.cat]), [['omen of dextral crystallisation', 'ritual'], ['divine orb', 'currency'], ['omen of sinistral crystallisation', 'ritual'], ['idol of eeshta', 'idols'], ['omen of gambling', 'ritual']], 'moeda e ídolo ao lado dos Omens da foto real; a runa não vira ídolo');
+  same(r.items.map((h) => [h.name, h.cat]), found.map((h) => [h.name, 'ritual']), 'moeda, ídolo e runa ao lado dos Omens da foto real: só os Omens ganham nome');
   const set = withMore('idol of alira', "lesser jeweller's orb");
   for (let i = 0; i < set.length; i += 4) set[i] = set[i + 1] = set[i + 2] = 0.6 * (0.114 * set[i] + 0.587 * set[i + 1] + 0.299 * set[i + 2]);
   same((await search(set)).items.map((h) => h.name), found.map((h) => h.name), 'sem cor, ídolo e moeda ficam sem nome em vez de virar um Omen');
   stopIconWorker();
 }
-// 113 uniques drawn on the slot, in colour and in grey: no piece of them gets the name of an orb or an idol.
+// 113 uniques drawn on the slot, in colour and in grey: no piece of them gets a wrong name.
 {
   const templates = sold.flatMap(([name, rel]) => {
     const png = decodePng(fs.readFileSync(path.join(pub, rel)));
@@ -350,7 +350,7 @@ const sold = ninja.filter(([, rel]) => /^icons\/ninja\/(ritual|currency|idols)-/
 }
 
 // --- the search runs in a worker thread with the icons decoded there ---
-const workerIcons = Object.entries(shapes).map(([name, fn]) => ({ name, cat: 'currency', png: new Uint8Array(encodePng(makeIcon(fn), ICON, ICON)) }));
+const workerIcons = Object.entries(shapes).map(([name, fn]) => ({ name, cat: 'ritual', png: new Uint8Array(encodePng(makeIcon(fn), ICON, ICON)) }));
 const worker = new Worker(path.join(dir, 'icon-worker.cjs'));
 const askWorker = (msg) => new Promise((resolve) => {
   worker.once('message', resolve);

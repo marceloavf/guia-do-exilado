@@ -32,7 +32,6 @@ const chat = require('./shortcuts/chat.cjs');
 const clipboardWatch = require('./shortcuts/clipboard-watch.cjs');
 const gameFocus = require('./shortcuts/game-focus.cjs');
 const hotkeys = require('./shortcuts/hotkeys.cjs');
-const keyShield = require('./shortcuts/key-shield.cjs');
 const pobIpc = require('./pob/pob-ipc.cjs');
 const lootfilterIpc = require('./lootfilter/lootfilter-ipc.cjs');
 const authorWindow = require('./lootfilter/author-window.cjs');
@@ -372,7 +371,6 @@ app.whenReady().then(async () => {
 
 app.on('will-quit', () => {
   globalShortcut.unregisterAll();
-  keyShield.unshieldKeys();
   if (envTimer) clearInterval(envTimer);
   if (focusTimer) clearInterval(focusTimer);
   clipboardWatch.stopClipboardWatch();

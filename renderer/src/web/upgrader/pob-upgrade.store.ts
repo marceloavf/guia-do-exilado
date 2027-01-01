@@ -96,19 +96,19 @@ export class PobUpgradeStore {
     source: this.slotPicked,
     computation: () => false,
   });
-  // A rare is measured as sold, with its own runes and anoint, like the in-game card. Uniques are sold with the sockets empty,
-  // so they borrow the ones of the item they would replace.
-  private readonly ownRunes = computed(() => this.uniques() || this.onlyWorn());
-  readonly augmentBehaviour = linkedSignal<boolean, Behaviour>({ source: this.ownRunes, computation: (own) => (own ? 'Copy Current' : 'Keep') });
-  readonly anointBehaviour = linkedSignal<boolean, Behaviour>({ source: this.ownRunes, computation: (own) => (own ? 'Copy Current' : 'Keep') });
+  // Runes and anoint chosen by the player: they stay when the rarity changes. null = what is usual for the rarity.
+  readonly augmentPicked = signal<Behaviour | null>(null);
+  readonly anointPicked = signal<Behaviour | null>(null);
   readonly jewelType = signal<'Base' | 'Radius'>('Base');
   readonly requiredMods = signal<PobTraderModConstraint[]>([]);
   readonly blockedMods = signal<PobTraderModConstraint[]>([]);
   readonly pasteUrl = signal('');
   readonly result = signal<PobTraderSearchResult | null>(null);
-  // What the ranking of uniques on screen was asked with: more copies come with the same filters.
+  // What the ranking of uniques on screen was made with.
   readonly uniquesAsked = signal<PobTraderSearchOpts | null>(null);
-  // Unique picked in the ranking; empty = the copies of all of them.
+  // Filters of the copies on screen; empty = none was searched yet.
+  readonly copiesFilters = signal('');
+  // Unique picked in the ranking; empty = the copies of all that were searched.
   readonly uniquePicked = signal('');
   // Slot and temporary item the result is for.
   readonly resultKey = signal('');
@@ -138,7 +138,6 @@ export class PobUpgradeStore {
         this.slotMods.set([]);
         this.requiredMods.set([]);
         this.blockedMods.set([]);
-        this.minWeight.set(null);
       }
       lastId = id;
     });

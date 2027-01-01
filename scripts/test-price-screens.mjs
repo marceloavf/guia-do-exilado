@@ -24,7 +24,6 @@ let indexes = 0;
 let showItem = null;
 // Live searches the price check asked for.
 const watched = [];
-let oneCurrency = false;
 const bridge = {
   price: {
     data: async () => (downloads++, lists('# to maximum Life')),
@@ -35,7 +34,7 @@ const bridge = {
     logUnmatched: () => undefined,
   },
   item: { onShow: (cb) => (showItem = cb) },
-  live: { addQuery: async (...sent) => (watched.push(sent), { ok: true, data: { oneCurrency } }) },
+  live: { addQuery: async (...sent) => (watched.push(sent), { ok: true, data: {} }) },
 };
 class ConfigService {}
 class DataService {}
@@ -174,7 +173,7 @@ const openItemWindow = async (language) => {
   t.same(chips(), ['ilvl'], 'o item seguinte mostra só os filtros dele');
 }
 
-// ---------- No listing: the broad search is one click away ----------
+// ---------- Exact and broad ----------
 {
   start('en');
   price.update((p) => ({ ...p, exact: true }));
@@ -183,15 +182,9 @@ const openItemWindow = async (language) => {
   const dps = () => state.plan().stats.find((s) => s.enabled && s.min !== null).min;
   const exact = dps();
   searches.length = 0;
-  t.same(state.canWiden(), true, 'busca exata: dá para ampliar');
   state.setExact(false);
   await settle();
-  t.same([searches.length, dps() < exact, state.canWiden()], [1, true, false], 'um clique faz uma busca só, pedindo menos, e não oferece ampliar de novo');
-  state.setExact(true);
-  state.plan.update((p) => ({ ...p, stats: p.stats.map((s) => ({ ...s, min: s.min === null ? null : 1 })) }));
-  t.same(state.canWiden(), false, 'números que o jogador já baixou não sobem de volta');
-  state.plan.update((p) => ({ ...p, stats: p.stats.map((s) => ({ ...s, enabled: false })) }));
-  t.same(state.canWiden(), false, 'sem mod marcado não há o que ampliar');
+  t.same([searches.length, dps() < exact], [1, true], 'Amplo sem busca rodando: um clique faz uma busca só, pedindo menos');
   price.update((p) => ({ ...p, exact: false }));
 }
 
@@ -234,7 +227,7 @@ const openItemWindow = async (language) => {
   t.same((await pick('Boots', "Guatelitzi's Thesis", 'soulcore')).slice(1), [5, "Lose 5% of maximum Life per second while Sprinting (Guatelitzi's Thesis)"], 'vida perdida por segundo');
   t.same((await pick('Boots', 'Rune of Liberation')).slice(1), [0.3, '0.3 metres to Dodge Roll distance (Rune of Liberation)'], 'distância em metros');
   t.same((await pick('Gloves', 'Carved Majesty')).slice(1), [4, 'Companions gain Onslaught for 4 seconds on Hitting your Marked targets (Carved Majesty)'], 'duração em segundos');
-  t.same((await added('S S', "Tacati's Soul Core of Affliction"))[0].slice(0, 3), ['rune.stat_1772929282', null, -10], 'inimigos com -10% de resistência: quanto menor, melhor, então é um máximo');
+  t.same((await added('S S', "Tacati's Soul Core of Affliction"))[0].slice(0, 3), ['rune.stat_1772929282', -10, null], 'inimigos com -10% de resistência: o valor da runa vai no mínimo');
 }
 
 // ---------- Live search of the item on screen ----------
@@ -256,9 +249,6 @@ const openItemWindow = async (language) => {
     [1, 'Dawn', { option: 'divine', max: 2.5 }, { amount: 2.5, currency: 'divine' }, 'live.started'],
     'busca ao vivo: acompanha os anúncios da liga até o preço digitado, na moeda escolhida',
   );
-  oneCurrency = true;
-  await bar.startWatch();
-  t.same(bar.watchMsg(), { text: 'live.startedOne', bad: false }, 'busca ao vivo: sem a cotação das moedas, a tela diz que só a moeda escolhida é acompanhada');
 }
 
 // ---------- Modifiers the player adds to the search ----------

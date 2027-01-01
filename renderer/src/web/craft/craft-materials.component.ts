@@ -120,11 +120,13 @@ export class CraftMaterialsComponent {
   protected chooseOmen(o: Omen): void {
     const cur = this.state.omens();
     if (cur.some((x) => x.id === o.id)) {
-      this.state.omens.set(cur.filter((x) => x.id !== o.id));
+      this.state.switchOffOmens([o.id]);
       return;
     }
     const side = o.effect === 'sinistral' || o.effect === 'dextral';
-    this.state.omens.set([...cur.filter((x) => (waitsReveal(x) || waitsReveal(o) || x.actions.some((a) => o.actions.includes(a))) && !(side && (x.effect === 'sinistral' || x.effect === 'dextral')) && !(isLord(o) && isLord(x))), o]);
+    const stays = (x: Omen): boolean => (waitsReveal(x) || waitsReveal(o) || x.actions.some((a) => o.actions.includes(a))) && !(side && (x.effect === 'sinistral' || x.effect === 'dextral')) && !(isLord(o) && isLord(x));
+    this.state.switchOffOmens(cur.filter((x) => !stays(x)).map((x) => x.id));
+    this.state.omens.update((v) => [...v, o]);
   }
 
   protected omenOn(o: Omen): boolean {

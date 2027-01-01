@@ -201,7 +201,7 @@ class TradeClient {
     if (res.status === 429) g.blockedUntil = Math.max(g.blockedUntil, Date.now() + (Number(res.headers.get('retry-after')) || 10) * 1000);
   }
 
-  async http(url, { method = 'GET', body, gate, fresh, noStore = false, maxWaitMs = MAX_WAIT_MS, forceAnonymous = false, requireLogin = false, headers = {}, reserve = 0, signal } = {}) {
+  async http(url, { method = 'GET', body, gate, fresh, noStore = false, maxWaitMs = MAX_WAIT_MS, forceAnonymous = false, requireLogin = false, headers = {}, reserve = 0, confirming = false, signal } = {}) {
     const host = new URL(url).host;
     if (!ALLOWED_HOSTS.has(host)) throw new TradeError(tr('Host não permitido', 'Host not allowed'));
     const hostWait = (this.hostBlockedUntil.get(host) || 0) - Date.now();
@@ -217,10 +217,10 @@ class TradeClient {
       g.as(signed);
       // Asks again after sleeping: another waiting request may have taken the free slot.
       let waited = 0;
-      for (let wait = g.waitMs(reserve); wait > 0; wait = g.waitMs(reserve)) {
+      for (let wait = g.waitMs(reserve, confirming); wait > 0; wait = g.waitMs(reserve, confirming)) {
         if (waited + wait > maxWaitMs) {
           const s = Math.ceil(wait / 1000);
-          throw new TradeError(limitText(g.holding(Date.now(), reserve).rule, s, { gate, signed }), { retry: s });
+          throw new TradeError(limitText(g.holding(Date.now(), reserve, confirming).rule, s, { gate, signed }), { retry: s });
         }
         await sleep(wait, signal);
         waited += wait;
@@ -527,6 +527,9 @@ class TradeClient {
     const held = this.inDemand.get(asked);
     const until = held && tokenExp(held.token);
     const confirmed = until && until <= Date.now() ? null : held;
+    // One confirmation per answer of the site goes without the pause between clicks.
+    const confirming = !!confirmed?.quick;
+    if (confirming) this.inDemand.set(asked, { ...confirmed, quick: false });
     if (confirmed) token = confirmed.token;
     else if (listing?.id && listing.queryId) {
       const read = await this.freshHideoutToken(token, listing);
@@ -540,6 +543,7 @@ class TradeClient {
       method: 'POST',
       body: confirmed ? { token, continue: confirmed.answer } : { token },
       gate: 'travel',
+      confirming,
       maxWaitMs: 0,
       fresh: true,
       requireLogin: true,
@@ -560,7 +564,7 @@ class TradeClient {
     this.log('esconderijo: viagem pedida', { ok: !!j.success, disputado: !!j.continue });
     // Like the site: an item in demand needs a second click, with the same token and the value of this answer.
     if (!j.success && j.continue) {
-      this.inDemand.set(asked, { token, answer: j.continue });
+      this.inDemand.set(asked, { token, answer: j.continue, quick: !confirmed });
       throw new TradeError(tr('O site diz que tem muita gente atrás deste item. Clique de novo para ir mesmo assim.', 'The site says this item is in demand. Click again to go anyway.'), { code: 'demand' });
     }
     this.spendToken(asked, token);

@@ -39,8 +39,10 @@ function saveConfig() {
 }
 
 // The height of the screen is the limit of a card that does not scroll: its corner would be cut too.
-function largest({ kind, spec, area }) {
-  return spec.fits ? Math.min(SIZE_MAX, (area.height / spec.size().height) * overlaySize(kind)) : SIZE_MAX;
+// Never under the size it has now: a card already taller than the screen would shrink when pulled to grow.
+function largest(kind, spec, area) {
+  const now = overlaySize(kind);
+  return spec.fits ? Math.min(SIZE_MAX, Math.max(now, (area.height / spec.size().height) * now)) : SIZE_MAX;
 }
 
 function sizeFor(job, cursor) {
@@ -49,7 +51,7 @@ function sizeFor(job, cursor) {
   const dy = cursor.y - from.y;
   const { width: w, height: h } = bounds;
   const grown = spec.sideways ? dx / w : (dx * w + dy * h) / (w * w + h * h);
-  return Math.max(SIZE_MIN, Math.round(Math.min(largest(job), size * (1 + grown)) * 1000) / 1000);
+  return Math.max(SIZE_MIN, Math.round(Math.min(job.max, size * (1 + grown)) * 1000) / 1000);
 }
 
 // The corner across from the one being pulled stays where it is.
@@ -85,7 +87,7 @@ function begin({ kind, spec, win }, from) {
   finish();
   const bounds = win.getBounds();
   const area = screen.getDisplayMatching(bounds).workArea;
-  active = { kind, spec, win, from, bounds, area, size: overlaySize(kind), left: leftSide(spec, win), changed: false, timer: null };
+  active = { kind, spec, win, from, bounds, area, size: overlaySize(kind), max: largest(kind, spec, area), left: leftSide(spec, win), changed: false, timer: null };
   shared.resizing = true;
   spec.begin?.(bounds);
   return active;

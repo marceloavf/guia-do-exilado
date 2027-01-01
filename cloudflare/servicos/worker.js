@@ -18,8 +18,6 @@ const MAX_LINKS = 3;
 // Active listings per person, by kind.
 const MAX_ACTIVE = { service: 2, sell: 4 };
 const LIST_MAX = 100;
-// Ads of the best rated sent after those. With every text full, all of them still fit in the 512 KB the app accepts.
-const RATED_MAX = 80;
 const LIST_CACHE_MS = 60e3;
 // The same person rates the same provider once in this time.
 const VOUCH_REPEAT = DAY;
@@ -725,17 +723,14 @@ async function listServices(c, request, url) {
   const own = exact ? await copyOf(true) : null;
   if (own != null) return listResponse(own);
   // One query per spelling: with several in one, the index no longer gives the order and every ad of the league is read.
-  const listed = async (rest, ...values) => {
-    const sql = `${SERVICE_SELECT} WHERE s.league = ? AND s.kind = ? AND s.expires_at > ? AND u.status = 'ok' AND l.verified_at IS NOT NULL ${rest}`;
-    const lists = await c.env.DB.batch(names.map((l) => c.env.DB.prepare(sql).bind(l, kind, c.now, ...values)));
-    return lists.flatMap((l) => l.results);
-  };
-  const rows = (await listed(`ORDER BY s.expires_at DESC LIMIT ${LIST_MAX}`)).sort((a, b) => b.expires_at - a.expires_at).slice(0, LIST_MAX);
-  if (rows.length === LIST_MAX) {
-    // The app puts the best rated first, so theirs go even when older. This reads all the other ads of the league: only when it has this many.
-    const rated = await listed(`AND s.expires_at < ? AND u.rep_good >= ${TIERS.at(-1)[1]} ORDER BY u.rep_good DESC LIMIT ${RATED_MAX}`, rows.at(-1).expires_at);
-    rows.push(...rated.sort((a, b) => b.rep_good - a.rep_good).slice(0, RATED_MAX));
-  }
+  const lists = await c.env.DB.batch(
+    names.map((l) =>
+      c.env.DB.prepare(
+        `${SERVICE_SELECT} WHERE s.league = ? AND s.kind = ? AND s.expires_at > ? AND u.status = 'ok' AND l.verified_at IS NOT NULL ORDER BY s.expires_at DESC LIMIT ${LIST_MAX}`,
+      ).bind(l, kind, c.now),
+    ),
+  );
+  const rows = lists.flatMap((l) => l.results).sort((a, b) => b.expires_at - a.expires_at).slice(0, LIST_MAX);
   const body = JSON.stringify({ services: rows.map((r) => serviceOut(r)), at: c.now });
   if (listMemo.size >= 192) listMemo.delete(listMemo.keys().next().value);
   listMemo.set(memoKey(league, kind, exact), { until: c.now + LIST_CACHE_MS, body });

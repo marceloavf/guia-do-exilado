@@ -76,7 +76,7 @@ export const HELP_EN: HelpSection[] = [
         t: 'list',
         items: [
           'Entering the step destination moves the guide to the next step.',
-          'Skipping steps is fine: the guide follows the area you enter and goes back to a skipped step when you go do it.',
+          'Skipping steps is fine: entering an area further ahead catches the guide up.',
           'Dying or going back to a checkpoint does not count as progress.',
           'Optional content (extra bosses, chests) shows with the step, without changing the route.',
         ],
@@ -429,7 +429,7 @@ export const HELP_EN: HelpSection[] = [
           '**Tabs that do not show up**: the app only sees what the trade site shows, so tabs that are not public stay out.',
           '**No price**: items without one fixed price, such as rares, waystones and skill gems. They are not part of the total.',
           '**Not read**: the site shows at most 200 items per search. Anything past that stays out of the total.',
-          '**Change**: choose Divine or Exalted. When Divine goes up, the same stash is worth less in Divine.',
+          '**Change**: shown in Divine. When Divine goes up, the same stash is worth less in Divine.',
         ],
       },
       { t: 'goto', label: 'Open the Stash Tracker', route: '/patrimonio' },

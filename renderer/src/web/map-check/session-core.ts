@@ -160,10 +160,13 @@ export function pushSession(list: readonly MapSession[], s: MapSession, max = MA
   return [s, ...list.filter((x) => x.id !== s.id)].slice(0, max);
 }
 
+// Time in the map without the time away from the keyboard; runs saved by older versions do not tell them apart.
+export const playedTime = (r: { secs: number; played?: number }): number => r.played ?? r.secs;
+
 export function mapsBetween<T extends SessionMap & { played?: number }>(runs: readonly T[], start: number, end: number): SessionMap[] {
   return runs
     .filter((r) => r.at >= start && r.at <= end)
-    .map((r) => ({ mapId: r.mapId, level: r.level, at: r.at, secs: r.played ?? r.secs, deaths: r.deaths }))
+    .map((r) => ({ mapId: r.mapId, level: r.level, at: r.at, secs: playedTime(r), deaths: r.deaths }))
     .filter((r) => r.secs > 0);
 }
 

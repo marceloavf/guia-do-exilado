@@ -11,8 +11,7 @@ export interface ModPart {
   shown?: string;
 }
 
-// 'mutated': put on a Vaal unique by the Vaal Cultivation Orb ("Vaal Unique Modifier"), called so by the trade site.
-type ModOrigin = 'crafted' | 'desecrated' | 'fractured' | 'essence' | 'corrupted' | 'mutated' | null;
+type ModOrigin = 'crafted' | 'desecrated' | 'fractured' | 'essence' | 'corrupted' | null;
 
 export interface ItemMod {
   kind: ModKind;
@@ -69,7 +68,7 @@ const HEADER = /^\{\s*([A-Za-z ]*?)\s*Modifier(?:\s+"([^"]*)")?(?:\s*\((?:Tier|R
 
 function headerKind(words: string): { kind: ModKind; origin: ModOrigin } {
   const w = words.toLowerCase();
-  const origin: ModOrigin = /fractured/.test(w) ? 'fractured' : /crafted|master/.test(w) ? 'crafted' : /desecrated/.test(w) ? 'desecrated' : /essence/.test(w) ? 'essence' : /corrupted/.test(w) ? 'corrupted' : /vaal unique/.test(w) ? 'mutated' : null;
+  const origin: ModOrigin = /fractured/.test(w) ? 'fractured' : /crafted|master/.test(w) ? 'crafted' : /desecrated/.test(w) ? 'desecrated' : /essence/.test(w) ? 'essence' : /corrupted/.test(w) ? 'corrupted' : null;
   const kind: ModKind = /prefix/.test(w) ? 'prefix' : /suffix/.test(w) ? 'suffix' : /implicit/.test(w) ? 'implicit' : /unique/.test(w) ? 'unique' : /rune/.test(w) ? 'rune' : /enchant/.test(w) ? 'enchant' : origin === 'desecrated' ? 'desecrated' : 'explicit';
   return { kind, origin };
 }

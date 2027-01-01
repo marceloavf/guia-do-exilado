@@ -146,6 +146,13 @@ const BEST_TARGETS = 4;
 
 const groupWorth = (sizes: number[] | null): number => (sizes ? Math.min(1, sizes.slice(1).reduce((a, b) => a + b, 0) / FULL_GROUP) : 0);
 
+// Why there is no target: enemies next to the faction, but all under attack, or none at all.
+export function noTargetKey(castles: readonly Castle[], faction: CastleFaction): string {
+  const byIndex = indexMap(castles);
+  const busy = castles.some((t) => t.faction !== faction && t.underAttack && t.adjacent.some((i) => byIndex.get(i)?.faction === faction));
+  return busy ? 'castles.target.busy' : 'castles.target.none';
+}
+
 // Enemy castles next to the faction, best first: least power to beat, few commanders, many routes in, joins our groups, splits theirs.
 // One under attack is left out: the game takes one attacker at a time.
 export function bestTargets(castles: readonly Castle[], faction: CastleFaction, power: (c: Castle) => number = (c) => c.strength, n = BEST_TARGETS): BestTarget[] {

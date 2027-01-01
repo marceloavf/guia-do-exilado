@@ -316,49 +316,49 @@ for (const ms of [25, 400, 800]) {
 
 // ---------- Chat macro with the game slow to answer ----------
 // A bit more than the message stays on the clipboard.
-const BACK_MS = 10_500;
+const BACK_MS = 1700;
 for (const counts of [true, false]) {
   const how = counts ? '' : ' (sem o contador do Windows)';
   Object.assign(pc, { counts, chat: [], prices: [] });
   await goTo('game');
-  for (const late of [300, 3000, 9000]) {
+  for (const late of [300, 1200]) {
     copy('texto do jogador');
     Object.assign(pc, { late, chat: [] });
     await sendChatCommand('/hideout');
     await pass(BACK_MS);
-    same([pc.chat, pc.clip], [['/hideout'], 'texto do jogador'], `macro com o jogo carregando por ${late} ms: vai o comando, e depois volta o que estava copiado${how}`);
+    same([pc.chat, pc.clip], [['/hideout'], 'texto do jogador'], `macro com o jogo travado por ${late} ms: vai o comando, e depois volta o que estava copiado${how}`);
   }
   Object.assign(pc, { late: 0, chat: [] });
   await sendChatCommand('/hideout');
-  await pass(2200);
-  pc.front = '';
-  await pass(100);
-  pc.front = 'game';
-  await pass(2000);
-  same(pc.clip, '/hideout', `macro: um instante sem janela na frente não é sair do jogo${how}`);
+  await pass(700);
   pc.front = 'browser';
-  await pass(600);
-  same(pc.clip, 'texto do jogador', `macro: saindo do jogo, o que estava copiado volta logo${how}`);
+  await pass(700);
+  const before = pc.clip;
+  await pass(200);
+  same([before, pc.clip], ['/hideout', 'texto do jogador'], `macro: o que estava copiado volta em 1,5 segundo, com o jogo na frente ou não${how}`);
   await goTo('game');
-  Object.assign(pc, { late: 9000, chat: [] });
   await sendChatCommand('/hideout');
-  await pass(6000);
+  await pass(1000);
+  pc.late = 1200;
   await sendChatCommand('/kills');
-  await pass(6000);
+  await pass(1000);
   same(pc.clip, '/kills', `segunda macro durante a espera: o texto do jogador não volta antes de o jogo ler a segunda${how}`);
-  await pass(BACK_MS - 6000);
+  await pass(BACK_MS - 1000);
   same([pc.chat.at(-1), pc.clip], ['/kills', 'texto do jogador'], `segunda macro durante a espera: no fim volta o texto do jogador, e não o primeiro comando${how}`);
   pc.late = 0;
   await sendChatCommand('/hideout');
-  await pass(4000);
-  pc.price = { since: Date.now(), until: Date.now() + 1000, locked: true };
   await pass(500);
-  ok(pc.price, `macro: o comando que ainda está copiado não encerra um preço pedido depois${how}`);
+  pc.price = { since: Date.now(), until: Date.now() + 5000, locked: true };
+  await pass(2500);
+  ok(pc.price, `macro: nem o comando nem o texto que volta encerram um preço pedido depois${how}`);
   copy('texto que não é item');
   await pass(200);
   same(pc.price, null, `macro: poucos segundos depois, uma cópia sem item já encerra o preço pedido${how}`);
+  await sendChatCommand('/hideout');
+  await pass(500);
+  copy('cópia durante a espera');
   await pass(BACK_MS);
-  same(pc.clip, 'texto que não é item', `macro: a cópia feita durante a espera fica${how}`);
+  same(pc.clip, 'cópia durante a espera', `macro: a cópia feita durante a espera fica${how}`);
   copy('texto do jogador');
   await sendChatCommand('/hideout');
   await pass(1000);

@@ -201,7 +201,28 @@ await test('gemas brutas à venda no meio de centenas de raros: todas são lidas
   const small = await readFrom([...many(40, 'armour', 'Glacier Coil'), ...many(10, 'gem', 'Uncut Skill Gem (Level 20)')]);
   assert.deepEqual([small.requests, small.unread], [1 + 4 + 5, 0], 'baú que cabe nas buscas de sempre: nenhuma busca a mais');
   const busy = await readFrom([...rares(300), ...many(20, 'currency', 'Divine Orb')], 5);
-  assert.deepEqual([busy.partial, busy.count('currency'), busy.saved.history.length], [false, 20, 1], 'sem vaga para a busca a mais: a leitura segue sem ela');
+  assert.deepEqual([busy.partial, busy.count('currency'), busy.capped, busy.saved.history.length], [false, 20, true, 0], 'sem vaga para a busca a mais: a leitura segue sem ela, mas pode ter faltado gema e não vira ponto do gráfico');
+});
+
+await test('gema que não coube na leitura não aparece como perda no gráfico', async () => {
+  const gems = many(40, 'gem', 'Uncut Skill Gem (Level 20)', () => 3);
+  const stash = [...many(100, 'currency', 'Divine Orb'), ...rares(300), ...gems];
+  const read = async (prev, at, items, budget) => {
+    const r = await p.readStash({ trade: siteWith(items), league: 'Standard', account: 'Exilado#1234', budget });
+    const saved = store.nextSaved(prev, { league: 'Standard', account: 'Exilado#1234', at, pricesAt: 1, exPerDiv: 1, unread: r.unread, capped: r.capped, missed: r.missed, partial: null, items: p.aggregate(r.listings, p.buildPriceIndex({ ...PAGES, UncutGems: { lines: { g: { name: 'Uncut Skill Gem (Level 20)', value: 2 } } } })) });
+    return { ...r, saved, gems: r.listings.filter((l) => l.tab === 'gem').length };
+  };
+  const first = await read(null, 1, stash);
+  assert.deepEqual([first.gems, first.saved.history.map((h) => h.div)], [40, [180]]);
+  // 7 searches, 10 pages of currency and 2 of the 4 of gems.
+  const short = await read(first.saved, 2, stash, 19);
+  assert.ok(short.gems > 0 && short.gems < 40, `${short.gems} gemas lidas`);
+  assert.deepEqual([short.capped, short.saved.history.map((h) => h.div)], [true, [180]], 'gema lida pela metade: o gráfico fica como estava');
+  // All the gems read, and no request left for the rares.
+  const rest = await read(short.saved, 3, stash, 22);
+  assert.deepEqual([rest.gems, rest.unread > 0, rest.capped, rest.saved.history.map((h) => h.div)], [40, true, false, [180, 180]], 'só raros de fora: a leitura entra no gráfico');
+  const sold = await read(rest.saved, 4, stash.slice(0, -10), 22);
+  assert.deepEqual(sold.saved.history.map((h) => h.div), [180, 180, 160], 'gema vendida de verdade continua aparecendo');
 });
 
 await test('uma busca a mais que falha não joga fora o resto da leitura, menos quando o jogador precisa agir', async () => {
@@ -227,7 +248,7 @@ await test('abas especiais com mais de 200 pilhas: omens, runas, soul cores e í
   assert.deepEqual([r.count('currency.omen'), r.count('currency.rune'), r.count('currency.soulcore'), r.count('currency.idol')], [40, 130, 50, 30]);
   assert.deepEqual([r.missed, r.saved.history.length], [10, 1]);
   const big = await readFrom([...special, ...many(250, 'unique', 'Headhunter'), ...rares(1200)]);
-  assert.deepEqual([big.count('currency'), big.count('unique'), big.capped, big.saved.history.length], [200, 200, false, 1], 'as buscas a mais nunca tiram do baú enorme o que já era lido');
+  assert.deepEqual([big.count('currency'), big.count('unique'), big.capped, big.saved.history.length], [200, 200, true, 0], 'as buscas a mais nunca tiram do baú enorme o que já era lido; sem procurar as gemas, não vira ponto do gráfico');
 });
 
 await test('ponto do gráfico diz quando ficou item com preço de fora; raro não conta', async () => {

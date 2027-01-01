@@ -75,7 +75,7 @@ const DEFAULT_CONFIG: AppConfig = {
   itemInfo: { enabled: true, omnikey: true, tiers: true },
   updates: { mode: 'auto' },
   ui: { lang: 'pt-BR', gameNames: 'en', appScale: APP_SCALE_DEFAULT, welcomed: false },
-  window: { escMenu: true, startMinimized: false, disableGpu: false },
+  window: { escMenu: true, keyShield: true, startMinimized: false, disableGpu: false },
   obs: { enabled: false, port: 47631, key: '' },
   mapInfo: { enabled: true, ranks: {}, hidden: {}, profile: 'Padrão', profiles: {}, interest: { 'p-rarity': 3, 'p-monsterRarity': 2, 'p-pack': 2 }, mins: {}, farmProfile: 'Currency', farmProfiles: {} },
   regex: { saved: [], seeded: false, quick: { onlyFavorites: true, closeAfter: true, remember: true } },

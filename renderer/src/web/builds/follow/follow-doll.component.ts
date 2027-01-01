@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, ElementRef, afterRenderEffect, comp
 import type { FollowItem, FollowStage } from '../../../../../ipc/models';
 import { NgTemplateOutlet } from '@angular/common';
 import { ItemSocketsComponent } from '../../ui/item-sockets.component';
-import { I18n, TPipe } from '../../i18n/i18n';
+import { TPipe } from '../../i18n/i18n';
 import { IconComponent } from '../../ui/icon.component';
 import { placeTip } from '../../ui/tip-place';
 import { FollowArtService } from './follow-art.service';
@@ -55,7 +55,6 @@ type DollSlot = { empty: false; view: SlotView } | ({ empty: true } & EmptySlot)
 export class FollowDollComponent {
   private readonly art = inject(FollowArtService);
   private readonly tips = inject(FollowItemTips);
-  private readonly i18n = inject(I18n);
   private readonly tipEl = viewChild<ElementRef<HTMLElement>>('tipEl');
   readonly stage = input.required<FollowStage>();
   readonly prev = input<FollowStage | null>(null);
@@ -139,13 +138,6 @@ export class FollowDollComponent {
   }
   protected readonly left = computed(() => this.side(LEFT_SLOTS, false));
   protected readonly right = computed(() => this.side(RIGHT_SLOTS, true));
-  // Jewels and the second weapon set have no place in the list: the player is told, so the gear does not look complete.
-  // My character and the craft window have a button for the weapon set, and the craft window lists the jewels.
-  protected readonly leftOut = computed(() => {
-    const n = this.action() === 'pick' ? 0 : (this.stage().jewelCount ?? 0);
-    const secondWeapon = !this.action() && this.stage().secondWeapon;
-    return [n ? this.i18n.t(n === 1 ? 'follow.items.jewels.one' : 'follow.items.jewels', { n }) : '', secondWeapon ? this.i18n.t('follow.items.secondWeapon') : ''].filter(Boolean).join(', ');
-  });
   protected readonly newCount = computed(() => this.views().filter((v) => v.isNew).length);
 
   constructor() {

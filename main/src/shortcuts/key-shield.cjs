@@ -1,34 +1,32 @@
 'use strict';
-// Keeps a hotkey's letter away from the game. Windows only hides the exact combination: with Ctrl+D held, the D repeats, and once
-// Ctrl goes up those repeats reach the game as a plain D, which walks in WASD and closes the shop. Here every press is taken
-// until the player lets the letter go. The hotkeys stay registered too: without this thread they work as before.
+// Keeps a hotkey's letter away from the game. Windows hides the press itself, but with Ctrl+D held the D repeats, and once Ctrl
+// goes up those repeats reach the game as a plain D, which walks in WASD and closes the shop. From the hotkey until the letter
+// goes up, a keyboard hook takes the repeats; outside that moment there is no hook. Without the thread the hotkeys work as before.
 const path = require('node:path');
 const { Worker } = require('node:worker_threads');
-const { vkOf, setShieldedKeys, OWN_KEY_MARK } = require('../app/win32.cjs');
+const { vkOf, windowsKeyDown, setShieldedKeys, OWN_KEY_MARK } = require('../app/win32.cjs');
 const { dlog } = require('../app/debug-log.cjs');
-const { ACTIVE, RENEW, COMBOS, HELD, SHARED_BYTES, MOD } = require('./key-shield-worker.cjs');
+const { HOOKED, ASKED, HELD, SHARED_BYTES } = require('./key-shield-worker.cjs');
 
 // Unpacked from the app archive (package.json asarUnpack) so the worker thread can load it.
 const WORKER_FILE = path.join(__dirname, 'key-shield-worker.cjs').replace(/app\.asar([\\/])/i, 'app.asar.unpacked$1');
 /** A thread that keeps failing is not started again until the app restarts. */
 const MAX_FAILURES = 3;
+/** The hook has to be on before the action fakes a release of the letter; it takes a few ms, and past this the key is left alone. */
+const HOOK_WAIT_MS = 20;
+const MODIFIERS = new Set(['ctrl', 'control', 'alt', 'shift']);
 
 let deps = { Worker, supported: () => process.platform === 'win32' };
 let shared = null;
 let worker = null;
 let failures = 0;
-let told = false;
-let actions = new Map();
 
-// 'Ctrl+D' -> { vk, mods }. Only combinations: a key alone (Esc, Caps Lock, F5) always reaches Windows as the same hotkey.
-function comboOf(accel) {
+// 'Ctrl+D' -> the D's key code. Only combinations: a key alone (Esc, Caps Lock, F5) never turns into another key.
+function letterOf(accel) {
   const parts = String(accel || '').split('+').map((p) => p.trim().toLowerCase()).filter(Boolean);
   const key = parts.pop();
-  const bits = parts.map((p) => MOD[p === 'control' ? 'ctrl' : p]);
-  if (!key || !parts.length || bits.some((b) => !b)) return null;
-  // Electron's "Plus" also asks for Shift.
-  const vk = key === 'plus' || MOD[key] ? 0 : vkOf(key);
-  return vk ? { vk, mods: bits.reduce((a, b) => a | b, 0) } : null;
+  if (!parts.length || !parts.every((p) => MODIFIERS.has(p)) || MODIFIERS.has(key)) return 0;
+  return vkOf(key) || 0;
 }
 
 function drop(w, reason) {
@@ -39,8 +37,9 @@ function drop(w, reason) {
   dlog('atalhos: a letra pode chegar ao jogo (proteção parou)', { motivo: reason });
 }
 
-function ensureWorker() {
-  if (worker || failures >= MAX_FAILURES) return worker;
+// The thread waits ready, with no hook, so the first hotkey does not pay for its start.
+function prepareShield() {
+  if (worker || failures >= MAX_FAILURES || !deps.supported()) return;
   shared ??= new Int32Array(new SharedArrayBuffer(SHARED_BYTES));
   let w;
   try {
@@ -48,49 +47,29 @@ function ensureWorker() {
   } catch (err) {
     failures++;
     dlog('atalhos: proteção não abriu', { msg: String(err?.message || err) });
-    return null;
+    return;
   }
   w.unref();
   w.on('message', (m) => {
-    if (m.failed) return void dlog('atalhos: o Windows recusou a proteção');
-    if (m.ready) {
-      // Once: it starts again each time the game comes to the front.
-      if (!told) dlog('atalhos: a letra não chega ao jogo');
-      told = true;
-      return;
-    }
-    actions.get(`${m.vk}:${m.mods}`)?.();
+    if (!m.failed) return;
+    drop(w, 'o Windows recusou');
+    void w.terminate();
   });
   w.on('error', (err) => drop(w, String(err?.message || err)));
   w.on('exit', (code) => drop(w, `saiu ${code}`));
   worker = w;
-  return w;
 }
 
-// `list`: [accel, action] of the hotkeys Windows accepted, with the game in front.
-function shieldKeys(list) {
-  if (!deps.supported()) return;
-  const combos = list.map(([accel, action]) => ({ ...comboOf(accel), action })).filter((c) => c.vk);
-  actions = new Map(combos.map((c) => [`${c.vk}:${c.mods}`, c.action]));
-  if (!combos.length) return unshieldKeys();
-  const w = ensureWorker();
-  if (!w) return;
-  const masks = new Int32Array(256);
-  for (const { vk, mods } of combos) masks[vk] |= 1 << mods;
-  masks.forEach((mask, vk) => Atomics.store(shared, COMBOS + vk, mask));
-  Atomics.store(shared, ACTIVE, 1);
-  w.postMessage('watch');
-}
-
-// The game is no longer in front. A key still held stays taken until it goes up.
-function unshieldKeys() {
-  if (shared) Atomics.store(shared, ACTIVE, 0);
-}
-
-// The hotkey came from Windows: the letter was already down, or the hook is gone (Windows drops one that answers too late).
-// A new hook is cheap.
-function shieldMissed(accel) {
-  if (worker && comboOf(accel)) Atomics.add(shared, RENEW, 1);
+// The hotkey fired: its letter is held back until it goes up.
+function holdLetter(accel) {
+  const vk = letterOf(accel);
+  if (!vk || !worker || !deps.supported()) return;
+  Atomics.store(shared, HELD + vk, 1);
+  Atomics.add(shared, ASKED, 1);
+  worker.postMessage('watch');
+  Atomics.wait(shared, HOOKED, 0, HOOK_WAIT_MS);
+  // Already let go, or no hook yet: nobody would see the release.
+  if (Atomics.load(shared, HOOKED) !== 1 || !windowsKeyDown(vk)) Atomics.store(shared, HELD + vk, 0);
 }
 
 const isShielded = (vk) => !!shared && Atomics.load(shared, HELD + vk) === 1;
@@ -101,4 +80,4 @@ function useFakes(fakes) {
   deps = { ...deps, ...fakes };
 }
 
-Object.assign(exports, { shieldKeys, unshieldKeys, shieldMissed, isShielded, comboOf, useFakes });
+Object.assign(exports, { prepareShield, holdLetter, letterOf, useFakes });

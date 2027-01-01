@@ -2,8 +2,8 @@ import type { StatFilter } from '../interfaces';
 import type { StatName } from '../../../../parser/item-lang';
 import type { ParsedItem } from '../../../../parser/item-parser';
 
-// Suffering, Isolation, Ferocity and Contempt (their order in data/anoints.json): the only oils that make an anoint worth paying for.
-const HIGH_VALUE_OILS = new Set([8, 9, 11, 12]);
+// Isolation, Ferocity and Contempt (their order in data/anoints.json): the only oils that make an anoint worth paying for.
+const HIGH_VALUE_OILS = new Set([9, 11, 12]);
 
 // Like EE2: on an amulet or ring that can still be changed, a cheap anoint is off and hidden (the buyer can redo it); a costly one counts.
 export function applyAnointRules(item: ParsedItem, stats: StatFilter[], oilsOf: (text: string) => number[] | undefined): StatFilter[] {

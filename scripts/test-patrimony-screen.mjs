@@ -5,7 +5,7 @@ import { pathToFileURL } from 'node:url';
 import { ROOT, collector, installTsHarness, provide } from './fixtures/test-harness.mjs';
 import { transpileTs } from './fixtures/transpile-hook.mjs';
 
-const { ok, same, done } = collector('tela do stash tracker');
+const { same, done } = collector('tela do stash tracker');
 const calls = [];
 const saved = { league: 'Dawn', account: 'Eu#1234', at: 3, pricesAt: 3, exPerDiv: 342, unread: 0, capped: false, partial: null, off: [], items: [{ name: 'Exalted Orb', base: '', icon: '', qty: 34_200, price: 1 / 342, tab: 'A', kind: 'Currency', unique: false }] };
 let state = { account: 'Eu#1234', league: 'Dawn', reading: false, progress: null, readyAt: 0, noTabs: false, saved };
@@ -64,7 +64,6 @@ async function open(history = [], more = {}) {
 }
 
 // ---------- Chart ----------
-const DAY = 86_400_000;
 {
   const { page } = await open([{ at: 1, div: 10 }, { at: 2, div: 100 }, { at: 3, div: 55 }]);
   same([page.chart().high, page.chart().low], ['100,0', '10,0'], 'o gráfico diz o maior e o menor valor');
@@ -75,21 +74,6 @@ const DAY = 86_400_000;
   same(page.point().value, '55,0');
   page.look(null);
   same(page.point(), null, 'o mouse saiu: a marca some');
-  same(page.exMode(), false);
-  same(page.canSwitch(), false, 'pontos antigos não guardam a cotação: não há o que mostrar em Exalted');
 }
 
-// ---------- Exalted ----------
-{
-  // Nothing sold: the Divine went from 100 to 342 Exalted.
-  const { page } = await open([{ at: 1, div: 5 }, { at: DAY, div: 342, ex: 100 }, { at: 3 * DAY, div: 100, ex: 342 }], { at: 3 * DAY });
-  same(page.delta().div, -242, 'em Divine o baú parece ter perdido valor');
-  ok(page.canSwitch(), 'com a cotação de dois pontos dá para ver em Exalted');
-  page.toggleUnit();
-  same([page.exMode(), page.delta().div], [true, 0], 'em Exalted nada mudou');
-  same([page.chart().high, page.chart().low], ['34.200', '34.200']);
-  same(page.chart().from, DAY, 'o ponto sem cotação fica de fora, e não vale 0');
-  page.toggleUnit();
-  same([page.exMode(), page.delta().div], [false, -242]);
-}
 done();

@@ -27,12 +27,10 @@
       <span class="lbl">{{ 'pob.up.pages' | t }}</span>
       <input type="number" min="1" max="10" #pages [value]="s.fetchPages()" (change)="s.typedPages(pages)" />
     </label>
-    @if (s.rarity() !== 'unique') {
-      <label class="field" [title]="'pob.up.o.minWeight.d' | t">
-        <span class="lbl">{{ 'pob.up.o.minWeight' | t }}</span>
-        <input type="number" min="0" step="0.1" [disabled]="!s.auth().loggedIn" [placeholder]="s.minWeightHint()" [ngModel]="s.auth().loggedIn ? s.minWeight() : null" (ngModelChange)="s.minWeight.set(s.numOrNull($event))" (change)="s.tidyLimits()" />
-      </label>
-    }
+    <label class="field" [title]="'pob.up.o.minWeight.d' | t">
+      <span class="lbl">{{ 'pob.up.o.minWeight' | t }}</span>
+      <input type="number" min="0" step="0.1" [placeholder]="'pob.up.o.auto' | t" [ngModel]="s.minWeight()" (ngModelChange)="s.minWeight.set(s.numOrNull($event))" (change)="s.tidyLimits()" />
+    </label>
     <div class="field" [title]="'pob.up.o.maxLevel.d' | t">
       <span class="lbl">{{ 'pob.up.o.maxLevel' | t }}</span>
       <div class="pair">
@@ -54,13 +52,13 @@
     @if (s.activeSlot()?.is_augmentable) {
       <div class="field" [title]="'pob.up.o.runes.d' | t">
         <span class="lbl">{{ 'pob.up.o.runes' | t }}</span>
-        <app-select [options]="s.behaviourOptions()" [value]="s.augmentBehaviour()" (valueChange)="s.augmentBehaviour.set($any($event))" [sort]="false" [label]="'pob.up.o.runes' | t" />
+        <app-select [options]="s.behaviourOptions()" [value]="s.augmentBehaviour()" (valueChange)="s.augmentPicked.set($any($event))" [sort]="false" [label]="'pob.up.o.runes' | t" />
       </div>
     }
     @if (s.activeSlot()?.is_amulet) {
       <div class="field" [title]="'pob.up.o.anoint.d' | t">
         <span class="lbl">{{ 'pob.up.o.anoint' | t }}</span>
-        <app-select [options]="s.behaviourOptions()" [value]="s.anointBehaviour()" (valueChange)="s.anointBehaviour.set($any($event))" [sort]="false" [label]="'pob.up.o.anoint' | t" />
+        <app-select [options]="s.behaviourOptions()" [value]="s.anointBehaviour()" (valueChange)="s.anointPicked.set($any($event))" [sort]="false" [label]="'pob.up.o.anoint' | t" />
       </div>
     }
   </div>

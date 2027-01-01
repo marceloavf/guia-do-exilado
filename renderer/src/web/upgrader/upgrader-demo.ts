@@ -162,14 +162,13 @@ const unique = ([name, base_name, score, extra]: (typeof UNIQUES)[number]): PobT
   worn: false,
   lines: [{ text: '(60-90)% increased Spell Damage', counted: true }, { text: '(10-20)% increased Cast Speed', counted: true }],
   price_div: null,
-  over_price: false,
   on_site: true,
   ...extra,
 });
 
-// The first three were searched; picking another one brings its copies.
-function demoUniqueSearch(names?: string[]): PobTraderSearchResult {
-  const searched = names ?? UNIQUES.slice(0, 3).map(([name]) => name);
+// Only the ranking; clicking one brings its copies.
+function demoUniqueSearch(copiesOf?: string): PobTraderSearchResult {
+  const searched = copiesOf ? [copiesOf] : [];
   const items = UNIQUES.filter(([name]) => searched.includes(name)).flatMap(([name, base, score], u) =>
     [2, -1, -6].map((better, i) => {
       const it = listing([name, score + better, (score + better) * 1.3, (score + better) * 0.4, 1 + u * 2 + 2 - i], i + 1);
@@ -184,13 +183,13 @@ function demoUniqueSearch(names?: string[]): PobTraderSearchResult {
     modWeights: [],
     items,
     currencyRates: { divine: 1, exalted: 0.005 },
-    ...(!names && { uniques: UNIQUES.map(unique), uniquesAboveLevel: 2 }),
+    ...(!copiesOf && { uniques: UNIQUES.map(unique), uniquesAboveLevel: 2 }),
     uniquesFound: Object.fromEntries(searched.map((name) => [name, { total: 412, shown: 3, pages: 1, more: true }])),
   };
 }
 
 export function demoSearch(o?: PobTraderSearchOpts): PobTraderSearchResult {
-  if (o?.rarity === 'unique') return demoUniqueSearch(o.uniqueNames);
+  if (o?.rarity === 'unique') return demoUniqueSearch(o.copiesOf);
   return {
     queryId: 'demo',
     total: 1284,

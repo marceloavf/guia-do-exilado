@@ -519,6 +519,8 @@ export class LootfilterState {
       if (isError(r)) return this.fail(r);
       const msg = this.i18n.t(r.sent ? 'lf.applied' : 'lf.saved', { command: r.command });
       this.say(r.unresolved ? `${msg} ${this.i18n.t('lf.appliedUnresolved', { n: r.unresolved })}` : msg);
+      // Apply can rewrite changes saved by an older version.
+      await this.loadView();
       await this.refreshStatus();
     });
   }
@@ -542,8 +544,6 @@ export class LootfilterState {
     if (isError(view)) return this.fail(view);
     this.view.set(view);
     if (!this.current()) this.open.set(this.groups()[0]?.id ?? '');
-    // Opening the filter can rewrite changes saved by an older version.
-    await this.refreshStatus();
   }
 
   private async refreshStatus(): Promise<void> {

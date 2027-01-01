@@ -532,8 +532,6 @@ export interface PobTraderResultItem {
   card: PobTraderItemCard;
   item_raw: string;
   exact_search_url: string;
-  // Place in the answer of the trade site.
-  site_rank?: number;
   // Search for uniques: the name in the ranking.
   unique?: string;
 }
@@ -562,8 +560,6 @@ export interface PobTraderUnique {
   cap_warnings?: CompareWarning[];
   // Cheapest version in poe.ninja, in Divine Orbs; null = no price there.
   price_div: number | null;
-  // Far above the maximum price of the search.
-  over_price: boolean;
   // Every copy is mirrored (Kalandra's Touch).
   mirrored?: boolean;
   // Not in the list of the trade site (old copies only).
@@ -596,7 +592,7 @@ export interface PobTraderSearchResult {
   filteredOutCount: number;
   items: PobTraderResultItem[];
   currencyRates: Record<string, number>;
-  // Search for uniques: the ranking (only when it was asked again), those above the level limit and the copies seen of each one.
+  // Search for uniques: the ranking (not sent with the copies), those above the level limit and the copies seen of each one.
   uniques?: PobTraderUnique[];
   uniquesAboveLevel?: number;
   // `pages` were read; more = the site has other copies to give.
@@ -644,10 +640,10 @@ export interface PobTraderSearchOpts {
   maxPriceType?: string | null;
   maxLevel?: number | null;
   sockets?: number | null;
-  // 'unique': PoB2 ranks the uniques of the slot and the best ones are searched. Without it, items that are not unique.
+  // 'unique': PoB2 ranks the uniques of the slot and nothing is searched. Without it, items that are not unique.
   rarity?: 'unique';
-  // With rarity 'unique': only these, without ranking again.
-  uniqueNames?: string[];
+  // With rarity 'unique': searches the copies of this one, without ranking again.
+  copiesOf?: string;
   uniqueBase?: string;
   // Without rarity: only copies of this unique, with the weights of the build.
   uniqueName?: string;
@@ -1476,8 +1472,6 @@ export interface LiveState {
   warnMs: number;
   // The saved searches could not be written to disk (they still run this session).
   saveFailed?: boolean;
-  // Answer to addQuery: without the currency rates, only listings in the chosen currency are found.
-  oneCurrency?: boolean;
 }
 
 export interface LiveWarning {
@@ -2157,8 +2151,6 @@ export interface PatrimonyPoint {
   div: number;
   // Value of every tab, unchecked ones included; missing in old points.
   tabs?: [string, number][];
-  // Exalted per Divine at that time; missing in old points.
-  ex?: number;
   // Listings with a price that the reading could not reach; missing = none.
   missed?: number;
 }

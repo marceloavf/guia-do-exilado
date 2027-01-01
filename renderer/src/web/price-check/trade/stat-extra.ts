@@ -24,22 +24,11 @@ const LOWER_IS_BETTER = new Set([
   // Ours too.
   'stat_3301100256', // #% increased Poison Duration on you
   'stat_548070846', // #% increased duration of Ailments on you
-  'stat_227374493', // #% increased Movement Speed Penalty while Readied
   'stat_4270096386', // Hits have #% increased Critical Hit Chance against you
   'stat_3923947492', // Hits against you have #% increased Critical Hit Chance while you are Chilled
   'stat_752930724', // Equipment and Skill Gems have #% increased Attribute Requirements
   'stat_2580617872', // Notable Passive Skills in Radius also grant #% increased Slowing Potency of Debuffs on You
   'stat_2135541924', // Notable Passive Skills in Radius also grant Hits have #% increased Critical Hit Chance against you
-  // Negative numbers (checked in PoB2): resistance the enemies lose, damage the player does not take.
-  'stat_1772929282', // Enemies you Curse have #% to Chaos Resistance
-  'stat_990363519', // Enemies in your Presence have #% to Fire Resistance
-  'stat_1427421137', // Enemies in your Storms have #% to all Elemental Resistances
-  'stat_2991563371', // Abyssal Wasting also applies #% to Fire Resistance
-  'stat_3979226081', // Abyssal Wasting also applies #% to Cold Resistance
-  'stat_1726353460', // Abyssal Wasting also applies #% to Lightning Resistance
-  'stat_3441651621', // # Physical Damage taken from Attack Hits
-  'stat_321765853', // # Physical Damage taken from Hits
-  'stat_3612407781', // # Physical damage taken from Projectile Attacks
   // Flesh Crucible drawbacks.
   'stat_1633735772', // #% less maximum Life
   'stat_3045154261', // #% less maximum Mana

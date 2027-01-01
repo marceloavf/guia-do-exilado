@@ -60,6 +60,11 @@ export class SearchTabComponent {
     const r = this.search.result();
     return r?.ratesKnown === false && /price/i.test(this.sortMode()) && new Set(r.items.map((x) => x.price_currency)).size > 1;
   });
+  // The ranking of uniques before any of them is searched: there are no listings to count or sort.
+  protected readonly onlyRanked = computed(() => {
+    const r = this.search.result();
+    return !!r?.uniques && !Object.keys(r.uniquesFound ?? {}).length;
+  });
   protected readonly noSearch = computed(() => ['flask', 'charm'].includes(this.gear.selected()?.kind ?? ''));
   protected readonly active = computed(() => this.items().find((x) => x.id === this.store.selectedId()) ?? this.items()[0] ?? null);
 
@@ -91,10 +96,11 @@ export class SearchTabComponent {
   protected none(r: PobTraderSearchResult): string {
     if (this.listed().length) return this.i18n.t('upg.noneBetter', { n: this.search.fmtNum(this.listed().length, 0) });
     if (r.uniques) {
-      // Not searched (yet): its card in the ranking says why.
+      if (this.search.searching()) return '';
       const picked = this.store.uniquePicked();
-      const searched = picked ? r.uniquesFound?.[picked] : Object.keys(r.uniquesFound ?? {}).length;
-      return searched && !this.search.searching() ? this.i18n.t('upg.uniq.none') : '';
+      if (!picked && r.uniques.length && this.onlyRanked()) return this.i18n.t('upg.uniq.pick');
+      // Not searched: its card in the ranking says why.
+      return (picked ? r.uniquesFound?.[picked] : !this.onlyRanked()) ? this.i18n.t('upg.uniq.none') : '';
     }
     if (r.filteredOutCount) return this.i18n.t('upg.wrongSlot', { slot: this.search.slotName(this.search.activeSlot()) });
     return this.store.resultSlot()?.empty ?? '';

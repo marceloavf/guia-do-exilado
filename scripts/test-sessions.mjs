@@ -599,7 +599,7 @@ assert.deepEqual(sc.normalizeSession({ id: '1', start: 1, end: 2, time: {}, maps
   await boot(true);
   near(runs(), 60, 'mais de uma hora sem jogar e o app fechou: fica só o tempo jogado');
 
-  // Away from the keyboard inside a map: the history keeps the time in the map, the session only what was played.
+  // Away from the keyboard inside a map: the session and the list of all maps show only what was played.
   const away = (n) => {
     for (let i = 1; i <= n; i++) {
       env({ idleSec: i });
@@ -620,6 +620,8 @@ assert.deepEqual(sc.normalizeSession({ id: '1', start: 1, end: 2, time: {}, maps
   assert.deepEqual(runs(), [['steppe', 25 * 60 + 1], ['mire', 5 * 60]]);
   const [longest, other] = app.sess.mapsOf(app.sess.current()).map((m) => m.secs);
   assert.ok(longest < 6 * 60 && other === 5 * 60, `tempo parado fora da média da sessão: ${longest} s`);
+  const listed = mapRows(finishedRuns(app.maps.runs(), (id) => app.maps.find(id)), (id) => app.maps.find(id));
+  assert.deepEqual(Object.fromEntries(listed.map((r) => [r.map.id, r.avg])), { steppe: longest, mire: other }, 'a lista de todos os mapas mostra o mesmo tempo da sessão');
 
   // Updated in the middle of a map: what the version before saved has no time played apart.
   await boot();

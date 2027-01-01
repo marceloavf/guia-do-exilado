@@ -94,13 +94,13 @@
               "39",
               "Zealot Bow",
               "47",
-              "You can skip it: the Artillery comes soon after"
+              "You can skip it: the next one is much better"
             ],
             [
               "45",
               "Artillery Bow",
               "51",
-              "Yes, if you skipped the Zealot"
+              "Yes: the big step"
             ]
           ]
         },
@@ -110,7 +110,7 @@
         },
         {
           "t": "p",
-          "text": "At **level 45** comes the Artillery Bow, with 31–57 damage. It is only about 8% better than the level 39 Zealot Bow, so you can finish the campaign with either one. The next big jump is the Heavy Bow, at **level 61**, already in maps: 45–75 damage, about 36% better than the Artillery."
+          "text": "At **level 45** comes the big jump: the Artillery Bow, with 31–57 damage. Its projectiles do not travel as far, but the damage more than makes up for it. After that the upgrades are small (the Heavy Bow, at level 61, is only about 36% better), so you can finish the campaign with it."
         },
         {
           "t": "callout",
@@ -145,7 +145,7 @@
             ],
             [
               "After 45",
-              "During the campaign, only swap if something very good drops. At level 61, already in maps, it is worth looking for a Heavy Bow"
+              "Only swap if something very good drops. No need to keep searching"
             ]
           ]
         },
@@ -191,7 +191,7 @@
           "label": "Level 45: Artillery Bow",
           "pattern": "\"artillery\"",
           "patternPt": "",
-          "note": "Highlights only the Artillery Bows."
+          "note": "Highlights the big step of the campaign."
         },
         {
           "t": "code",

@@ -427,8 +427,7 @@ function copyItemForPrice(accelerator, keepMods, report, canSend = () => true) {
   const vks = String(accelerator || '').split('+').map((x) => vkOf(x)).filter(Boolean);
   const atPress = sideKeysDown();
   const lift = vks.filter((vk) => vk !== VK_CTRL && (!keepMods || !MOD_NAME[vk])).reverse();
-  // A shielded letter never reached the game: nothing to lift.
-  for (const vk of lift) if (!shielded(vk)) liftKey(a, vk);
+  for (const vk of lift) liftKey(a, vk);
   const send = () => {
     try {
       if (!canSend()) return report?.({ atPress, cancelled: true });
@@ -632,17 +631,19 @@ function mouseKey(a, vk) {
   return vk === VK_LBUTTON ? VK_RBUTTON : VK_LBUTTON;
 }
 
-// The key shield (shortcuts/key-shield.cjs) hides a hotkey's letter from Windows too: it says which ones the player holds.
+// The key shield (shortcuts/key-shield.cjs) hides the repeats of a hotkey's letter from Windows too: it says which one the player holds.
 let shielded = () => false;
 function setShieldedKeys(isShielded) {
   shielded = isShielded;
 }
 
-// Only reads the key state. Also true for a letter the shield took, which the game never got.
-function isKeyDown(vk) {
+// Also true for a letter held back by the shield, even after the app faked its release.
+const isKeyDown = (vk) => shielded(vk) || windowsKeyDown(vk);
+
+// Only reads the key state.
+function windowsKeyDown(vk) {
   const a = load();
   if (!a) return false;
-  if (shielded(vk)) return true;
   try {
     return (a.GetAsyncKeyState(mouseKey(a, vk)) & 0x8000) !== 0;
   } catch {
@@ -770,4 +771,4 @@ function gameWindowBelow(handle) {
 
 module.exports = { runningGameFolder, copyItemAfterRelease, cancelCopyAfterRelease, sameWindow, gameWindowBelow, gameClientRect, windowZOrder, watchForeground, setExtraTitle, foregroundHandle, restoreForeground, focusGameWindow, copyItemForPrice, copyDeadline, COPY_WAIT_MS, modifiersOf, foregroundInfo, foregroundGameElevated, gameWindowExists, poe2WindowExists, sendItemCopy, clipboardSequence,
   clipboardHasFiles,
-  disableWindowTransitions, sendChatPaste, isKeyDown, setShieldedKeys, OWN_KEY_MARK, keyRepeatDelayMs, vkOf, sendKeyTap, sendCtrlTap, matchGame };
+  disableWindowTransitions, sendChatPaste, isKeyDown, windowsKeyDown, setShieldedKeys, OWN_KEY_MARK, keyRepeatDelayMs, vkOf, sendKeyTap, sendCtrlTap, matchGame };

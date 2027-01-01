@@ -172,19 +172,17 @@ export function priceCompare(rates: DivRates | null): (a: ServiceItem, b: Servic
   return (a, b) => place(a) - place(b) || value(a) - value(b);
 }
 
-// The tier counts good ratings only, so a low average is what tells many bad ones.
-const LOW_AVERAGE = 4;
-const lowRated = (s: ServiceItem): boolean => s.rep.average !== null && s.rep.average < LOW_AVERAGE;
-
-// Low averages last; then the tier, the number of good vouches and the average.
+// Tier first, then the number of good vouches and the average.
 const TIER_RANK: Record<string, number> = { none: 0, bronze: 1, silver: 2, gold: 3, platinum: 4 };
 export function repCompare(a: ServiceItem, b: ServiceItem): number {
-  return Number(lowRated(a)) - Number(lowRated(b)) || TIER_RANK[b.rep.tier] - TIER_RANK[a.rep.tier] || b.rep.count - a.rep.count || (b.rep.average ?? 0) - (a.rep.average ?? 0);
+  return TIER_RANK[b.rep.tier] - TIER_RANK[a.rep.tier] || b.rep.count - a.rep.count || (b.rep.average ?? 0) - (a.rep.average ?? 0);
 }
 
+// The tier counts good ratings only, so a low average is what tells many bad ones.
+const LOW_AVERAGE = 4;
 // Below Bronze, any good rating beats none.
 function repBand(s: ServiceItem): number {
-  if (lowRated(s)) return -1;
+  if (s.rep.average !== null && s.rep.average < LOW_AVERAGE) return -1;
   return s.rep.tier === 'none' ? Math.min(s.rep.count, 1) : 1 + TIER_RANK[s.rep.tier];
 }
 

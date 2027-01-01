@@ -1,6 +1,6 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { TRADE_SEARCH_LINK_RE } from '../background/trade-site';
-import { bridge, type PobTraderMetaData, type PobTraderSearchResult, type PobTraderSlotInfo, type PobTraderUnique, type TradeAuthState } from '../background/bridge';
+import { bridge, type PobTraderMetaData, type PobTraderSearchOpts, type PobTraderSearchResult, type PobTraderSlotInfo, type PobTraderUnique, type TradeAuthState } from '../background/bridge';
 import { DataService } from '../background/data.service';
 import { ERROR_KEYS, PobService } from '../background/pob.service';
 import { weaponSetOf } from '../builds/follow/weapon-sets';
@@ -13,13 +13,17 @@ import { siteErrorKey } from '../price-check/trade/site-error';
 import type { SelectOption } from '../ui/select.component';
 import { screenSlot, slotKey } from './gear-slots';
 import { joinCopies } from './listings';
-import { DEFAULT_WEIGHTS, MAX_LEVEL, MAX_PAGES, MAX_SOCKETS, PobUpgradeStore, type Rarity, type SearchedSlot } from './pob-upgrade.store';
+import { DEFAULT_WEIGHTS, MAX_LEVEL, MAX_PAGES, MAX_SOCKETS, PobUpgradeStore, type Behaviour, type Rarity, type SearchedSlot } from './pob-upgrade.store';
 
 // Same limit as PoB2.
 const MAX_CONSTRAINTS = 5;
 const FIRST_SLOT = 'Weapon 1';
 
 const positive = (v: number | null): number | null => (v && v > 0 ? v : null);
+
+// A rare is measured as sold, with its own runes and anoint, like the in-game card. Uniques are sold with the sockets empty,
+// so they borrow the ones of the item they would replace.
+const usualRunes = (rarity: Rarity): Behaviour => (rarity === 'rare' ? 'Keep' : 'Copy Current');
 
 type SearchCall = () => Promise<{ ok: true; data: PobTraderSearchResult } | { ok: false; error: string; code?: string }>;
 type JoinResult = (more: PobTraderSearchResult) => PobTraderSearchResult;
@@ -73,8 +77,8 @@ export class UpgradeSearchService {
   readonly minSockets = this.store.minSockets;
   readonly includeCorrupted = this.store.includeCorrupted;
   readonly includeMirrored = this.store.includeMirrored;
-  readonly augmentBehaviour = this.store.augmentBehaviour;
-  readonly anointBehaviour = this.store.anointBehaviour;
+  readonly augmentPicked = this.store.augmentPicked;
+  readonly anointPicked = this.store.anointPicked;
   readonly jewelType = this.store.jewelType;
 
   readonly modCandidate = signal('');
@@ -116,13 +120,9 @@ export class UpgradeSearchService {
   readonly rarities = computed<Rarity[]>(() => (this.slotUnique() ? ['rare', 'unique', 'worn'] : ['rare', 'unique']));
   readonly rarity = computed<Rarity>(() => (this.store.onlyWorn() && this.slotUnique() ? 'worn' : this.store.uniques() ? 'unique' : 'rare'));
 
-  // Only the weighted search, which needs the account, can ask for a minimum.
-  readonly minWeightUsed = computed(() => (this.auth().loggedIn && this.rarity() !== 'unique' ? positive(this.minWeight()) : null));
-  readonly minWeightHint = computed(() => {
-    if (!this.auth().loggedIn) return this.i18n.t('upg.minWeight.login');
-    const auto = this.result()?.minWeight;
-    return this.i18n.t('pob.up.o.auto') + (auto ? ` (${this.fmtNum(auto, 0)})` : '');
-  });
+  readonly augmentBehaviour = computed(() => this.augmentPicked() ?? usualRunes(this.rarity()));
+  readonly anointBehaviour = computed(() => this.anointPicked() ?? usualRunes(this.rarity()));
+
   // Jewels, rings, amulets, belts and quivers have no rune sockets: the field is hidden there, but keeps what was typed.
   readonly takesRunes = computed(() => !!this.activeSlot()?.is_augmentable && !/quiver/.test(this.activeSlot()?.category_query ?? ''));
   readonly socketsUsed = computed(() => (this.takesRunes() ? positive(this.minSockets()) : null));
@@ -166,7 +166,8 @@ export class UpgradeSearchService {
   readonly optionsOn = computed<string[]>(() => {
     const build = this.meta()?.build_meta?.level ?? null;
     const on: [boolean, string][] = [
-      [!!this.minWeightUsed(), 'pob.up.o.minWeight'],
+      // Only the weighted search, which needs the account, goes by it.
+      [!!positive(this.minWeight()) && this.auth().loggedIn && this.rarity() !== 'unique', 'pob.up.o.minWeight'],
       [!!this.maxLevel() && this.maxLevel() !== build, 'pob.up.o.maxLevel'],
       [!!this.socketsUsed(), 'pob.up.o.sockets'],
       [!!(this.requiredMods().length || this.blockedMods().length), 'pob.up.m.title'],
@@ -193,7 +194,7 @@ export class UpgradeSearchService {
     if (p?.stage === 'evaluating') return this.i18n.t('pob.up.prog.evaluating', { n: p.count ?? 0 });
     if (p?.stage === 'searching') return this.i18n.t('pob.up.prog.searching');
     if (p?.stage === 'ranking') return this.i18n.t('upg.uniq.prog.ranking');
-    if (p?.stage === 'copies') return this.i18n.t('upg.uniq.prog.copies', { name: this.itemName(p.name ?? ''), page: p.page ?? 1, pages: p.pages ?? 1 });
+    if (p?.stage === 'copies') return this.i18n.t('upg.uniq.prog.copies', { name: this.itemName(p.name ?? '') });
     return this.i18n.t('pob.up.prog.weights');
   });
 
@@ -201,8 +202,7 @@ export class UpgradeSearchService {
     const p = this.progress();
     if (!p) return 0;
     if (p.stage === 'weights' || p.stage === 'ranking') return 0.08;
-    if (p.stage === 'copies') return 0.2 + 0.7 * (((p.page ?? 1) - 1) / Math.max(1, p.pages ?? 1));
-    if (p.stage === 'searching') return 0.2;
+    if (p.stage === 'searching' || p.stage === 'copies') return 0.2;
     if (p.stage === 'fetching') return 0.2 + 0.7 * ((p.page ?? 1) / Math.max(1, p.pages ?? 1));
     return 0.95;
   });
@@ -437,10 +437,8 @@ export class UpgradeSearchService {
         this.itemNotice.set(this.i18n.t('pob.up.fromItem.notEquippable', { item: label }));
         return;
       }
-      const minWeight = slotKey(screenSlot(d.slot_name), d.node_id ?? null) === this.selectedKey() ? this.minWeight() : null;
       this.showSlot(screenSlot(d.slot_name), d.node_id ?? null);
       this.clearSlotChoices();
-      this.minWeight.set(minWeight);
       this.jewelType.set(d.jewel_type || 'Base');
       const name = named(d.item?.name);
       const base = this.itemName(d.item?.base_name || '');
@@ -485,8 +483,6 @@ export class UpgradeSearchService {
     for (const s of [this.tempBaselineRaw, this.tempBaselineLabel, this.itemNotice, this.detectedNotice]) s.set('');
     this.requiredMods.set([]);
     this.blockedMods.set([]);
-    // Each slot has its own scale: what is high for a helmet is low for a ring.
-    this.minWeight.set(null);
     this.store.lastModsKey = '';
   }
 
@@ -586,62 +582,102 @@ export class UpgradeSearchService {
     (kind === 'required' ? this.requiredMods : this.blockedMods).update((list) => list.filter((m) => m.id !== id));
   }
 
-  async runSearch(): Promise<void> {
-    const slot = this.activeSlot();
-    if (!this.pob.activeProfile()?.xmlPath || !slot?.supported || this.searching() || this.pob.weaponsUnused()) return;
-    const rarity = this.rarity();
-    // Read now: the league may still have to be asked, and the player can change slot meanwhile.
-    const opts = {
+  // What is on screen now, for that slot.
+  private searchOpts(slot: PobTraderSlotInfo, rarity = this.rarity()): Omit<PobTraderSearchOpts, 'league'> {
+    const augment = this.augmentPicked() ?? usualRunes(rarity);
+    return {
       ...this.buildOpts(),
       slotName: slot.slot_name,
       nodeId: slot.node_id ?? undefined,
       // Only jewels and amulets show these two fields, but what was picked there stays for the other slots.
       jewelType: slot.is_jewel ? this.jewelType() : 'Base',
-      anointBehaviour: slot.is_amulet ? this.anointBehaviour() : 'Keep',
+      anointBehaviour: slot.is_amulet ? (this.anointPicked() ?? usualRunes(rarity)) : 'Keep',
       tradeType: this.tradeType(),
       fetchPages: this.fetchPages(),
       adjustWeight: true,
       statWeights: this.statWeights(),
       includeCorrupted: this.includeCorrupted(),
       includeMirrored: this.includeMirrored(),
-      includeRunes: this.augmentBehaviour() === 'Keep',
-      augmentBehaviour: this.augmentBehaviour(),
+      includeRunes: augment === 'Keep',
+      augmentBehaviour: augment,
       maxPrice: positive(this.maxPrice()),
       maxPriceType: this.maxPriceType() || null,
       maxLevel: positive(this.maxLevel()),
       sockets: this.socketsUsed(),
       rarity: rarity === 'unique' ? rarity : undefined,
       uniqueName: rarity === 'worn' ? this.slotUnique() : undefined,
-      minWeight: this.minWeightUsed(),
+      minWeight: this.minWeight(),
       requiredMods: this.requiredMods(),
       blockedMods: this.blockedMods(),
       baselineItemRaw: this.tempBaselineRaw() || undefined,
     };
+  }
+
+  // With no league known, "Standard" would bring items of the wrong market with no warning.
+  private async leagueProblem(): Promise<string> {
+    if (this.leagueChoice() || this.trade.leagueKnown()) return '';
+    // The app repeats a failed answer for 3 minutes; a click asks the site again.
+    bridge.price.forgetFailures();
+    const err = await this.trade.load();
+    return err && !this.trade.leagueKnown() ? err : '';
+  }
+
+  async runSearch(): Promise<void> {
+    const slot = this.activeSlot();
+    if (!this.pob.activeProfile()?.xmlPath || !slot?.supported || this.searching() || this.pob.weaponsUnused()) return;
+    // Read now: the league may still have to be asked, and the player can change slot meanwhile.
+    const opts = this.searchOpts(slot);
     await this.run(async () => {
-      // With no league known, "Standard" would bring items of the wrong market with no warning.
-      if (!this.leagueChoice() && !this.trade.leagueKnown()) {
-        // The app repeats a failed answer for 3 minutes; a click asks the site again.
-        bridge.price.forgetFailures();
-        const err = await this.trade.load();
-        if (err && !this.trade.leagueKnown()) return { ok: false, error: err };
-      }
-      const asked = { ...opts, league: this.league() };
+      const problem = await this.leagueProblem();
+      // The ranking of uniques is made by PoB2: without a league it only goes without prices.
+      if (problem && opts.rarity !== 'unique') return { ok: false, error: problem };
+      const asked = { ...opts, league: problem ? '' : this.league() };
       const res = await bridge.pobTrader.searchUpgrades(asked);
       if (res.ok) {
         this.store.uniquesAsked.set(asked);
+        this.store.copiesFilters.set('');
         this.store.uniquePicked.set('');
       }
       return res;
     }, this.emptyText());
   }
 
-  // Copies of one unique of the ranking, with the filters it was made with: they join the ones on screen.
+  // The filters that count for the copies of a unique.
+  private copiesOpts(slot: PobTraderSlotInfo): Omit<PobTraderSearchOpts, 'league'> {
+    return { ...this.searchOpts(slot, 'unique'), minWeight: undefined, fetchPages: undefined };
+  }
+
+  // The copies on screen came with other filters.
+  readonly copiesOld = computed(() => {
+    const slot = this.activeSlot();
+    return !slot || this.store.copiesFilters() !== JSON.stringify({ ...this.copiesOpts(slot), league: this.league() });
+  });
+
+  // Copies of one unique of the ranking, with the filters on screen. They join the ones already there if those came with the same filters.
   async searchCopies(u: PobTraderUnique, pages = 1): Promise<void> {
-    const asked = this.store.uniquesAsked();
+    const slot = this.activeSlot();
     const shown = this.result();
-    if (!asked || !shown?.uniques || this.searching()) return;
-    // The one on screen by then: a price may have been corrected while the site was answering.
-    await this.run(() => bridge.pobTrader.searchUpgrades({ ...asked, uniqueNames: [u.name], uniqueBase: u.search_base, includeMirrored: asked.includeMirrored || u.mirrored, fetchPages: pages }), '', (more) => joinCopies(this.store.result() ?? shown, more));
+    if (!slot || !shown?.uniques || this.searching() || this.pob.weaponsUnused()) return;
+    const opts = this.copiesOpts(slot);
+    let filters = '';
+    await this.run(
+      async () => {
+        const problem = await this.leagueProblem();
+        if (problem) return { ok: false, error: problem };
+        const asked = { ...opts, league: this.league() };
+        filters = JSON.stringify(asked);
+        return bridge.pobTrader.searchUpgrades({ ...asked, copiesOf: u.name, uniqueBase: u.search_base, includeMirrored: asked.includeMirrored || u.mirrored, fetchPages: pages });
+      },
+      '',
+      (more) => {
+        // The one on screen by then: a price may have been corrected while the site was answering.
+        const now = this.store.result() ?? shown;
+        const same = this.store.copiesFilters() === filters;
+        this.store.copiesFilters.set(filters);
+        this.store.resultSlot.update((of) => of && { ...of, asSold: opts.augmentBehaviour === 'Keep' });
+        return same ? joinCopies(now, more) : { ...more, uniques: now.uniques, uniquesAboveLevel: now.uniquesAboveLevel };
+      },
+    );
   }
 
   async runUrlSearch(): Promise<void> {

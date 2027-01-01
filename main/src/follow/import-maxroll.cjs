@@ -125,15 +125,6 @@ function itemsOf(variant, items, read) {
   return out;
 }
 
-// Not listed with the gear: jewels put in the tree and the second weapon set.
-function leftOutOf(spec, itemSet, items) {
-  const known = (id) => Boolean(items && Object.hasOwn(items, id));
-  return {
-    jewelCount: Object.values(spec?.jewels ?? {}).filter(known).length,
-    secondWeapon: ['Weapon2', 'Offhand2'].some((slot) => known(itemSet?.items?.[slot])),
-  };
-}
-
 function profileNotes(profile) {
   const w = profile?.widgetNotes || {};
   return common.joinNotes([
@@ -171,7 +162,6 @@ function stagesOfProfile(profile, index, items, read) {
       groups: groups(p.skills),
       tree: tree(p.spec),
       items: equip(p.itemSet),
-      ...leftOutOf(p.spec, p.itemSet, items),
       notes: i === 0 ? profileNotes(profile) : '',
     };
   });
@@ -184,11 +174,6 @@ function startOnce(stages) {
   const start = ones.find((s) => !RE_ENDGAME.test(s.title)) ?? ones[0];
   return stages.map((s) => (s.level === 1 && s !== start ? { ...s, level: null } : s));
 }
-
-// The planner fills a gem without a level with 20 (19 for the weapon's own attack), and level 20 needs a level 90 character.
-const GEM_20_AT = 90;
-const filledIn = (g) => g.level === 20 || (g.level === 19 && g.gameId.includes('SkillGemPlayerDefault'));
-const withoutFilled = (group) => ({ ...group, gems: group.gems.map((g) => (filledIn(g) ? { ...g, level: null } : g)) });
 
 // The planner keeps class and ascendancy in the game's ascendancy code ("Huntress1"); internal ids from PoB2's tree 1_0.
 const ASCENDANCIES = {
@@ -245,7 +230,6 @@ function buildFromMaxrollPlanner(planner, opts = {}) {
   if (!profiles.length) fail('invalid');
   const read = model.once(itemOf);
   const stages = stagesOfProfiles(profiles, (p, i) => stagesOfProfile(p, i, data.items || {}, read));
-  const early = model.once(withoutFilled);
   return model.makeBuild({
     id: opts.id,
     name: model.cleanTitle(planner?.name) || String(profiles[0]?.name || ''),
@@ -254,9 +238,7 @@ function buildFromMaxrollPlanner(planner, opts = {}) {
     sourceKind: 'maxroll',
     sourceUrl: opts.sourceUrl,
     importedAt: opts.importedAt,
-    stages: startOnce(stages)
-      .map((s) => model.makeStage(s))
-      .map((s) => (s.level >= GEM_20_AT ? s : { ...s, groups: s.groups.map(early) })),
+    stages: startOnce(stages).map((s) => model.makeStage(s)),
   });
 }
 

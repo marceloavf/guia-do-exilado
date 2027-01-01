@@ -28,8 +28,6 @@ const lastSaved = () => bridgeCalls.stateSets.at(-1);
 function open({ saved, config, seed = null, history = [] } = {}) {
   clock.now += 3_600_000;
   localStorage.removeItem('gde.lastLevel');
-  // Nothing played with the app closed.
-  localStorage.setItem('gde.lastAreaAt', String(clock.now));
   if (seed) localStorage.setItem('gde.lastLevel', JSON.stringify({ character: seed, className: 'Monk', level: 30 }));
   const app = createApp({ saved, config });
   app.log.env.set({ ...ENV });
@@ -134,31 +132,25 @@ test('personagem que andou sem o app aberto vai para onde está agora, nunca par
   assert.deepEqual([s.who(), s.act()], ['Ana', 3], 'uma visita ao Ato 1 não desfaz o Ato 3');
 });
 
-test('voltar para uma etapa pulada não é perder progresso: vale entre sessões, e cada personagem lembra das suas', () => {
+test('quem pulou uma etapa continua na da frente, também depois de relogar e de subir de nível', () => {
   const s = open({ saved: { guide: { stepId: 'a1-18' }, timer: { run: null, currentAct: 1, manualPause: false }, history: [] }, seed: 'Ana', history: ['Ana', 9, 'g1_11'] });
   s.go('g1_13_1');
   s.app.level('Ana', 10);
   assert.equal(s.step(), 'a1-20');
-  s.app.login();
-  s.go('g1_town', 'g1_12');
-  assert.equal(s.step(), 'a1-19');
-  s.app.login();
-  s.go('g1_town');
-  assert.equal(s.step(), 'a1-19', 'sem subir de nível, a etapa em que ela estava continua');
-  s.go('g1_12');
-  s.app.level('Ana', 11);
-  assert.equal(s.step(), 'a1-19', 'ao subir de nível também');
-  s.app.login();
-  s.go('g1_1', 'g1_town', 'g1_2');
-  s.app.level('Bia', 2);
-  s.app.level('Bia', 3);
   s.go('g1_11');
-  assert.deepEqual([s.who(), s.step()], ['Bia', 'a1-05']);
+  s.app.level('Ana', 11);
+  assert.equal(s.step(), 'a1-20');
   s.app.login();
   s.go('g1_town');
   s.app.level('Ana', 12);
-  assert.equal(s.step(), 'a1-19');
-  s.go('g1_11');
+  assert.equal(s.step(), 'a1-20');
+});
+
+test('olhada numa área à frente e volta: subir de nível depois não pula as etapas do meio', () => {
+  const s = open({ saved: { guide: { stepId: 'a1-18' }, timer: { run: null, currentAct: 1, manualPause: false }, history: [] }, seed: 'Ana', history: ['Ana', 9, 'g1_11'] });
+  s.go('g1_13_1', 'g1_11');
+  assert.equal(s.step(), 'a1-18');
+  s.app.level('Ana', 10);
   assert.equal(s.step(), 'a1-18');
 });
 

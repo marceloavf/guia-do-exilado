@@ -290,6 +290,56 @@ const make = (slug) => {
   t.same([on(), state.used()], [['om-echoes'], {}], 'desfazer o osso: o presságio dos ecos volta com o custo');
 }
 
+// ---------- Undo and an omen the player switched off ----------
+{
+  const state = make('Bows');
+  const card = await open('craft-card.component', 'CraftCardComponent');
+  const mats = await open('craft-materials.component', 'CraftMaterialsComponent');
+  const click = (id) => mats.chooseOmen(OMENS.find((o) => o.id === id));
+  const on = () => state.omens().map((o) => o.id);
+  const exalt = () => (state.sel.set(CURRENCIES.find((m) => m.id === 'exalt')), card.applyOnItem({}));
+  const restart = (keep) => (state.resetItem(), state.item.set({ ...state.item(), rarity: 'rare' }), state.keepOmens.set(keep));
+  restart(true);
+  click('om-sin-exal');
+  exalt();
+  exalt();
+  click('om-sin-exal');
+  state.undo();
+  const first = on();
+  state.undo();
+  t.same([first, on(), state.item().mods.length], [[], [], 0], 'desfazer: o presságio desligado depois do uso não volta ligado, em nenhum passo');
+  restart(false);
+  click('om-sin-exal');
+  exalt();
+  state.undo();
+  t.same(on(), ['om-sin-exal'], 'desfazer: o presságio gasto volta');
+  exalt();
+  exalt();
+  state.undo();
+  state.undo();
+  click('om-sin-exal');
+  t.same(on(), [], 'desfazer: o presságio que voltou pode ser desligado');
+  restart(true);
+  click('om-sin-exal');
+  exalt();
+  click('om-dex-exal');
+  click('om-dex-exal');
+  state.undo();
+  t.same(on(), [], 'desfazer: o presságio trocado pelo do outro lado também não volta');
+}
+
+// ---------- Vaal Orb on a jewel: what the screen says ----------
+{
+  const state = make('Ruby');
+  const orb = CURRENCIES.find((m) => m.id === 'vaal');
+  state.item.set(apply(state.item(), state.data(), CURRENCIES.find((m) => m.id === 'alchemy'), []).item);
+  let r;
+  do r = apply(state.item(), state.data(), orb, []);
+  while (r.outcome !== 'values');
+  t.ok(state.resultText(orb, r).includes('craft.vaal.values'), 'Vaal Orb em joia: a tela diz que os valores mudaram');
+  t.same(state.matDesc(orb), 'craft.desc.vaal', 'Vaal Orb em joia: a descrição é a mesma dos outros itens');
+}
+
 // ---------- Forgemarks and the Reforging Bench ----------
 {
   const state = make('Bows');

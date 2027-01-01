@@ -7,7 +7,7 @@ const { Worker } = require('node:worker_threads');
 const TIMEOUT_MS = 20_000;
 // Unpacked from the app archive (package.json asarUnpack) so the worker thread can load it.
 const WORKER_FILE = path.join(__dirname, 'icon-worker.cjs').replace(/app\.asar([\\/])/i, 'app.asar.unpacked$1');
-// Only what the Ritual sells besides uniques: runes and the like look like pieces of them.
+// What the Ritual sells besides uniques: runes and the like look like pieces of them.
 const ICON_PATH = /^icons\/ninja\/(?:ritual|currency|idols)-[a-z0-9-]+\.png$/;
 
 let worker = null;

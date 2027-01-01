@@ -6,17 +6,15 @@ const { dlog } = require('../app/debug-log.cjs');
 const clipboardWatch = require('./clipboard-watch.cjs');
 const { readContents, writeContents, isEmpty } = require('./clip-content.cjs');
 
-// Long enough for a loading screen: a Ctrl+V the game reads after the restore would paste (and send) the player's old clipboard.
-// It ends earlier once the player leaves the game or copies something else.
-const RESTORE_MS = 10_000;
-const RESTORE_CHECK_MS = 250;
+// Long enough for a game hitch: a Ctrl+V queued after the restore would paste (and send) the player's old clipboard.
+const RESTORE_MS = 1500;
 // How long the clipboard watch ignores copies the player did not ask for, such as our own message.
 const OWN_COPY_MS = 2500;
 
 let clipRestore = null;
 
 function cancelClipRestore() {
-  if (clipRestore) clearInterval(clipRestore.timer);
+  if (clipRestore) clearTimeout(clipRestore.timer);
   clipRestore = null;
 }
 
@@ -49,7 +47,7 @@ let sending = Promise.resolve();
 
 // Same queue as the messages: the next one never reads the clipboard, nor writes to it, in the middle of this.
 function giveBack(wait) {
-  clearInterval(wait.timer);
+  clearTimeout(wait.timer);
   const next = sending.then(async () => {
     const changed = wait.seq !== null ? clipboardSequence() !== wait.seq : (await clipboardWatch.readClipboardText()) !== wait.text;
     if (clipRestore !== wait) return;
@@ -58,12 +56,6 @@ function giveBack(wait) {
   });
   sending = next.catch(() => {});
   return sending;
-}
-
-// Twice in a row: when the front window changes, Windows reports none for an instant.
-function checkWait(wait) {
-  wait.away = foregroundInfo().poeFocused ? 0 : wait.away + 1;
-  if (wait.away > 1 || Date.now() >= wait.until || clipboardSequence() !== wait.seq) void giveBack(wait);
 }
 
 // The app is closing. Null = nothing to put back.
@@ -101,8 +93,8 @@ async function sendOne(command) {
     return false;
   }
   dlog('chat macro', { command: text.startsWith('@') ? 'whisper' : text.split(' ')[0] });
-  const wait = { saved, text, seq, until: Date.now() + RESTORE_MS, away: 0 };
-  wait.timer = setInterval(() => checkWait(wait), RESTORE_CHECK_MS);
+  const wait = { saved, text, seq };
+  wait.timer = setTimeout(() => void giveBack(wait), RESTORE_MS);
   clipRestore = wait;
   return true;
 }

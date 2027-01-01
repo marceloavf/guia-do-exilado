@@ -1,22 +1,28 @@
-import { ChangeDetectionStrategy, Component, inject, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { TPipe } from '../i18n/i18n';
-import { SelectComponent } from '../ui/select.component';
+import { I18n, TPipe } from '../i18n/i18n';
+import { SelectComponent, type SelectOption } from '../ui/select.component';
+import type { Rarity } from './pob-upgrade.store';
 import { UpgradeSearchService } from './upgrade-search.service';
 
-// Two columns in the item card, under the rarity; the search tab sets --cols and --rarity-col for a single line.
+// Two lines in the item card, where the rarity is a list so the item keeps its room; the search tab sets --cols for a single line.
 @Component({
   selector: 'app-search-filters',
   imports: [TPipe, FormsModule, SelectComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { '[class.compact]': 'compact()' },
   template: `
-    <div class="rarity">
+    <div class="rarity" [title]="compact() ? about(s.rarity()) : ''">
       <span>{{ 'upg.rarity' | t }}</span>
-      <div class="seg" role="group" [attr.aria-label]="'upg.rarity' | t">
-        @for (r of s.rarities(); track r) {
-          <button type="button" [class.on]="s.rarity() === r" [attr.aria-pressed]="s.rarity() === r" [title]="'upg.rarity.' + r + '.d' | t: { name: s.itemName(s.slotUnique()) }" (click)="s.setRarity(r)">{{ 'upg.rarity.' + r | t }}</button>
-        }
-      </div>
+      @if (compact()) {
+        <app-select [options]="rarityOptions()" [value]="s.rarity()" [sort]="false" [label]="'upg.rarity' | t" (valueChange)="s.setRarity($any($event))" />
+      } @else {
+        <div class="seg" role="group" [attr.aria-label]="'upg.rarity' | t">
+          @for (r of s.rarities(); track r) {
+            <button type="button" [class.on]="s.rarity() === r" [attr.aria-pressed]="s.rarity() === r" [title]="about(r)" (click)="s.setRarity(r)">{{ 'upg.rarity.' + r | t }}</button>
+          }
+        </div>
+      }
     </div>
     <div>
       <span>{{ 'pob.up.league' | t }}</span>
@@ -38,7 +44,7 @@ import { UpgradeSearchService } from './upgrade-search.service';
   styles: `
     :host {
       display: grid;
-      grid-template-columns: var(--cols, minmax(0, 1fr) minmax(0, 1fr));
+      grid-template-columns: var(--cols);
       gap: 12px;
       align-items: end;
       min-width: 0;
@@ -55,8 +61,28 @@ import { UpgradeSearchService } from './upgrade-search.service';
       color: var(--muted);
       font-size: var(--fs-xs);
     }
-    .rarity {
-      grid-column: var(--rarity-col, 1 / -1);
+    /* League and listings on the first line; the rarity goes beside the price. */
+    :host(.compact) {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px 8px;
+    }
+    :host(.compact) > * {
+      flex: 1 1 45%;
+    }
+    :host(.compact) > :is(:nth-child(2), :nth-child(3)) {
+      order: -1;
+    }
+    :host(.compact) > :is(.rarity, :nth-child(5)) {
+      flex-basis: 27%;
+      --select-pad: 0 8px 0 10px;
+      --select-gap: 4px;
+    }
+    :host(.compact) > :nth-child(4) {
+      flex-basis: 25.5%;
+    }
+    :host(.compact) > :nth-child(5) {
+      flex-basis: 39.5%;
     }
     .seg {
       display: flex;
@@ -88,9 +114,19 @@ import { UpgradeSearchService } from './upgrade-search.service';
       width: 100%;
       font-size: var(--fs-sm);
     }
+    :host(.compact) input {
+      padding-inline: 10px 2px;
+    }
   `,
 })
 export class SearchFiltersComponent {
   protected readonly s = inject(UpgradeSearchService);
+  private readonly i18n = inject(I18n);
+  readonly compact = input(false);
   readonly enter = output<void>();
+  protected readonly rarityOptions = computed<SelectOption[]>(() => this.s.rarities().map((value) => ({ value, label: this.i18n.t('upg.rarity.' + value) })));
+
+  protected about(r: Rarity): string {
+    return this.i18n.t(`upg.rarity.${r}.d`, { name: this.s.itemName(this.s.slotUnique()) });
+  }
 }

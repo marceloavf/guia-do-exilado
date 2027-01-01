@@ -1,9 +1,9 @@
 // Usage: npm run test:upgrader-uniques
-// Upgrader search for uniques: which ones are searched, what the trade site is asked and what stays when it stops answering.
+// Upgrader search for uniques: the ranking asks the site for nothing, what the trade site is asked and what stays when it stops answering.
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 
-const { AUTO_UNIQUES, copiesQuery, cheapestPrices, pickForSearch, pricePages, searchUniques, siteUniqueName, siteUniques } = createRequire(import.meta.url)('../main/src/pob/unique-search.cjs');
+const { copiesQuery, cheapestPrices, pricePages, searchUniques, siteUniqueName, siteUniques } = createRequire(import.meta.url)('../main/src/pob/unique-search.cjs');
 
 const entry = (name, extra = {}) => ({ name, type: 'Base', flags: { unique: true }, ...extra });
 const DATA = { items: [{ entries: [entry('Mjölner'), entry("Alpha's Howl"), entry('Guiding Palm', { disc: 'legacy' }), { type: 'Iron Hat' }] }, { entries: ['A', 'B', 'C', 'D', 'E', 'F', 'G'].map((n) => entry(n)) }] };
@@ -28,21 +28,15 @@ assert.deepEqual([pricePages('Helmet'), pricePages('Ring 2'), pricePages('Weapon
   assert.deepEqual(all.stats, [{ type: 'and', filters: [{ id: 'x', value: { min: 3 } }] }, { type: 'not', filters: [{ id: 'y', value: {} }] }], 'mods obrigatórios e proibidos também valem');
 }
 
-// ---------- Which ones are searched ----------
-const ranked = (name, extra = {}) => ({ name, score_percent: 5, top_percent: 8, on_site: true, over_price: false, wear_warnings: [], ...extra });
-{
-  const list = [ranked('A', { wear_warnings: [{ code: 'X' }] }), ranked('B', { over_price: true }), ranked('C', { on_site: false }), ranked('D', { worn: true, top_percent: 0 }), ranked('E', { worn: true }), ...['F', 'G', 'H', 'I', 'J'].map((n) => ranked(n))];
-  assert.deepEqual(pickForSearch(list).map((u) => u.name), ['E', 'F', 'G', 'H', 'I'], 'os cinco melhores que dá para usar, comprar e que não são iguais ao que já usa');
-}
-
 // ---------- The whole search ----------
+const ranked = (name, extra = {}) => ({ name, score_percent: 5, top_percent: 8, wear_warnings: [], ...extra });
 const row = (id) => ({ id, item: {}, listing: {} });
 const failure = (props) => Object.assign(new Error('site'), props);
-async function run(o = {}, { search, list, ninja, cached = () => null, signedIn = () => true, uniques = ['A', 'B', 'C', 'D', 'E', 'F', 'G'].map((n) => ranked(n)) } = {}) {
-  const log = { searches: [], pages: [], ranked: 0, progress: [], evaluated: null, prechecks: 0 };
+async function run(o = {}, { search, list, ninja, data = async () => DATA, cached = () => null, signedIn = () => true, uniques = ['A', 'B', 'C', 'D', 'E', 'F', 'G'].map((n) => ranked(n)) } = {}) {
+  const log = { searches: [], pages: [], ranked: 0, progress: [], evaluated: null, prechecks: 0, ninja: 0 };
   const trade = {
-    data: async () => DATA,
-    ninja: async (_league, type) => (ninja ? ninja(type) : { lines: {} }),
+    data,
+    ninja: async (_league, type) => (log.ninja++, ninja ? ninja(type) : { lines: {} }),
     hasLogin: async () => signedIn(),
     precheck: async () => void log.prechecks++,
     cachedSearch: (_league, body) => cached(body.query),
@@ -61,68 +55,53 @@ async function run(o = {}, { search, list, ninja, cached = () => null, signedIn 
   return { ...log, res, data: res.data };
 }
 {
-  const { data, searches, pages, progress, evaluated } = await run();
-  assert.deepEqual(searches.map((q) => q.name), ['A', 'B', 'C', 'D', 'E'], 'cinco buscas, que é o que o site aceita em dez segundos');
-  assert.equal(AUTO_UNIQUES, 5);
-  assert.ok(pages.length === 5 && pages.every((p) => p.length === 10), 'as dez cópias mais baratas de cada um');
-  assert.deepEqual([data.uniques.length, data.uniquesAboveLevel, data.uniquesFound.A, data.uniquesFound.F, data.total, data.items.length], [7, 2, { total: 40, shown: 10, pages: 1, more: true }, undefined, 200, 50]);
-  assert.equal(data.items.find((x) => x.id === 'C3').unique, 'C', 'cada anúncio sabe de que único é, em qualquer ordem que o PoB2 devolva');
-  assert.deepEqual(['A0', 'A9', 'C3'].map((id) => data.items.find((x) => x.id === id).site_rank), [0, 9, 23], 'e em que lugar o site o mandou');
-  assert.deepEqual([progress[0], progress[1], progress.at(-1)], ['ranking', 'copies', 'evaluating']);
-  assert.equal(evaluated.league, 'Dawn');
+  const { data, searches, pages, prechecks, progress, evaluated } = await run();
+  assert.deepEqual([searches, pages, prechecks, evaluated, progress], [[], [], 0, null, ['ranking']], 'a lista é do PoB2: nenhuma busca no site');
+  assert.deepEqual([data.uniques.length, data.uniquesAboveLevel, data.uniquesFound, data.items, data.total], [7, 2, {}, [], 0]);
 }
 {
-  const asks = async (cached) => (await run({}, { cached })).prechecks;
-  assert.deepEqual([await asks(() => ({})), await asks((q) => q.name !== 'C'), await asks()], [0, 1, 1], 'voltar a uma peça de há pouco vem da memória, mesmo com o limite do site cheio');
+  const { data } = await run({}, { ninja: () => ({ lines: { a: { name: 'A', value: 3 } } }), uniques: [ranked('A'), ranked('B'), ranked('Guiding Palm')] });
+  assert.deepEqual(data.uniques.map((u) => [u.price_div, u.on_site]), [[3, true], [null, true], [null, false]], 'preço do poe.ninja, e o que não se acha mais no site');
+  const down = async () => Promise.reject(new Error('fora do ar'));
+  const off = await run({ league: '' }, { data: down });
+  assert.deepEqual([off.ninja, off.data.uniques.map((u) => u.on_site).includes(false), off.data.uniques.length, off.data.ratesKnown], [0, false, 7, false], 'site fora do ar e sem liga: a lista aparece, só sem preço');
 }
 {
-  const { data, searches, pages, ranked: again } = await run({ uniqueNames: ['Mjolner'], fetchPages: 2 });
-  assert.deepEqual([again, searches.map((q) => q.name), pages.length, data.uniques, data.uniquesFound], [0, ['Mjölner'], 2, undefined, { Mjolner: { total: 40, shown: 20, pages: 2, more: true } }], 'mais cópias de um: sem montar a lista de novo');
-  const all = await run({ uniqueNames: ['A'], fetchPages: 10 });
+  const { data, searches, pages, progress, evaluated, ranked: again } = await run({ copiesOf: 'Mjolner' });
+  assert.deepEqual([again, searches.map((q) => q.name), pages.map((p) => p.length), data.uniques, data.uniquesFound], [0, ['Mjölner'], [10], undefined, { Mjolner: { total: 40, shown: 10, pages: 1, more: true } }], 'um clique: uma busca, as dez cópias mais baratas, sem montar a lista de novo');
+  assert.deepEqual([progress, evaluated.league, data.total, data.items.length, data.items[0].unique], [['copies', 'evaluating'], 'Dawn', 40, 10, 'Mjolner']);
+  const two = await run({ copiesOf: 'A', fetchPages: 2 });
+  assert.deepEqual([two.pages.length, two.data.uniquesFound.A], [2, { total: 40, shown: 20, pages: 2, more: true }], 'mais cópias do mesmo');
+  const all = await run({ copiesOf: 'A', fetchPages: 10 });
   assert.deepEqual(all.data.uniquesFound.A, { total: 40, shown: 25, pages: 10, more: false }, 'o site não tem mais para mandar');
+  const empty = await run({ copiesOf: 'A' }, { search: () => ({ id: 'q', total: 0, result: [] }) });
+  assert.deepEqual([empty.data.uniquesFound.A, empty.evaluated], [{ total: 0, shown: 0, pages: 1, more: false }, null], 'nenhum à venda');
 }
 {
-  const { data } = await run({ maxPrice: 100, maxPriceType: 'exalted' }, { ninja: () => ({ lines: { a: { name: 'A', value: 3 }, b: { name: 'B', value: 1.2 }, c: { name: 'C', value: 0.5 } } }) });
-  assert.deepEqual(data.uniques.slice(0, 4).map((u) => [u.price_div, u.over_price]), [[3, true], [1.2, false], [0.5, false], [null, false]], 'bem acima do preço máximo não gasta busca; perto dele pode ter cópia mais barata');
-  assert.ok(!data.uniquesFound.A && data.uniquesFound.B);
+  const asks = async (cached) => (await run({ copiesOf: 'A' }, { cached })).prechecks;
+  assert.deepEqual([await asks(() => ({})), await asks()], [0, 1], 'voltar a um único de há pouco vem da memória, mesmo com o limite do site cheio');
 }
 {
-  const { searches } = await run({}, { uniques: [ranked('A', { mirrored: true }), ranked('B')] });
-  assert.deepEqual(searches.map((q) => q.filters.misc_filters.filters.mirrored), [undefined, { option: 'false' }], 'único que só existe espelhado é buscado assim');
+  const { searches } = await run({ copiesOf: 'A', includeMirrored: true });
+  assert.equal(searches[0].filters.misc_filters.filters.mirrored, undefined, 'único que só existe espelhado é buscado assim');
+}
+{
+  const uniques = [ranked('A', { search_base: 'Sapphire' }), ranked('B')];
+  const { data } = await run({}, { uniques, ninja: () => ({ lines: { a: { name: 'A', base: 'Sapphire', value: 3 }, b: { name: 'A', base: 'Ruby', value: 1 }, c: { name: 'B', base: 'Emerald', value: 2 } } }) });
+  assert.deepEqual(data.uniques.map((u) => u.price_div), [3, 2], 'nome repetido em outra joia: o preço é o da base');
+  assert.deepEqual((await run({ copiesOf: 'A', uniqueBase: 'Sapphire' })).searches.map((q) => [q.name, q.type]), [['A', 'Sapphire']], 'e a base vai na busca');
 }
 
 // ---------- The site stops answering ----------
-{
-  const { data } = await run({}, { search: (_q, n) => (n === 3 ? Promise.reject(failure({ status: 429, retry: 30 })) : null) });
-  assert.deepEqual([data.partial, Object.keys(data.uniquesFound), data.items.length], [true, ['A', 'B'], 20], 'limite no meio: fica o que já veio, e os outros continuam para buscar');
+for (const why of [{ status: 429, retry: 30 }, { status: 502 }, { network: true }]) {
+  const { data } = await run({ copiesOf: 'A', fetchPages: 3 }, { list: (_ids, n) => (n === 2 ? Promise.reject(failure(why)) : null) });
+  assert.deepEqual([data.partial, data.items.length, data.uniquesFound.A], [true, 10, { total: 40, shown: 10, pages: 3, more: true }], 'site parou no meio: fica o que já veio');
 }
-{
-  const { data } = await run({ uniqueNames: ['A'], fetchPages: 3 }, { list: (_ids, n) => (n === 2 ? Promise.reject(failure({ status: 429, retry: 30 })) : null) });
-  assert.deepEqual([data.partial, data.uniquesFound.A], [true, { total: 40, shown: 10, pages: 3, more: true }]);
-}
-for (const why of [{ status: 502 }, { network: true }]) {
-  const { data } = await run({}, { search: (_q, n) => (n === 3 ? Promise.reject(failure(why)) : null) });
-  assert.deepEqual([data.partial, data.uniques.length, data.items.length], [true, 7, 20], 'site fora do ar no meio: fica a lista e o que já veio');
-}
-{
-  const uniques = [ranked('A', { base_name: 'Sapphire', search_base: 'Sapphire' }), ranked('B', { base_name: 'Ruby' })];
-  const first = await run({}, { uniques, ninja: () => ({ lines: { a: { name: 'A', base: 'Sapphire', value: 3 }, b: { name: 'A', base: 'Ruby', value: 1 }, c: { name: 'B', base: 'Emerald', value: 2 } } }) });
-  assert.deepEqual([first.searches.map((q) => q.type), first.data.uniques.map((u) => u.price_div)], [['Sapphire', undefined], [3, 2]], 'nome repetido em outra joia: a base vai na busca e no preço, só para ele');
-  assert.deepEqual((await run({ uniqueNames: ['A'], uniqueBase: 'Sapphire' })).searches.map((q) => [q.name, q.type]), [['A', 'Sapphire']], 'e também em mais cópias');
-}
-await assert.rejects(run({}, { search: (_q, n) => (n === 3 ? Promise.reject(failure({ status: 403, blocked: true })) : null) }), /site/, 'a verificação do site é com o jogador');
+await assert.rejects(run({ copiesOf: 'A', fetchPages: 3 }, { list: (_ids, n) => (n === 2 ? Promise.reject(failure({ status: 403, blocked: true })) : null) }), /site/, 'a verificação do site é com o jogador');
+await assert.rejects(run({ copiesOf: 'A' }, { search: () => Promise.reject(failure({ status: 429, retry: 30 })) }), /site/, 'sem nada na mão, o erro aparece');
 {
   let logins = 0;
-  const { data } = await run({}, { signedIn: () => !logins++ });
+  const { data } = await run({ copiesOf: 'A' }, { signedIn: () => !logins++ });
   assert.deepEqual([data.sessionExpired, data.authenticated], [true, false], 'login que venceu no meio da busca: a tela fica sabendo');
-}
-{
-  const { data } = await run({}, { search: (q) => (q.name === 'B' ? Promise.reject(failure({ status: 400 })) : null) });
-  assert.deepEqual([data.partial, data.uniquesFound.B, data.items.length], [false, { total: 0, shown: 0, pages: 1, more: false }, 40], 'nome que o site não aceita deixa só ele de fora');
-}
-await assert.rejects(run({}, { search: () => Promise.reject(failure({ status: 429, retry: 30 })) }), /site/, 'sem nada na mão, o erro aparece');
-{
-  const { data, searches, evaluated } = await run({}, { uniques: [ranked('A', { wear_warnings: [{ code: 'X' }] })] });
-  assert.deepEqual([searches.length, evaluated, data.items, data.uniques.length], [0, null, [], 1], 'nenhum que dê para usar: a lista aparece sem gastar busca');
 }
 console.log('busca de únicos do Upgrader: ok');

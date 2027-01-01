@@ -163,20 +163,10 @@ const item = (text) => `Item Class: Rings\nRarity: Rare\nGale Loop\nRuby Ring\n-
   same(await search(), { ok: false, error: 'Abra a verificação.', code: 'TRADER_BLOCKED', status: 403, retry: 0 }, 'busca: o site pediu a verificação, e a tela sabe que pode abrir a janela dela');
   trouble = null;
 
-  // PoB2 answers with the best ones first and leaves out what does not fit.
-  const { pobWorker } = shared;
-  const measure = pobWorker.traderEvaluateResults;
   listings = ['a', 'b', 'c', 'd'].map((id) => ({ id }));
-  pobWorker.traderEvaluateResults = async (...args) => {
-    const res = await measure.apply(pobWorker, args);
-    const [a, , c, d] = res.data.items;
-    return { ...res, data: { ...res.data, items: [d, a, c] } };
-  };
-  same((await search()).data.items.map((x) => [x.id, x.site_rank]), [['d', 3], ['a', 0], ['c', 2]], 'busca: cada anúncio diz em que lugar da lista do site ele estava');
-  delete pobWorker.traderEvaluateResults;
 
   // Currency prices of poe.ninja: they come with the search, and one that hangs holds the list for 3 seconds only.
-  const uniques = () => search({ rarity: 'unique', uniqueNames: ['Astramentis'] });
+  const uniques = () => search({ rarity: 'unique', copiesOf: 'Astramentis' });
   Object.assign(shared.trade, { data: async () => null, precheck: async () => {}, cachedSearch: () => null, hasLogin: async () => true, search: async () => ({ id: 'q', total: 1, result: ['a'] }), fetchListings: async () => [{ id: 'a' }] });
   const prices = (res) => [res.data?.ratesKnown, res.data?.currencyRates];
   same([prices(await search()), prices(await uniques())], Array(2).fill([true, { divine: 1, exalted: 0.005 }]), 'preço das moedas: veio, também na busca de únicos');

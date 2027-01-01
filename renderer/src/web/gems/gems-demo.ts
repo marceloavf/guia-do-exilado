@@ -34,7 +34,7 @@ export const DEMO_BUILD: PobBuildData = {
   ],
 };
 
-const info = (support: boolean, color: Pob2GemInfo['color'], tags: string[]): Pob2GemInfo => ({ support, attribute: 'dex', color, gemType: '', tags, tier: tags.includes('persistent') ? 4 : 1, maxLevel: 20, family: '', gameId: '' });
+const info = (support: boolean, color: Pob2GemInfo['color'], tags: string[]): Pob2GemInfo => ({ support, attribute: 'dex', color, gemType: '', tags, tier: 1, maxLevel: 20, family: '', gameId: '' });
 
 export const DEMO_GEMS: Record<string, Pob2GemInfo> = {
   'Lightning Arrow': info(false, 'green', ['attack', 'projectile']),

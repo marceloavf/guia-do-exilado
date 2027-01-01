@@ -92,12 +92,15 @@ export class AnointsComponent {
     });
   });
 
+  protected readonly visible = computed(() => this.results().slice(0, this.shown()));
+
   // The names stay in English while the lists are missing (offline, or refused by the site).
   protected readonly namesNote = computed(() => {
     const texts = this.texts();
-    return !this.namesPt() ? '' : this.recipes().every((a) => texts.get(a.id)!.name === a.name) ? 'anoints.namesEnglish' : 'anoints.effectsEnglish';
+    if (!this.namesPt()) return '';
+    if (this.recipes().every((a) => texts.get(a.id)!.name === a.name)) return 'anoints.namesEnglish';
+    return this.visible().some((a) => texts.get(a.id)!.stats === a.stats) ? 'anoints.effectsEnglish' : '';
   });
-  protected readonly visible = computed(() => this.results().slice(0, this.shown()));
 
   // Text search and "any" do not change the words.
   protected readonly chips = computed(() => {

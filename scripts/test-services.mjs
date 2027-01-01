@@ -272,7 +272,7 @@ await test('resposta: lista suja vira só anúncios válidos', () => {
   assert.deepEqual(s.rep, { count: 3, average: null, tier: 'none', total: null });
   assert.ok(r.at > 0);
   assert.deepEqual(m.cleanServices('lixo').services, []);
-  assert.equal(m.cleanServices({ services: Array.from({ length: 300 }, (_, i) => ({ ...good, id: i + 1 })) }).services.length, 180);
+  assert.equal(m.cleanServices({ services: Array.from({ length: 300 }, (_, i) => ({ ...good, id: i + 1 })) }).services.length, 100);
 });
 
 await test('resposta: anúncio cheio de emoji chega inteiro, e o corte nunca deixa meio emoji', () => {
@@ -380,7 +380,7 @@ await test('lista: categoria, busca e só quem está no horário', async () => {
   assert.deepEqual(order([rated(ad(1, allDay, 120, 1), 3.9), ad(2, allDay, 0, 90), rated(ad(3, allDay, 6, 90), 4), rated(ad(4, never, 200, 1), 5)]), [3, 2, 1, 4], 'média abaixo de 4 vai para o fim do seu grupo de horário');
   const { sortItems } = await import('../renderer/src/web/services/services-view.ts');
   const stars = [rated(ad(1, allDay, 5, 1), 2.8), ad(2, allDay, 0, 1), rated(ad(3, allDay, 4, 1), 5), rated(ad(4, allDay, 6, 1), 4.9), rated(ad(5, allDay, 0, 1), 1)];
-  assert.deepEqual(sortItems(stars, 'rep', null, now).map((s) => s.id), [4, 3, 2, 1, 5], 'melhor reputação: média abaixo de 4 também vai para o fim');
+  assert.deepEqual(sortItems(stars, 'rep', null, now).map((s) => s.id), [4, 1, 3, 5, 2], 'melhor reputação: nível, quantidade de avaliações boas e média, nessa ordem');
   const part = { ...allDay, fromMin: 14 * 60, toMin: 16 * 60 };
   assert.deepEqual(order([ad(1, allDay, 50, 1), ad(2, part, 45, 90)]), [2, 1], 'na mesma faixa, dia todo perde para um horário de verdade');
   assert.deepEqual(order([ad(1, allDay, 50, 90), ad(2, part, 9, 1)]), [1, 2], 'mas a faixa continua valendo mais');
@@ -515,9 +515,9 @@ await test('lista grande do servidor cabe, e resposta sem fim continua recusada'
   const client = requireMain('services/services-client.cjs', { electron: { net: { fetch: async () => new Response(body, { headers }) }, session: {} }, real: ['services/services-model.cjs', 'app/read-capped.cjs'] });
   // The longest list, with every field full, in letters that take 3 bytes.
   const full = { id: 123456789, kind: 'service', type: 'ascendancy', title: '€'.repeat(60), needs: '€'.repeat(80), details: '€'.repeat(300), owner: { id: '1'.repeat(20), name: '€'.repeat(80) }, character: '€'.repeat(23), amount: 999999.99, currency: 'exalted', extra: 'x'.repeat(400) };
-  body = JSON.stringify({ services: Array(180).fill(full) });
+  body = JSON.stringify({ services: Array(100).fill(full) });
   assert.ok(body.length > 64 * 1024);
-  assert.equal((await client.call('GET', '/v1/services')).services.length, 180);
+  assert.equal((await client.call('GET', '/v1/services')).services.length, 100);
   body = JSON.stringify({ x: 'x'.repeat(1024 * 1024) });
   await assert.rejects(client.call('GET', '/v1/services'), (e) => e.code === 'server');
 });

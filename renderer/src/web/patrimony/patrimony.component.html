@@ -145,13 +145,10 @@
           @if (exTotal()) {
             <div class="eq">≈ {{ int(exTotal()) }}<img class="cur" src="icons/ninja/currency-exalted.png" alt="ex" /></div>
           }
-          @if (canSwitch()) {
-            <button class="link unit" (click)="toggleUnit()" [title]="'pat.unit.tip' | t">{{ (exMode() ? 'pat.unit.div' : 'pat.unit.ex') | t }}</button>
-          }
         </div>
         @if (delta(); as d) {
           <div class="delta" [class.down]="d.div < 0" [class.same]="!d.div">
-            <b><app-icon [name]="d.div > 0 ? 'trendUp' : d.div < 0 ? 'trendDown' : 'minus'" [size]="16" /> {{ d.div > 0 ? '+' : '' }}{{ amount(d.div) }}<img class="cur" [src]="exMode() ? 'icons/ninja/currency-exalted.png' : 'icons/ninja/currency-divine.png'" [alt]="exMode() ? 'ex' : 'div'" /></b>
+            <b><app-icon [name]="d.div > 0 ? 'trendUp' : d.div < 0 ? 'trendDown' : 'minus'" [size]="16" /> {{ d.div > 0 ? '+' : '' }}{{ num(d.div) }}<img class="cur" src="icons/ninja/currency-divine.png" alt="div" /></b>
             <small>{{ 'pat.since' | t: { when: when(d.at) } }}</small>
           </div>
         }

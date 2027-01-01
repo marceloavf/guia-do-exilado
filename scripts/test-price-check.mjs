@@ -27,7 +27,7 @@ const EN = {
       ['stat_3299347043', '# to maximum Life'],
       ['stat_2954116742|1', 'Allocates Grit'],
       ['stat_2954116742|2', 'Allocates Sniper'],
-      ['stat_2954116742|3', 'Allocates Acceleration'],
+      ['stat_2954116742|3', 'Allocates Ruin'],
       ['stat_2954116742|9609', "Allocates Prospero's Pact"],
       ['stat_2954116742|27417', 'Allocates Explosives Expert'],
       ['stat_2954116742|37742', 'Allocates Shuriken '],
@@ -49,7 +49,7 @@ const PT = {
     siteStats('enchant', [
       ['stat_2954116742|1', 'Atribui Sede de Poder'],
       ['stat_2954116742|2', 'Atribui Sede de Poder'],
-      ['stat_2954116742|3', 'Atribui Aceleração'],
+      ['stat_2954116742|3', 'Atribui Ruína'],
     ]),
   ],
 };
@@ -154,8 +154,8 @@ const check = (text) => {
   const anoint = () => state.plan()?.stats.filter((s) => s.tag === 'enchant').map((s) => [s.text, s.enabled, !!s.hidden]);
   await check(amulet('Sede de Poder'));
   same([anoint(), searched()], [[['Allocates Grit', true, false]], ['enchant.stat_2954116742|1', 'enchant.stat_2954116742|2']], 'unção com o nome de duas passivas: a busca aceita as duas, e a cara conta no preço');
-  await check(amulet('Aceleração'));
-  same([anoint(), searched()], [[['Allocates Acceleration', false, true]], []], 'unção barata de nome único continua fora da busca');
+  await check(amulet('Ruína'));
+  same([anoint(), searched()], [[['Allocates Ruin', false, true]], []], 'unção barata de nome único continua fora da busca');
   await check(item('Amulets', 'Dread Knot', 'Solar Amulet', 'Item Level: 80', '{ Enhancement }\nAllocates Sniper — Unscalable Value'));
   same(searched(), ['enchant.stat_2954116742|2'], 'item em inglês: só a passiva dele');
 
@@ -228,8 +228,10 @@ const askedDps = () => searches.map((q) => q.query.filters.equipment_filters?.fi
   held.forEach((free) => free());
   await first;
   await settle();
-  same([askedDps(), state.isExact(), state.dirty()], [[225, 202], false, false], 'Amplo no meio de uma busca: ela sai de novo, com o mínimo menor');
+  same([askedDps(), state.isExact(), state.dirty()], [[225], false, true], 'Amplo no meio de uma busca: espera o clique em Buscar');
   bridge.price.search = answer;
+  await state.search();
+  same([askedDps(), state.dirty()], [[225, 202], false], 'e o clique busca com o mínimo menor');
 }
 
 // --- The site button follows the filters on screen; the listings keep the search they came from
@@ -281,6 +283,8 @@ const askedDps = () => searches.map((q) => q.query.filters.equipment_filters?.fi
   state.setExact(true);
   bar.setSimQuality(20);
   same(ends(/^Physical DPS/), [null, 400], 'campo apagado continua vazio');
+  while (inject(PriceService).busy()) await settle();
+  await state.search();
   same(askedDps().at(-1), undefined, 'e a busca vai sem mínimo');
 
   const card = new ItemFiltersComponent();

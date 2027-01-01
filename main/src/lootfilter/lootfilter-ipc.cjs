@@ -71,13 +71,6 @@ function loadBase(online) {
   return cache.filter;
 }
 
-function intentsOf(online) {
-  const saved = lfStore.intentsFor(online.name);
-  const list = hidesAsOff(loadBase(online), saved);
-  if (list !== saved) lfStore.setIntents(online.name, list);
-  return list;
-}
-
 // The filter `/itemfilter` last gave the game; null when this one was never applied.
 function inGame(name) {
   const { applied, fetched } = lfStore.getData();
@@ -111,7 +104,7 @@ function status() {
 function view() {
   const ctx = activeOnline();
   if (ctx.error) return { error: ctx.error };
-  const intents = intentsOf(ctx.online);
+  const intents = lfStore.intentsFor(ctx.online.name);
   const base = loadBase(ctx.online);
   const { filter, unresolved } = applyIntents(base, intents);
   return {
@@ -165,7 +158,7 @@ function edit(raw) {
   if (ctx.error) return { error: ctx.error };
   const name = ctx.online.name;
   const base = loadBase(ctx.online);
-  const next = mergeIntents(base, intentsOf(ctx.online), intents, cache.text);
+  const next = mergeIntents(base, lfStore.intentsFor(name), intents, cache.text);
   if (next.length > lfStore.MAX_INTENTS) return { error: 'too-many' };
   lfStore.setIntents(name, next);
   return view();
@@ -235,7 +228,9 @@ async function focusAndSend(command) {
 async function applyToGame() {
   const ctx = activeOnline();
   if (ctx.error) return { error: ctx.error };
-  const intents = intentsOf(ctx.online);
+  // Changes saved by an older version are only rewritten here, on the player's click.
+  const saved = lfStore.intentsFor(ctx.online.name);
+  const intents = hidesAsOff(loadBase(ctx.online), saved);
   const { filter, unresolved } = applyIntents(loadBase(ctx.online), intents);
   const target = paths.localFilterPath(ctx.dir);
   try {
@@ -245,6 +240,7 @@ async function applyToGame() {
     dlog('lootfilter: erro ao gravar', { code: errorCode(err) });
     return { error: 'write-failed' };
   }
+  if (intents !== saved) lfStore.setIntents(ctx.online.name, intents);
   lfStore.markApplied(ctx.online.name, ctx.online.hash, lfStore.changesKey(intents));
   checkForUpdate(true);
   const sent = await sendToGame(`/itemfilter ${paths.LOCAL_NAME}`);

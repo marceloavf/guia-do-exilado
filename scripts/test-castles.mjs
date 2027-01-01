@@ -530,6 +530,14 @@ await test('melhor alvo: pesa o poder do castelo, maior na facção com poucos c
   assert.deepEqual(data.bestTargets(list, 'Ezomyte').map((b) => b.castle.index), [60, 20], 'só pela força seria o contrário');
 });
 
+await test('melhor alvo: sem nenhum, a tela diz se é porque todos estão sob ataque', () => {
+  const enemies = (...busy) => [C(1, 'Ezomyte', { adjacent: [2, 3] }), ...[2, 3].map((i) => C(i, 'Karui', { adjacent: [1], underAttack: busy.includes(i) })), C(4, 'Karui', { adjacent: [], underAttack: true })];
+  assert.deepEqual(data.bestTargets(enemies(2, 3), 'Ezomyte'), []);
+  assert.equal(data.noTargetKey(enemies(2, 3), 'Ezomyte'), 'castles.target.busy');
+  assert.equal(data.noTargetKey(enemies(2, 3), 'Maraketh'), 'castles.target.none');
+  assert.equal(data.noTargetKey([C(1, 'Ezomyte', { adjacent: [] }), C(4, 'Karui', { adjacent: [], underAttack: true })], 'Ezomyte'), 'castles.target.none', 'o atacado não encosta nos seus');
+});
+
 await test('melhor alvo: junta grupos seus e corta o inimigo', () => {
   // Line 1-2-3-4-5: Ezomyte 1 and 5 (plus 6 next to 5), Karui 2, 3, 4. Taking 3 joins nothing but splits Karui in 2.
   const list = [

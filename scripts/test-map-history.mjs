@@ -50,6 +50,11 @@ test('só contam mapas terminados e conhecidos', () => {
   assert.deepEqual(h.finishedRuns(RUNS, find).map((r) => r.at), [1, 2, 3]);
 });
 
+test('tempo do mapa sem o tempo parado; mapa salvo por versão antiga usa o tempo que tem', () => {
+  const rows = h.mapRows(h.finishedRuns([{ ...run('abyss', 79, 1, 900), played: 300 }, run('abyss', 79, 2, 100), { ...run('bazaar', 79, 3, 50), played: 0 }], find), find);
+  assert.deepEqual(rows.map((r) => [r.map.id, r.count, r.avg]), [['abyss', 2, 200]]);
+});
+
 test('mapas do mais feito para o menos feito; empate: o mais recente antes', () => {
   const rows = h.mapRows(h.finishedRuns(RUNS, find), find);
   assert.deepEqual(rows.map((r) => [r.map.id, r.count, r.avg, r.last]), [

@@ -3,7 +3,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
-const { FOLLOW_FORMAT, MAX_NODES, cleanTitle, treeSets, leftOut, gameIcon } = require('./follow-model.cjs');
+const { FOLLOW_FORMAT, MAX_NODES, cleanTitle, treeSets, gameIcon } = require('./follow-model.cjs');
 const { MAX_STAGES } = require('./follow-payloads.cjs');
 const { replaceOnDisk } = require('../host-files/store.cjs');
 const { OLD_TREE, gemName } = require('../pob/pob-build-data.cjs');
@@ -100,7 +100,6 @@ function cleanStage(s) {
     groups: list(s.groups, MAX.groups).map(cleanGroup).filter(Boolean),
     tree: cleanTree(s.tree),
     items: list(s.items, MAX.items).map(cleanItem).filter(Boolean),
-    ...leftOut(s),
     notes: str(s.notes, MAX.notes),
   };
 }
