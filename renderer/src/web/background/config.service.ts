@@ -7,18 +7,18 @@ import { refreshSavedSearches } from '../stash-search/vendor-regex-recover';
 const SEED_IDS = ['seed-ms', 'seed-res', 'seed-life', 'seed-lvl'];
 
 /** Config format version; goes up when a default changes and needs migration. */
-const CONFIG_VERSION = 24;
+const CONFIG_VERSION = 25;
 
 export const APP_SCALE_DEFAULT = 1;
 
 const DEFAULT_CONFIG: AppConfig = {
   version: CONFIG_VERSION,
   log: { file: null, character: '' },
-  discord: { presence: false },
+  discord: { presence: true },
   guide: { style: 'complete', autoAdvance: true },
   timer: { enabled: true, autoStart: true },
   hud: { enabled: true, locked: true, onlyWithGame: true, opacity: 0.94, showTimers: true, hideOutsideCampaign: true, scale: 1, sizes: { hud: 1, alarm: 1, note: 1, price: 1, compare: 1, layouts: 1, gems: 1, tree: 1, stash: 1, runes: 1, follow: 1, notice: 1, live: 1, castles: 1, treq: 1 }, layout: 'panel' },
-  hotkeys: { prev: '', next: '', pause: '', toggleHud: 'Alt+H', guideHold: 'Escape', openGuide: '', omnikey: 'Capslock', hideout: 'F5', macroMenu: 'F3', regexMenu: 'F6', priceCheck: 'Ctrl+D', priceLocked: 'Ctrl+Alt+D', pobCompare: 'Ctrl+Shift+C', zoneLayouts: 'Alt+L', passiveTree: 'Alt+T', stashPrices: 'F7', runeshape: 'F9', followBuild: 'Alt+B', liveSearch: 'F8', gemSetPrev: 'Q', gemSetNext: 'E', treePrev: 'Q', treeNext: 'E', treeZoomIn: '=', treeZoomOut: '-', treeUp: 'Up', treeDown: 'Down', treeLeft: 'Left', treeRight: 'Right', lastWhisperInvite: '', lastWhisperTrade: '', lastWhisperHideout: '', lastWhisperThanks: '', whiteboard: '', rewardsScan: '' },
+  hotkeys: { prev: '', next: '', pause: '', toggleHud: 'Alt+H', guideHold: 'Escape', openGuide: '', omnikey: 'Capslock', hideout: 'F5', macroMenu: 'F3', regexMenu: 'F6', priceCheck: 'Ctrl+D', priceLocked: 'Ctrl+Alt+D', pobCompare: 'Ctrl+Shift+C', zoneLayouts: 'Alt+L', passiveTree: 'Alt+T', stashPrices: 'F7', runeshape: 'F10', followBuild: 'Alt+B', liveSearch: 'F8', gemSetPrev: 'Q', gemSetNext: 'E', treePrev: 'Q', treeNext: 'E', treeZoomIn: '=', treeZoomOut: '-', treeUp: 'Up', treeDown: 'Down', treeLeft: 'Left', treeRight: 'Right', lastWhisperInvite: '', lastWhisperTrade: '', lastWhisperHideout: '', lastWhisperThanks: '', whiteboard: '', rewardsScan: 'F9' },
   layouts: { enabled: true, pos: null, pinned: false },
   // New sections and keys need no migration: merge() fills them in.
   // --- slot: anoints ---
@@ -36,7 +36,7 @@ const DEFAULT_CONFIG: AppConfig = {
   // --- slot: runes ---
   runes: { enabled: true, pos: null, pinned: false },
   // --- slot: rewards ---
-  rewardsScan: { enabled: false, minExalted: 50 },
+  rewardsScan: { enabled: true, minExalted: 50 },
   // --- slot: follow ---
   follow: { enabled: true, activeId: '', notify: true, pos: null, pinned: false },
   // --- slot: live ---
@@ -141,6 +141,30 @@ function withDefaults(stored: unknown): AppConfig {
   return isPlainObject(interest) ? { ...cfg, mapInfo: { ...cfg.mapInfo, interest: { ...(interest as Record<string, number>) } } } : cfg;
 }
 
+// F9 moved from the rune rewards to the reward reading in v25: older configs go through the migrations with the keys of their time.
+function keysBeforeV25(cfg: AppConfig, stored: unknown): AppConfig {
+  if ((cfg.version ?? 1) >= 25) return cfg;
+  const saved = isPlainObject(stored) && isPlainObject(stored['hotkeys']) ? stored['hotkeys'] : {};
+  const old = { ...('runeshape' in saved ? {} : { runeshape: 'F9' }), ...('rewardsScan' in saved ? {} : { rewardsScan: '' }) };
+  return { ...cfg, hotkeys: { ...cfg.hotkeys, ...old } };
+}
+
+// Whoever had picked a key for the reading keeps the key and the switch; the others get it on, on F9 when no other action uses it.
+function rewardKeysV25(cfg: AppConfig): AppConfig {
+  if (cfg.hotkeys.rewardsScan) return cfg;
+  const used = new Set(
+    Object.entries(cfg.hotkeys)
+      .filter(([k]) => k !== 'runeshape')
+      .map(([, v]) => String(v || '').trim().toLowerCase())
+      .filter(Boolean),
+  );
+  const free = (keys: string[], except = '') => keys.find((k) => !used.has(k.toLowerCase()) && k.toLowerCase() !== except.toLowerCase()) ?? '';
+  const runesOnF9 = cfg.hotkeys.runeshape.trim().toLowerCase() === 'f9';
+  const runeshape = runesOnF9 ? free(['F10', 'F11']) || cfg.hotkeys.runeshape : cfg.hotkeys.runeshape;
+  const rewardsScan = free(['F9', 'F10', 'F11'], runeshape);
+  return { ...cfg, hotkeys: { ...cfg.hotkeys, runeshape, rewardsScan }, rewardsScan: { ...cfg.rewardsScan, enabled: true } };
+}
+
 const seedsFollowGame = (cfg: AppConfig): AppConfig => ({ ...cfg, regex: { ...cfg.regex, saved: seedsInGame(cfg.regex.saved, cfg.ui.gameNames === 'pt' ? 'pt' : 'en') } });
 
 // An overlay still opens, with the defaults filled in, if the main window never answers.
@@ -156,7 +180,7 @@ export class ConfigService {
   async load(convert = true): Promise<void> {
     if (!convert) return this.waitConverted();
     const stored = await bridge.config.get();
-    let cfg = withDefaults(stored);
+    let cfg = keysBeforeV25(withDefaults(stored), stored);
     if (!stored?.ui?.lang) {
       // 1st launch follows the Windows language; old configs without a language stay in Portuguese.
       const first = !stored || Object.keys(stored).length === 0;
@@ -328,6 +352,10 @@ export class ConfigService {
       // v24: the "check for updates" switch became three choices; on = updates by itself.
       const { autoCheck, ...updates } = cfg.updates as AppConfig['updates'] & { autoCheck?: unknown };
       cfg = { ...cfg, version: 24, updates: { ...updates, mode: autoCheck === false ? 'off' : 'auto' } };
+    }
+    if ((cfg.version ?? 1) < 25) {
+      // v25: the Discord card and the reward reading start on.
+      cfg = { ...rewardKeysV25(cfg), version: 25, discord: { ...cfg.discord, presence: true } };
     }
     if (!cfg.regex.seeded) {
       const lg = cfg.ui.lang;

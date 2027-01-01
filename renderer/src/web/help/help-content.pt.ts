@@ -40,7 +40,7 @@ export const HELP_PT: HelpSection[] = [
       { t: 'h', text: 'Abrir o app durante a partida' },
       {
         t: 'p',
-        text: 'Com o jogo em primeiro plano, **segure** [[hk:guideHold]]. O Guia aparece por cima do jogo, sem pausar. Um toque rápido na tecla continua funcionando normalmente no jogo. Se preferir uma tecla para só apertar, escolha uma em **Abrir o Guia**, em **Comece aqui → Atalhos**. Ao clicar de volta no jogo, o Guia some.',
+        text: 'Com o jogo na frente, **segure** [[hk:guideHold]] e o Guia aparece por cima. Um toque rápido na tecla continua valendo no jogo. Se preferir só apertar, escolha uma tecla para **Abrir o Guia** em **Comece aqui → Atalhos**. Ao clicar no jogo, o Guia some.',
       },
       { t: 'h', text: 'Fechar e atualizar' },
       {
@@ -84,17 +84,17 @@ export const HELP_PT: HelpSection[] = [
       { t: 'h', text: 'Layouts da área' },
       {
         t: 'p',
-        text: 'No objetivo atual, **Ver layouts da área** mostra os desenhos possíveis do mapa. Clique no desenho igual ao seu minimapa: o Guia lembra a escolha. No jogo, o mesmo painel abre por cima da tela com [[hk:zoneLayouts]].',
+        text: '**Ver layouts da área** mostra os desenhos possíveis do mapa. Clique no igual ao seu minimapa e o Guia lembra. No jogo, abra com [[hk:zoneLayouts]].',
       },
       { t: 'h', text: 'Recompensas' },
       {
         t: 'p',
-        text: 'Lista de todos os bônus permanentes da campanha (pontos passivos, Spirit, resistências, vida e outros), na ordem dos atos. Os filtros **Deveria ter pego** e **Ainda vou pegar** mostram o que ficou para trás e o que vem pela frente. A lista segue a etapa atual sozinha.',
+        text: 'Todos os bônus permanentes da campanha, na ordem dos atos. **Deveria ter pego** mostra o que ficou para trás e **Ainda vou pegar**, o que vem pela frente.',
       },
       { t: 'h', text: 'Desempenho e cronômetro' },
       {
         t: 'p',
-        text: 'A visão **Desempenho** mostra o tempo de cada ato, o recorde, a diferença e as mortes da run. Em **Exportar** você salva tudo numa planilha, copia um resumo pronto para colar no Discord ou salva um arquivo de dados. O cronômetro pausa sozinho quando o jogo perde o foco, quando o personagem fica parado e na tela de login. As regras ficam em **Configurações → Campanha**.',
+        text: '**Desempenho** mostra o tempo de cada ato, o recorde e as mortes. **Exportar** salva numa planilha ou copia um resumo para o Discord. O cronômetro pausa sozinho quando você para de jogar.',
       },
       { t: 'h', text: 'HUD' },
       {
@@ -110,7 +110,7 @@ export const HELP_PT: HelpSection[] = [
     icon: 'search',
     title: 'Regex',
     short: 'Monte, copie e cole no jogo.',
-    intro: 'A ferramenta de Regex facilita a busca por equipamentos e modificadores dentro do jogo. É especialmente útil durante a campanha, quando você precisa procurar armas melhores, equipamentos com resistências ou botas com velocidade de movimento nos vendedores.',
+    intro: 'O Regex acha equipamentos e modificadores no vendedor e no baú. Na campanha, ajuda a achar armas melhores, resistências e botas com velocidade.',
     blocks: [
       {
         t: 'p',
@@ -126,13 +126,13 @@ export const HELP_PT: HelpSection[] = [
         t: 'list',
         items: [
           '**Criar busca**: escolha o que você quer encontrar. O painel **Sua busca** mostra o que foi marcado, o Regex pronto e os botões para copiar e salvar.',
-          '**Minhas buscas**: todas as suas buscas separadas por categoria. Clique em uma para copiar. A lupa mostra o que ela procura, a estrela coloca a busca no menu rápido ([[hk:regexMenu]]) e os três pontinhos têm **Editar**, **Renomear** e **Excluir**. Embaixo ficam as **Buscas prontas** do vendedor, para a campanha.',
+          '**Minhas buscas**: clique em uma para copiar. A estrela coloca a busca no menu rápido ([[hk:regexMenu]]) e os três pontinhos têm **Editar**, **Renomear** e **Excluir**. Embaixo ficam as **Buscas prontas** da campanha.',
         ],
       },
       { t: 'h', text: 'Tablets, Relics e Bases de itens' },
       {
         t: 'p',
-        text: 'Escolha o tipo, a raridade e os modificadores. Um clique marca **Quero**, o segundo marca **Não quero** e o terceiro desmarca. Em **Precisa ter** você escolhe se o item precisa ter todos, pelo menos alguns ou qualquer um dos modificadores.',
+        text: 'Escolha o tipo, a raridade e os modificadores. Um clique marca **Quero**, o segundo **Não quero** e o terceiro desmarca. **Precisa ter** diz se são todos, alguns ou qualquer um.',
       },
       {
         t: 'p',
@@ -185,16 +185,16 @@ export const HELP_PT: HelpSection[] = [
       { t: 'h', text: 'Mapas e sessões' },
       {
         t: 'p',
-        text: 'Fica no menu ao lado, em **Geral**. O Guia do Exilado anota cada mapa que você faz e cada vez que você joga. Escolha uma sessão na lista para ver quanto ganhou, quantos mapas fez e quanto tempo jogou. **O que entrou** mostra as moedas da sessão e **Mapas** mostra os mapas dela. Em **Tudo**, você vê as sessões juntas e o tempo médio de cada mapa.',
+        text: 'Fica no menu ao lado, em **Geral**. Escolha uma sessão para ver quanto ganhou, quantos mapas fez e quanto tempo jogou. **O que entrou** mostra as moedas dela e **Mapas** mostra os mapas. Em **Tudo**, você vê as sessões juntas.',
       },
       {
         t: 'p',
-        text: 'O ganho vem das suas abas públicas. Escreva o nome da sua conta e o baú é lido no site do trade ao abrir o jogo, a cada 30 minutos e ao fechar. Para ler só quando quiser, abra os três pontinhos, desligue **Ler o baú sozinho** e use **Ler o baú agora**.',
+        text: 'O ganho vem das suas abas públicas. Escreva o nome da conta e o baú é lido a cada 30 minutos. Para ler só quando quiser, desligue **Ler o baú sozinho** nos três pontinhos e use **Ler o baú agora**.',
       },
       { t: 'h', text: 'Configurar baús' },
       {
         t: 'p',
-        text: 'No **Stash Tracker**, clique em **Configurar baús**. Um cartão abre por cima do jogo e mostra um baú de cada vez. Copie o nome, cole no nome da aba, marque **Pública** e passe para o próximo. No fim, troque de área e o app confere os baús. Assim o baú inteiro é contado e você não precisa pôr preço em cada item.',
+        text: 'No **Stash Tracker**, clique em **Configurar baús**. Um cartão mostra um baú de cada vez no jogo: copie o nome, cole no nome da aba e marque **Pública**. No fim, troque de área e o app confere.',
       },
       { t: 'p', text: 'O **Stash Tracker** mostra em qual baú você está. Suas outras abas públicas continuam contando.' },
       { t: 'p', text: 'O nome põe um preço de mentira nos itens, só para o app achar a aba. Se alguém pedir para comprar, é só ignorar. Para vender, use outra aba.' },
@@ -284,14 +284,14 @@ export const HELP_PT: HelpSection[] = [
       { t: 'h', text: 'Como ler a nota' },
       {
         t: 'p',
-        text: 'A nota **50** significa que o item é igual ao que você já está usando. Acima de 50, ele é melhor; abaixo, é pior. Se o item deixar alguma resistência abaixo do máximo ou faltar mana, nível ou atributo para usá-lo, o card avisa, mesmo com uma nota alta.',
+        text: '**50** é igual ao item que você usa. Acima é melhor; abaixo, pior. O card avisa se faltar resistência, mana, nível ou atributo, mesmo com nota alta.',
       },
       { t: 'h', text: 'Meu personagem' },
       {
         t: 'p',
-        text: 'O Upgrader compara sempre com o **seu personagem**. Importe ele no Path of Building 2, copie o código e cole no **Upgrader** ou em **Meu personagem**: é o mesmo nos dois. Cole de novo quando subir de nível ou trocar de item.',
+        text: 'O Upgrader compara com o **seu personagem**. Copie o código do Path of Building 2 e cole no **Upgrader** ou em **Meu personagem**. Cole de novo quando subir de nível ou trocar de item.',
       },
-      { t: 'tip', text: '**Dica:** a tela **Meu personagem** também mostra o que falta para chegar na etapa atual da build que você segue. Clique num item dela, com o botão esquerdo ou o direito, para simular no Craft ou achar um melhor. No Craft, o botão ao lado de **Tipo de item** abre os mesmos itens. Na barra de cima do Upgrader você escolhe se quer avaliar o item para **Mapa** ou para **Chefe**.' },
+      { t: 'tip', text: '**Dica:** em **Meu personagem**, clique num item para simular no Craft ou achar um melhor. Na barra de cima do Upgrader você escolhe se avalia para **Mapa** ou para **Chefe**.' },
       { t: 'goto', label: 'Abrir o Upgrader', route: '/upgrader' },
       { t: 'goto', label: 'Abrir Meu personagem', route: '/meu-personagem' },
     ],
@@ -327,7 +327,7 @@ export const HELP_PT: HelpSection[] = [
       { t: 'h', text: 'Ajustar a busca' },
       {
         t: 'p',
-        text: 'Cada modificador pode ser marcado ou desmarcado, com valor mínimo e máximo. Use **Exata** para buscar itens com os mesmos valores do seu ou **Amplo** para ver itens um pouco mais fracos. Você também pode trocar a liga no topo da janela.',
+        text: 'Marque ou desmarque cada modificador e ajuste o mínimo e o máximo. **Exata** busca os mesmos valores do seu item; **Amplo**, itens um pouco mais fracos. A liga fica no topo.',
       },
       {
         t: 'p',
@@ -425,7 +425,7 @@ export const HELP_PT: HelpSection[] = [
       { t: 'h', text: 'Guias' },
       {
         t: 'p',
-        text: 'Os guias são separados por tema (Campanha, Endgame, Farm, Crafting e Economia) e por nível (iniciante, intermediário e avançado). Você pode guardar os que quiser em **Favoritos** ou em **Ler mais tarde**, e o **Histórico** mostra o que você já leu.',
+        text: 'Os guias são separados por tema e por nível. Guarde os que quiser em **Favoritos** ou em **Ler mais tarde**; o **Histórico** mostra o que você já leu.',
       },
       { t: 'h', text: 'Builds' },
       {
@@ -435,7 +435,7 @@ export const HELP_PT: HelpSection[] = [
       { t: 'h', text: 'Seguir uma build' },
       {
         t: 'p',
-        text: 'Clique em **Seguir** numa build da biblioteca ou cole um código do Path of Building ou um link (pobb.in, poe.ninja, Maxroll, Mobalytics) na aba **Build do guia**. O app separa a build nas etapas do criador e mostra as gemas, os itens, a árvore e as notas de cada uma. No jogo, [[hk:followBuild]] mostra a etapa do seu nível. Build de um personagem do poe.ninja tem o botão **Atualizar**: quando a build mudar lá, um clique traz a versão nova.',
+        text: 'Clique em **Seguir** numa build da biblioteca, ou cole um código ou link (pobb.in, poe.ninja, Maxroll, Mobalytics) na aba **Build do guia**. No jogo, [[hk:followBuild]] mostra a etapa do seu nível. Se a build é do poe.ninja, **Atualizar** traz a versão nova.',
       },
       {
         t: 'tip',
@@ -456,7 +456,7 @@ export const HELP_PT: HelpSection[] = [
         t: 'list',
         items: [
           '**Placar**: quantos castelos cada facção tem, quantos tomou hoje e o poder médio deles.',
-          '**Mapa**: as terras de cada facção e os castelos. O anel em volta do castelo é o poder que ele ainda tem, e o tracejado laranja liga castelos inimigos. Clique num castelo para ver o dono, o poder e quanto ele ganha ou perde por hora.',
+          '**Mapa**: as terras e os castelos de cada facção. O anel é o poder que o castelo ainda tem e o tracejado laranja liga castelos inimigos. Clique num castelo para ver os detalhes.',
           '**Melhor alvo**: o castelo inimigo mais fácil de tomar perto da facção que você escolher.',
           '**Diário, ranking e listas**: o que mudou nas últimas 24 h, quem tem mais castelos, os mais antigos, os mais protegidos e os mais fracos.',
           '**Relatório da guerra**: como a guerra andou em 24 horas, 7 dias ou na liga toda. Aperte **Rever a guerra** para ver o mapa mudando.',
@@ -478,7 +478,7 @@ export const HELP_PT: HelpSection[] = [
     icon: 'diamond',
     title: 'Vaal Temple (beta)',
     short: 'Planeje o templo da Atziri antes de gastar suas cartas.',
-    intro: 'Aqui você monta o templo da Atziri com calma, fora do jogo. Ajuda bastante quando você não sabe onde colocar uma sala ou quer planejar o templo inteiro antes de começar. Você não precisa decorar as regras: o app mostra onde cada sala entra e, quando ela não entra, diz o motivo.',
+    intro: 'Monte aqui o templo da Atziri com calma, fora do jogo. O app mostra onde cada sala entra e, quando ela não entra, diz o motivo.',
     blocks: [
       {
         t: 'list',
@@ -510,7 +510,7 @@ export const HELP_PT: HelpSection[] = [
       { t: 'h', text: 'Macros' },
       {
         t: 'p',
-        text: 'Os macros enviam comandos de chat sem você precisar digitar. Aperte [[hk:hideout]] para ir direto ao hideout ou [[hk:macroMenu]] para abrir um menu com os seus comandos, como /exit, /dnd e /played. Escolha com o mouse ou com os números de 1 a 9.',
+        text: 'Os macros enviam comandos de chat por você. [[hk:hideout]] leva ao hideout e [[hk:macroMenu]] abre um menu com os seus comandos, como /exit e /dnd.',
       },
       { t: 'demo', demo: 'macros', caption: 'Menu de macros com os comandos de chat cadastrados.' },
       { t: 'h', text: 'Simulador de Craft' },
@@ -555,7 +555,7 @@ export const HELP_PT: HelpSection[] = [
       },
       {
         t: 'tip',
-        text: '**Dica:** a **Escala da interface** muda o tamanho da janela principal, e o **Tamanho geral dos overlays** muda todos os painéis do jogo de uma vez. Quase todos os painéis também mudam sozinhos: arraste o cantinho de baixo; dois cliques voltam para 100%.',
+        text: '**Dica:** a **Escala da interface** muda a janela principal e o **Tamanho geral dos overlays** muda os painéis do jogo. Para mudar um só, arraste o cantinho dele; dois cliques voltam para 100%.',
       },
       { t: 'goto', label: 'Abrir Configurações', route: '/configuracoes' },
     ],

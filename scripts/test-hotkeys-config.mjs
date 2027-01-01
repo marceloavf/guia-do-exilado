@@ -185,7 +185,7 @@ same(press('openGuide', ev(' ', { alt: true })).value, 'Alt+Space', 'campo: abri
 {
   // Capture swaps with the action that had the key.
   const r = press('runeshape', ev('b', { alt: true }));
-  same([r.all.runeshape, r.all.followBuild], ['Alt+B', 'F9'], 'campo: tecla de outra ação troca as duas');
+  same([r.all.runeshape, r.all.followBuild], ['Alt+B', DEFAULT_HOTKEYS.runeshape], 'campo: tecla de outra ação troca as duas');
   const caps = press('hideout', ev('CapsLock'));
   same([caps.all.hideout, caps.all.omnikey], ['Capslock', 'F5'], 'campo: Caps Lock para outra ação troca com a omnikey');
 }
@@ -229,8 +229,8 @@ same(singleKeyName({ code: '', key: undefined }), '', 'evento sem tecla');
   };
   same(restored({ hideout: 'F1', priceCheck: '' }), DEFAULT_HOTKEYS, 'restaurar tudo: volta tudo ao padrão');
   // The reading's key is only in Settings: it stays, and no other action may have the same one.
-  same(restored({ hideout: 'F1', rewardsScan: 'F10' }), { ...DEFAULT_HOTKEYS, rewardsScan: 'F10' }, 'restaurar tudo: a tecla da leitura de recompensas fica');
-  same(restored({ runeshape: '', rewardsScan: 'F9' }), { ...DEFAULT_HOTKEYS, runeshape: '', rewardsScan: 'F9' }, 'restaurar tudo: a tecla da leitura não vai também para outra ação');
+  same(restored({ hideout: 'F1', rewardsScan: 'F12' }), { ...DEFAULT_HOTKEYS, rewardsScan: 'F12' }, 'restaurar tudo: a tecla da leitura de recompensas fica');
+  same(restored({ runeshape: '', rewardsScan: 'F10' }), { ...DEFAULT_HOTKEYS, runeshape: 'F9', rewardsScan: 'F10' }, 'restaurar tudo: a tecla da leitura não vai também para outra ação');
 }
 
 // ---------- assignHotkey (beyond scripts/test-hotkey-swap.mjs) ----------
@@ -309,6 +309,7 @@ const hotkeys = requireMain('shortcuts/hotkeys.cjs', {
     'app/win32.cjs': { foregroundInfo: () => fg, sendItemCopy: () => copies++, isKeyDown: () => false, keyRepeatDelayMs: () => 250, vkOf: (k) => (k ? 0x41 : 0) },
     'shortcuts/chat.cjs': { sendChatCommand: async () => undefined },
     'windowing/stash-window.cjs': { toggleStash: async () => undefined },
+    'rewards-scan/rewards-scan.cjs': { rewardsScanOn: () => shared.config?.rewardsScan?.enabled === true, scanOnce: async () => undefined, prepareRewardsScan: () => undefined, stopRewardsScan: () => undefined },
   },
   calls,
 });
@@ -321,7 +322,7 @@ const run = (config, { active = true } = {}) => {
   hotkeys.registerHotkeys();
   return { keys: [...registered.values()].map((r) => r.accel), conflicts: [...shared.hotkeyConflicts] };
 };
-const base = { hotkeys: { ...DEFAULT_HOTKEYS }, price: { enabled: true }, pob: { enabled: false }, itemInfo: { enabled: true, omnikey: true }, window: { escMenu: true } };
+const base = { hotkeys: { ...DEFAULT_HOTKEYS }, price: { enabled: true }, pob: { enabled: false }, itemInfo: { enabled: true, omnikey: true }, window: { escMenu: true }, rewardsScan: { enabled: true } };
 
 {
   const r = run(base, { active: false });
@@ -330,7 +331,7 @@ const base = { hotkeys: { ...DEFAULT_HOTKEYS }, price: { enabled: true }, pob: {
 {
   const r = run(base);
   // Shift+Space is off by default (v20): the Guide opens by holding ESC.
-  const want = ['F5', 'Escape', 'Alt+H', 'F3', 'F6', 'Alt+L', 'Alt+T', 'F7', 'F9', 'Alt+B', 'F8', 'Ctrl+Alt+D', 'Ctrl+D', 'Capslock'];
+  const want = ['F5', 'Escape', 'Alt+H', 'F3', 'F6', 'Alt+L', 'Alt+T', 'F7', 'F10', 'F9', 'Alt+B', 'F8', 'Ctrl+Alt+D', 'Ctrl+D', 'Capslock'];
   same([...r.keys].sort(), [...want].sort(), 'main: atalhos padrão registrados');
   same(r.conflicts, [], 'main: padrão sem conflito');
   ok(!r.keys.some((k) => ['Q', 'E', '=', '-', 'Up', 'Down', 'Left', 'Right'].includes(k)), 'main: teclas de overlay nunca viram atalho global');
@@ -356,10 +357,10 @@ for (const [label, cfg] of [
 }
 {
   // Guide keys changed by the player: ESC and Shift+Space are left to the game.
-  const r = run({ ...base, hotkeys: { ...DEFAULT_HOTKEYS, guideHold: 'F10', openGuide: 'Alt+G' } });
-  ok(r.keys.includes('F10') && r.keys.includes('Alt+G'), 'main: teclas novas do Guia registradas');
+  const r = run({ ...base, hotkeys: { ...DEFAULT_HOTKEYS, guideHold: 'F12', openGuide: 'Alt+G' } });
+  ok(r.keys.includes('F12') && r.keys.includes('Alt+G'), 'main: teclas novas do Guia registradas');
   ok(!r.keys.includes('Escape') && !r.keys.includes('Shift+Space'), 'main: ESC e Shift+Espaço livres para o jogo');
-  same(run({ ...base, hotkeys: { ...DEFAULT_HOTKEYS, guideHold: 'F10' }, window: { escMenu: false } }).keys.includes('F10'), false, 'main: opção do Guia desligada não registra a tecla de segurar');
+  same(run({ ...base, hotkeys: { ...DEFAULT_HOTKEYS, guideHold: 'F12' }, window: { escMenu: false } }).keys.includes('F12'), false, 'main: opção do Guia desligada não registra a tecla de segurar');
   same(run({ ...base, hotkeys: { ...DEFAULT_HOTKEYS, guideHold: 'Shift+Space', openGuide: 'Shift+Space' } }).keys.filter((k) => k === 'Shift+Space').length, 1, 'main: segurar e apertar na mesma tecla registra uma vez');
   // Combinations with Alt on other actions (players asked for Alt+M on the price check).
   const alt = run({ ...base, hotkeys: { ...DEFAULT_HOTKEYS, priceCheck: 'Alt+M', liveSearch: 'Alt+N', toggleHud: 'Ctrl+Shift+H' } });

@@ -91,15 +91,16 @@ try {
     $f.Size = (Get-Item -LiteralPath $f.Tmp).Length
     $f.Sha = (Get-FileHash -LiteralPath $f.Tmp -Algorithm SHA256).Hash.ToLower()
   }
-  # Automatic updates only take an installer signed with the author's key (scripts/update-key.mjs).
-  $setup = $files | Where-Object { $_.Name -like '*-instalador.exe' }
-  $signature = node scripts/update-key.mjs sign $setup.Tmp $version
-  if ($LASTEXITCODE -ne 0 -or -not "$signature".Trim()) { throw 'O instalador nao foi assinado: sem a assinatura ninguem atualiza sozinho.' }
-  $sig = @{ Name = "$($setup.Name).sig"; Tmp = Join-Path $env:TEMP ('gde-up-' + $setup.Name + '.sig') }
-  [IO.File]::WriteAllText($sig.Tmp, "$signature".Trim())
-  $sig.Size = (Get-Item -LiteralPath $sig.Tmp).Length
-  $sig.Sha = (Get-FileHash -LiteralPath $sig.Tmp -Algorithm SHA256).Hash.ToLower()
-  $files += $sig
+  # The app only updates to files signed with the author's key (scripts/update-key.mjs).
+  foreach ($exe in @($files)) {
+    $signature = node scripts/update-key.mjs sign $exe.Tmp $version
+    if ($LASTEXITCODE -ne 0 -or -not "$signature".Trim()) { throw "$($exe.Name) nao foi assinado: sem a assinatura ninguem atualiza." }
+    $sig = @{ Name = "$($exe.Name).sig"; Tmp = Join-Path $env:TEMP ('gde-up-' + $exe.Name + '.sig') }
+    [IO.File]::WriteAllText($sig.Tmp, "$signature".Trim())
+    $sig.Size = (Get-Item -LiteralPath $sig.Tmp).Length
+    $sig.Sha = (Get-FileHash -LiteralPath $sig.Tmp -Algorithm SHA256).Hash.ToLower()
+    $files += $sig
+  }
   $notes = [IO.File]::ReadAllText((Resolve-Path $NotesFile))
   Assert-NoPrivate $notes 'notas da versao'
   $body = @{ tag_name = $Tag; target_commitish = $head; name = "Guia do Exilado $Tag"; body = $notes; draft = $true; prerelease = $false } | ConvertTo-Json

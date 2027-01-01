@@ -442,7 +442,7 @@ for (const [lang, text] of [['pt-BR', 'Não deu para buscar agora. Detalhe: sem 
   dictionaries = 'offline';
   s.pob.requestTradeUpgradeFromItem(PT_ITEM);
   await update();
-  ok(/has to be translated for PoB2/.test(s.error()) && !calls('detectSlot').length && s.canSearch(), 'item em português sem os dicionários: avisa e não manda ao PoB2 um texto que ele não lê: ' + s.error());
+  ok(/could not be translated/.test(s.error()) && !calls('detectSlot').length && s.canSearch(), 'item em português sem os dicionários: avisa e não manda ao PoB2 um texto que ele não lê: ' + s.error());
   site.detectSlot = () => good({ matched: false, item: { base_name: 'Scroll of Wisdom' } });
   s.pob.requestTradeUpgradeFromItem('Item Class: Stackable Currency');
   await update();

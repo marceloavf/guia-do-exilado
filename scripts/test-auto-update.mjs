@@ -11,6 +11,7 @@ import { ROOT, collector, requireMain } from './fixtures/test-harness.mjs';
 const { ok, same, done } = collector('atualização automática');
 const userData = fs.mkdtempSync(path.join(os.tmpdir(), 'gde-auto-'));
 const updates = path.join(userData, 'updates');
+fs.mkdirSync(path.join(userData, 'temp'));
 
 const spawned = [];
 let spawnWorks = true;
@@ -26,7 +27,7 @@ cp.spawn = (file, args) => {
 };
 
 let quits = 0;
-const electron = { app: { getVersion: () => '0.14.0', isPackaged: true, getPath: (k) => (k === 'userData' ? userData : os.tmpdir()), quit: () => void quits++ } };
+const electron = { app: { getVersion: () => '0.14.0', isPackaged: true, getPath: (k) => (k === 'userData' ? userData : path.join(userData, 'temp')), quit: () => void quits++ } };
 const real = ['app/lang.cjs', 'app/pending-update.cjs', 'app/update-key.cjs', 'app/update-mode.cjs'];
 const { Updater, INSTALL_GUID } = requireMain('app/updater.cjs', { electron, real });
 const { signedText } = requireMain('app/pending-update.cjs', { real });
@@ -48,15 +49,15 @@ globalThis.fetch = async (url) => {
   asked.push(String(url));
   if (web.offline) throw new TypeError('fetch failed');
   if (String(url).startsWith('https://api.github.com/')) return { status: web.release ? 200 : 404, ok: !!web.release, json: async () => web.release };
-  if (String(url).endsWith('.sig')) return new Response(web.sig);
+  if (String(url).endsWith('.sig')) return new Response(web.sig, { status: web.sigStatus ?? 200 });
   return new Response(web.file ?? file);
 };
-const release = (version, extra = {}) => {
-  const name = `Guia-do-Exilado-${version}-instalador.exe`;
+const release = (version, extra = {}, kind = 'instalador') => {
+  const name = `Guia-do-Exilado-${version}-${kind}.exe`;
   const url = `https://github.com/x/${name}`;
   return { tag_name: 'v' + version, html_url: 'https://github.com/x', assets: [{ name, browser_download_url: url, size: file.length, digest: 'sha256:' + sha, ...extra }, { name: name + '.sig', browser_download_url: url + '.sig', size: 88 }] };
 };
-const publish = (version, sig = sign(version)) => (web = { release: release(version), sig });
+const publish = (version, sig = sign(version), kind) => (web = { release: release(version, {}, kind), sig });
 
 function start({ current = '0.14.0', mode = 'auto', kind = 'installed', key = mine.publicKey, perUser = true, now } = {}) {
   process.env.GDE_FAKE_VERSION = current;
@@ -247,6 +248,61 @@ for (const [name, sig] of [
   same([spawned, up.status.state, asked.filter((u) => u.endsWith('.exe')).length], [[['Guia-do-Exilado-0.15.0-instalador.exe', '/S', '--updated', '--force-run']], 'installing', 1], 'instalar agora: usa o que já baixou e reabre');
   up.installOnQuit();
   same(spawned.length, 1, 'instalar agora: não abre o instalador duas vezes ao fechar');
+}
+
+// The button asks for the author's signature too, in both packages.
+process.env.PORTABLE_EXECUTABLE_FILE = path.join(userData, 'Guia.exe');
+for (const [kind, asset, args] of [
+  ['installed', 'instalador', ['/S', '--updated', '--force-run']],
+  ['portable', 'portatil', []],
+]) {
+  const file = `Guia-do-Exilado-0.15.0-${asset}.exe`;
+  const click = async () => {
+    const { up } = start({ kind, mode: 'check' });
+    await up.check();
+    await up.install();
+    return [up.status.state, spawned.length, asked.filter((u) => u.endsWith('.exe')).length, up.status.installError];
+  };
+  reset();
+  publish('0.15.0', undefined, asset);
+  same([await click(), spawned], [['installing', 1, 1, undefined], [[file, ...args]]], `botão, ${asset}: assinado instala`);
+  const refused = ['error', 0, 0, 'Esta versão não tem a assinatura do autor e não foi instalada.'];
+  for (const [name, sig] of [
+    ['de outra chave', sign('0.15.0', thief)],
+    ['de outra versão', sign('0.13.0')],
+    ['de outro arquivo', sign('0.15.0', mine, 'ab'.repeat(32))],
+    ['que não é assinatura', '<html>'],
+  ]) {
+    publish('0.15.0', sig, asset);
+    same(await click(), refused, `botão, ${asset}: assinatura ${name} não baixa nem instala`);
+  }
+  publish('0.15.0', undefined, asset);
+  web.release.assets.pop();
+  same(await click(), refused, `botão, ${asset}: sem assinatura não baixa nem instala`);
+  publish('0.15.0', undefined, asset);
+  web.file = Buffer.from('programa trocado!!!!');
+  same((await click()).slice(0, 2), ['error', 0], `botão, ${asset}: arquivo diferente do assinado não instala`);
+  publish('0.15.0', undefined, asset);
+  web.sigStatus = 503;
+  const [state, opened, , reason] = await click();
+  same([state, opened, reason === refused[3]], ['error', 0, false], `botão, ${asset}: GitHub fora do ar não é falta de assinatura`);
+}
+delete process.env.PORTABLE_EXECUTABLE_FILE;
+{
+  reset();
+  publish('0.15.0');
+  const { up } = start();
+  await up.tick();
+  fs.writeFileSync(path.join(updates, installers()[0]), 'trocado no disco');
+  web.release.assets.pop();
+  await up.install();
+  same([up.status.state, spawned.length], ['error', 0], 'botão: baixado e trocado no disco, sem assinatura no GitHub, não instala');
+  publish('0.15.0');
+  web.release.assets[1].browser_download_url = 'https://evil.example/x.sig';
+  const other = start({ mode: 'check' });
+  await other.up.check();
+  await other.up.install();
+  same([other.up.status.state, spawned.length, asked.some((u) => u.includes('evil'))], ['error', 0, false], 'botão: assinatura de fora do GitHub nem é buscada');
 }
 
 cp.spawn = realSpawn;
