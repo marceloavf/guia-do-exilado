@@ -326,7 +326,7 @@ test('Busca começa em qualquer moeda: a moeda da checagem de preço é só para
     assert.equal(box.state(a).text, EN['upg.uniq.search']);
     box.pick(off);
     box.pick(a);
-    assert.deepEqual([asked, store.uniquePicked()], [[['A', undefined]], 'A']);
+    assert.deepEqual([asked, store.uniquePicked()], [[['A', 10]], 'A']);
     box.result.update((r) => ({ ...r, uniquesFound: { A: { total: 9, shown: 9, pages: 1 } } }));
     box.pick(a);
     assert.deepEqual([asked.length, store.uniquePicked()], [2, 'A'], 'filters changed: the same unique is asked again');

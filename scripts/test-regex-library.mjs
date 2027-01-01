@@ -374,7 +374,6 @@ const SAMPLE = [
   same(await importText(c, text), 'regex.saved.importedSkip {"n":0,"s":2}', 'importar de novo de uma versão antiga: nada duplicado');
 }
 {
-  // A copy in the other language finds nothing in this game, so the ready-made one can still be saved.
   const lib = REGEX_LIBRARY.find((e) => e.id === 'lib-life');
   const c = makeComponents([{ id: 'x', name: 'Life', category: '', variants: [lib.text] }]);
   provide(tokens.I18n, { lang: () => 'pt-BR', t: (k) => k });
@@ -383,9 +382,9 @@ const SAMPLE = [
   const entry = () => state.libAll().find((e) => e.id === 'lib-life');
   ok(state.isLibSaved(entry()), 'pronta salva no idioma do jogo: já está nas suas');
   c.cfg.update((x) => ({ ...x, ui: { ...x.ui, gameNames: 'pt' } }));
-  ok(!state.isLibSaved(entry()), 'pronta salva só no outro idioma: não conta como salva');
+  ok(state.isLibSaved(entry()), 'pronta salva no outro idioma: também conta como salva');
   state.saveLibrary(entry());
-  same(c.cfg.config().regex.saved.map((s) => s.variants[0]), [lib.textPt, lib.text], 'e dá para salvar no idioma do jogo');
+  same(c.cfg.config().regex.saved.map((s) => s.variants[0]), [lib.text], 'e não fica com duas');
 }
 // ---------- My searches: category, picture, boxes and hand-written text ----------
 {

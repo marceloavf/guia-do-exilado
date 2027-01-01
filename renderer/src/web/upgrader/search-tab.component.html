@@ -38,9 +38,9 @@
         @if (r.modWeights.length) {
           <button type="button" class="link-btn" [attr.aria-expanded]="weightsOpen()" (click)="weightsOpen.set(!weightsOpen())">{{ 'pob.up.r.weights' | t: { n: r.modWeights.length } }}</button>
         }
-        @if (r.fullTradeUrl) {
-          <button type="button" class="link-btn" (click)="copyLink(r.fullTradeUrl)">{{ (copied() ? 'pob.up.copied.link' : 'pob.up.r.copyLink') | t }}</button>
-          <button type="button" class="link-btn buy" (click)="openSite(r.fullTradeUrl)"><app-icon name="cart" [size]="14" /> {{ 'pob.up.r.openSite' | t }}</button>
+        @if (siteUrl(); as url) {
+          <button type="button" class="link-btn" (click)="copyLink(url)">{{ (copied() ? 'pob.up.copied.link' : 'pob.up.r.copyLink') | t }}</button>
+          <button type="button" class="link-btn buy" (click)="openSite(url)"><app-icon name="cart" [size]="14" /> {{ 'pob.up.r.openSite' | t }}</button>
         }
         @if (r.items.length) {
           <label class="check"><input type="checkbox" [ngModel]="store.onlyBetter()" (ngModelChange)="store.onlyBetter.set($event)" /> {{ 'upg.onlyBetter' | t: { n: search.fmtNum(better(), 0) } }}</label>

@@ -480,6 +480,7 @@ await test('trava de 30 min: conta da última leitura com itens e vale depois de
   assert.equal(store.cleanSaved({ ...s, lockAt: 'x' }).lockAt, 0);
   s = store.nextSaved(s, { ...base, at: t0 + CD + 1, partial: { code: 'wait', retry: 30 } });
   assert.equal(s.lockAt, t0 + CD + 1, 'parcial com itens trava');
+  assert.equal(store.nextSaved(s, { ...base, at: t0 + 3 * CD, partial: { code: 'prices', retry: 0 } }).lockAt, t0 + CD + 1, 'faltaram preços: dá para tentar de novo na hora');
   s = store.nextSaved(s, { ...base, at: t0 + 3 * CD, items: [], partial: { code: 'error', retry: 0 } });
   assert.equal(s.lockAt, t0 + CD + 1, 'parcial sem itens não trava');
   s = store.nextSaved(s, { ...base, account: 'Outro#9999', at: t0 + 4 * CD, items: [], partial: { code: 'error', retry: 0 } });

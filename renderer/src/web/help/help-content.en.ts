@@ -414,22 +414,13 @@ export const HELP_EN: HelpSection[] = [
       { t: 'tip', text: '**Tip:** the search looks through every category at once.' },
       { t: 'goto', label: 'Open the Economy', route: '/economia' },
       { t: 'h', text: 'Stash Tracker' },
-      { t: 'p', text: 'Shows what your stash is worth, tab by tab, with poe.ninja prices, and how much it changed since the other updates.' },
+      { t: 'p', text: 'Shows what your stash is worth and how much it changed. Only public tabs count, and rare items have no price.' },
       {
         t: 'steps',
         items: [
-          'In the game, right-click the name of the tab and tick **Public**. The items do not need a price. The normal tabs that come with the game cannot be public.',
-          'In the app, open the **Stash Tracker**, type your account (Name#1234) and log in to the trade site if it asks.',
-          'Click **Update**. You can update again after 30 minutes, or right away if no item was found.',
-        ],
-      },
-      {
-        t: 'list',
-        items: [
-          '**Tabs that do not show up**: the app only sees what the trade site shows, so tabs that are not public stay out.',
-          '**No price**: items without one fixed price, such as rares, waystones and skill gems. They are not part of the total.',
-          '**Not read**: the site shows at most 200 items per search. Anything past that stays out of the total.',
-          '**Change**: shown in Divine. When Divine goes up, the same stash is worth less in Divine.',
+          'In the game, right-click the tab and tick **Public**.',
+          'In the app, type your account (Name#1234).',
+          'Click **Update**. You can update every 30 minutes.',
         ],
       },
       { t: 'goto', label: 'Open the Stash Tracker', route: '/patrimonio' },
@@ -525,22 +516,14 @@ export const HELP_EN: HelpSection[] = [
     icon: 'users',
     title: 'Services',
     short: 'Hire other players, or buy and sell in bulk.',
-    intro: 'In Services players offer help, such as killing a boss, getting through the campaign or making a craft. In the **Market** they sell items in bulk. Payment is always in game currency, agreed between you: the app holds and delivers nothing.',
+    intro: 'Players offer help in **Services** and sell in bulk in the **Market**. Payment is agreed between you, in game currency.',
     blocks: [
-      {
-        t: 'steps',
-        items: [
-          'Find an ad and check the hours and the ratings of the player.',
-          'With the game open, click **Request** or **Whisper**. The app sends a whisper in the game, and the rest is agreed there.',
-          'Afterwards, leave a rating in **History**. For that, log in with Discord before you ask.',
-        ],
-      },
       {
         t: 'list',
         items: [
-          '**Post an ad**: log in with Discord in **My listings**. An ad stays up for 7 days and renews with one click.',
-          '**Get requests**: the whisper of someone who wants to hire you opens the requests card on top of the game, with buttons to invite and answer.',
-          '**Public**: ads, ratings and comments also show on our Discord.',
+          '**Hire or buy**: with the game open, click **Request** or **Whisper**. The rest is agreed in chat.',
+          '**Post a listing**: log in with Discord in **My listings**. It stays up for 7 days and shows on our Discord.',
+          '**Rate**: after the service, leave a rating in **History**.',
         ],
       },
       { t: 'goto', label: 'Open Services', route: '/servicos' },
@@ -562,7 +545,7 @@ export const HELP_EN: HelpSection[] = [
       { t: 'h', text: 'Live search' },
       {
         t: 'p',
-        text: 'Paste the link of a search from the trade site and the app lets you know when a new listing shows up. Each search lasts 1 hour. In the game, [[hk:liveSearch]] opens the list. The app only alerts, it never buys anything.',
+        text: 'Paste the link of a search from the trade site and the app lets you know when a new listing shows up. In the game, [[hk:liveSearch]] opens the list.',
       },
       { t: 'h', text: 'Craft simulator' },
       {
@@ -585,7 +568,7 @@ export const HELP_EN: HelpSection[] = [
       { t: 'h', text: 'Whiteboard' },
       {
         t: 'p',
-        text: 'Draw on top of the game with a marker, arrows and shapes, and save it as an image. The drawing also shows up in OBS. It comes without a key: pick one in **Settings → General & interface → Whiteboard**.',
+        text: 'Draw on top of the game and save it as an image. Pick the key in **Settings → General & interface → Whiteboard**.',
       },
       { t: 'goto', label: 'Open Macros', route: '/ferramentas' },
     ],

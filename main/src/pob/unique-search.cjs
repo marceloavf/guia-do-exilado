@@ -1,6 +1,8 @@
 'use strict';
 // Upgrader search for uniques: PoB2 ranks the ones of the slot, and the trade site is asked only for the one the player clicks.
 
+const { searchUrl } = require('../trade/trade-live.cjs');
+
 const PAGE = 10;
 const MAX_PAGES = 10;
 const WAIT_MS = 15_000;
@@ -184,7 +186,7 @@ async function searchCopies(o, { worker, trade, emit, ratesOf }) {
       items: (measured.items || []).map((item) => ({ ...item, unique: name })),
       currencyRates: rates,
       ratesKnown: known,
-      uniquesFound: { [name]: copies.seen },
+      uniquesFound: { [name]: { ...copies.seen, url: searchUrl(league, copies.queryId) } },
     },
   };
 }

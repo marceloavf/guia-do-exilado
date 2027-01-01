@@ -308,6 +308,7 @@ export class ServicesState {
     const ok = await this.run('logout', () => bridge.services.logout(Date.now() - this.logoutFailedAt < LOGOUT_AGAIN_MS), (me) => {
       this.changed(me);
       this.requests.set(null);
+      this.savePast([]);
     });
     this.logoutFailedAt = ok ? 0 : Date.now();
     return ok;

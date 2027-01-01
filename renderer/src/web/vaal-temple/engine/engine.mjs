@@ -498,14 +498,15 @@ function commanderInChain(b, i) {
   }
   return false
 }
-const changesWith = { garrison: ['spymaster', 'synth'], spymaster: ['garrison'], synth: ['garrison', 'legion'] }
+const alternatingLimits = { smithy: 'golem', golem: 'smithy', garrison: 'armoury', armoury: 'garrison' }
 
-// Away from a Path, the game only puts a room beside another when one of the two gains a tier or changes.
-export function oneGains(board, from, id) {
+function extendsAlternatingChain(board, from, id) {
   const source = board[from].id
-  if (source === 'path' || rooms[id].upgrades.includes(source) || changesWith[id]?.includes(source)) return true
-  const enough = source === 'alchemy' ? 2 : 1
-  return rooms[source].upgrades.includes(id) && adj[from].filter((j) => board[j]?.id === id).length < enough
+  if (alternatingLimits[id] !== source) return false
+  return adj[from].some(
+    (middle) =>
+      board[middle]?.id === id && adj[middle].some((end) => end !== from && board[end]?.id === source),
+  )
 }
 
 export function eligible(b, i, card, near, active) {
@@ -533,7 +534,9 @@ export function eligible(b, i, card, near, active) {
   }
   const supported = near.some((j) => {
     const source = b[j]
-    return canExtendFrom(source) && connects(card, source, i, j) && oneGains(b, j, id)
+    if (!canExtendFrom(source) || extendsAlternatingChain(b, j, id)) return false
+    if (id === 'spymaster' && source.id === 'legion') return false
+    return connects(card, source, i, j)
   })
   if (!supported) return false
   const converted = barracksConversion(b, i, card)

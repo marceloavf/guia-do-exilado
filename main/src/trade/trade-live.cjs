@@ -19,7 +19,7 @@ const MAX_RETRIES = 6;
 const STABLE_MS = 2 * 60 * 1000;
 // Reconnections go one at a time: how long one may take, and how often the others look if it is done.
 const TURN_MS = 30_000;
-const QUEUE_MS = 1000;
+const QUEUE_MS = 200;
 // What the trade page does with these: it stops for good (account limited) or waits (server restarting).
 const CLOSE_LIMITED = 1013;
 const CLOSE_RESTART = 1012;
@@ -591,4 +591,4 @@ function closeQuietly(socket) {
   }
 }
 
-module.exports = { LiveSearches, LiveError, parseLink, describeQuery, queryOf, readMessage, readSaved, validPrice, LEAGUE_RE, MAX_SEARCHES, MAX_SAVED, RUN_MS, WARN_MS, RETRY_MS, MAX_RETRIES, MAX_FETCH_FAILS };
+module.exports = { searchUrl, LiveSearches, LiveError, parseLink, describeQuery, queryOf, readMessage, readSaved, validPrice, LEAGUE_RE, MAX_SEARCHES, MAX_SAVED, RUN_MS, WARN_MS, RETRY_MS, MAX_RETRIES, MAX_FETCH_FAILS };

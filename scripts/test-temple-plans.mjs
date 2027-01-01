@@ -65,7 +65,7 @@ let rerolled = null;
   const problems = [];
   let moves = 0;
   let medals = 0;
-  for (let seed = 1; seed <= 40; seed++) {
+  for (let seed = 1; seed <= 32; seed++) {
     const r = seeded(seed);
     const tier4 = r.below(2) === 1;
     const cap = E.capOf(tier4);

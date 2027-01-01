@@ -1,5 +1,5 @@
 import { adj, canExtendFrom, connects, coord, direction, linked, needsConnection, pairedRoom, pathAnchor, reachable } from './engine/connections.mjs';
-import { adjustTiers, atlasRules, atziriDoor, defaultFarm, displayedTotals, eligible, exposedRewards, oneGains, paths, place, royalAtRisk, solve, start, tile, type AtlasRules, type EnginePlan } from './engine/engine.mjs';
+import { adjustTiers, atlasRules, atziriDoor, defaultFarm, displayedTotals, eligible, exposedRewards, paths, place, royalAtRisk, solve, start, tile, type AtlasRules, type EnginePlan } from './engine/engine.mjs';
 import { bossRoute, rushPlan } from './engine/rush.mjs';
 import { medallionRooms, restricted, rooms } from './engine/rooms.mjs';
 import { BUILD_ROOMS, EVOLVED_ROOMS, type Block, type Board, type Cell, type Goal, type GoalCheck, type InventoryItem, type RoomId, type StatId, type Step } from './temple-types';
@@ -26,6 +26,12 @@ export const partners = (id: RoomId): RoomId[] => TABLE_ROOMS.filter((o) => room
 export const raisers = (id: RoomId): RoomId[] => [...rooms[id].upgrades, ...(POWERED.includes(id) ? (['generator'] as RoomId[]) : [])];
 
 const has = (b: Board, i: number, id: RoomId): boolean => adj[i].some((j) => b[j]?.id === id);
+const LIMITS: Partial<Record<RoomId, RoomId>> = { smithy: 'golem', golem: 'smithy', garrison: 'armoury', armoury: 'garrison' };
+
+function repeats(b: Board, from: number, id: RoomId): boolean {
+  const source = b[from]?.id;
+  return !!source && LIMITS[id] === source && adj[from].some((m) => b[m]?.id === id && adj[m].some((e) => e !== from && b[e]?.id === source));
+}
 
 export function blockReason(b: Board, i: number, id: RoomId, mask: number, rules = true): Block | null {
   if (b[i]) return { code: 'taken' };
@@ -45,9 +51,9 @@ export function blockReason(b: Board, i: number, id: RoomId, mask: number, rules
   const pair = pairedRoom[id];
   if (pair && (adj[i].filter((j) => b[j]?.id === pair).length > 1 || adj[i].some((j) => b[j]?.id === pair && has(b, j, id)))) return { code: 'pair', a: pair, b: id };
   const linking = near.filter((j) => canExtendFrom(b[j]!) && connects(card, b[j], i, j));
+  if (linking.some((j) => repeats(b, j, id))) return { code: 'repeat', a: LIMITS[id], b: id };
   if (id === 'spymaster' && linking.length) return { code: has(b, i, 'garrison') && linking.some((j) => b[j]!.id !== 'legion') ? 'legionCommander' : 'spyLegion' };
   if (!linking.length) return { code: 'noLink', a: id, list: [...new Set(near.map((j) => b[j]!.id))] };
-  if (!linking.some((j) => oneGains(b, j, id))) return { code: 'noGain', a: b[linking[0]]!.id, b: id };
   return { code: 'wouldCut' };
 }
 

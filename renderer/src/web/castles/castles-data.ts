@@ -140,11 +140,7 @@ export interface BestTarget {
 }
 
 const MAX_ROUTES = 4;
-// Castles outside the biggest group that make joining (or splitting) count in full: one lone castle is worth little.
-const FULL_GROUP = 5;
 const BEST_TARGETS = 4;
-
-const groupWorth = (sizes: number[] | null): number => (sizes ? Math.min(1, sizes.slice(1).reduce((a, b) => a + b, 0) / FULL_GROUP) : 0);
 
 // Why there is no target: enemies next to the faction, but all under attack, or none at all.
 export function noTargetKey(castles: readonly Castle[], faction: CastleFaction): string {
@@ -178,8 +174,8 @@ export function bestTargets(castles: readonly Castle[], faction: CastleFaction, 
       0.55 * (1 - power(t) / strongest) +
       0.1 * (1 - Math.min(t.commanders, FORTRESS_COMMANDERS) / FORTRESS_COMMANDERS) +
       0.15 * (Math.min(from.length, MAX_ROUTES) / MAX_ROUTES) +
-      0.1 * groupWorth(join) +
-      0.1 * groupWorth(split);
+      0.1 * (join ? 1 : 0) +
+      0.1 * (split ? 1 : 0);
     out.push({ castle: t, from, join, split, score });
   }
   return out.sort((a, b) => b.score - a.score || a.castle.index - b.castle.index).slice(0, n);

@@ -179,7 +179,8 @@ function nextSaved(prev, reading) {
     history: complete ? trimHistory([...history, reading.missed ? { ...point, missed: reading.missed } : point]) : history,
     others: trimOthers(known.filter((o) => o !== own && (o.off.length || o.history.length))),
     // Kept across leagues and accounts: switching account does not skip the wait.
-    lockAt: items.length ? reading.at : prev?.lockAt || 0,
+    // Prices missing from poe.ninja: the next try does not wait.
+    lockAt: items.length && partial?.code !== 'prices' ? reading.at : prev?.lockAt || 0,
     noTabs: '',
   };
 }

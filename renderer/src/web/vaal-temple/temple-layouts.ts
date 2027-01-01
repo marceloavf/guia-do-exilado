@@ -8,10 +8,10 @@ const PLANS: Readonly<Record<Goal, string>> = {
   full:
     'E4:architect E8:vault F9:garrison F8:spymaster F7:garrison F6:armoury F5:garrison G5:commander G4:garrison G3:armoury G2:garrison H2:commander ' +
     'H1:garrison I1:armoury I2:alchemy I3:thaumaturge H3:corruption H4:sacrifice H5:corruption G8:garrison H6:thaumaturge H8:armoury I6:alchemy H7:garrison ' +
-    'D9:golem D8:smithy G7:commander I7:thaumaturge I8:corruption H9:garrison G9:commander E6:garrison D6:commander D5:garrison ' +
+    'D9:golem D8:smithy D7:golem G7:commander I7:thaumaturge I8:corruption H9:garrison G9:commander C8:golem E6:garrison D6:commander D5:garrison ' +
     'C5:armoury C6:alchemy B6:thaumaturge B7:corruption A6:alchemy A5:thaumaturge A4:alchemy B4:thaumaturge B3:alchemy B2:thaumaturge C2:corruption ' +
     'B1:alchemy F3:garrison E3:commander E2:garrison D3:garrison E1:armoury D1:garrison C4:corruption A1:thaumaturge C1:commander I4:alchemy C3:synth ' +
-    'E7:commander F1:alchemy G1:thaumaturge B5:garrison A7:armoury A8:smithy B8:golem F2:thaumaturge G6:smithy',
+    'E7:commander F1:alchemy G1:thaumaturge B5:garrison A7:armoury A8:smithy B8:golem A9:golem F2:thaumaturge G6:smithy',
   smith:
     'E8:path D9:smithy F8:path F9:smithy D8:path C9:golem G9:golem E7:path F7:smithy D7:smithy B9:smithy H9:smithy G8:path C8:path E6:path E5:path H8:path ' +
     'B8:path F6:golem G7:generator B7:path H7:path E4:path D6:golem F5:golem C7:generator A8:smithy A9:golem H6:path B6:path C6:smithy I8:smithy I9:golem ' +

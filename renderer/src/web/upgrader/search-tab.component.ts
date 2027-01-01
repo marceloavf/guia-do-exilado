@@ -65,6 +65,11 @@ export class SearchTabComponent {
     const r = this.search.result();
     return !!r?.uniques && !Object.keys(r.uniquesFound ?? {}).length;
   });
+  // With uniques, each one is a search of its own: the link is of the one picked.
+  protected readonly siteUrl = computed(() => {
+    const r = this.search.result();
+    return (r?.uniques ? r.uniquesFound?.[this.store.uniquePicked()]?.url : r?.fullTradeUrl) ?? '';
+  });
   protected readonly noSearch = computed(() => ['flask', 'charm'].includes(this.gear.selected()?.kind ?? ''));
   protected readonly active = computed(() => this.items().find((x) => x.id === this.store.selectedId()) ?? this.items()[0] ?? null);
 

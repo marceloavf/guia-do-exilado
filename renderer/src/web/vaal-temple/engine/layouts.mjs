@@ -55,6 +55,7 @@ function layout(forges, mirrored) {
     }
   }
   const forge = segment(positions('D9 C9 B9 A9 A8 A7 A6 A5 A4 A3 A2 A1'), 'golem', 'smithy')
+  const corner = positions('D9 C9 A7 A6')
   const military = positions('B1 C1 D1 E1 F1 G1 H1 I1 I2 I3 I4 I5 I6 I7 I8 I9 H9 G9 G8')
   segment(military.slice(0, 6), 'armoury', 'garrison', 'spymaster', 'garrison', 'armoury', 'garrison')
   segment(military.slice(6, -1), 'commander', 'garrison')
@@ -77,6 +78,7 @@ function layout(forges, mirrored) {
     ...plan,
     road,
     forge,
+    corner,
     military,
     bridge,
     inner,

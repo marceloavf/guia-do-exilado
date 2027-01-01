@@ -95,7 +95,7 @@ export class UniqueRankingComponent {
     const off = this.store.uniquePicked() === u.name && !old;
     this.store.uniquePicked.set(off ? '' : u.name);
     this.store.selectedId.set('');
-    if (!off && u.on_site && (old || !this.found(u))) void this.search.searchCopies(u);
+    if (!off && u.on_site && (old || !this.found(u))) void this.search.searchCopies(u, this.search.fetchPages());
   }
 
   protected more(u: PobTraderUnique): void {

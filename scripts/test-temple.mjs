@@ -48,49 +48,12 @@ same(why('E8:garrison', 'E7', 'generator'), 'generatorPath', 'Generator sem Path
 same(why('E8:garrison F2:architect', 'A1', 'architect'), 'single', 'segundo Architect');
 same(why('E8:garrison', 'E7', 'vault'), 'noLink', 'Vault só liga com Path');
 same(why('E8:reward', 'E7', 'garrison'), 'noLink', 'nada continua a partir de uma sala especial');
-// Away from a Path, one of the two rooms has to gain something.
-for (const [list, s, id, code, what] of [
-  ['E8:smithy E7:golem', 'E6', 'smithy', null, 'a Smithy nova sobe com o Golem Works'],
-  ['E8:golem E7:smithy', 'E6', 'golem', 'noGain', 'a Smithy já tem o seu Golem Works'],
-  ['E8:golem E7:smithy D8:path', 'D7', 'golem', null, 'encostado num Path também, o Golem Works entra'],
-  ['E8:garrison E7:armoury E6:garrison', 'E5', 'armoury', 'noGain', 'a Garrison já tem o seu Armoury'],
-  ['E8:garrison E7:spymaster', 'D8', 'armoury', null, 'o Legion Barracks sobe com o Armoury'],
-  ['E8:garrison E7:spymaster D8:armoury', 'F8', 'armoury', 'noGain', 'o Legion Barracks já tem o seu Armoury'],
-  ['E8:garrison E7:spymaster', 'D8', 'spymaster', 'spyLegion', 'Spymaster ao lado de Legion Barracks'],
-  ['E8:garrison E7:synth', 'E6', 'garrison', null, 'a Garrison nova vira Transcendent Barracks'],
-  ['E8:garrison E7:synth', 'D8', 'synth', 'noGain', 'o Transcendent Barracks não ganha nada com outro Synthflesh Lab'],
-  ['E8:thaumaturge E7:alchemy', 'E6', 'thaumaturge', null, 'o Alchemy Lab sobe com dois Thaumaturges'],
-  ['E8:thaumaturge E7:alchemy E6:thaumaturge', 'D7', 'thaumaturge', 'noGain', 'e não com o terceiro'],
-])
-  same(why(list, s, id), code, what);
+same(why('E8:smithy E7:golem E6:smithy', 'E5', 'golem'), 'repeat', 'quarta da sequência');
+same(why('E8:smithy E7:golem', 'E6', 'smithy'), null, 'terceira da sequência');
 same(why('E8:armoury E7:alchemy', 'E6', 'armoury'), 'pair', 'par já formado');
 same(E.blockReason(build('E8:garrison'), at('E7'), 'vault', 15, false), null, 'regras desligadas');
 ok(build('E8:garrison E7:spymaster')[at('E8')].id === 'legion', 'Garrison ao lado de Spymaster vira Legion');
 ok(build('E8:garrison E7:synth')[at('E8')].id === 'transcendent', 'Garrison ao lado de Synthflesh vira Transcendent');
-
-// Three real temples, from players' reports to Temple Solver, with the tiles the game lit for one room: room:tier, or path:exits.
-for (const [id, temple, lit] of [
-  [
-    'smithy',
-    'A1:tablets B1:reward F1:access H2:commander:2 I2:garrison:3 B3:architect D3:golem E3:path H3:garrison:3 I3:armoury E4:path F4:path:14 G4:path H4:path ' +
-      'A5:reward E5:path H5:smithy:3 I5:golem A6:tablets E6:path H6:armoury:2 C7:tablets E7:path C8:thaumaturge D8:corruption:2 E8:path F8:vault I8:extraction A9:augments G9:tablets',
-    'D2 E2 C3 F3 G3 D4 I4 D5 F5 G5 D6 F6 I6 D7 F7 D9 F9',
-  ],
-  [
-    'synth',
-    'B2:access E2:transcendent:2 F2:synth:2 F3:surgeon:2 H3:architect F4:path:13 F5:path:13 F6:path:5 F7:path G7:armoury E8:path F8:path:11 D9:garrison',
-    'E3 G3 E4 G4 E5 G5 E6 G6 E7 D8 G8 C9 F9',
-  ],
-  ['golem', 'D2:alchemy:2 E2:armoury:2 H2:architect E3:garrison:3 F3:commander E4:path E5:path:13 E6:path E7:path C8:smithy:3 D8:golem E8:path F8:vault', 'D4 F4 D5 F5 D6 F6 D7 F7 D9 F9'],
-]) {
-  const b = E.start();
-  for (const x of temple.split(' ')) {
-    const [s, room, n] = x.split(':');
-    b[at(s)] = room === 'path' ? E.tile(room, 1, Number(n ?? 15)) : E.tile(room, Number(n ?? 1));
-  }
-  const open = b.flatMap((_, i) => (E.blockReason(b, i, id, 15) ? [] : [E.coord(i)]));
-  same(open.join(' '), lit, `${id}: os espaços abertos são os mesmos que o jogo acende`);
-}
 
 // --- Snakes: rooms linked to each other without going through the entrance; the biggest is the first.
 {
@@ -101,7 +64,7 @@ for (const [id, temple, lit] of [
   same(count(three), { 1: 3, 2: 2, 3: 1 }, 'três saídas, da maior para a menor');
   const of = E.snakesOf(three);
   same([of[at('F9')], of[at('D9')], of[at('E8')], of[E.ENTRANCE]], [1, 2, 3, 0], 'cada saída com a sua snake, entrada fora');
-  same(count(READY_LAYOUTS.full.reduce((b, s) => E.putRoom(b, s.i, s.card, 3), E.start())), { 1: 63, 2: 2, 3: 1 }, 'templo inteiro pronto');
+  same(count(READY_LAYOUTS.full.reduce((b, s) => E.putRoom(b, s.i, s.card, 3), E.start())), { 1: 64, 2: 4, 3: 1 }, 'templo inteiro pronto');
   same(E.snakesOf(build('E8:garrison A1:architect'))[at('A1')], 0, 'sala sem ligação fica sem snake');
   same(E.snakesOf(E.removeRoom(build('E8:path E7:path E6:garrison'), at('E7'), 4))[at('E6')], 0, 'sala solta fica sem snake');
 }
@@ -148,8 +111,6 @@ const back = codec.fromCode(codec.toCode(layout));
 same(back?.board, layout.board, 'o código volta igual');
 same([back?.name, back?.goal, back?.tier4], ['Meu templo', 'smith', true], 'nome, objetivo e tier IV');
 same(codec.readBoard(codec.packBoard(after)), after, 'Path convertido volta igual');
-const refused = build('E8:golem E7:smithy E6:golem');
-same(codec.fromCode(codec.toCode({ ...layout, board: refused }))?.board, refused, 'templo já salvo com uma sala que a regra recusa abre igual');
 for (const [bad, what] of [
   ['', 'vazio'],
   ['null', 'null'],

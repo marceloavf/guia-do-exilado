@@ -97,13 +97,13 @@
               "39",
               "Zealot Bow",
               "47",
-              "Pode pular: o próximo é bem melhor"
+              "Pode pular: o Artillery vem logo depois"
             ],
             [
               "45",
               "Artillery Bow",
               "51",
-              "Sim: o grande degrau"
+              "Sim: o arco do fim da campanha"
             ]
           ]
         },
@@ -113,7 +113,7 @@
         },
         {
           "t": "p",
-          "text": "No **nível 45** vem o grande salto: o Artillery Bow, com 31–57 de dano. Os projéteis dele vão menos longe, mas o dano compensa muito. Depois disso as melhoras são pequenas (o Heavy Bow, no nível 61, é só uns 36% melhor), então dá para terminar a campanha com ele."
+          "text": "No **nível 45** vem o Artillery Bow, com 31–57 de dano. Os projéteis dele vão menos longe, mas o dano compensa. O próximo que vale a troca é o Heavy Bow, uns 36% melhor, só no nível 61. Até lá, dá para seguir a campanha com ele."
         },
         {
           "t": "callout",
@@ -194,7 +194,7 @@
           "label": "Nível 45: Artillery Bow",
           "pattern": "\"artillery\"",
           "patternPt": "",
-          "note": "Destaca o grande degrau da campanha."
+          "note": "Destaca o arco do fim da campanha."
         },
         {
           "t": "code",

@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 
+const counts = ({ url: _url, ...f }) => f;
 const { copiesQuery, cheapestPrices, pricePages, searchUniques, siteUniqueName, siteUniques } = createRequire(import.meta.url)('../main/src/pob/unique-search.cjs');
 
 const entry = (name, extra = {}) => ({ name, type: 'Base', flags: { unique: true }, ...extra });
@@ -68,14 +69,14 @@ async function run(o = {}, { search, list, ninja, data = async () => DATA, cache
 }
 {
   const { data, searches, pages, progress, evaluated, ranked: again } = await run({ copiesOf: 'Mjolner' });
-  assert.deepEqual([again, searches.map((q) => q.name), pages.map((p) => p.length), data.uniques, data.uniquesFound], [0, ['Mjölner'], [10], undefined, { Mjolner: { total: 40, shown: 10, pages: 1, more: true } }], 'um clique: uma busca, as dez cópias mais baratas, sem montar a lista de novo');
+  assert.deepEqual([again, searches.map((q) => q.name), pages.map((p) => p.length), data.uniques, data.uniquesFound], [0, ['Mjölner'], [10], undefined, { Mjolner: { total: 40, shown: 10, pages: 1, more: true, url: 'https://pathofexile2.com/trade/search/poe2/Dawn/q1' } }], 'um clique: uma busca, as dez cópias mais baratas, sem montar a lista de novo');
   assert.deepEqual([progress, evaluated.league, data.total, data.items.length, data.items[0].unique], [['copies', 'evaluating'], 'Dawn', 40, 10, 'Mjolner']);
   const two = await run({ copiesOf: 'A', fetchPages: 2 });
-  assert.deepEqual([two.pages.length, two.data.uniquesFound.A], [2, { total: 40, shown: 20, pages: 2, more: true }], 'mais cópias do mesmo');
+  assert.deepEqual([two.pages.length, counts(two.data.uniquesFound.A)], [2, { total: 40, shown: 20, pages: 2, more: true }], 'mais cópias do mesmo');
   const all = await run({ copiesOf: 'A', fetchPages: 10 });
-  assert.deepEqual(all.data.uniquesFound.A, { total: 40, shown: 25, pages: 10, more: false }, 'o site não tem mais para mandar');
+  assert.deepEqual(counts(all.data.uniquesFound.A), { total: 40, shown: 25, pages: 10, more: false }, 'o site não tem mais para mandar');
   const empty = await run({ copiesOf: 'A' }, { search: () => ({ id: 'q', total: 0, result: [] }) });
-  assert.deepEqual([empty.data.uniquesFound.A, empty.evaluated], [{ total: 0, shown: 0, pages: 1, more: false }, null], 'nenhum à venda');
+  assert.deepEqual([counts(empty.data.uniquesFound.A), empty.evaluated], [{ total: 0, shown: 0, pages: 1, more: false }, null], 'nenhum à venda');
 }
 {
   const asks = async (cached) => (await run({ copiesOf: 'A' }, { cached })).prechecks;
@@ -95,7 +96,7 @@ async function run(o = {}, { search, list, ninja, data = async () => DATA, cache
 // ---------- The site stops answering ----------
 for (const why of [{ status: 429, retry: 30 }, { status: 502 }, { network: true }]) {
   const { data } = await run({ copiesOf: 'A', fetchPages: 3 }, { list: (_ids, n) => (n === 2 ? Promise.reject(failure(why)) : null) });
-  assert.deepEqual([data.partial, data.items.length, data.uniquesFound.A], [true, 10, { total: 40, shown: 10, pages: 3, more: true }], 'site parou no meio: fica o que já veio');
+  assert.deepEqual([data.partial, data.items.length, counts(data.uniquesFound.A)], [true, 10, { total: 40, shown: 10, pages: 3, more: true }], 'site parou no meio: fica o que já veio');
 }
 await assert.rejects(run({ copiesOf: 'A', fetchPages: 3 }, { list: (_ids, n) => (n === 2 ? Promise.reject(failure({ status: 403, blocked: true })) : null) }), /site/, 'a verificação do site é com o jogador');
 await assert.rejects(run({ copiesOf: 'A' }, { search: () => Promise.reject(failure({ status: 429, retry: 30 })) }), /site/, 'sem nada na mão, o erro aparece');

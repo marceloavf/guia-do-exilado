@@ -137,15 +137,15 @@ export class RegexState {
   readonly libAll = computed(() => {
     const pt = this.cfg.config().ui?.gameNames === 'pt';
     const uiPt = this.i18n.lang() !== 'en';
-    return REGEX_LIBRARY.map((e) => ({ ...e, ...(uiPt ? e.pt : e.en), text: pt ? e.textPt : e.text }));
+    return REGEX_LIBRARY.map((e) => ({ ...e, ...(uiPt ? e.pt : e.en), text: pt ? e.textPt : e.text, other: pt ? e.text : e.textPt }));
   });
 
-  // A copy in the other language does not count: it finds nothing in this game.
-  isLibSaved(e: { text: string }): boolean {
-    return this.cfg.config().regex.saved.some((s) => s.variants.includes(e.text));
+  // Already among the saved searches in either game language.
+  isLibSaved(e: { text: string; other: string }): boolean {
+    return this.cfg.config().regex.saved.some((s) => s.variants.includes(e.text) || s.variants.includes(e.other));
   }
 
-  saveLibrary(e: { name: string; text: string; sel: LibrarySel }): void {
+  saveLibrary(e: { name: string; text: string; other: string; sel: LibrarySel }): void {
     if (this.isLibSaved(e)) return;
     const item: SavedString = { id: crypto.randomUUID(), name: e.name, category: this.i18n.t('rxl.ready'), variants: [e.text], sel: libToVendor(e.sel) };
     this.cfg.update((c) => ({ ...c, regex: { ...c.regex, saved: [item, ...c.regex.saved] } }));

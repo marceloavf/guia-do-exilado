@@ -595,8 +595,8 @@ export interface PobTraderSearchResult {
   // Search for uniques: the ranking (not sent with the copies), those above the level limit and the copies seen of each one.
   uniques?: PobTraderUnique[];
   uniquesAboveLevel?: number;
-  // `pages` were read; more = the site has other copies to give.
-  uniquesFound?: Record<string, { total: number; shown: number; pages: number; more: boolean }>;
+  // `pages` were read; more = the site has other copies to give; url = that search on the site.
+  uniquesFound?: Record<string, { total: number; shown: number; pages: number; more: boolean; url?: string }>;
 }
 
 export interface PobTraderProgress {
