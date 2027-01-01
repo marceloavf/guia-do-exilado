@@ -272,13 +272,11 @@ class LiveSearches {
     if (s.status !== 'paused') this.pause(s, 'saved');
   }
 
-  // Turns on the stopped ones, last used first (then last added), until MAX_SEARCHES run; returns how many started.
+  // Turns on the stopped ones in list order until MAX_SEARCHES run; returns how many started.
   async startAll(skip = () => false) {
     if (this.closed) return 0;
     const off = [...this.searches.values()]
       .filter((s) => s.status === 'paused' && !skip(s))
-      .reverse()
-      .sort((a, b) => b.lastUsedAt - a.lastUsedAt)
       .slice(0, Math.max(0, MAX_SEARCHES - this.running()));
     if (!off.length) return 0;
     for (const s of off) {

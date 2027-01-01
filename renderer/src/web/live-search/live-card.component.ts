@@ -148,9 +148,8 @@ export class LiveCardComponent implements AfterViewInit, OnDestroy {
     void this.run(id, ev, () => bridge.live.renew(id));
   }
 
-  // Deleting is only in the tab: a wrong click here must not lose a search.
-  protected stop(id: string, ev: MouseEvent): void {
-    void this.run(id, ev, () => bridge.live.stop(id));
+  protected remove(id: string, ev: MouseEvent): void {
+    void this.run(id, ev, () => bridge.live.remove(id));
   }
 
   protected dismiss(key: string): void {

@@ -715,15 +715,15 @@ await test(`no máximo ${MAX_SEARCHES} ligadas; ligar todas para no limite`, asy
   assert.equal(live.running(), MAX_SEARCHES);
 });
 
-await test('ligar todas começa pelas usadas por último e pula a liga que acabou', async () => {
+await test('ligar todas pula a liga que acabou', async () => {
   const { live } = setup();
   const entry = (league, i, lastUsedAt) => ({ league, searchId: league.slice(0, 5) + i, savedAt: 1000 + i, lastUsedAt });
   const old = Array.from({ length: 12 }, (_, i) => entry('Antiga', i, 9000 + i));
-  const now = Array.from({ length: 12 }, (_, i) => entry('Atual', i, i === 0 ? 8000 : 2000));
+  const now = Array.from({ length: 12 }, (_, i) => entry('Atual', i, 2000));
   live.restore(readSaved({ searches: [...old, ...now] }));
   assert.equal(await live.startAll((s) => s.league === 'Antiga'), MAX_SEARCHES);
   const on = live.list().filter((s) => s.status !== 'paused').map((s) => s.searchId);
-  assert.deepEqual(on, ['Atual0', ...Array.from({ length: 9 }, (_, i) => 'Atual' + (i + 3))], 'a última usada e, no empate, as mais novas');
+  assert.deepEqual(on, Array.from({ length: MAX_SEARCHES }, (_, i) => 'Atual' + i), 'na ordem da lista');
   assert.equal(await live.startAll((s) => s.league === 'Antiga'), 0);
 });
 

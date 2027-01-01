@@ -69,7 +69,7 @@ const bridge = {
   runes: { onShow: listen('runes'), focus: async () => bridge.keyboard, blur: tell('blur'), close: tell('close'), pin: tell('pin'), size() {} },
   rewardsScan: { onShow: listen('scan'), onClosed: listen('scanClosed'), painted() {}, close: tell('close') },
   stash: { onShow: listen('stash') },
-  live: { onCard: listen('live'), stop: async (id) => (calls.push(['stop', id]), { ok: true }), tip() {} },
+  live: { onCard: listen('live'), tip() {} },
   treq: { onCard: listen('card'), act: (id, action) => (calls.push(['act', id, action]), bridge.answer()), item: (id) => (calls.push(['item', id]), bridge.item()), tip: tell('tip'), pin: tell('pin'), close: tell('close') },
 };
 const took = () => calls.splice(0);
@@ -449,9 +449,6 @@ const release = async (list) => {
 {
   const live = new LiveCardComponent();
   same(ready, 1, 'busca ao vivo: o card deixa prontas as listas em português da caixa do item');
-  live.stop('s1', { screenX: 1, screenY: 1 });
-  await wait();
-  same([took(), typeof live.remove], [[['stop', 's1']], 'undefined'], 'busca ao vivo: no card dá para desligar, apagar só na aba');
   clearInterval(live.timer);
   const c = new RequestsCardComponent();
   same(ready, 2, 'pedidos: o card deixa prontas as listas em português da caixa do item');
