@@ -2284,6 +2284,7 @@ export const EN: Record<string, string> = {
   'craft.foresee': 'Pick a currency to see what it will do.',
   'craft.foreseen': 'It will do this: {what}',
   'craft.vaal.nothing': 'Nothing changed',
+  'craft.vaal.values': 'Values changed',
   'craft.vaal.special': 'Bonus: {what}',
   'craft.vaal.socket': 'one more {g:socket:l}',
   'craft.vaal.destroyed': 'The item was destroyed',

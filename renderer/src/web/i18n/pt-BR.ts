@@ -2278,6 +2278,7 @@ export const PT_BR: Record<string, string> = {
   'craft.foresee': 'Escolha uma moeda para ver o que ela vai fazer.',
   'craft.foreseen': 'Vai acontecer: {what}',
   'craft.vaal.nothing': 'Nada mudou',
+  'craft.vaal.values': 'Valores mudados',
   'craft.vaal.special': 'Bônus: {what}',
   'craft.vaal.socket': 'mais um {g:socket:l}',
   'craft.vaal.destroyed': 'O item foi destruído',

@@ -36,10 +36,8 @@ const freeze = (o) => {
 
 // Rules that hold after any successful use.
 function check(it, d, ctx) {
-  // The Vaal Orb can put one more than usual on a jewel.
-  const extra = it.corrupted && d.group === 'jewel' ? 1 : 0;
-  for (const g of [1, 2]) assert.ok(sideCount(it, g) <= E.sideMax(it, g) + extra, `${ctx}: lado ${g} passou do limite`);
-  if (it.rarity === 'magic') assert.ok(it.mods.length <= 2 + extra, `${ctx}: mágico com mods demais`);
+  for (const g of [1, 2]) assert.ok(sideCount(it, g) <= E.sideMax(it, g), `${ctx}: lado ${g} passou do limite`);
+  if (it.rarity === 'magic') assert.ok(it.mods.length <= 2, `${ctx}: mágico com mods demais`);
   if (it.rarity === 'normal') assert.equal(it.mods.length, 0, `${ctx}: normal com mods`);
   const fams = it.mods.filter((m) => !m.unrevealed).map((m) => m.row.fam);
   assert.equal(new Set(fams).size, fams.length, `${ctx}: família repetida`);
