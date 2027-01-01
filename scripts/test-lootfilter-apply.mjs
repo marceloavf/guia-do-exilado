@@ -40,7 +40,7 @@ const clipboard = {
   },
   clear() {},
 };
-mock.timers.enable({ apis: ['setTimeout', 'setInterval', 'Date'], now: Date.UTC(2026, 11, 24, 12) });
+mock.timers.enable({ apis: ['setTimeout', 'Date'], now: Date.UTC(2026, 11, 24, 12) });
 const pass = async (ms) => {
   for (let t = 0; t < ms; t += 50) {
     mock.timers.tick(50);
@@ -71,7 +71,6 @@ function openApp() {
       sendChatPaste: async () => !!pc.chat.push(pc.clip),
     },
     'host-files/store-problem.cjs': { report: (p) => pc.told.push([p.kind, path.basename(p.file)]) },
-    'shortcuts/clipboard-watch.cjs': { noteOwnWrite: (writing) => writing, readClipboardText: async () => pc.clip },
     'windowing/overlays.cjs': { send: (_win, channel, data) => channel === 'lootfilter:update' && pc.updates.push(data.updateAvailable) },
   };
   requireMain('lootfilter/lootfilter-ipc.cjs', { electron, real, stubs }).registerLootfilterIpc();

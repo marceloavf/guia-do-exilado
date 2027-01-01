@@ -28,7 +28,6 @@ const appIpc = require('./app/ipc.cjs');
 const snapshot = require('./app/snapshot.cjs');
 const logSession = require('./host-files/log-session.cjs');
 const obsMirror = require('./server/obs-mirror.cjs');
-const chat = require('./shortcuts/chat.cjs');
 const clipboardWatch = require('./shortcuts/clipboard-watch.cjs');
 const gameFocus = require('./shortcuts/game-focus.cjs');
 const hotkeys = require('./shortcuts/hotkeys.cjs');
@@ -243,20 +242,12 @@ app.whenReady().then(() => setInterval(() => session.defaultSession.flushStorage
 installQuitGuard(app, () => shared.quitting);
 dropCrashedWindows(app);
 
-// Electron does not wait for promises: what a chat message still has to put back on the clipboard holds the exit, once and briefly.
-const GIVE_BACK_WAIT_MS = 500;
-let heldForClipboard = false;
-app.on('before-quit', (e) => {
+app.on('before-quit', () => {
   shared.quitting = true;
   shared.stateStore?.flush();
   shared.configStore?.flush();
   shared.trade?.limits.flush();
   void pobIpc.shutdownPobWorker();
-  const writing = heldForClipboard ? null : chat.giveBackNow();
-  if (!writing) return;
-  heldForClipboard = true;
-  e.preventDefault();
-  void Promise.race([writing, new Promise((r) => setTimeout(r, GIVE_BACK_WAIT_MS))]).then(() => app.quit());
 });
 
 const loggedTickErrors = new Set();
