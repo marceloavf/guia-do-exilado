@@ -1,6 +1,6 @@
 // Image download guard of the dataParser scripts (no network: fetch is faked).
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -86,7 +86,8 @@ await test('boss importer finds the names with a title, and knows every one the 
   const site = `globalThis.setTimeout = (fn) => queueMicrotask(fn);
     globalThis.fetch = async (url) => ({ ok: !url.includes(','), text: async () => '<title>' + (url.includes('Yama') ? 'Yama_the_White' : 'pt ' + decodeURIComponent(url.split('/').pop()).replace(/_/g, ' ')) + ' - PoE2DB</title>' });`;
   try {
-    execFileSync(process.execPath, ['--import', 'data:text/javascript,' + encodeURIComponent(site), path.resolve('dataParser/import-boss-names.mjs')], { cwd: dir });
+    const run = spawnSync(process.execPath, ['--import', 'data:text/javascript,' + encodeURIComponent(site), path.resolve('dataParser/import-boss-names.mjs')], { cwd: dir, encoding: 'utf8' });
+    assert.equal(run.status, 0, run.stderr);
     const { monsters } = JSON.parse(fs.readFileSync(file, 'utf8'));
     assert.equal(monsters['Rudja, the Dread Engineer'], 'pt Rudja, the Dread Engineer');
     assert.equal(monsters['Balbala, the Traitor'], 'pt Balbala, the Traitor');

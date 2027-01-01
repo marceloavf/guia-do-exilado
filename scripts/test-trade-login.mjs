@@ -357,7 +357,7 @@ await ask('live:add-link', `${SITE}/trade/search/poe2/Standard/abcd1234`, 'Arco'
     }
   }
   site.noSearch = '';
-  const big = 'O site achou essa busca grande demais. Confira se está com a conta do trade conectada ou tire alguns filtros da busca.';
+  const big = 'Busca grande demais para o site. Entre na conta do trade ou tire alguns filtros.';
   const unknown = 'O site de trade não conhece este item. Ele pode ter mudado de nome.';
   const other = 'O site não aceitou esta busca. Confira o link ou mude os filtros.';
   same(refused, [big, big, unknown, unknown, other, other], 'busca ao vivo: busca que o site recusa diz o motivo em português');
