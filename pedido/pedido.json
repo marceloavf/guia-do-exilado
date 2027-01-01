@@ -1,6 +1,6 @@
 {
   "abrir": true,
-  "branch": "claude/mods-de-mapa-mantidos",
-  "commit": "90d6b1d89803c399e25ea359848a4ee544219926",
-  "titulo": "fix: importar os mods de mapa de novo não apaga mais os de abismo"
+  "branch": "claude/importadores-sem-dados-vazios",
+  "commit": "7fe91c2f9a4503449d8dee9a2b072e5f350c8192",
+  "titulo": "fix: scripts de dados param quando a fonte vem vazia"
 }
