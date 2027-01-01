@@ -77,30 +77,6 @@ await test('craft importer never saves an empty read', () => {
   assert.throws(() => checkCraftData({ ...ok, mods: [] }), /nenhum modificador/);
   assert.throws(() => checkCraftData({ ...ok, bases: [] }), /nenhuma base/);
 });
-await test('boss importer finds the names with a title, and knows every one the guide names', () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gde-bosses-'));
-  const file = path.join(dir, 'renderer/public/data/names-pt.json');
-  fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(file, JSON.stringify({ monsters: { 'The Crowbell': 'O Sinorvo', Balbala: 'Balbala' } }));
-  // PoE2DB answers 404 to an address with a plain comma.
-  const site = `globalThis.setTimeout = (fn) => queueMicrotask(fn);
-    globalThis.fetch = async (url) => ({ ok: !url.includes(','), text: async () => '<title>' + (url.includes('Yama') ? 'Yama_the_White' : 'pt ' + decodeURIComponent(url.split('/').pop()).replace(/_/g, ' ')) + ' - PoE2DB</title>' });`;
-  try {
-    const run = spawnSync(process.execPath, ['--import', 'data:text/javascript,' + encodeURIComponent(site), path.resolve('dataParser/import-boss-names.mjs')], { cwd: dir, encoding: 'utf8' });
-    assert.equal(run.status, 0, run.stderr);
-    const { monsters } = JSON.parse(fs.readFileSync(file, 'utf8'));
-    assert.equal(monsters['Rudja, the Dread Engineer'], 'pt Rudja, the Dread Engineer');
-    assert.equal(monsters['Balbala, the Traitor'], 'pt Balbala, the Traitor');
-    assert.equal(monsters['The Crowbell'], 'O Sinorvo', 'a name already there stays');
-    assert.equal(monsters['Yama the White'], undefined, 'a page without a translation has its address as the title');
-    const guide = JSON.parse(fs.readFileSync('renderer/public/data/guide.json', 'utf8'));
-    const titled = guide.acts.flatMap((a) => a.steps).filter((s) => s.kind === 'boss').flatMap((s) => s.title.match(/[A-Z]\w+, (?:the )?[A-Z]\w+(?: (?:of |the )*[A-Z]\w+)*/g) ?? []);
-    assert.ok(titled.length > 10);
-    assert.deepEqual(titled.filter((name) => !Object.keys(monsters).some((k) => k.endsWith(name))), []);
-  } finally {
-    fs.rmSync(dir, { recursive: true, force: true });
-  }
-});
 const tab = (id, name, prop, req) =>
   `<div id="${id}" class="tab-pane fade"><div class="flex-shrink-0"><a class="whiteitem" href="X"><img src="/a/Bow01.webp"></a></div><div class="flex-grow-1 ms-2"><a class="whiteitem" href="X">${name}</a><div><div class="property">${prop}</div><div class="requirements">${req}</div></div></div></div>`;
 await test('craft importer reads the bases of a page in any language', () => {
@@ -184,6 +160,30 @@ await test('craft importer reads from PoB2 which augments are limited or socket-
 \t},
 }`);
   assert.deepEqual(data.sockets.map((s) => [s.limit, s.bound]), [[undefined, undefined], ['Soul Core of Tzamoto', undefined], ['AldursLegacyLimit1', true], [undefined, true]]);
+});
+await test('boss importer finds the names with a title, and knows every one the guide names', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gde-bosses-'));
+  const file = path.join(dir, 'renderer/public/data/names-pt.json');
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, JSON.stringify({ monsters: { 'The Crowbell': 'O Sinorvo', Balbala: 'Balbala' } }));
+  // PoE2DB answers 404 to an address with a plain comma.
+  const site = `globalThis.setTimeout = (fn) => queueMicrotask(fn);
+    globalThis.fetch = async (url) => ({ ok: !url.includes(','), text: async () => '<title>' + (url.includes('Yama') ? 'Yama_the_White' : 'pt ' + decodeURIComponent(url.split('/').pop()).replace(/_/g, ' ')) + ' - PoE2DB</title>' });`;
+  try {
+    const run = spawnSync(process.execPath, ['--import', 'data:text/javascript,' + encodeURIComponent(site), path.resolve('dataParser/import-boss-names.mjs')], { cwd: dir, encoding: 'utf8' });
+    assert.equal(run.status, 0, run.stderr);
+    const { monsters } = JSON.parse(fs.readFileSync(file, 'utf8'));
+    assert.equal(monsters['Rudja, the Dread Engineer'], 'pt Rudja, the Dread Engineer');
+    assert.equal(monsters['Balbala, the Traitor'], 'pt Balbala, the Traitor');
+    assert.equal(monsters['The Crowbell'], 'O Sinorvo', 'a name already there stays');
+    assert.equal(monsters['Yama the White'], undefined, 'a page without a translation has its address as the title');
+    const guide = JSON.parse(fs.readFileSync('renderer/public/data/guide.json', 'utf8'));
+    const titled = guide.acts.flatMap((a) => a.steps).filter((s) => s.kind === 'boss').flatMap((s) => s.title.match(/[A-Z]\w+, (?:the )?[A-Z]\w+(?: (?:of |the )*[A-Z]\w+)*/g) ?? []);
+    assert.ok(titled.length > 10);
+    assert.deepEqual(titled.filter((name) => !Object.keys(monsters).some((k) => k.endsWith(name))), []);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 });
 await test('import scripts check every picture before saving it', () => {
   const dir = new URL('../dataParser/', import.meta.url);
