@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # Uso: abrir-pr.sh conferir | enviar
+# Com "editar" no pedido.json, troca só o texto do pull request EDITAVEL, e não abre nada.
 # conferir: valida pedido/ e compara o branch com o original, sem o token pessoal.
 # enviar:   confere o token pessoal e, só com "abrir": true, abre o pull request.
 # O log é público: nunca imprimir o token, nem usar set -x.
@@ -11,9 +12,15 @@ DONO=marceloavf
 FORK=$DONO/guia-do-exilado
 PEDIDO=pedido/pedido.json
 DESCRICAO=pedido/descricao.md
+# O único pull request já aberto que pode ter o texto trocado, e o branch dele no fork.
+EDITAVEL=61
+EDITAVEL_BRANCH=claude/project-thread-ulj9hr
 
 erro() { echo "::error title=Pedido recusado::$1"; exit 1; }
 aviso() { echo "::notice title=$1::$2"; }
+
+editar=$(jq -r '.editar // empty' "$PEDIDO") || erro "pedido.json inválido"
+[[ -z $editar || $editar == "$EDITAVEL" ]] || erro "só o texto do pull request $EDITAVEL pode ser trocado"
 
 jq -e '(.abrir|type) == "boolean" and all(.branch, .commit, .titulo; type == "string")' "$PEDIDO" >/dev/null 2>&1 \
   || erro "pedido.json precisa de abrir (true ou false), branch, commit e titulo"
@@ -27,6 +34,16 @@ commit=$(jq -r .commit "$PEDIDO")
 jq -e '.titulo | test("\\S") and length <= 256 and (test("[\\r\\n]") | not)' "$PEDIDO" >/dev/null \
   || erro "o título precisa ter uma linha, com até 256 letras"
 grep -q '[^[:space:]]' "$DESCRICAO" 2>/dev/null || erro "falta o texto em descricao.md"
+
+# O pedido de troca de texto: o pull request está aberto, é do Marcelo e está no commit que o texto descreve.
+conferir_edicao() {
+  local pr
+  [[ $branch == "$EDITAVEL_BRANCH" ]] || erro "o pull request $EDITAVEL sai do branch $EDITAVEL_BRANCH"
+  pr=$(gh api "repos/$ORIGINAL/pulls/$EDITAVEL" --jq '[.state, .user.login, .head.repo.full_name, .head.ref, .head.sha] | join(" ")') \
+    || erro "não deu para ler o pull request $EDITAVEL"
+  [[ $pr == "open $DONO $FORK $EDITAVEL_BRANCH $commit" ]] || erro "o pull request $EDITAVEL não é o esperado: $pr"
+  aviso "Pull request conferido" "$EDITAVEL aberto, em $commit"
+}
 
 conferir() {
   local atual comparacao status na_frente atras arquivos existente
@@ -56,6 +73,13 @@ enviar() {
   [[ $escopos == public_repo ]] || erro "o token precisa só da permissão public_repo, e tem: ${escopos:-nenhuma}"
   aviso "Token conferido" "conta $login, permissão $escopos, vencimento: ${validade:-sem data}"
 
+  if [[ $abrir == true && -n $editar ]]; then
+    conferir_edicao
+    url=$(jq -n --rawfile corpo "$DESCRICAO" '{body: $corpo}' \
+      | gh api -X PATCH "repos/$ORIGINAL/pulls/$EDITAVEL" --input - --jq .html_url) || erro "o GitHub não trocou o texto"
+    aviso "Texto trocado" "$url"
+    return
+  fi
   if [[ $abrir != true ]]; then
     aviso "Nada foi aberto" "o pedido está só para conferir"
     return
@@ -67,7 +91,7 @@ enviar() {
 }
 
 case ${1:-} in
-  conferir) conferir ;;
+  conferir) if [[ -n $editar ]]; then conferir_edicao; else conferir; fi ;;
   enviar) enviar ;;
   *) erro "uso: abrir-pr.sh conferir | enviar" ;;
 esac

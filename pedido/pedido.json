@@ -1,6 +1,7 @@
 {
-  "abrir": true,
-  "branch": "claude/importadores-sem-dados-vazios",
-  "commit": "7fe91c2f9a4503449d8dee9a2b072e5f350c8192",
-  "titulo": "fix: scripts de dados param quando a fonte vem vazia"
+  "abrir": false,
+  "editar": 61,
+  "branch": "claude/project-thread-ulj9hr",
+  "commit": "db6533df7aba80ee4dfe88dceac772aebab6e9b6",
+  "titulo": "feat: upgrader procura únicos, correções, melhorias pequenas e manutenção em cima da 0.15.0"
 }
