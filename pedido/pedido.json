@@ -1,5 +1,5 @@
 {
-  "abrir": false,
+  "abrir": true,
   "branch": "claude/atlas-dados-atuais",
   "commit": "1cb833e4694aa3bab9bfbb538b0cb2b45b7bc9fa",
   "titulo": "fix: árvores do atlas com os dados da versão atual do jogo"
