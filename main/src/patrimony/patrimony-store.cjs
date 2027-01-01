@@ -71,8 +71,7 @@ function cleanHistory(v) {
     .filter((p) => p && num(p.at, 1) != null && num(p.div) != null)
     .map((p) => {
       const tabs = cleanTabValues(p.tabs);
-      const ex = num(p.ex, 0, MAX_EX_PER_DIV);
-      return { at: p.at, div: p.div, ...(tabs ? { tabs } : {}), ...(ex ? { ex } : {}) };
+      return { at: p.at, div: p.div, ...(tabs ? { tabs } : {}) };
     })
     .sort((a, b) => a.at - b.at)
     .slice(-MAX_HISTORY);
@@ -164,7 +163,7 @@ function nextSaved(prev, reading) {
   const off = own?.off ?? [];
   const history = own?.history ?? [];
   // The rate goes with the point: later it cannot be found out, and without it a dearer Divine looks like a loss.
-  const point = { at: reading.at, div: Math.round(summarize(items, off).total * 100) / 100, tabs: tabValues(items), ...(reading.exPerDiv > 0 ? { ex: reading.exPerDiv } : {}) };
+  const point = { at: reading.at, div: Math.round(summarize(items, off).total * 100) / 100, tabs: tabValues(items) };
   return {
     v: VERSION,
     league: reading.league,

@@ -703,25 +703,6 @@ test('voltas: item do meio, passos e pesquisa por qualquer passo', () => {
   assert.deepEqual(view.filterLoops([loop], ' ', name), [loop]);
 });
 
-test('ouro: o jogo cobra por unidade recebida, na compra e na venda, e em cada passo da volta', () => {
-  const fees = { [EX]: 120, [DIV]: 800, [OMEN]: 1000 };
-  const fee = (id) => fees[id] ?? null;
-  // Divine bought with Exalted at 300 and sold at 365: 800 + 365 x 120.
-  assert.equal(view.pairGold({ item: DIV, cur: EX, buy: 300, sell: 365 }, fee), 44600);
-  assert.equal(view.pairGold({ item: 'novo', cur: EX, buy: 300, sell: 365 }, fee), null, 'item sem custo conhecido: sem conta pela metade');
-  const loop = { steps: [EX, OMEN, DIV, EX], amounts: [100, 0.2, 0.4, 108], gain: 0.08, conf: 4 };
-  assert.equal(Math.round(view.loopGold(loop, fee)), 200 + 320 + 12960);
-  assert.equal(view.loopGold({ ...loop, steps: [EX, 'novo', DIV, EX] }, fee), null);
-  assert.equal(view.loopGain(loop), 8);
-});
-
-test('ouro: o arquivo tem as moedas principais e só números', () => {
-  const { items } = JSON.parse(fs.readFileSync(new URL('../renderer/public/data/exchange-gold.json', import.meta.url), 'utf8'));
-  assert.deepEqual([items['Exalted Orb'], items['Chaos Orb'], items['Divine Orb']], [120, 160, 800]);
-  assert.ok(Object.keys(items).length > 500);
-  assert.deepEqual(Object.entries(items).filter(([n, v]) => !n || !(v > 0)), []);
-});
-
 test('voltas: só quantidades inteiras, no menor começo que vale a pena', () => {
   const gold = { steps: [EX, OMEN, DIV, EX], amounts: [100, 0.06932, 0.315, 108.1], gain: 0.081, conf: 4 };
   const [whole] = view.wholeLoops([gold]);

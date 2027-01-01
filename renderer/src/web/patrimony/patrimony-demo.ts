@@ -39,7 +39,7 @@ export function demoPatrimonyState(reading = false, readyAt = 0, first = false):
   // The oldest points have no per-tab values, like a file from an older version.
   const history = (first ? [1] : [0.81, 0.86, 0.84, 0.9, 0.92, 0.95, 1]).map((f, i, all) => {
     const tabs = [...new Set(ITEMS.map((it) => it.tab))].map((tab): [string, number] => [tab, f * ITEMS.reduce((sum, it) => (it.tab === tab ? sum + (it.price ?? 0) * it.qty : sum), 0)]);
-    return { at: now - (all.length - 1 - i) * DAY, div: total(tabs), ...(i < all.length - 4 ? {} : { tabs, ex: 85 + i * 5 }) };
+    return { at: now - (all.length - 1 - i) * DAY, div: total(tabs), ...(i < all.length - 4 ? {} : { tabs }) };
   });
   return {
     account: 'Exilado#1234',

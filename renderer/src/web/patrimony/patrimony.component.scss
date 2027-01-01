@@ -460,12 +460,6 @@ input[type='text'] {
   }
 }
 
-.unit {
-  margin: 4px 0 0;
-  padding: 0;
-  font-size: var(--fs-xs);
-}
-
 .chart {
   @include spark.chart;
   position: relative;

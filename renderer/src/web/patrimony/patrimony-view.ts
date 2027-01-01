@@ -96,34 +96,27 @@ function byTotal(a: PatrimonyItem, b: PatrimonyItem): number {
 // Covers the rounding of the saved values.
 const SAME_DIV = 0.02;
 
-// ex = Exalted per Divine at that time, when the point has it.
-export type ChartPoint = Pick<PatrimonyPoint, 'at' | 'div' | 'ex' | 'missed'>;
+type ChartPoint = Pick<PatrimonyPoint, 'at' | 'div' | 'missed'>;
 
 // Every point counted with the tabs that are in the total now, so leaving a tab out never looks like a loss.
 // Old points only have a total: they stay while it was made with those same tabs.
 export function valueHistory(history: readonly PatrimonyPoint[], off: readonly string[]): ChartPoint[] {
   const skip = new Set(off);
-  const all = history.map((p) => ({ at: p.at, div: p.tabs ? p.tabs.reduce((sum, [tab, div]) => (skip.has(tab) ? sum : sum + div), 0) : p.div, ...(p.ex ? { ex: p.ex } : {}), ...(p.missed ? { missed: p.missed } : {}) }));
+  const all = history.map((p) => ({ at: p.at, div: p.tabs ? p.tabs.reduce((sum, [tab, div]) => (skip.has(tab) ? sum : sum + div), 0) : p.div, ...(p.missed ? { missed: p.missed } : {}) }));
   const first = history.findIndex((p) => p.tabs);
   if (first < 0 || Math.abs(all[first].div - history[first].div) <= SAME_DIV) return all;
   return all.slice(first);
 }
 
-// The same points in Exalted, each at the rate of its own day. Points without a rate are left out.
-export function inExalted(values: readonly ChartPoint[]): ChartPoint[] {
-  return values.flatMap(({ ex, ...p }) => (ex ? [{ ...p, div: p.div * ex }] : []));
-}
-
 // Change since the previous update. Null when the reading on screen gave no point (incomplete or over the limit): its total is not the last one here.
 // Null too when one of the two left out items with a price: they would look sold, or bought.
-export function valueDelta(values: readonly ChartPoint[], readingAt: number, digits = 1): { div: number; at: number } | null {
+export function valueDelta(values: readonly ChartPoint[], readingAt: number): { div: number; at: number } | null {
   if (values.length < 2) return null;
   const last = values[values.length - 1];
   const prev = values[values.length - 2];
   if (last.at !== readingAt || last.missed || prev.missed) return null;
   // Rounded as shown, so a tiny change is not a coloured "-0.0".
-  const unit = 10 ** digits;
-  return { div: Math.round((last.div - prev.div) * unit) / unit || 0, at: prev.at };
+  return { div: Math.round((last.div - prev.div) * 10) / 10 || 0, at: prev.at };
 }
 
 // Text key shown where the chart would be.

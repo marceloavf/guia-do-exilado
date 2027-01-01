@@ -11,7 +11,6 @@ const { ok, same, throwsNot, done } = collector('aba Economia');
 const web = '../renderer/src/web/';
 const MIN = 60 * 1000;
 const DIVINE = 'Metadata/Items/Currency/CurrencyModValues';
-const EXALTED = 'Metadata/Items/Currency/CurrencyAddModToRare';
 
 let now = Date.UTC(2026, 11, 20, 12);
 Date.now = () => now;
@@ -33,12 +32,11 @@ class DataService {}
 class PriceDataService {}
 class ActivatedRoute {}
 // The parts drawn inside the tab: only the template uses them.
-const source = ['economy', 'economy-flip', 'economy-gamble', 'economy-byname'].map((f) => fs.readFileSync(path.join(ROOT, `renderer/src/web/economy/${f}.component.ts`), 'utf8')).join('\n');
+const source = ['economy', 'economy-gamble', 'economy-byname'].map((f) => fs.readFileSync(path.join(ROOT, `renderer/src/web/economy/${f}.component.ts`), 'utf8')).join('\n');
 const parts = {};
 for (const [, names, from] of source.matchAll(/^import \{([^}]+)\} from '(\.[^']+\.component)'/gm)) parts[from] = Object.fromEntries(names.split(',').map((n) => [n.trim(), class {}]));
 delete parts['./economy-table.component'];
 delete parts['./economy-converter.component'];
-delete parts['./economy-flip.component'];
 delete parts['./economy-byname.component'];
 delete parts['./economy-gamble.component'];
 parts['./economy-item.component'] = { EconomyItemComponent: class {} };
@@ -70,7 +68,6 @@ const { EconomyHistoryState } = await import(web + 'economy/economy-history.stat
 const { EconomyComponent } = await import(web + 'economy/economy.component.ts');
 const { EconomyTableComponent } = await import(web + 'economy/economy-table.component.ts');
 const { EconomyConverterComponent } = await import(web + 'economy/economy-converter.component.ts');
-const { EconomyFlipComponent } = await import(web + 'economy/economy-flip.component.ts');
 const { EconomyGambleComponent } = await import(web + 'economy/economy-gamble.component.ts');
 const { EconomyBynameComponent } = await import(web + 'economy/economy-byname.component.ts');
 const { EconomyFlipLoopComponent } = await import(web + 'economy/economy-flip-loop.component.ts');
@@ -537,30 +534,7 @@ for (const [lang, own, none] of [['pt-BR', 'As rolagens mudam o preço. Para o s
   same([hist.busy(), hist.failed(), hist.summary()], [false, true, null], 'histórico fora numa liga nova: avisa, sem mostrar a outra liga');
 }
 
-// ---------- Flip: gold ----------
-{
-  const pair = (item, cur, buy, sell, more = {}) => ({ item, cur, buy, sell, m: 0.1, vh: 60, vx: 900, hits: 20, seen: 24, conf: 4, ...more });
-  const pairs = [pair(DIVINE, EXALTED, 180, 220), pair('novo', DIVINE, 1, 2), pair('omen', DIVINE, 3, 5)];
-  const loops = [{ steps: [EXALTED, 'omen', DIVINE, EXALTED], amounts: [100, 0.2, 0.6, 110], gain: 0.1, conf: 4 }];
-  const { hist, ready } = open({ tab: 'flip', answers: { history: (l) => ({ ok: true, data: history(l, { pairs, loops }) }) } });
-  await ready;
-  await settle();
-  const flip = new EconomyFlipComponent();
-  const fee = JSON.parse(fs.readFileSync(path.join(ROOT, 'renderer/public/data/exchange-gold.json'), 'utf8')).items;
-  const omen = fee['Omen of Light'];
-  same([hist.pairGold(pairs[0]), hist.pairGold(pairs[1]), hist.pairGold(pairs[2])], [800 + 220 * 120, null, omen + 5 * 800], 'ouro de comprar e vender uma unidade; item sem custo conhecido fica sem número');
-  // 40 Exalted of gain = 0.2 Divine at 200 Exalted each.
-  same([hist.pairGoldPerDiv(pairs[0]), hist.pairGoldPerDiv(pairs[2])], [(800 + 220 * 120) / 0.2, (omen + 4000) / 2], 'ouro para cada Divine de ganho');
-  same(Math.round(hist.loopGold(loops[0])), Math.round(0.2 * omen + 0.6 * 800 + 110 * 120), 'ouro da volta: cada passo cobra pelo que se recebe');
-  same([hist.short(null), hist.short(136000), hist.short(1004126)], ['—', '136\u00a0mil', '1\u00a0mi'], 'número comprido fica curto na coluna');
-  same(flip.pairs().map((p) => p.item), [DIVINE, 'novo', 'omen'], 'a ordem de sempre é a do arquivo');
-  flip.toggleGold();
-  same(flip.pairs().map((p) => p.item), ['omen', DIVINE, 'novo'], 'por ouro: quem gasta menos primeiro e o sem custo no fim');
-  // The average only shows between the two ends of the hour.
-  same([hist.pairAverage(pairs[0]), hist.pairAverage(pairs[2]), hist.pairAverage(pair(DIVINE, EXALTED, 210, 220))], [200, 4, null], 'preço médio só quando fica entre o menor e o maior');
-  same([hist.traded(900).text, hist.traded(900).alt], ['4,5', 'Orbe Divino'], 'volume das cotações em Divine');
-}
-
+// ---------- Rates and Flip ----------
 for (const [lang, now8d, now20h, live] of [['pt-BR', 'Última troca há 8 dias', 'Última troca há 20 h', 'Agora'], ['en', 'Last trade 8 days ago', 'Last trade 20 h ago', 'Now']]) {
   const { hist, ready } = open({ tab: 'rates', lang });
   await ready;

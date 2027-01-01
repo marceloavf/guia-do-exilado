@@ -75,21 +75,6 @@ const DAY = 86_400_000;
   same(page.point().value, '55,0');
   page.look(null);
   same(page.point(), null, 'o mouse saiu: a marca some');
-  same(page.exMode(), false);
-  same(page.canSwitch(), false, 'pontos antigos não guardam a cotação: não há o que mostrar em Exalted');
 }
 
-// ---------- Exalted ----------
-{
-  // Nothing sold: the Divine went from 100 to 342 Exalted.
-  const { page } = await open([{ at: 1, div: 5 }, { at: DAY, div: 342, ex: 100 }, { at: 3 * DAY, div: 100, ex: 342 }], { at: 3 * DAY });
-  same(page.delta().div, -242, 'em Divine o baú parece ter perdido valor');
-  ok(page.canSwitch(), 'com a cotação de dois pontos dá para ver em Exalted');
-  page.toggleUnit();
-  same([page.exMode(), page.delta().div], [true, 0], 'em Exalted nada mudou');
-  same([page.chart().high, page.chart().low], ['34.200', '34.200']);
-  same(page.chart().from, DAY, 'o ponto sem cotação fica de fora, e não vale 0');
-  page.toggleUnit();
-  same([page.exMode(), page.delta().div], [false, -242]);
-}
 done();
