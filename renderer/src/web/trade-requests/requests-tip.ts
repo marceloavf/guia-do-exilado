@@ -19,5 +19,5 @@ export function requestTip(r: TradeRequest, state: RequestItemState, text: Reque
   if (r.note) foot.push({ kind: 'flavour', text: `"${r.note}"` });
   if (text.where) foot.push({ kind: 'req', text: text.where });
   if (text.status) foot.push({ kind: 'req', text: text.status });
-  return foot.length ? { ...tip, sections: [...tip.sections, foot] } : tip;
+  return { ...tip, offStream: true, sections: foot.length ? [...tip.sections, foot] : tip.sections };
 }

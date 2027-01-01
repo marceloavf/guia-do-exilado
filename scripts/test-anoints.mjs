@@ -41,7 +41,8 @@ const own = { version: '1_0', recipes };
 const pob = (version, list = recipes.slice(1)) => ({ version, recipes: list });
 ok(lg.newestList(own, null) === own, 'sem PoB2: lista do app');
 ok(lg.newestList(own, pob('0_5')) === own, 'PoB2 antigo não troca a lista');
-ok(lg.newestList(own, pob('1_0')) === own, 'mesma árvore: lista do app');
+ok(lg.newestList(own, pob('1_0')) === own, 'mesma árvore com menos receitas: lista do app');
+ok(lg.newestList(own, pob('1_0', recipes.slice())) !== own, 'mesma árvore: vale a do PoB2, que recebe antes as mudanças do jogo');
 ok(lg.newestList(own, pob('1_1', [])) === own, 'árvore nova sem receitas não troca');
 same(lg.newestList(own, pob('1_10')).version, '1_10', 'árvore mais nova do PoB2');
 same(lg.newestList({ version: '1_9', recipes }, pob('1_10')).version, '1_10', '1_10 vem depois de 1_9');
@@ -51,6 +52,8 @@ const dict = lg.buildDictionary(recipes);
 ok(dict.has('Minion') && !dict.has('Minions'), '"Minions" vai para "Minion"');
 same(lg.keywordOf('Minions', dict), 'Minion', 'chave de uma palavra dobrada');
 same(dict.get('Damage'), 2, 'contagem no dicionário');
+const hyphen = lg.buildDictionary([{ ...recipes[0], stats: ['10% increased Damage with One-Handed Weapons', 'One Curse more'] }]);
+same([lg.keywordOf('One-Handed', hyphen), lg.keywordOf('One', hyphen)], ['One-Handed', 'One'], 'palavra com hífen continua sendo uma escolha própria');
 const f = (must = [], any = [], exclude = []) => ({ must, any, exclude });
 ok(lg.matchesKeywords(recipes[2].stats, f(['Minion'])), 'obrigatória encontrada (Minion em Minions)');
 ok(!lg.matchesKeywords(recipes[0].stats, f(['Cold'])), 'obrigatória ausente');
@@ -93,6 +96,17 @@ ok(real.recipes.every((r) => lg.anointSearch(r.name)), 'toda passiva cabe na bus
 same(new Set(real.recipes.map((r) => r.recipe.join())).size, real.recipes.length, 'cada mistura, na ordem, dá uma passiva só');
 const noFile = [...new Set(real.recipes.map((r) => lg.passiveImage(r.icon)))].filter((f) => f && !fs.existsSync(path.join('renderer/public', f)));
 ok(noFile.length <= 1, `imagens que faltam (rodar npx electron dataParser/build-passive-icons.cjs): ${noFile.join(', ')}`);
+
+// The price check has the recipes by the line of the item: the same as this list, and none for a name that two passives share.
+const price = JSON.parse(fs.readFileSync('renderer/public/data/anoints.json', 'utf8'));
+const byName = Map.groupBy(real.recipes, (r) => r.name.trim());
+for (const [name, list] of byName) {
+  const shown = price.map[`allocates ${name.toLowerCase()}`]?.map((i) => lg.shortEmotion(price.oils[i].en));
+  same(shown, list.length > 1 ? [] : list[0].recipe, `price check: emoções de ${name}`);
+  ok(list.length === 1 || !list.some((r) => /Isolation|Ferocity|Contempt/.test(r.recipe.join())), `${name}: duas passivas com esse nome e uma delas é cara, mas o price check trata as duas como baratas`);
+}
+same(Object.keys(price.map).length, byName.size, 'price check: nenhuma unção a mais');
+
 const asc = lg.sortAnoints(real.recipes, false);
 ok(asc.every((r, i) => !i || lg.recipeCost(asc[i - 1].recipe) <= lg.recipeCost(r.recipe)), 'crescente de verdade');
 const realDict = lg.buildDictionary(real.recipes);
@@ -110,7 +124,10 @@ if (versions[0] === real.version) {
   const now = Object.values(tree.nodes)
     .filter((n) => Array.isArray(n.recipe) && n.recipe.length === 3)
     .map((n) => line(n.name, n.recipe));
-  same(real.recipes.map((r) => line(r.name, r.recipe)).sort(), now.sort(), 'lista do app igual ao PoB2 (rodar npm run instills:data)');
+  const app = real.recipes.map((r) => line(r.name, r.recipe));
+  // An older PoB2 with the same tree number has fewer recipes: only a newer one asks for a new list.
+  if (now.length < app.length) console.log(`PoB2 instalado é mais antigo que a lista do app (${now.length} de ${app.length} receitas).`);
+  else same(app.sort(), now.sort(), 'lista do app igual ao PoB2 (rodar npm run instills:data)');
   console.log(`PoB2 ${versions[0]}: ${now.length} receitas, ${realDict.size} palavras-chave`);
 } else console.log('PoB2 desta árvore não instalado: só a lista do app.');
 

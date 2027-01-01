@@ -12,6 +12,7 @@ import { startTyping, stopTyping } from '../text-focus';
 import { PriceService } from '../trade/price.service';
 
 const LIVE_CURRENCIES: LiveCurrency[] = ['exalted', 'divine', 'chaos'];
+const MAX_QUALITY = 30;
 
 @Component({
   selector: 'app-action-bar',
@@ -40,11 +41,13 @@ export class ActionBarComponent {
     return !!item && qualityCounts(this.state.plan()?.stats ?? [], item);
   });
 
+  protected readonly maxQuality = MAX_QUALITY;
+
   protected setSimQuality(v: number | null): void {
     const p = this.state.plan();
     const it = this.state.item();
     if (!p || !it) return;
-    this.state.plan.set(applyQuality(p, it, v === null ? null : Math.min(30, Math.max(0, v)), this.state.rangePct()));
+    this.state.plan.set(applyQuality(p, it, v === null ? null : Math.min(MAX_QUALITY, Math.max(0, v)), this.state.rangePct()));
     this.state.dirty.set(true);
   }
 

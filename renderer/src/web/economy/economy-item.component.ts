@@ -37,6 +37,14 @@ import { ChangeDetectionStrategy, Component, input, linkedSignal } from '@angula
       white-space: nowrap;
       text-overflow: ellipsis;
     }
+    // Where a cut name would look like another item (Omen of Sinistral..., Omen of Dextral...).
+    :host(.two-lines) .name {
+      display: -webkit-box;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 2;
+      white-space: normal;
+      line-height: 1.2;
+    }
   `,
 })
 export class EconomyItemComponent {

@@ -12,6 +12,8 @@ const MAX_SAVED = 30;
 const RUN_MS = 60 * 60 * 1000;
 const WARN_MS = 2 * 60 * 1000;
 const RETRY_MS = [5_000, 15_000, 30_000, 60_000];
+// Between looks while the site's limit holds the connection.
+const WAITING_MS = 30_000;
 const MAX_RETRIES = 6;
 // A socket open this long counts as healthy: the next drop starts the retries again.
 const STABLE_MS = 2 * 60 * 1000;
@@ -20,6 +22,10 @@ const FETCH_BATCH = 10;
 const MAX_PUSH_IDS = 30;
 // Failed fetches in a row before the search pauses (the site restricts access after many errors).
 const MAX_FETCH_FAILS = 3;
+// Several batches failing together are one failure of the site.
+const SAME_FAIL_MS = 5_000;
+// A search turned on during a wait shorter than this just takes a moment to connect.
+const HELD_MS = 6_000;
 const NAME_MAX = 60;
 const LINK_RE = new RegExp(`^${SEARCH_LINK_PREFIX}poe2\\/([^/?#]{1,80})(?:\\/([A-Za-z0-9_-]{4,16000}={0,2}))?(?:\\/live)?\\/?(?:\\?([^#]*))?(?:#.*)?$`, 'i');
 // The site's search ids are now the gzipped query itself, so big searches give ids of thousands of characters.
@@ -112,14 +118,21 @@ function readMessage(data) {
   return null;
 }
 
+// The same listing with another price is news.
+const priceText = (r) => `${r.listing?.price?.amount ?? ''} ${r.listing?.price?.currency ?? ''}`;
+
 class LiveSearches {
   // fetchNew(search, { ids } | { token }) returns the site's listings; openSocket(url) returns a WebSocket.
   // onSave(entries) gets the list to keep on disk whenever it changes.
-  constructor({ openSocket, fetchNew, canSign, onChange = () => {}, onFound = () => {}, onWarn = () => {}, onSave = () => {}, log = () => {}, now = Date.now, timers = { set: setTimeout, clear: clearTimeout }, jitter = () => Math.random() }) {
-    Object.assign(this, { openSocket, fetchNew, canSign, onChange, onFound, onWarn, onSave, log, now, timers, jitter });
+  constructor({ openSocket, fetchNew, canSign, onChange = () => {}, onFound = () => {}, onWarn = () => {}, onStop = () => {}, onSave = () => {}, log = () => {}, now = Date.now, timers = { set: setTimeout, clear: clearTimeout }, jitter = () => Math.random() }) {
+    Object.assign(this, { openSocket, fetchNew, canSign, onChange, onFound, onWarn, onStop, onSave, log, now, timers, jitter });
     this.searches = new Map();
     this.seq = 0;
     this.closed = false;
+    // The site's limit is one for every search.
+    this.heldUntil = 0;
+    this.asked = 0;
+    this.heldAsk = 0;
   }
 
   list() {
@@ -132,6 +145,7 @@ class LiveSearches {
       status: s.status,
       reason: s.reason,
       expiresAt: s.expiresAt,
+      heldUntil: s.status !== 'paused' && this.heldUntil > this.now() ? this.heldUntil : 0,
       found: s.found,
       maxPrice: s.maxPrice,
     }));
@@ -163,6 +177,7 @@ class LiveSearches {
     if (same && same.status !== 'paused') throw new LiveError('duplicate');
     // Already saved but off: adding it again turns it on.
     if (same) {
+      if (String(name).trim()) same.name = String(name).trim().slice(0, NAME_MAX);
       await this.renew(same.id);
       return same.id;
     }
@@ -186,7 +201,7 @@ class LiveSearches {
 
   entry({ league, searchId, name = '', maxPrice = null, savedAt, lastUsedAt }) {
     const id = `s${++this.seq}`;
-    const s = { id, league: String(league), searchId: String(searchId), name: String(name).trim().slice(0, NAME_MAX), maxPrice, savedAt, lastUsedAt, status: 'paused', reason: 'saved', expiresAt: 0, found: 0, socket: null, retryTimer: null, endTimer: null, warnTimer: null, retries: 0, openedAt: 0, seen: new Set(), inflight: new Set(), fails: 0, gen: 0 };
+    const s = { id, league: String(league), searchId: String(searchId), name: String(name).trim().slice(0, NAME_MAX), maxPrice, savedAt, lastUsedAt, status: 'paused', reason: 'saved', expiresAt: 0, found: 0, socket: null, retryTimer: null, endTimer: null, warnTimer: null, retries: 0, openedAt: 0, seen: new Map(), inflight: new Set(), fails: 0, failedAt: 0, gen: 0, stop: new AbortController() };
     this.searches.set(id, s);
     return s;
   }
@@ -301,7 +316,9 @@ class LiveSearches {
     } catch (err) {
       if (s.gen !== gen) return;
       this.log('busca ao vivo: conexão não abriu', { msg: String(err?.message || err) });
-      return this.retry(s);
+      const limited = err?.code === 'limited';
+      if (limited && err.waitMs >= HELD_MS) this.hold(err.waitMs);
+      return this.retry(s, limited, err?.waitMs);
     }
     // Removed or paused while the socket was opening.
     if (!this.searches.has(s.id) || s.gen !== gen || s.status !== 'connecting') return closeQuietly(socket);
@@ -325,12 +342,16 @@ class LiveSearches {
     };
   }
 
-  retry(s) {
+  // waiting = the site's limit holds the connection: that is not a failed try.
+  retry(s, waiting = false, waitMs = 0) {
     if (!this.searches.has(s.id) || s.status === 'paused') return;
-    if (s.retries >= MAX_RETRIES) return this.pause(s, 'failed');
+    if (!waiting && s.retries >= MAX_RETRIES) return this.stopped(s, 'failed');
     // Up to 20% more, so several searches do not reconnect at the same moment.
-    const wait = Math.round(RETRY_MS[Math.min(s.retries, RETRY_MS.length - 1)] * (1 + 0.2 * this.jitter()));
-    s.retries++;
+    const step = RETRY_MS[Math.min(s.retries, RETRY_MS.length - 1)];
+    // A long wait is checked now and then: every try goes to the log.
+    const base = waiting ? Math.max(step, Math.min(waitMs || 0, WAITING_MS)) : step;
+    const wait = Math.round(base * (1 + 0.2 * this.jitter()));
+    if (!waiting) s.retries++;
     s.status = 'retrying';
     this.changed();
     s.retryTimer = this.timers.set(() => {
@@ -343,8 +364,8 @@ class LiveSearches {
     const gen = s.gen;
     const signed = await this.signedIn();
     if (!this.searches.has(s.id) || s.gen !== gen) return;
-    if (signed === null) return this.pause(s, 'failed');
-    if (!signed) return this.pause(s, 'login');
+    if (signed === null) return this.stopped(s, 'failed');
+    if (!signed) return this.stopped(s, 'login');
     await this.connect(s);
   }
 
@@ -362,7 +383,7 @@ class LiveSearches {
     if (s.socket !== socket) return;
     const msg = readMessage(data);
     if (!msg) return;
-    if (msg.kind === 'login') return this.pause(s, 'login');
+    if (msg.kind === 'login') return this.stopped(s, 'login');
     if (msg.kind === 'token') return this.fetchBatch(s, null, msg.token);
     // The site fetches at most 10 per request: a bigger push goes in batches instead of losing the rest.
     const ids = msg.ids.filter((x) => !s.seen.has(x) && !s.inflight.has(x)).slice(0, MAX_PUSH_IDS);
@@ -379,10 +400,14 @@ class LiveSearches {
   }
 
   async fetchBatch(s, ids, token) {
+    const arrived = this.now();
+    const ask = ++this.asked;
     let listings;
     try {
-      listings = await this.fetchNew(s, ids ? { ids } : { token });
+      listings = await this.fetchNew(s, { ...(ids ? { ids } : { token }), signal: s.stop.signal });
       s.fails = 0;
+      // A batch asked for before the site said to wait does not end that wait.
+      if (ask > this.heldAsk) this.heldUntil = 0;
     } catch (err) {
       // The batch is lost (its token dies in seconds); the next push brings the new ones.
       this.log('busca ao vivo: anúncios não vieram', { msg: err?.message, status: err?.status });
@@ -392,23 +417,40 @@ class LiveSearches {
       if (ids) for (const x of ids) s.inflight.delete(x);
     }
     if (!this.searches.has(s.id) || s.status === 'paused') return;
-    const fresh = (Array.isArray(listings) ? listings : []).filter((r) => r && typeof r.id === 'string' && !s.seen.has(r.id));
+    const fresh = (Array.isArray(listings) ? listings : []).filter((r) => r && typeof r.id === 'string' && s.seen.get(r.id) !== priceText(r));
     if (!fresh.length) return;
-    for (const r of fresh) s.seen.add(r.id);
-    if (s.seen.size > SEEN_MAX) s.seen = new Set([...s.seen].slice(-SEEN_MAX / 2));
+    for (const r of fresh) s.seen.set(r.id, priceText(r));
+    if (s.seen.size > SEEN_MAX) s.seen = new Map([...s.seen].slice(-SEEN_MAX / 2));
     s.found += fresh.length;
     this.changed();
     this.onFound(s.id, fresh);
+    this.log('busca ao vivo: anúncio mostrado', { itens: fresh.length, ms: this.now() - arrived });
   }
 
-  // Blocked, rate limited or erroring: the search stops instead of asking again on every push.
+  // Blocked or erroring: the search stops instead of asking again on every push. A 429 only makes every search wait what the site asked.
   fetchFailed(s, err) {
-    if (!this.searches.has(s.id) || s.status === 'paused') return;
-    if (err?.authExpired || err?.code === 'login') return this.pause(s, 'login');
-    if (err?.blocked || err?.status === 403 || err?.status === 429) return this.pause(s, 'failed');
-    // Our own wait between requests: nothing reached the site.
-    if (err?.retry && !err?.status) return;
-    if (++s.fails >= MAX_FETCH_FAILS) this.pause(s, 'failed');
+    if (!this.searches.has(s.id) || s.status === 'paused' || err?.code === 'cancelled') return;
+    if (err?.authExpired || err?.code === 'login') return this.stopped(s, 'login');
+    if (err?.blocked || err?.status === 403) return this.stopped(s, 'failed');
+    // Our own wait between requests: nothing reached the site, but these listings are lost, so even a short one is told.
+    if (err?.retry && !err?.status) return this.hold(err.retry * 1000);
+    const limited = err?.status === 429;
+    if (limited && err.retry) this.hold(err.retry * 1000);
+    if (this.now() - s.failedAt < SAME_FAIL_MS) return;
+    s.failedAt = this.now();
+    if (++s.fails >= MAX_FETCH_FAILS) this.stopped(s, limited ? 'limit' : 'failed');
+  }
+
+  hold(ms) {
+    this.heldAsk = this.asked;
+    this.heldUntil = this.now() + ms;
+    this.changed();
+  }
+
+  // Stopped by the site, not by the player.
+  stopped(s, reason) {
+    this.pause(s, reason);
+    this.onStop(s.id, reason);
   }
 
   pause(s, reason, notify = true) {
@@ -422,6 +464,9 @@ class LiveSearches {
 
   halt(s) {
     s.gen++;
+    // Batches still waiting for room would be downloaded for nobody.
+    s.stop.abort();
+    s.stop = new AbortController();
     for (const t of ['retryTimer', 'endTimer', 'warnTimer']) {
       if (s[t]) this.timers.clear(s[t]);
       s[t] = null;

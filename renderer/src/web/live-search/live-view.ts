@@ -1,4 +1,5 @@
 import type { LiveSearchInfo } from '../../../../ipc/types';
+import { waitText } from '../ui/wait-text';
 
 // m:ss for the time left (whole seconds, never negative).
 export function clock(ms: number): string {
@@ -9,6 +10,11 @@ export function clock(ms: number): string {
 // i18n key of a search's state: the pause reason when paused.
 export function statusKey(s: LiveSearchInfo): string {
   return s.status === 'paused' ? 'live.reason.' + (s.reason || 'time') : 'live.status.' + s.status;
+}
+
+// How long the site's limit still holds this search ('' = it is getting listings).
+export function heldText(s: LiveSearchInfo, now: number): string {
+  return s.status !== 'paused' && s.heldUntil > now ? waitText(Math.ceil((s.heldUntil - now) / 1000)) : '';
 }
 
 // Part of the time still left, 0 to 1.

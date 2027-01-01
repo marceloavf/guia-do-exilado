@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject, output, signal } from '@angular/core';
+import { PobService } from '../background/pob.service';
 import { TPipe } from '../i18n/i18n';
 import { IconComponent } from '../ui/icon.component';
 import { EMPTY_CARD, cardOfEquipped } from './item-card';
@@ -15,11 +16,13 @@ import { UpgraderGearService } from './upgrader-gear.service';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (gear.selected(); as s) {
-      <app-item-card [image]="gear.image(s)" [icon]="gear.icon(s)" [label]="gear.label(s)" [name]="gear.name(s)" [base]="base()" [card]="card()" [compact]="options()" />
+      <app-item-card [image]="gear.image(s)" [icon]="gear.icon(s)" [label]="gear.label(s)" [name]="gear.name(s)" [base]="base()" [baseEn]="s.item?.base ?? ''" [sockets]="s.item?.sockets" [card]="card()" [compact]="options()" />
       @if (options()) {
         <app-search-options (linkSearch)="linkSearch.emit()" />
       }
-      @if (s.kind === 'flask' || s.kind === 'charm') {
+      @if (pob.weaponsUnused()) {
+        <p class="note">{{ 'weapons.unused' | t: { n: pob.weaponSetInUse() } }}</p>
+      } @else if (s.kind === 'flask' || s.kind === 'charm') {
         <p class="note">{{ 'upg.noFlask' | t }}</p>
       } @else {
         <app-search-filters />
@@ -89,6 +92,7 @@ import { UpgraderGearService } from './upgrader-gear.service';
 export class GearPanelComponent {
   protected readonly gear = inject(UpgraderGearService);
   protected readonly search = inject(UpgradeSearchService);
+  protected readonly pob = inject(PobService);
   readonly find = output<void>();
   readonly test = output<void>();
   readonly linkSearch = output<void>();
@@ -98,6 +102,7 @@ export class GearPanelComponent {
     const it = this.gear.selected()?.item;
     return it ? cardOfEquipped(it) : EMPTY_CARD;
   });
+
 
   protected toggle(): void {
     this.options.update((v) => !v);

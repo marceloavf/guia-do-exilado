@@ -12,7 +12,8 @@ registerHooks({
 });
 const { buildModSearch, modTokens, statLines } = await import('../renderer/src/web/stash-search/mod-regex.ts');
 const { selectionSearch, possibleLines } = await import('../renderer/src/web/stash-search/mod-search.ts');
-const { emptySelection, pruneSelection, selectionFromSaved } = await import('../renderer/src/web/stash-search/mod-selection.ts');
+const { emptySelection, pruneSelection, selectionFromSaved, startSelection } = await import('../renderer/src/web/stash-search/mod-selection.ts');
+const { priceTerm } = await import('../renderer/src/web/stash-search/price-note.ts');
 const { cleanSel } = await import('../renderer/src/web/stash-search/saved-sel.ts');
 const { SEARCH_LIMIT } = await import('../renderer/src/web/stash-search/regex.ts');
 
@@ -38,6 +39,7 @@ const stashMatches = (search, item) =>
 const terms = (text) => [...text.matchAll(/"([^"]*)"/g)].map((m) => m[1]);
 const sel = (p) => ({ ...emptySelection('rings'), ...p });
 const search = (s, lang = 'en', data = tablet) => selectionSearch({ kind: 'tablet', sel: s, data, tokens: modTokens(data, lang), lang });
+const tokensOf = { en: modTokens(tablet, 'en'), pt: modTokens(tablet, 'pt') };
 const keyOfPt = (pt) => {
   const l = lines.find((x) => x.pt === pt);
   assert.ok(l, `sem a linha "${pt}" no tablet.json`);
@@ -65,13 +67,103 @@ test('cada mod indesejado vira um termo "!" próprio', () => {
   assert.deepEqual(r.cut, []);
 });
 
-test('"pelo menos N" faz o mesmo regex que "qualquer um"', () => {
+test('"pelo menos": 1 é igual a "qualquer um", todos é igual a "todos" e 2 de 3 vira três pares', () => {
   const tokens = modTokens(tablet, 'en');
   const picked = [XP, EFF, STONES].map((key) => ({ key, gen: 1, min: 0 }));
-  const any = buildModSearch({ required: ['x'], picked, mode: 'any' }, tokens);
-  const atleast = buildModSearch({ required: ['x'], picked, mode: 'atleast' }, tokens);
-  assert.equal(atleast.text, any.text);
-  assert.equal(terms(any.text).length, 2);
+  const make = (mode, needN) => buildModSearch({ required: ['x'], picked, mode, needN }, tokens);
+  assert.equal(make('atleast', 1).text, make('any').text);
+  assert.equal(make('atleast', 1).loose, false);
+  assert.deepEqual(terms(make('atleast', 3).text).sort(), terms(make('all').text).sort());
+  assert.equal(make('atleast', 9).text, make('atleast', 3).text);
+  const [xp, eff, stones] = [XP, EFF, STONES].map((k) => tokens.term(k));
+  assert.deepEqual(terms(make('atleast', 2).text).sort(), ['x', `${xp}|${eff}`, `${xp}|${stones}`, `${eff}|${stones}`].sort());
+});
+
+test('"pelo menos" com um mod que não cabe na busca pede um a menos, para não esconder item certo', () => {
+  const tokens = modTokens(tablet, 'en');
+  const picked = [XP, EFF, 'sem trecho'].map((key) => ({ key, gen: 1, min: 0 }));
+  const r = buildModSearch({ required: [], picked, mode: 'atleast', needN: 2 }, tokens);
+  assert.deepEqual(r.cut, ['sem trecho']);
+  assert.deepEqual(terms(r.text), [`${tokens.term(XP)}|${tokens.term(EFF)}`]);
+  assert.equal(r.loose, true);
+  const alone = buildModSearch({ required: [], picked: picked.slice(1), mode: 'atleast', needN: 2 }, tokens);
+  assert.deepEqual([alone.text, alone.loose], [`"${tokens.term(EFF)}"`, true]);
+});
+
+// ---------- "At least N" on whole tablets ----------
+const HEAD = 'Item Class: Tablet\nRarity: Rare\nMythical Salvation\nAbyss Tablet\n--------\nItem Level: 81\n--------\nAdds Abysses to a Map\n10 uses remaining\n--------\n';
+const FOOT = '\n--------\nCan be used in a personal Map Device to add modifiers to a Map.';
+const tabletWith = (mods) => HEAD + mods.join('\n') + FOOT;
+const ABYSS_PICKS = [
+  'Map has #% increased Monster Rarity', 'Map has #% increased number of Rare Monsters', 'Monsters have #% increased Effectiveness',
+  '# additional Rare Monsters are spawned from Abysses in Map', 'Abysses in Map have #% increased chance to lead to an Abyssal Depths', 'Map has #% chance to contain four additional Abysses',
+];
+
+test('4 de 6 na tablet de abismo: a que tem 1 não acende, a que tem os 4 acende', () => {
+  const s = sel({ bases: ['Abyss Tablet'], mode: 'atleast', needN: 4, mods: Object.fromEntries(ABYSS_PICKS.map((k) => [k, 0])) });
+  const r = search(s);
+  assert.equal(r.loose, false);
+  assert.deepEqual(r.cut, []);
+  const one = tabletWith(['6% increased Pack Size in Map', '23% increased chance for Desecrated Currency from Abysses in Map', 'Map has 92% increased chance to contain Essences', 'Map has 16% increased Monster Rarity']);
+  assert.equal(stashMatches(r.text, one), false, r.text);
+  const real = (i) => ABYSS_PICKS[i].replace('#', '2');
+  assert.equal(stashMatches(r.text, tabletWith([0, 1, 3, 5].map(real))), true, r.text);
+  assert.equal(stashMatches(r.text, tabletWith([0, 1, 3].map(real))), false, r.text);
+});
+
+test('"pelo menos N" em tablets sorteadas: nenhuma certa some e, sem o aviso, nenhuma errada acende', () => {
+  // Fixed seed: the same draws on every run.
+  let seed = 7;
+  const rnd = (n) => (seed = (seed * 48271) % 2147483647) % n;
+  const draw = (list, n) => {
+    const rest = [...list];
+    return Array.from({ length: Math.min(n, rest.length) }, () => rest.splice(rnd(rest.length), 1)[0]);
+  };
+  const seen = { exact: 0, loose: 0, right: 0, wrongAny: 0, wrongLoose: 0 };
+  for (let round = 0; round < 240; round++) {
+    const lang = round % 2 ? 'pt' : 'en';
+    const base = tablet.bases[rnd(tablet.bases.length)];
+    const pool = possibleLines(tablet, sel({ bases: [base.en] }));
+    const picks = draw(pool, 2 + rnd(8));
+    const needN = 2 + rnd(Math.min(3, picks.length - 1));
+    const s = sel({ mode: 'atleast', needN, mods: Object.fromEntries(picks.map((l) => [l.key, 0])) });
+    const r = selectionSearch({ kind: 'tablet', sel: s, data: tablet, tokens: tokensOf[lang], lang, price: round % 3 ? null : { max: 80, currency: 'chaos' } });
+    const any = selectionSearch({ kind: 'tablet', sel: { ...s, mode: 'any' }, data: tablet, tokens: tokensOf[lang], lang, price: round % 3 ? null : { max: 80, currency: 'chaos' } });
+    assert.ok(r.text.length <= SEARCH_LIMIT, `${r.text.length}: ${r.text}`);
+    seen[r.loose ? 'loose' : 'exact']++;
+    for (let k = 0; k < 60; k++) {
+      // Half of the draws lean on the wanted mods, or too few would have enough of them.
+      const from = k % 2 ? pool : [...picks, ...draw(pool, 3)];
+      const side = (gen) => draw([...new Set(from)].filter((l) => l.gen === gen), rnd(3));
+      const mods = [...side(1), ...side(2)];
+      const item = `${lang === 'pt' ? 'Classe do Item: Tábua' : 'Item Class: Tablet'}\n${mods.map((l) => l[lang].replace(/#/g, '2')).join('\n')}\n${lang === 'pt' ? 'Nota' : 'Note'}: ~b/o 5 chaos`;
+      const right = mods.filter((l) => picks.includes(l)).length >= needN;
+      const hit = stashMatches(r.text, item);
+      if (right) {
+        seen.right++;
+        assert.ok(hit, `sumiu: ${r.text}\n${item}`);
+      } else {
+        if (!r.loose) assert.ok(!hit, `acendeu sem ter ${needN}: ${r.text}\n${item}`);
+        if (r.loose && hit) seen.wrongLoose++;
+        if (r.loose && stashMatches(any.text, item)) seen.wrongAny++;
+      }
+    }
+  }
+  assert.ok(seen.exact > 40 && seen.loose > 40 && seen.right > 500, JSON.stringify(seen));
+  // What did not fit whole still filters far more than "any of them".
+  assert.ok(seen.wrongLoose < seen.wrongAny / 2, JSON.stringify(seen));
+  if (process.env.SHOW) console.log(seen);
+});
+
+test('equipamento: o lado do mod não conta (runas repetem as linhas) e nada passa de 250', () => {
+  const rings = load('rings');
+  const picks = statLines(rings).filter((l) => l.gen === 2).slice(0, 4);
+  const s = sel({ mode: 'atleast', needN: 3, mods: Object.fromEntries(picks.map((l) => [l.key, 0])) });
+  const r = selectionSearch({ kind: 'base', sel: s, data: rings, tokens: modTokens(rings, 'en'), lang: 'en' });
+  const item = (n) => `Item Class: Rings\nRarity: Rare\n${picks.slice(0, n).map((l) => l.en.replace(/#/g, '9')).join('\n')}`;
+  assert.ok(r.text.length <= SEARCH_LIMIT);
+  assert.ok(stashMatches(r.text, item(3)) && stashMatches(r.text, item(4)), r.text);
+  if (!r.loose) assert.equal(stashMatches(r.text, item(2)), false, r.text);
 });
 
 test('passou de 250: obrigatórios ficam, depois os desejados na ordem, depois os indesejados; cut lista o que saiu', () => {
@@ -171,6 +263,18 @@ test('usos: mínimo 1 não corta a tábua de 1 uso (singular no jogo); mínimo 2
   assert.equal(stashMatches(search(sel({ minUses: 9 }), 'pt').text, PT_8_USES), false);
 });
 
+test('tablet nova já vem com mínimo de 10 usos; busca salva mantém o que tinha', () => {
+  assert.equal(startSelection('tablet').minUses, 10);
+  assert.deepEqual([startSelection('relic').minUses, startSelection('base', 'boots', true).minUses], [0, 0]);
+  assert.deepEqual([startSelection('base', 'boots', true).cls, startSelection('base', 'boots', true).allMods], ['boots', true]);
+  assert.equal(selectionFromSaved(cleanSel({ mods: { [XP]: 0 }, minUses: 0 }, 'tablet')).minUses, 0);
+  const s = { ...startSelection('tablet'), mods: { [EFF]: 0 } };
+  assert.ok(stashMatches(search(s).text, RITUAL_10_USES), search(s).text);
+  for (const n of [1, 5, 9]) assert.equal(stashMatches(search(s).text, RITUAL_10_USES.replace('10 uses', `${n} uses`)), false, String(n));
+  assert.equal(stashMatches(search(s, 'pt').text, PT_8_USES + '\nMonstros têm a efetividade aumentada em 14%'), false);
+  assert.ok(stashMatches(search(s, 'pt').text, PT_8_USES.replace('8', '10') + '\nMonstros têm a efetividade aumentada em 14%'));
+});
+
 test('sem tipo marcado, a busca só pega tábuas (não a pedra-guia rara com os mesmos dizeres)', () => {
   const tokens = modTokens(tablet, 'en');
   for (const p of [{ rarity: ['rare'] }, { mods: { [EFF]: 0 } }, { mods: { [EFF]: 10 } }, { mods: { [XP]: 0 }, mode: 'any' }, { minUses: 1 }]) {
@@ -200,7 +304,7 @@ test('modificador que saiu do jogo: fora da lista, mas a busca salva com ele con
   assert.deepEqual(possibleLines(jewels, saved).filter((l) => l.old).map((l) => l.key).sort(), [old, gone[0].key].sort());
   const r = jewelSearch(saved);
   assert.deepEqual([r.over, r.cut], [false, []]);
-  assert.ok(stashMatches(r.text, 'Item Class: Jewels\nSapphire\n9% increased Damage with Daggers\n12% chance to Poison on Hit'), r.text);
+  assert.ok(stashMatches(r.text, 'Item Class: Jewels\nRarity: Magic\nSapphire\n9% increased Damage with Daggers\n12% chance to Poison on Hit'), r.text);
 });
 test('tipo de joia: cada uma mostra só os seus, e o Diamante aceita os das três cores', () => {
   const keys = (...bases) => new Set(possibleLines(jewels, sel({ cls: 'jewels', bases })).map((l) => l.key));
@@ -233,7 +337,7 @@ test('"increased Charges" salvo antes abre com o texto do jogo', () => {
   assert.deepEqual(s.mods, { '#% increased maximum Charges': 28 });
   const charms = load('charms');
   const text = selectionSearch({ kind: 'base', sel: s, data: charms, tokens: modTokens(charms, 'pt'), lang: 'pt' }).text;
-  assert.ok(stashMatches(text, 'Classe do Item: Patuás\nCargas máximas aumentadas em 28%'), text);
+  assert.ok(stashMatches(text, 'Classe do Item: Patuás\nRaridade: Mágico\nCargas máximas aumentadas em 28%'), text);
 });
 test('modificador que só mudou de letra maiúscula não sai da busca salva', () => {
   const s = selectionFromSaved(cleanSel({ cls: 'jewels', mods: { '#% increased Crossbow Reload Speed': 0 }, avoid: [] }, 'base'));
@@ -282,6 +386,63 @@ if (fs.existsSync(examples)) {
 } else {
   console.log('(pulado: docs/EXEMPLOS_ITENS.md não existe nesta pasta)');
 }
+
+// ---------- Price of the item for sale ----------
+const note = (n, cur, kind = '~b/o', label = 'Note') => `${label}: ${kind} ${n} ${cur}`;
+const CURRENCY_IDS = ['wisdom', 'transmute', 'aug', 'chance', 'alch', 'chaos', 'greater-chaos-orb', 'vaal', 'regal', 'exalted', 'greater-exalted-orb', 'perfect-exalted-orb', 'divine', 'annul', 'mirror', 'mark-of-silas', 'etcher'];
+
+test('preço: só a moeda escolhida, até o valor', () => {
+  assert.equal(priceTerm({ max: 8, currency: 'chaos' }), '(/o|ice) [1-8] chao');
+  for (const currency of CURRENCY_IDS) {
+    for (const max of [1, 5, 8, 9, 10, 19, 45, 91, 100, 137, 480, 999, 1000, 1234]) {
+      const term = new RegExp(priceTerm({ max, currency }), 'i');
+      for (const n of [1, 2, 8, 9, 10, 11, 45, 46, 91, 92, 99, 100, 101, max - 1, max, max + 1, max * 10, max + 1000]) {
+        if (n < 1) continue;
+        for (const kind of ['~b/o', '~price']) assert.equal(term.test(note(n, currency, kind, 'Nota')), n <= max, `${n} ${currency} com máximo ${max}`);
+      }
+      for (const other of CURRENCY_IDS) if (other !== currency) assert.equal(term.test(note(1, other)), false, `${other} com ${currency}`);
+    }
+  }
+});
+
+test('preço: sem valor inteiro a partir de 1, ou com moeda estranha, não entra', () => {
+  for (const p of [null, { max: 0, currency: 'chaos' }, { max: 0.5, currency: 'chaos' }, { max: NaN, currency: 'chaos' }, { max: 5, currency: '' }, { max: 5, currency: 'a|b"' }]) assert.equal(priceTerm(p), '');
+  assert.equal(priceTerm({ max: 8.9, currency: 'chaos' }), priceTerm({ max: 8, currency: 'chaos' }));
+});
+
+test('preço: entra junto com os mods e nunca é cortado', () => {
+  const price = { max: 8, currency: 'chaos' };
+  const s = sel({ mods: { [XP]: 0 } });
+  const plain = search(s).text;
+  const priced = selectionSearch({ kind: 'tablet', sel: s, data: tablet, tokens: modTokens(tablet, 'en'), lang: 'en', price });
+  assert.equal(terms(priced.text).length, terms(plain).length + 1);
+  const item = (n, cur) => `Item Class: Tablet\n20% increased Experience gain in Map\n${note(n, cur)}`;
+  assert.ok(stashMatches(priced.text, item(8, 'chaos')), priced.text);
+  for (const [n, cur] of [[9, 'chaos'], [1, 'divine'], [1, 'exalted']]) assert.equal(stashMatches(priced.text, item(n, cur)), false, `${n} ${cur}`);
+  const all = selectionSearch({ kind: 'tablet', sel: sel({ mode: 'any', mods: Object.fromEntries(lines.map((l) => [l.key, 0])) }), data: tablet, tokens: modTokens(tablet, 'en'), lang: 'en', price });
+  assert.ok(all.cut.length && all.text.length <= SEARCH_LIMIT && terms(all.text).includes(priceTerm(price)), all.text);
+});
+
+test('preço: nenhum modificador acende o termo', () => {
+  for (const id of ['tablet', 'relic', 'rings', 'jewels']) {
+    for (const l of statLines(load(id))) for (const currency of ['chaos', 'exalted', 'divine']) for (const n of [1, 5, 8]) {
+      for (const text of [l.en, l.pt]) assert.equal(new RegExp(priceTerm({ max: 8, currency }), 'i').test(text.replaceAll('#', n)), false, text);
+    }
+  }
+});
+
+test('preço sozinho: a busca sempre diz se é tablet ou relíquia', () => {
+  const only = (kind) => selectionSearch({ kind, sel: sel({}), data: load(kind), tokens: modTokens(load(kind), 'en'), lang: 'en', price: { max: 8, currency: 'chaos' } }).text;
+  assert.equal(terms(only('tablet')).length, 2);
+  assert.equal(terms(only('relic')).length, 2);
+});
+
+test('preço: guardado na busca salva, conferido na importação e fora das escolhas da tela', () => {
+  const saved = { ...sel({ mods: { [XP]: 0 } }), price: { max: 8, currency: 'chaos' } };
+  assert.deepEqual(cleanSel(saved, 'tablet').price, { max: 8, currency: 'chaos' });
+  for (const price of [undefined, null, 5, { max: 0, currency: 'chaos' }, { max: '8', currency: 'chaos' }, { max: 8, currency: '"|.*' }]) assert.equal('price' in cleanSel({ ...saved, price }, 'tablet'), false);
+  assert.equal('price' in selectionFromSaved(saved), false);
+});
 
 if (errors) {
   console.log(`\n${errors} de ${checked} testes falharam.`);

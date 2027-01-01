@@ -1,0 +1,545 @@
+{
+  "format": 1,
+  "order": 112,
+  "notes": "Rewritten on 12/29/2026 for 1.0 from the author's own Mobalytics page (published and approved by the author), same strategies and numbers; replaces the 0.5.5 text. Regexes: English client only, not tested in game.",
+  "id": "farm-ritual",
+  "title": "Ritual: Omens",
+  "category": "farm",
+  "level": "intermediario",
+  "readMin": 6,
+  "desc": "Como farmar Omens no Ritual, com pouco ou muito investimento.",
+  "cover": "cover.webp",
+  "creator": "zahduk",
+  "about": [
+    {
+      "t": "p",
+      "text": "O foco são os **Omens**. Os que pagam o farm:"
+    },
+    {
+      "t": "p",
+      "text": "**Omen of Whittling**, **Sinistral Annulment**, **Dextral Annulment**, **Sinistral Erasure** e **Dextral Erasure**."
+    },
+    {
+      "t": "p",
+      "text": "**Mageblood** e **Headhunter** também podem aparecer, mas são sorte. Não conte com eles."
+    },
+    {
+      "t": "p",
+      "text": "Os preços mudam com o mercado. Adapte o investimento à sua build e à sua currency."
+    },
+    {
+      "t": "links",
+      "items": [
+        {
+          "label": "Ver a árvore pronta no Mobalytics",
+          "url": "https://mobalytics.gg/poe-2/profile/zahduk-yrhbbw/atlas-trees/f6334410-414e-4dcc-ad91-083bce5109fd"
+        }
+      ]
+    }
+  ],
+  "chapters": [
+    {
+      "id": "baixo-setup",
+      "title": "Baixo investimento: Tablets e Waystones",
+      "intro": "Como começar gastando pouco.",
+      "blocks": [
+        {
+          "t": "p",
+          "text": "Faça a quest do Ritual em **Caer Tarth**. Para completar a árvore rápido, junte ou compre cinco **Call of the Shadows** e mate o **Bodach**. São 3 pontos por vez."
+        },
+        {
+          "t": "p",
+          "text": "Qualquer mapa serve. **Grass** e **Swamp** são um pouco melhores, porque a árvore dá Pack Size neles."
+        },
+        {
+          "t": "h",
+          "text": "Tablets"
+        },
+        {
+          "t": "table",
+          "head": [
+            "Tablet",
+            "O que procurar"
+          ],
+          "rows": [
+            [
+              "1x **Freedom of Faith**",
+              "Dobra os rerolls. É a mais importante"
+            ],
+            [
+              "1x **Ritual Tablet**",
+              "**Ritual Favours in Map have #% increased chance to be Omens**"
+            ],
+            [
+              "1x **Ritual Tablet**",
+              "**Monsters Sacrificed at Ritual Altars in Map grant #% increased Tribute**"
+            ]
+          ]
+        },
+        {
+          "t": "code",
+          "label": "Ritual Tablets de Omens ou Tribute",
+          "pattern": "\"tual t\" \"[5-7].%.*omen|grant 2[5-9]|grant 3\"",
+          "patternPt": "",
+          "note": "Destaca Ritual Tablets com bastante chance de Omen ou bastante Tribute."
+        },
+        {
+          "t": "goto",
+          "label": "Montar busca em Regex → Tablets",
+          "route": "/regex?type=tablet"
+        },
+        {
+          "t": "p",
+          "text": "**Mais barato ainda:** Freedom of Faith e duas Ritual Tablets quaisquer."
+        },
+        {
+          "t": "p",
+          "text": "**Mais fácil:** Waystone de 4 mods com só duas Tablets, a Freedom of Faith e a de Omens."
+        },
+        {
+          "t": "h",
+          "text": "Waystones"
+        },
+        {
+          "t": "p",
+          "text": "Use Waystones **T15 de 6 mods**, para caber três Tablets. Procure **Pack Size de 20% ou mais**: mais monstros no círculo é mais Tribute."
+        },
+        {
+          "t": "code",
+          "label": "Waystones com Pack Size de 20% ou mais",
+          "pattern": "\"ack si.*[2-9].%\"",
+          "patternPt": "",
+          "note": "Destaca as Waystones com Pack Size de 20% ou mais."
+        },
+        {
+          "t": "goto",
+          "label": "Montar busca em Regex → Mapas",
+          "route": "/regex?type=maps"
+        }
+      ]
+    },
+    {
+      "id": "baixo-arvore",
+      "title": "Baixo investimento: árvore e mestre",
+      "intro": "O que escolher no Atlas e no Ritual.",
+      "blocks": [
+        {
+          "t": "h",
+          "text": "Árvore do Atlas"
+        },
+        {
+          "t": "table",
+          "head": [
+            "Ponto",
+            "Escolha"
+          ],
+          "rows": [
+            [
+              "**The Journey Ahead**",
+              "Pack Size"
+            ],
+            [
+              "**Evolving Throngs**",
+              "Magic Pack Size"
+            ],
+            [
+              "**Swamp Mastery**",
+              "Pack Size"
+            ],
+            [
+              "**Nemesis Rising**",
+              "Opção 3"
+            ],
+            [
+              "**The Chosen Path**",
+              "Summoning Circles"
+            ],
+            [
+              "**Overlord's Domain**",
+              "Summoning Circles"
+            ],
+            [
+              "**Gift of the Cleansed**",
+              "Summoning Circles"
+            ]
+          ]
+        },
+        {
+          "t": "p",
+          "text": "Nos **Summoning Circles**, o chefe volta no Ritual e dá mais Tribute."
+        },
+        {
+          "t": "h",
+          "text": "Árvore do Ritual"
+        },
+        {
+          "t": "p",
+          "text": "Pegue primeiro **Tempting Offers** e **Patient Devotion**: um reroll a mais e Defer pela metade."
+        },
+        {
+          "t": "table",
+          "head": [
+            "Ponto",
+            "Escolha"
+          ],
+          "rows": [
+            [
+              "**Traveller's Woe**",
+              "Tainted, que puxa belts"
+            ],
+            [
+              "**Invigorated Sacrifices**",
+              "Opção 3, que dá mais Tribute. Se a build não aguentar, opção 1"
+            ]
+          ]
+        },
+        {
+          "t": "h",
+          "text": "Mestre do Atlas"
+        },
+        {
+          "t": "table",
+          "head": [
+            "Mestre",
+            "Pontos"
+          ],
+          "rows": [
+            [
+              "**Jado** (principal)",
+              "**Partial Translations**, **Unexpected Missions**, **Long Days** e **Unforeseen Threats**"
+            ],
+            [
+              "**Doryani** (também funciona)",
+              "**Stitch the Flesh**, **Improved Calibration**, **Hidden Patterns** e **Remnants of Greatness**"
+            ]
+          ]
+        },
+        {
+          "t": "p",
+          "text": "O que importa no Jado é o **Partial Translations**, que aumenta o efeito das Tablets. Use o **Doryani** se você morre muito, porque ele dá um revive a mais."
+        }
+      ]
+    },
+    {
+      "id": "baixo-como-rodar",
+      "title": "Baixo investimento: como fazer",
+      "intro": "O mapa, a janela do Ritual e a Head of the King.",
+      "blocks": [
+        {
+          "t": "h",
+          "text": "No mapa"
+        },
+        {
+          "t": "p",
+          "text": "**1.** Mate tudo dentro do círculo antes de ativar o Ritual."
+        },
+        {
+          "t": "p",
+          "text": "**2.** Faça todos os Rituals e só depois abra a janela de recompensas."
+        },
+        {
+          "t": "h",
+          "text": "Janela do Ritual"
+        },
+        {
+          "t": "p",
+          "text": "**1.** Use **Defer** no que vale e vá rolando. O item volta mais barato em outro mapa."
+        },
+        {
+          "t": "p",
+          "text": "**2.** Compre nos últimos rerolls, se tiver Tribute."
+        },
+        {
+          "t": "p",
+          "text": "**3.** Guarde uns 1.500 de Tribute para o último Defer."
+        },
+        {
+          "t": "p",
+          "text": "**4.** Borda vermelha quer dizer última chance. Compre ou use Defer de novo."
+        },
+        {
+          "t": "h",
+          "text": "Head of the King"
+        },
+        {
+          "t": "p",
+          "text": "**1.** Ofereça ao King o Tribute que sobrar. Com a barra cheia, cai **An Audience with the King**."
+        },
+        {
+          "t": "p",
+          "text": "**2.** Deixe no inventário e procure o **Crux of Nothingness** no Atlas."
+        },
+        {
+          "t": "p",
+          "text": "**3.** Mate o **King in the Mists** com uma Waystone de Waystone Drop Chance acima de 100%. Assim ele pode dropar duas **Head of the King**."
+        },
+        {
+          "t": "p",
+          "text": "Venda ou use no farm de alto investimento."
+        }
+      ]
+    },
+    {
+      "id": "alto-setup",
+      "title": "Alto investimento: Tablets e Waystones",
+      "intro": "O Rite of the Nameless e as Tablets de reroll.",
+      "blocks": [
+        {
+          "t": "p",
+          "text": "O foco são os Omens com o máximo de rerolls, sempre dentro do **Rite of the Nameless**. Quanto mais rerolls, mais chances de Mageblood e Headhunter também."
+        },
+        {
+          "t": "h",
+          "text": "Rite of the Nameless"
+        },
+        {
+          "t": "p",
+          "text": "Compre uma **Head of the King** e use em **Caer Tarth**. Ela liga até 6 mapas, e cada um dá mais rerolls e Tribute que o anterior."
+        },
+        {
+          "t": "table",
+          "head": [
+            "Recompensa",
+            "O que pegar"
+          ],
+          "rows": [
+            [
+              "**Foretold Proliferation**",
+              "Passa para os próximos mapas. Pegue cedo Tribute, Favours, reroll mais barato ou monstros extras"
+            ],
+            [
+              "**Foretold Bounty**",
+              "É item garantido na janela. Pegue Divine Orbs e únicos caros"
+            ]
+          ]
+        },
+        {
+          "t": "p",
+          "text": "Não gostou do caminho? Aperte Esc e comece por outro mapa. Escolha uma área aberta, senão a sequência acaba antes."
+        },
+        {
+          "t": "h",
+          "text": "Tablets"
+        },
+        {
+          "t": "table",
+          "head": [
+            "Tablet",
+            "O que procurar"
+          ],
+          "rows": [
+            [
+              "1x **Freedom of Faith**",
+              "Dobra os rerolls"
+            ],
+            [
+              "1x **Ritual Tablet**",
+              "**Ritual Altars in Map allow rerolling Favours 3 additional times**"
+            ],
+            [
+              "1x **Ritual Tablet**",
+              "**Ritual Favours in Map have #% increased chance to be Omens** (50% ou mais) e **Rerolling Favours at Ritual Altars in Map costs #% reduced Tribute** (26% ou mais)"
+            ]
+          ]
+        },
+        {
+          "t": "code",
+          "label": "Ritual Tablets de 3 rerolls",
+          "pattern": "\"tual t\" \"vours 3\"",
+          "patternPt": "",
+          "note": "Destaca Ritual Tablets com 3 rerolls a mais."
+        },
+        {
+          "t": "code",
+          "label": "Ritual Tablets de Omens com reroll barato",
+          "pattern": "\"tual t\" \"[5-7].%.*omen\" \"roll.*s (2[6-9]|30)%\"",
+          "patternPt": "",
+          "note": "Destaca só as que têm os dois mods com valor alto."
+        },
+        {
+          "t": "goto",
+          "label": "Montar busca em Regex → Tablets",
+          "route": "/regex?type=tablet"
+        },
+        {
+          "t": "p",
+          "text": "**Para economizar:** use a de 3 rerolls só nos dois últimos mapas. Nos outros, troque por uma de Tribute."
+        },
+        {
+          "t": "p",
+          "text": "**City:** dá para usar uma 4ª Tablet. Coloque outra de 3 rerolls. Não é obrigatório, porque as Tablets perdem 25% do efeito lá."
+        },
+        {
+          "t": "h",
+          "text": "Waystones"
+        },
+        {
+          "t": "p",
+          "text": "Use Waystones **T15 de 6 mods**, para caber três Tablets. Procure **Pack Size de 20% ou mais**: mais monstros no círculo é mais Tribute."
+        },
+        {
+          "t": "code",
+          "label": "Waystones com Pack Size de 20% ou mais",
+          "pattern": "\"ack si.*[2-9].%\"",
+          "patternPt": "",
+          "note": "Destaca as Waystones com Pack Size de 20% ou mais."
+        },
+        {
+          "t": "goto",
+          "label": "Montar busca em Regex → Mapas",
+          "route": "/regex?type=maps"
+        },
+        {
+          "t": "callout",
+          "kind": "warn",
+          "text": "Com 6 mods você só tem uma vida. Se morrer, perde o mapa e o que vinha acumulando no Rite."
+        }
+      ]
+    },
+    {
+      "id": "alto-arvore",
+      "title": "Alto investimento: árvore e mestre",
+      "intro": "O que muda na árvore.",
+      "blocks": [
+        {
+          "t": "h",
+          "text": "Árvore do Atlas"
+        },
+        {
+          "t": "table",
+          "head": [
+            "Ponto",
+            "Escolha"
+          ],
+          "rows": [
+            [
+              "**The Journey Ahead**",
+              "Pack Size"
+            ],
+            [
+              "**Evolving Throngs**",
+              "Magic Pack Size"
+            ],
+            [
+              "**Swamp Mastery**",
+              "Pack Size"
+            ],
+            [
+              "**Nemesis Rising**",
+              "Opção 3"
+            ],
+            [
+              "**The Chosen Path**",
+              "Summoning Circles"
+            ],
+            [
+              "**Overlord's Domain**",
+              "Summoning Circles"
+            ],
+            [
+              "**Gift of the Cleansed**",
+              "Summoning Circles"
+            ],
+            [
+              "**History of the Precursors**",
+              "Cartography, para a 4ª Tablet em City"
+            ]
+          ]
+        },
+        {
+          "t": "p",
+          "text": "Nos **Summoning Circles**, o chefe volta no Ritual e dá mais Tribute."
+        },
+        {
+          "t": "h",
+          "text": "Árvore do Ritual"
+        },
+        {
+          "t": "table",
+          "head": [
+            "Ponto",
+            "Escolha"
+          ],
+          "rows": [
+            [
+              "**Traveller's Woe**",
+              "Tainted"
+            ],
+            [
+              "**Invigorated Sacrifices**",
+              "Opção 2, que dá mais Favours. Se a build não aguentar, opção 3"
+            ]
+          ]
+        },
+        {
+          "t": "h",
+          "text": "Mestre do Atlas"
+        },
+        {
+          "t": "table",
+          "head": [
+            "Mestre",
+            "Pontos"
+          ],
+          "rows": [
+            [
+              "**Jado** (principal)",
+              "**Partial Translations**, **Unexpected Missions**, **Long Days** e **Unforeseen Threats**"
+            ],
+            [
+              "**Doryani** (também funciona)",
+              "**Stitch the Flesh**, **Improved Calibration**, **Hidden Patterns** e **Remnants of Greatness**"
+            ]
+          ]
+        },
+        {
+          "t": "p",
+          "text": "O que importa no Jado é o **Partial Translations**, que aumenta o efeito das Tablets. Use o **Doryani** se você morre muito, porque ele dá um revive a mais."
+        }
+      ]
+    },
+    {
+      "id": "alto-como-rodar",
+      "title": "Alto investimento: como fazer",
+      "intro": "O mapa e a janela do Ritual.",
+      "blocks": [
+        {
+          "t": "h",
+          "text": "No mapa"
+        },
+        {
+          "t": "p",
+          "text": "**1.** Corra até o chefe e mate ele dentro do círculo."
+        },
+        {
+          "t": "p",
+          "text": "**2.** Faça primeiro o Ritual do chefe. Depois, o que tiver Summoning Circle."
+        },
+        {
+          "t": "p",
+          "text": "**3.** Faça os outros e só no final abra a janela."
+        },
+        {
+          "t": "h",
+          "text": "Janela do Ritual"
+        },
+        {
+          "t": "p",
+          "text": "**1.** Use **Defer** no que vale 0,5 Divine ou mais e continue rolando."
+        },
+        {
+          "t": "p",
+          "text": "**2.** Acima de 10 mil de Tribute, só se valer 2 Divines ou mais."
+        },
+        {
+          "t": "p",
+          "text": "**3.** Compre nos últimos rerolls e guarde uns 1.500 de Tribute para o último Defer."
+        },
+        {
+          "t": "p",
+          "text": "**4.** Borda vermelha quer dizer última chance. Não acumule Defer para sempre."
+        }
+      ]
+    }
+  ]
+}

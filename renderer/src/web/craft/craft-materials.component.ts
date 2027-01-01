@@ -1,18 +1,18 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { plainText } from '../background/plain-text';
 import { TPipe } from '../i18n/i18n';
 import { IconComponent } from '../ui/icon.component';
 import { TrimmedIconDirective } from './trimmed-icon.directive';
-import { CURRENCIES, FLUXES, OMENS, essenceType, maxSockets } from './craft-engine';
-import { CraftPriceComponent } from './craft-price.component';
+import { FLUXES, OMENS, essenceType, isLord, maxSockets, waitsReveal } from './craft-engine';
 import type { Material, Omen } from './craft-types';
 import { CraftState, Group } from './craft.state';
 
-type MatTab = 'currencies' | 'essences' | 'desecrate' | 'alloys' | 'fluxes' | 'sockets' | 'omens';
+type MatTab = 'currencies' | 'marks' | 'catalysts' | 'emotions' | 'essences' | 'desecrate' | 'alloys' | 'fluxes' | 'sockets' | 'omens';
 
 @Component({
   selector: 'app-craft-materials',
   host: { style: 'display: contents' },
-  imports: [TPipe, IconComponent, TrimmedIconDirective, CraftPriceComponent],
+  imports: [TPipe, IconComponent, TrimmedIconDirective],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './craft-materials.component.html',
   styleUrls: ['./shared.scss', './craft-materials.component.scss'],
@@ -23,7 +23,13 @@ export class CraftMaterialsComponent {
   private groupsOf(tab: MatTab): Group[] {
     switch (tab) {
       case 'currencies':
-        return CraftState.group(CURRENCIES, (m) => m.action);
+        return CraftState.group(this.state.currencies(), (m) => m.action);
+      case 'marks':
+        return this.state.marks().map((m) => ({ key: m.id, list: [m] }));
+      case 'catalysts':
+        return this.state.catalysts().map((m) => ({ key: m.id, list: [m] }));
+      case 'emotions':
+        return this.state.emotions().map((m) => ({ key: m.id, list: [m] }));
       case 'essences':
         return CraftState.group(this.state.essenceMats(), (m) => essenceType(m.name));
       case 'desecrate':
@@ -43,22 +49,31 @@ export class CraftMaterialsComponent {
     const d = this.state.data();
     const t: { id: MatTab; label: string; icon: string[] }[] = [{ id: 'currencies', label: 'craft.currencies', icon: ['Chaos Orb'] }];
     const first = (names: (string | undefined)[]) => names.filter(Boolean) as string[];
-    t.push({ id: 'essences', label: 'craft.essences', icon: first([...this.state.essenceMats().map((m) => m.name), 'Essence of Abrasion']) });
+    t.push({ id: 'marks', label: 'craft.marks', icon: first(this.state.marks().map((m) => m.name)) });
+    if (this.state.emotions().length) t.push({ id: 'emotions', label: 'craft.emotions', icon: first([this.state.emotions()[0].name]) });
+    if (this.state.essenceMats().length) t.push({ id: 'essences', label: 'craft.essences', icon: first([...this.state.essenceMats().map((m) => m.name), 'Essence of Abrasion']) });
     t.push({ id: 'desecrate', label: 'craft.desecrate', icon: first([(this.state.bones()[1] ?? this.state.bones()[0])?.name, 'Preserved Rib']) });
     if (this.state.alloyMats().length) t.push({ id: 'alloys', label: 'craft.alloys', icon: first([this.state.alloyMats()[0].name]) });
+    if (this.state.catalysts().length) t.push({ id: 'catalysts', label: 'craft.catalysts', icon: first([this.state.catalysts()[0].name]) });
     t.push({ id: 'fluxes', label: 'craft.fluxes', icon: ['Blazing Flux'] });
     if (d && maxSockets(d) > 0 && this.state.socketMats().length) t.push({ id: 'sockets', label: 'craft.augments', icon: first([...this.state.socketMats().map((m) => m.name), 'Desert Rune']) });
     t.push({ id: 'omens', label: 'craft.omens', icon: ['Omen of Whittling'] });
     return t;
   });
 
+  // The saved tab may be one this class does not have.
+  protected readonly tab = computed(() => {
+    const saved = this.state.matTab();
+    return saved === 'all' || this.tabs().some((t) => t.id === saved) ? saved : 'currencies';
+  });
+
   // A search looks in every tab; otherwise only the chosen one ('all' shows them all).
   protected readonly sections = computed(() => {
-    const q = this.state.matQuery().trim().toLowerCase();
-    const tab = this.state.matTab();
+    const q = plainText(this.state.matQuery().trim());
+    const tab = this.tab();
     const usable = this.state.onlyUsable();
     const blocked = this.state.blocked();
-    const hit = (n: string): boolean => !q || n.toLowerCase().includes(q) || this.state.shown(n).toLowerCase().includes(q);
+    const hit = (n: string): boolean => !q || plainText(n).includes(q) || plainText(this.state.shown(n)).includes(q);
     const out: { id: MatTab; label: string; icon: string[]; groups: Group[]; omens: Omen[] }[] = [];
     for (const t of this.tabs()) {
       if (!q && tab !== 'all' && t.id !== tab) continue;
@@ -91,9 +106,6 @@ export class CraftMaterialsComponent {
     this.state.savePref('gde.craft.usable', on ? '1' : '');
   }
 
-  // The card follows the mouse, then falls back to the material in hand.
-  protected readonly focus = computed(() => this.state.hover() ?? this.state.sel());
-
   protected readonly omenList = computed(() => OMENS);
 
   protected choose(m: Material, ev?: MouseEvent): void {
@@ -112,7 +124,7 @@ export class CraftMaterialsComponent {
       return;
     }
     const side = o.effect === 'sinistral' || o.effect === 'dextral';
-    this.state.omens.set([...cur.filter((x) => x.actions.some((a) => o.actions.includes(a)) && !(side && (x.effect === 'sinistral' || x.effect === 'dextral'))), o]);
+    this.state.omens.set([...cur.filter((x) => (waitsReveal(x) || waitsReveal(o) || x.actions.some((a) => o.actions.includes(a))) && !(side && (x.effect === 'sinistral' || x.effect === 'dextral')) && !(isLord(o) && isLord(x))), o]);
   }
 
   protected omenOn(o: Omen): boolean {

@@ -7,7 +7,7 @@ const { isKeyDown, vkOf } = require('../app/win32.cjs');
 // A tap is far longer than this.
 const KEY_POLL_MS = 25;
 
-// Pinned overlays are not closed by another one opening; isShown = really on screen (stash counts as open while its key is held).
+// Pinned overlays are not closed by another one opening; isShown = really on screen (stash counts as open while its page loads).
 function registerOverlay(name, overlay) {
   if (!name || typeof overlay?.isOpen !== 'function' || typeof overlay?.close !== 'function') return;
   const pinned = typeof overlay.isPinned === 'function' ? overlay.isPinned : () => false;

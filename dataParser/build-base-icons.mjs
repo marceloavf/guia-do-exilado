@@ -6,7 +6,8 @@ const root = path.resolve(import.meta.dirname, '..');
 const craftDir = path.join(root, 'renderer', 'public', 'data', 'craft');
 const out = path.join(root, 'renderer', 'public', 'data', 'base-icons.json');
 
-const names = {};
+// Not in the Craft data.
+const names = { 'golden greaves': 'icons/bases/BootsStr01.webp', 'runemastered torment jacket': 'icons/bases/BodyDexInt11.webp' };
 const walk = (node) => {
   if (Array.isArray(node)) return node.forEach(walk);
   if (!node || typeof node !== 'object') return;

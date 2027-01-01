@@ -55,10 +55,18 @@ Thumbs.db
 /.angular
 /.claude/settings.local.json
 /scripts/.privacy-patterns.txt
+/scripts/.update-key-path.txt
+update-key.pem
 /.claude/
 dataParser/.cache-poe2db*/
 dataParser/zone-layouts/.layouts-new/
 dataParser/.cache-economy/
+
+# Secrets and local state of the Cloudflare tool. main/src is left out on purpose: the release check must see a stray file there.
+/.env*
+/cloudflare/**/.env*
+/cloudflare/**/.dev.vars*
+/cloudflare/**/.wrangler/
 
 # Internal documentation: only the public GGG rules, security and privacy pages stay on GitHub
 docs/*

@@ -82,9 +82,9 @@ export interface ItemFilter {
   showUnpriced: boolean;
 }
 
-// An open tab shows everything in it, even when it is out of the total.
+// An open tab shows everything in it, even when it is out of the total; the type narrows it down.
 export function visibleItems(items: readonly PatrimonyItem[], off: readonly string[], f: ItemFilter): PatrimonyItem[] {
-  if (f.tab) return items.filter((it) => it.tab === f.tab).sort(byTotal);
+  if (f.tab) return items.filter((it) => it.tab === f.tab && (!f.kind || kindGroup(it) === f.kind)).sort(byTotal);
   const skip = new Set(off);
   return items.filter((it) => !skip.has(it.tab) && (f.showUnpriced || f.kind === UNPRICED || it.price != null) && (!f.kind || kindGroup(it) === f.kind)).sort(byTotal);
 }

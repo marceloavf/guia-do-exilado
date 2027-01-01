@@ -1,74 +1,137 @@
 {
   "format": 1,
   "order": 110,
-  "notes": "Restructured again on 12/06/2026 at the author's request into the same layout for all five farm guides: About (with all requirements: Atlas tree, mechanic tree picks, Atlas Master and nodes), Tablets, Waystones, How to run, Common mistakes. Data now comes mainly from the author's own Mobalytics page \"0.5.5 Estratégias de farm\" (v9, 09/13/2026), read in the browser on 12/06/2026, including the Atlas Master nodes shown in each variant's tree; gaps filled with the complementary Mobalytics atlas strats page (0.5, 09/10/2026) and the earlier text. No creators, sites or sources are named in the visible text. Written for patch 0.5.5 (Forbidden Rites); version 1.0 (Conquerors of Wraeclast) comes out on 12/11/2026 and may change the Atlas, the trees, the Tablets and the masters: review the whole guide after launch. The Regex searches were taken from the author's page and were not tested in game (English client); no Portuguese versions yet. From the author's page: 3 Irradiated Tablets, best/good mods, budget version, regex; T15 8-mod Waystone, Effectiveness > Monster Rarity > Item Rarity, omen craft, T16 not worth it; Rumours table; Fallen Stars guarantees Perfect Flux (now stated as guaranteed, as on the author's page and the complementary page); Sagas tip; rune priority; Jado with Unexpected Missions, Eastern Knowledge, Partial Translations, Keen Appraisal, or Doryani with Stitch the Flesh, Evolutionary Pressure, Improved Calibration, Volatile Connection. The Logbooks row moved out of the Tablets table into How to run; the questline walkthrough was cut. Still unconfirmed: Feeling Lucky? and Liquid Verisium in 1.0; rune names in 1.0; whether the Rumour \"Almost Paradise.\" ends with a period; Omen of Chaotic Quantity/Rarity in 1.0.",
+  "notes": "Rewritten on 12/29/2026 for 1.0 from the author's own Mobalytics page (published and approved by the author), same strategies and numbers; replaces the 0.5.5 text. Regexes: English client only, not tested in game.",
   "id": "farm-expedition",
-  "title": "Expedition: Grand Expeditions",
+  "title": "Expedition: Grand Expeditions e Corrida de Baús",
   "category": "farm",
   "level": "intermediario",
-  "readMin": 3,
-  "desc": "Tudo o que você precisa para farmar Grand Expeditions.",
+  "readMin": 5,
+  "desc": "Tudo o que você precisa para farmar Grand Expeditions, com muito ou pouco investimento.",
   "cover": "cover.webp",
   "creator": "zahduk",
   "about": [
     {
-      "t": "p",
-      "text": "Antes de começar, complete a sua árvore do Atlas e a sua árvore da Expedition."
+      "t": "table",
+      "head": [
+        "Estratégia",
+        "Foco"
+      ],
+      "rows": [
+        [
+          "**Grand Expedition**",
+          "Raw currency das Grand Expeditions, para builds fortes"
+        ],
+        [
+          "**Corrida de Baús** (baixo investimento)",
+          "Baús de currency das Grand Expeditions. Funciona com build fraca e quase sem investimento"
+        ]
+      ]
     },
     {
       "t": "p",
-      "text": "Na árvore da Expedition, pegue **Feeling Lucky?**: o **Farrow** passa a vender **Liquid Verisium**, que rola de novo a recompensa de um Runic Remnant (use quando as recompensas vierem meio bullshit)."
+      "text": "Quando a sua build aguentar monstros mais fortes, passe da Corrida de Baús para a Grand Expedition."
     },
     {
       "t": "p",
-      "text": "**Mestre do Atlas.** Recomendado: **Jado** com **Unexpected Missions**, **Eastern Knowledge**, **Partial Translations** e **Keen Appraisal**. Para build frágil ou para ter um revive a mais: **Doryani** com **Stitch the Flesh**, **Evolutionary Pressure**, **Improved Calibration** e **Volatile Connection**."
+      "text": "Os preços mudam com o mercado. Adapte o investimento à sua build e à sua currency."
+    },
+    {
+      "t": "links",
+      "items": [
+        {
+          "label": "Ver a árvore pronta no Mobalytics",
+          "url": "https://mobalytics.gg/poe-2/profile/zahduk-yrhbbw/atlas-trees/af917c65-af21-4ae7-a411-0d215941d2fd"
+        }
+      ]
     }
   ],
   "chapters": [
     {
-      "id": "tablets",
-      "title": "Tablets",
-      "intro": "Quais Tablets usar e os mods que importam.",
+      "id": "grand-setup",
+      "title": "Grand Expedition: Tablets e Waystones",
+      "intro": "Logbooks, Rumours e o que usar no mapa.",
       "blocks": [
         {
+          "t": "h",
+          "text": "Logbooks e Rumours"
+        },
+        {
           "t": "p",
-          "text": "Use três **Irradiated Tablets**, não Expedition Tablets."
+          "text": "Abra as Grand Expeditions com **Expedition Logbooks**. Leia os **Rumours** antes de gastar. Use o Logbook onde tiver **3 Rumours ou mais**: assim aparecem mais Grand Expeditions juntas."
         },
         {
           "t": "table",
           "head": [
-            "Mod",
-            "Para que serve"
+            "Rumour",
+            "O que fazer"
           ],
           "rows": [
             [
-              "**Map has # additional random Modifiers**",
-              "O melhor mod. O ideal é **2 mods extras** nas três Tablets"
+              "**Stardrinker**, **Origin of the Fall**, **The Last to Fall**, **End of the Circle**",
+              "Chefes"
             ],
             [
-              "**Monsters have #% increased Effectiveness**",
-              "Muito bom. Vem primeiro na versão barata"
+              "**Fallen Stars**",
+              "Sempre faça. Leva à Moor of Fallen Skies e garante um Perfect Flux"
             ],
             [
-              "**Map has #% increased number of Rare Monsters**",
-              "Muito bom. Também vem primeiro"
-            ],
-            [
-              "**Map has #% increased Monster Rarity**",
-              "Bom"
+              "**All that Glitters**, **Reflective Waters**, **Almost Paradise**, **A Good Fellow**",
+              "Pule"
             ]
           ]
         },
         {
           "t": "p",
-          "text": "**Versão barata:** em cada Tablet, dois destes três mods: efetividade, mais raros e Monster Rarity. Dê preferência a efetividade e raros."
+          "text": "O **Stardrinker** também pode dropar o **Runeseeker's Call**, que vale muito e só cai uma vez por personagem."
+        },
+        {
+          "t": "h",
+          "text": "Tablets"
+        },
+        {
+          "t": "p",
+          "text": "Use três **Irradiated Tablets**. Expedition Tablet não funciona em Grand Expedition."
+        },
+        {
+          "t": "table",
+          "head": [
+            "Mod",
+            "Observação"
+          ],
+          "rows": [
+            [
+              "**Map has 1 additional random Modifier**",
+              "Sufixo. O melhor e o mais caro"
+            ],
+            [
+              "**Monsters have #% increased Effectiveness**",
+              "Prefixo. Escolha dois destes três"
+            ],
+            [
+              "**Map has #% increased number of Rare Monsters**",
+              "Prefixo"
+            ],
+            [
+              "**Map has #% increased Monster Rarity**",
+              "Prefixo"
+            ]
+          ]
+        },
+        {
+          "t": "p",
+          "text": "**Versão barata:** só os dois prefixos, sem o mod extra. Use essas também nos mapas de passagem e guarde as caras para a Grand Expedition."
+        },
+        {
+          "t": "p",
+          "text": "**Versão fácil:** a barata, sem Effectiveness."
         },
         {
           "t": "code",
           "label": "Irradiated Tablets boas",
           "pattern": "\"(rra)\" \"ndo|eness$|rity$|f rare m\"",
           "patternPt": "",
-          "note": "Destaca só Irradiated Tablets com mod extra, efetividade, raridade ou mais raros."
+          "note": "Destaca só Irradiated Tablets com um dos mods recomendados."
         },
         {
           "t": "goto",
@@ -76,29 +139,20 @@
           "route": "/regex?type=tablet"
         },
         {
-          "t": "callout",
-          "kind": "warn",
-          "text": "**Importante:** os mods do mapa e das Tablets só mudam o loot dos **monstros desenterrados**. Baús, Strongboxes e recompensas dos Remnants não mudam."
-        }
-      ]
-    },
-    {
-      "id": "waystones",
-      "title": "Waystones",
-      "intro": "Qual Waystone usar e como fazer.",
-      "blocks": [
-        {
-          "t": "p",
-          "text": "Use um Waystone **T15 com 8 mods**. Os mods mais importantes, em ordem: **Monster Effectiveness**, depois **Monster Rarity**, depois **Item Rarity**. Pack Size quase não faz diferença neste farm."
+          "t": "h",
+          "text": "Waystones"
         },
         {
           "t": "p",
-          "text": "Craft recomendado: chegue a 6 mods com **Orb of Alchemy** e **Exalted Orb**, e termine com **Vaal Orb**."
+          "text": "Use Waystones **T15 corrompidas** de **8 mods**. Elas fazem bastante diferença aqui. Priorize **Monster Effectiveness**, **Monster Rarity** e **Item Rarity**."
         },
         {
-          "t": "callout",
-          "kind": "info",
-          "text": "**T16 não vale o preço.** Com Waystone T15, a Grand Expedition já dá bases de item level 82."
+          "t": "p",
+          "text": "Pack Size quase não faz diferença. T16 também não vale o preço."
+        },
+        {
+          "t": "p",
+          "text": "**Craft:** Orb of Alchemy, depois dois Exalted Orbs e, por último, Vaal Orb."
         },
         {
           "t": "goto",
@@ -108,52 +162,116 @@
       ]
     },
     {
-      "id": "como-rodar",
-      "title": "Como rodar",
-      "intro": "Rumours, Logbooks e a corrente de runas.",
+      "id": "grand-arvore",
+      "title": "Grand Expedition: árvore e mestre",
+      "intro": "O que escolher no Atlas e na Expedition.",
       "blocks": [
         {
           "t": "h",
-          "text": "Logbooks e Rumours"
-        },
-        {
-          "t": "p",
-          "text": "Abra as **Grand Expeditions** com **Expedition Logbooks**. Leia os **Rumours** antes de gastar o Logbook:"
+          "text": "Árvore do Atlas"
         },
         {
           "t": "table",
           "head": [
-            "Rumour",
-            "O que tem"
+            "Ponto",
+            "Escolha"
           ],
           "rows": [
             [
-              "**Stardrinker...**, **Origin of the Fall...**, **The Last to Fall...**, **End of the Circle...**",
-              "Luta contra um chefe da Expedition"
+              "**The Journey Ahead**",
+              "Effectiveness"
             ],
             [
-              "**All that Glitters...**, **Reflective Waters...**, **Almost Paradise.**, **A Good Fellow...**",
-              "Mapas únicos. Melhor pular"
+              "**Grass Mastery**",
+              "Effectiveness"
             ],
             [
-              "**Fallen Stars...**",
-              "A exceção, vale fazer: leva ao **Moor of the Fallen Skies**, que garante um **Perfect Flux**"
+              "**Desert Mastery**",
+              "Effectiveness"
             ]
           ]
         },
         {
-          "t": "callout",
-          "kind": "good",
-          "text": "**Dica:** mover itens no inventário e ligar ou desligar as Sagas faz os Rumours mudarem. Às vezes aparece uma Grand Expedition escondida."
+          "t": "h",
+          "text": "Árvore da Expedition"
         },
         {
-          "t": "h",
-          "text": "Corrente de runas"
+          "t": "table",
+          "head": [
+            "Ponto",
+            "Escolha"
+          ],
+          "rows": [
+            [
+              "**Double or Nothing**",
+              "Double"
+            ],
+            [
+              "**Cultivate the Sea**",
+              "Grass"
+            ],
+            [
+              "**Steady Development**",
+              "Remnant"
+            ],
+            [
+              "**Expanding Territory**",
+              "Remnants"
+            ],
+            [
+              "**Calculated Investment**",
+              "Quantity"
+            ],
+            [
+              "**Strategic Advantage**",
+              "Speed"
+            ]
+          ]
         },
         {
           "t": "p",
-          "text": "Olhe o mapa inteiro e escolha as recompensas antes de montar o caminho. No início da corrente, escolha **runas boas** e deixe elas passarem adiante (as de borda dourada vão para os próximos grupos). No final, tente fechar combinações de **7 runas ou mais**."
+          "text": "**Se estiver difícil:** Double or Nothing em **Nothing**, The Journey Ahead em **Rarity** e Cultivate the Sea em **Forest**."
         },
+        {
+          "t": "p",
+          "text": "Na hora de abrir um Logbook, troque o **Expanding Territory** para **Expeditions**."
+        },
+        {
+          "t": "p",
+          "text": "**Feeling Lucky?** faz o Farrow vender **Liquid Verisium**. Use para rolar de novo os Remnants ruins."
+        },
+        {
+          "t": "h",
+          "text": "Mestre do Atlas"
+        },
+        {
+          "t": "table",
+          "head": [
+            "Mestre",
+            "Pontos"
+          ],
+          "rows": [
+            [
+              "**Doryani** (principal)",
+              "**Stitch the Flesh**, **Evolutionary Pressure**, **Improved Calibration** e **Volatile Connection**"
+            ],
+            [
+              "**Jado** (também funciona)",
+              "**Unexpected Missions**, **Trove Seekers**, **Partial Translations** e **Keen Appraisal**"
+            ]
+          ]
+        },
+        {
+          "t": "p",
+          "text": "O mod mais importante das Tablets aqui é fixo, então o bônus do Jado pesa menos."
+        }
+      ]
+    },
+    {
+      "id": "grand-como-rodar",
+      "title": "Grand Expedition: como fazer o mapa",
+      "intro": "As runas e a ordem dos Remnants.",
+      "blocks": [
         {
           "t": "table",
           "head": [
@@ -163,52 +281,255 @@
           "rows": [
             [
               "Máxima",
-              "**Opulent Rune**, **Bond Rune**"
+              "**Opulent**"
             ],
             [
-              "Muito boa",
-              "**Power Rune**, **Death Rune**, **Oath Rune**"
+              "Muito boas",
+              "**Power**, **Death**, **Bond**"
             ],
             [
-              "Boa",
-              "**Time Rune**, **Rebirth Rune**"
+              "Boas",
+              "**Time**, **Oath**, **Rebirth**"
             ]
           ]
         },
         {
           "t": "p",
-          "text": "Se a **Opulent Rune** aparecer cedo, pegue logo. Terminar com 8 ou 9 runas e uma Opulent é ótimo."
+          "text": "Runas iguais não acumulam. Pegue uma de cada."
+        },
+        {
+          "t": "p",
+          "text": "**1.** Olhe o mapa inteiro antes de colocar os explosivos."
+        },
+        {
+          "t": "p",
+          "text": "**2.** Comece pelos Remnants pequenos com runas boas, para elas passarem adiante. Se tiver **Opulent**, pegue cedo."
+        },
+        {
+          "t": "p",
+          "text": "**3.** No começo, role de novo os Remnants de até 5 runas que não tiverem runa boa. No final, mantenha os de 7 ou mais."
+        },
+        {
+          "t": "p",
+          "text": "**4.** Se o mapa disser que todos os Remnants têm pelo menos 5, 6 ou 7 runas, role à vontade."
+        },
+        {
+          "t": "p",
+          "text": "**5.** Fique com as recompensas de 1 Divine para cima."
         }
       ]
     },
     {
-      "id": "erros-comuns",
-      "title": "Erros comuns",
+      "id": "baus-setup",
+      "title": "Corrida de Baús: Tablets e Waystones",
+      "intro": "O que usar gastando pouco.",
       "blocks": [
         {
-          "t": "callout",
-          "kind": "bad",
-          "text": "**Detonar sem olhar o mapa inteiro.** Escolha as recompensas primeiro e só depois monte o caminho."
+          "t": "h",
+          "text": "Logbooks"
+        },
+        {
+          "t": "p",
+          "text": "Use o Logbook onde tiver **3 Rumours ou mais**. Faça primeiro os mapas de passagem e deixe as Grand Expeditions para fazer em sequência."
+        },
+        {
+          "t": "p",
+          "text": "**Sempre faça:** Fallen Stars. Use uma Waystone branca, exploda todas as estruturas em volta e deixe o Remnant do meio por último. Escolha o **Perfect Flux**."
+        },
+        {
+          "t": "h",
+          "text": "Waystones"
+        },
+        {
+          "t": "p",
+          "text": "Use Waystones **T15** com Orb of Alchemy. Se estiver morrendo, use T15 brancas."
+        },
+        {
+          "t": "p",
+          "text": "Não use tier menor, porque as recompensas pioram. Com menos mods, você também tem mais revives."
+        },
+        {
+          "t": "h",
+          "text": "Tablets"
+        },
+        {
+          "t": "p",
+          "text": "Use uma ou duas **Irradiated Tablets** baratas com **#% increased Rarity of Items found in Map**. Se não tiver, pode fazer sem Tablet. Evite mods que deixam os monstros mais fortes."
+        },
+        {
+          "t": "code",
+          "label": "Irradiated Tablets com raridade",
+          "pattern": "\"(rra)\" \"ms found in\"",
+          "patternPt": "",
+          "note": "Destaca só Irradiated Tablets com mais raridade de itens."
+        },
+        {
+          "t": "goto",
+          "label": "Montar busca em Regex → Tablets",
+          "route": "/regex?type=tablet"
+        },
+        {
+          "t": "h",
+          "text": "Mapas de passagem"
+        },
+        {
+          "t": "p",
+          "text": "Use três **Temple Tablets** para juntar crystals do Vaal Temple (veja o guia de Vaal Temple). Guarde as **Expedition Tablets** que caírem e venda sem rolar."
+        }
+      ]
+    },
+    {
+      "id": "baus-arvore",
+      "title": "Corrida de Baús: árvore e mestre",
+      "intro": "O que escolher no Atlas e na Expedition.",
+      "blocks": [
+        {
+          "t": "h",
+          "text": "Árvore do Atlas"
+        },
+        {
+          "t": "table",
+          "head": [
+            "Ponto",
+            "Escolha"
+          ],
+          "rows": [
+            [
+              "**The Journey Ahead**",
+              "Rarity"
+            ],
+            [
+              "**Nemesis Rising**",
+              "Rarity"
+            ],
+            [
+              "**Water Mastery**",
+              "Currency nos baús"
+            ]
+          ]
+        },
+        {
+          "t": "h",
+          "text": "Árvore da Expedition"
+        },
+        {
+          "t": "table",
+          "head": [
+            "Ponto",
+            "Escolha"
+          ],
+          "rows": [
+            [
+              "**Double or Nothing**",
+              "Nothing"
+            ],
+            [
+              "**Cultivate the Sea**",
+              "Water"
+            ],
+            [
+              "**Strategic Advantage**",
+              "20% menos vida"
+            ],
+            [
+              "**Steady Development**",
+              "Remnant"
+            ],
+            [
+              "**Expanding Territory**",
+              "Remnants"
+            ],
+            [
+              "**Calculated Investment**",
+              "Quantity"
+            ]
+          ]
+        },
+        {
+          "t": "p",
+          "text": "O mais importante é o **Nothing**. Com ele, a dificuldade de um Remnant não passa para o próximo."
+        },
+        {
+          "t": "h",
+          "text": "Mestre do Atlas"
+        },
+        {
+          "t": "table",
+          "head": [
+            "Mestre",
+            "Pontos"
+          ],
+          "rows": [
+            [
+              "**Doryani** (principal)",
+              "**Stitch the Flesh**, **Disengaged Safeties**, **Evolutionary Pressure** e **Hidden Patterns**"
+            ],
+            [
+              "**Jado** (também funciona)",
+              "**Unexpected Missions**, **Trove Seekers**, **Partial Translations** e **Keen Appraisal**"
+            ]
+          ]
+        },
+        {
+          "t": "p",
+          "text": "O **Doryani** dá um revive a mais e já deixa o mapa irradiado."
+        }
+      ]
+    },
+    {
+      "id": "baus-como-rodar",
+      "title": "Corrida de Baús: como fazer o mapa",
+      "intro": "Os baús, os Remnants e os mapas bons.",
+      "blocks": [
+        {
+          "t": "p",
+          "text": "**1.** Passe os explosivos pelos **baús de currency**. Os dourados são os melhores. Depois, pegue os de interrogação."
+        },
+        {
+          "t": "p",
+          "text": "**2.** Olhe a recompensa de todos os Remnants. Pegue só os de **5 Chaos para cima** que a sua build aguentar."
+        },
+        {
+          "t": "p",
+          "text": "**3.** Ignore os baús de item único e não gaste Liquid Verisium."
+        },
+        {
+          "t": "p",
+          "text": "**4.** Se o resto do mapa for ruim, detone mesmo com explosivos sobrando."
+        },
+        {
+          "t": "p",
+          "text": "**5.** Mate a onda inteira. A próxima só começa quando não sobrar nenhum monstro."
         },
         {
           "t": "callout",
-          "kind": "bad",
-          "text": "**Usar Expedition Tablet para melhorar as recompensas dos Remnants.** Neste farm, a Tablet certa é a Irradiated Tablet."
+          "kind": "warn",
+          "text": "Pule os mapas em que todos os Remnants têm pelo menos **5, 6 ou 7 runas**. Guarde para quando a build estiver forte."
         },
         {
-          "t": "callout",
-          "kind": "bad",
-          "text": "**Pagar caro em Waystone T16.** O T15 já dá bases de item level 82."
+          "t": "h",
+          "text": "Mapas bons"
         },
         {
-          "t": "callout",
-          "kind": "bad",
-          "text": "**Encher a corrente de runas fracas.** Ela chega ao fim sem nenhuma combinação boa."
-        },
-        {
-          "t": "callout",
-          "kind": "bad",
-          "text": "**Ativar Uncharted Waters sem ler os Rumours.** Você gasta o Logbook numa Grand Expedition que não queria."
+          "t": "table",
+          "head": [
+            "Mapa",
+            "O que fazer"
+          ],
+          "rows": [
+            [
+              "**Exhumed Ruins**",
+              "Quebre as estruturas no caminho. Elas podem dar Irradiated Tablets"
+            ],
+            [
+              "**Lush Isle**",
+              "Exploda a cerca nos X do mapa. Atrás dela tem baús maiores"
+            ],
+            [
+              "**Bleached Shoals**",
+              "As conchas dão bastante gold"
+            ]
+          ]
         }
       ]
     }

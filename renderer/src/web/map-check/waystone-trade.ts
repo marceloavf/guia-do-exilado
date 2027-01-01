@@ -3,6 +3,8 @@
 export { TRADE_SEARCH_BASE } from '../background/trade-site';
 import { tradeSearchUrl } from '../background/trade-link';
 export const DELIRIOUS_STAT = 'enchant.stat_1715784068';
+export const MOD_COUNT_STAT = 'pseudo.pseudo_number_of_affix_mods';
+export const FULL_MODS = 8;
 export const TIER_MIN = 1;
 export const TIER_MAX = 16;
 
@@ -20,6 +22,7 @@ export interface WaystoneTradeOptions {
   corrupted?: CorruptedState;
   delirious?: FlagState;
   sanctified?: FlagState;
+  modsMin?: number;
   // Site filter ids are older names: map_magic_monsters is "Monster Effectiveness", map_rare_monsters is "Monster Rarity".
   itemRarity?: number;
   packSize?: number;
@@ -37,7 +40,7 @@ export interface WaystoneTradeOptions {
 }
 
 type Range = { min?: number; max?: number };
-type StatGroup = { type: 'and' | 'not' | 'count'; value?: { min: number }; filters: { id: string }[] };
+type StatGroup = { type: 'and' | 'not' | 'count'; value?: { min: number }; filters: { id: string; value?: Range }[] };
 
 const positive = (n: number | undefined): n is number => typeof n === 'number' && Number.isFinite(n) && n > 0;
 const nonNegative = (n: number | undefined): n is number => typeof n === 'number' && Number.isFinite(n) && n >= 0;
@@ -96,6 +99,7 @@ export function buildWaystoneTradeQuery(o: WaystoneTradeOptions = {}): Record<st
   const avoid = unique([...(o.avoid ?? []), ...(o.delirious === 'no' ? [DELIRIOUS_STAT] : [])]);
   if (avoid.length) stats.push({ type: 'not', filters: avoid.map((id) => ({ id })) });
   if (o.delirious === 'yes') stats.push({ type: 'and', filters: [{ id: DELIRIOUS_STAT }] });
+  if (positive(o.modsMin)) stats.push({ type: 'and', filters: [{ id: MOD_COUNT_STAT, value: { min: Math.floor(o.modsMin) } }] });
 
   const query: Record<string, unknown> = { status: { option: o.status ?? 'securable' }, filters };
   if (stats.length) query['stats'] = stats;

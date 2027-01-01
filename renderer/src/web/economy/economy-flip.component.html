@@ -39,13 +39,13 @@
               @let src = h.itemIcon(p.cur);
               @let cur = h.name(p.cur);
               <tr class="click" tabindex="0" [class.sel]="pair() === p" [attr.aria-current]="pair() === p || null" (click)="pickPair(p)" (keydown.enter)="pickPair(p)" (keydown.space)="$event.preventDefault(); pickPair(p)">
-                <td class="grow"><app-eco-item [src]="h.itemIcon(p.item)" [name]="h.name(p.item)" /></td>
+                <td class="grow"><app-eco-item class="two-lines" [src]="h.itemIcon(p.item)" [name]="h.name(p.item)" /></td>
                 <td class="num"><app-eco-amount [text]="eco.fmt(p.buy)" [src]="src" [name]="cur" /></td>
                 <td class="num"><app-eco-amount [text]="eco.fmt(p.sell)" [src]="src" [name]="cur" /></td>
                 <td class="num up"><app-eco-amount [text]="'+' + eco.fmt(p.sell - p.buy)" [src]="src" [name]="cur" /></td>
                 <td class="num up">{{ h.pct(p.m) }}</td>
                 <td class="num">{{ h.num(p.vh) }}</td>
-                <td><app-eco-bars [value]="p.conf" /></td>
+                <td><app-eco-confidence [value]="p.conf" /></td>
               </tr>
             } @empty {
               <tr>
@@ -69,10 +69,10 @@
             @for (l of loops(); track loopKey(l)) {
               @let id = loopItem(l);
               <tr class="click" tabindex="0" [class.sel]="loop() === l" [attr.aria-current]="loop() === l || null" (click)="pickLoop(l)" (keydown.enter)="pickLoop(l)" (keydown.space)="$event.preventDefault(); pickLoop(l)">
-                <td class="grow"><app-eco-item [src]="h.itemIcon(id)" [name]="h.name(id)" /></td>
+                <td class="grow"><app-eco-item class="two-lines" [src]="h.itemIcon(id)" [name]="h.name(id)" /></td>
                 <td><app-eco-route [loop]="l" /></td>
                 <td class="num up">{{ h.pct(l.gain) }}</td>
-                <td><app-eco-bars [value]="l.conf" /></td>
+                <td><app-eco-confidence [value]="l.conf" /></td>
               </tr>
             } @empty {
               <tr>
@@ -97,12 +97,12 @@
           <tbody>
             @for (r of trend(); track r.id) {
               <tr class="click" tabindex="0" [class.sel]="item() === r" [attr.aria-current]="item() === r || null" (click)="pickItem(r.id)" (keydown.enter)="pickItem(r.id)" (keydown.space)="$event.preventDefault(); pickItem(r.id)">
-                <td class="grow"><app-eco-item [src]="h.icon(r.n, r.img)" [name]="eco.nm(r.n)" /></td>
+                <td class="grow"><app-eco-item class="two-lines" [src]="h.icon(r.n, r.img)" [name]="eco.nm(r.n)" /></td>
                 <td class="num"><span class="score" [class.hi]="r.score >= 70" [class.lo]="r.score <= 35">{{ r.score }}</span></td>
                 <td><span [class]="'verdict v-' + r.verdict">{{ 'eco2.verdict.' + r.verdict | t }}</span></td>
                 <td class="num" [class.up]="(r.c24 ?? 0) > 0" [class.down]="(r.c24 ?? 0) < 0">{{ h.pct(r.c24) }}</td>
                 <td class="num" [class.up]="(r.c7 ?? 0) > 0" [class.down]="(r.c7 ?? 0) < 0">{{ h.pct(r.c7) }}</td>
-                <td><app-eco-bars [value]="r.conf" /></td>
+                <td><app-eco-confidence [value]="r.conf" /></td>
               </tr>
             } @empty {
               <tr>

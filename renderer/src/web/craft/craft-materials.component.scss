@@ -143,8 +143,20 @@
   font-size: var(--fs-xs);
 }
 
-.list {
-  max-height: 22rem;
+.mats {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.mats > * {
+  flex: none;
+}
+
+.mats > .list {
+  flex: 1 1 auto;
+  max-height: 26rem;
   overflow-y: auto;
   margin-top: 6px;
   padding: 2px 2px 6px 0;
@@ -174,62 +186,6 @@
   color: var(--muted);
   font-size: var(--fs-xs);
   line-height: 1;
-}
-
-.mcard {
-  margin-top: 10px;
-  padding: 10px 12px;
-  border: 1px solid var(--line-2);
-  border-radius: 10px;
-  background: var(--bg-2);
-}
-
-.mcard .mt {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  color: var(--title);
-}
-
-.mcard .mt img {
-  width: 2rem;
-  height: 2rem;
-  object-fit: contain;
-}
-
-.mcard p {
-  margin: 6px 0;
-  color: var(--text-2);
-  font-size: var(--fs-sm);
-  line-height: 1.35;
-}
-
-.mcard .ms {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  font-size: var(--fs-sm);
-}
-
-.mcard .ok,
-.mcard .bad,
-.mcard .price {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-}
-
-.mcard .ok {
-  color: var(--ok);
-}
-
-.mcard .bad {
-  color: var(--danger);
-}
-
-.mcard .price {
-  color: var(--edge);
 }
 
 .omh {

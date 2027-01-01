@@ -36,10 +36,23 @@ const search = (line) => {
   return m ? JSON.stringify([m.hit.id, m.hit.twins ?? [], m.values]) : '';
 };
 
-// The three grounds of the wind skills come in another order in each language.
-const GROUND = { congelado: 'Chilled', eletrificado: 'Shocked', incendiado: 'Ignited' };
-const isGround = (pt) => /potencializadas por chão (congelado|eletrificado|incendiado)/.test(pt);
-const sameGround = (pt, en) => Object.entries(GROUND).every(([p, e]) => pt.includes(p) === en.includes(e));
+// Some stats list their forms in another order in each language (grounds of the wind skills, jewel colours, damage types): these words tell which is which.
+const SAME_WORDS = [
+  [/chão.*congelado/i, /chilled/i],
+  [/chão.*eletrificado/i, /shocked/i],
+  [/chão.*incendiado/i, /ignited/i],
+  [/joias? rubi/i, /ruby/i],
+  [/joias? esmeralda/i, /emerald/i],
+  [/joias? safira/i, /sapphire/i],
+  [/joias (rubi|esmeralda|safira)/i, /jewels/i],
+  [/dano físico/i, /physical damage/i],
+  [/dano de fogo/i, /fire damage/i],
+  [/em seus mapas/i, /in your maps/i],
+  [/na área/i, /in area/i],
+  [/[nd]o mapa/i, /in map/i],
+  [/reduzid[oa]/i, /reduced/i],
+];
+const sameWords = (pt, en) => SAME_WORDS.every(([p, e]) => p.test(pt) === e.test(en));
 
 // The matchers of a stat come in the same order in both files; a few have one more in English.
 function pairs(en, pt) {
@@ -51,7 +64,7 @@ function pairs(en, pt) {
     const at = used.get(k) ?? 0;
     used.set(k, at + 1);
     const same = en.matchers.filter((m) => kind(m) === k);
-    const e = isGround(p.string) ? same.find((m) => sameGround(p.string, m.string)) : same[at];
+    const e = same[at] && sameWords(p.string, same[at].string) ? same[at] : (same.find((m) => sameWords(p.string, m.string)) ?? same[at]);
     if (!e) continue;
     const pl = p.string.split('\n');
     const el = e.string.split('\n');
@@ -67,6 +80,9 @@ for (const en of read('en')) {
   const pt = ptById.get(idOf(en));
   if (pt && Object.values(en.trade?.ids ?? {}).flat().some((id) => siteIds.has(id))) all.push(...pairs(en, pt));
 }
+if (all.length === SEEN.length) throw new Error('nenhum texto lido: stat-wordings-pt.ts mantido como estava');
+// The game data went from "# segundos" to "# s" in some lines: items copied with either one are read.
+for (const [pt, en] of [...all]) if (/# s(?= |$)/.test(pt)) all.push([pt.replace(/# s(?= |$)/g, '# segundos'), en]);
 const count = (t) => (t.match(/#/g) ?? []).length;
 const meanings = new Map();
 for (const [pt, en] of all) meanings.set(pt.toLowerCase(), (meanings.get(pt.toLowerCase()) ?? new Set()).add(search(fill(en))));

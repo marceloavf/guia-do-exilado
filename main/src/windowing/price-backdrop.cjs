@@ -3,7 +3,7 @@
 // (priceTick polls the mouse) without reaching the game. Hold check: clicks pass through.
 const { BrowserWindow, screen } = require('electron');
 const { gameBounds } = require('./game-place.cjs');
-const { disableWindowTransitions } = require('../app/win32.cjs');
+const { disableWindowTransitions, windowZOrder } = require('../app/win32.cjs');
 
 // Painted by a page: a bare window color is not sure to show, and fully clear pixels would let the click through.
 const BACKDROP_PAGE = 'data:text/html,' + encodeURIComponent('<!doctype html><body style="margin:0;background:rgba(0,0,0,0.35)"></body>');
@@ -45,12 +45,33 @@ function showBackdrop(anchor, catchClicks) {
   w.setBounds(area);
 }
 
+// After a screen change, only if it is on screen.
+function refitBackdrop(anchor) {
+  if (!win || win.isDestroyed() || !win.isVisible()) return;
+  const area = gameBounds() || screen.getDisplayNearestPoint(anchor).bounds;
+  // Twice, as when it shows: another scale can place the first one wrong.
+  win.setBounds(area);
+  win.setBounds(area);
+}
+
 function hideBackdrop() {
   if (win && !win.isDestroyed() && win.isVisible()) win.hide();
+}
+
+// Out of the game for a while: one process less until the next check prepares it again.
+function destroyBackdrop() {
+  if (win && !win.isDestroyed()) win.destroy();
 }
 
 function backdropCatchesClicks() {
   return catching && !!win && !win.isDestroyed() && win.isVisible();
 }
 
-Object.assign(exports, { prepareBackdrop: ensureBackdrop, showBackdrop, hideBackdrop, backdropCatchesClicks });
+// Windows activates the next window below when the price check gives the keyboard back, and that is the backdrop.
+function backdropCovers(other) {
+  if (!win || win.isDestroyed() || !win.isVisible()) return false;
+  const rank = windowZOrder([win.getNativeWindowHandle(), other.getNativeWindowHandle()]);
+  return !!rank && rank[0] >= 0 && rank[0] < rank[1];
+}
+
+Object.assign(exports, { prepareBackdrop: ensureBackdrop, showBackdrop, refitBackdrop, hideBackdrop, destroyBackdrop, backdropCatchesClicks, backdropCovers });

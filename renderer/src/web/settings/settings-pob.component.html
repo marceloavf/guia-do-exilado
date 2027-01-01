@@ -5,8 +5,11 @@
   <div class="set-label">
     <span class="t">{{ 'set.pob.folder' | t }}</span>
     <span class="d" [class.ok]="installState() === 'ok'" [class.warn]="installState() === 'bad' || installState() === 'missing'">{{ installText() }}</span>
+    @if (pob.errorCode() === 'POB_PATH_INVALID') {
+      <span class="d warn">{{ pob.error() }}</span>
+    }
     @if (pob.pobConfig().pobPath) {
-      <span class="d"><code [title]="pob.pobConfig().pobPath">{{ shortPath(pob.pobConfig().pobPath) }}</code></span>
+      <span class="d"><code data-obs-private [title]="pob.pobConfig().pobPath">{{ shortPath(pob.pobConfig().pobPath) }}</code></span>
     }
   </div>
   <div class="set-ctrl">

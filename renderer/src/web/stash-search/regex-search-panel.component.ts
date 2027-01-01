@@ -128,8 +128,10 @@ export class RegexSearchPanelComponent {
     this.needChange.emit({ mode, n: this.n() });
   }
 
-  protected setN(value: string): void {
-    const n = Math.max(1, Math.min(this.wantCount(), Math.floor(Number(value) || 1)));
+  protected setN(el: HTMLInputElement): void {
+    const n = Math.max(1, Math.min(this.wantCount(), Math.floor(Number(el.value) || 1)));
+    // The binding only writes when the number in use changes.
+    el.value = String(n);
     this.needChange.emit({ mode: 'atleast', n });
   }
 
@@ -139,7 +141,7 @@ export class RegexSearchPanelComponent {
 
   protected typeNumber(f: PanelNumber, el: HTMLInputElement): void {
     const n = Math.max(0, Math.min(f.max, Math.floor(Number(el.value) || 0)));
-    if (el.value && Number(el.value) !== n) el.value = String(n || '');
+    if (el.value && el.value !== String(n || '')) el.value = String(n || '');
     this.setNumber(f, n);
   }
 

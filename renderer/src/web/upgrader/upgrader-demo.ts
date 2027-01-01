@@ -1,4 +1,4 @@
-// Browser test only: #/upgrader?demo=1 (&mute=1: main skill without damage). Pasting any text saves the sample character; the numbers are made up.
+// Browser test only: #/upgrader?demo=1 (&mute=1: main skill without damage; &unused=1: no skill uses the second weapons). Pasting any text saves the sample character; the numbers are made up.
 import type { CharacterImportResult, ComparePresentation, PobDamageSkill, PobEvaluateData, PobLoadBuildData, PobTraderMetaData, PobTraderResultItem, PobTraderSearchResult } from '../background/bridge';
 import { DEMO_CHARACTER, demoCharacterStage } from '../my-character/character-demo';
 import { gearSlots } from './gear-slots';
@@ -18,14 +18,17 @@ export function demoSkills(context: 'MAP' | 'BOSS' = 'MAP'): PobDamageSkill[] {
   ];
 }
 
-export function demoLoad(context: 'MAP' | 'BOSS' = 'MAP', skill = ''): PobLoadBuildData {
+export function demoLoad(context: 'MAP' | 'BOSS' = 'MAP', skill = '', weaponSet = 0): PobLoadBuildData {
   const skills = demoSkills(context);
   const mute = /[?&]mute=1/.test(location.hash);
-  const picked = mute ? skills.find((s) => s.id === skill) : undefined;
+  const picked = mute || weaponSet ? skills.find((s) => s.id === skill) : undefined;
   const dps = picked?.dps ?? (mute ? 0 : skills[0].dps);
   return {
     build: {
       chosen_skill: picked?.id ?? '',
+      build: { weapon_set: weaponSet || 1 },
+      weapon_set_unused: /[?&]unused=1/.test(location.hash) && !!weaponSet,
+      own_skill_fits: true,
       normalized: {
         offense: { primary_dps: dps, crit_chance: 41.2, speed: 2.24 },
         defense: { ehp: EHP, life: 1319, energy_shield: 2159, armour: 1476, evasion: 5626, physical_max_hit: 3751, resists: { fire: 75, cold: 72, lightning: 65, chaos: 70 } },
@@ -138,6 +141,7 @@ export function demoSearch(): PobTraderSearchResult {
     queryId: 'demo',
     total: 1284,
     fetchedCount: 50,
+    partial: false,
     league: 'Demo',
     fullTradeUrl: 'https://www.pathofexile.com/trade2/search/poe2/Standard',
     usedAnonymousFallback: false,

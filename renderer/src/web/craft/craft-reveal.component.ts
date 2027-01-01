@@ -1,8 +1,10 @@
 import { ChangeDetectionStrategy, Component, Input, inject } from '@angular/core';
 import { I18n, TPipe } from '../i18n/i18n';
-import { modText, reveal, revealOptions } from './craft-engine';
+import { reveal, revealOptions } from './craft-engine';
+import { shownMod } from './craft-quality';
 import type { CraftRow } from './craft-types';
-import { CraftState, MAX_HISTORY, type Reveal } from './craft.state';
+import type { Reveal } from './craft-data.service';
+import { CraftState, MAX_HISTORY } from './craft.state';
 
 @Component({
   selector: 'app-craft-reveal',
@@ -29,7 +31,7 @@ export class CraftRevealComponent {
     if (!it || !d || !r || r.rerolled || !o) return;
     this.state.used.update((u) => ({ ...u, [o.id]: (u[o.id] ?? 0) + 1 }));
     if (!this.state.keepOmens()) this.state.omens.set(this.state.omens().filter((x) => x.id !== o.id));
-    this.state.revealing.set({ opts: revealOptions(it, d), rerolled: true, for: it });
+    this.state.keepReveal({ opts: revealOptions(it, d), rerolled: true, for: it });
   }
 
   protected pickReveal(row: CraftRow): void {
@@ -41,7 +43,7 @@ export class CraftRevealComponent {
     this.state.item.set(r.item);
     this.state.revealing.set(null);
     this.state.flashUids(new Set([r.added.uid]));
-    this.state.say(this.i18n.t('craft.revealed', { mod: modText(r.added, this.state.lang()) }), 'ok');
+    this.state.say(this.i18n.t('craft.revealed', { mod: shownMod(r.item, r.added, this.state.lang()) }), 'ok');
   }
 
   protected optTag(o: CraftRow): string {

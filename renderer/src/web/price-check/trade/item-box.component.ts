@@ -1,9 +1,11 @@
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+import { ItemArtComponent } from '../../ui/item-art.component';
 import type { TipItem } from './price-tip';
 
 // Game-like item box: the price check eye, the Minha build tab and the Alt+B card draw items with it.
 @Component({
   selector: 'app-item-box',
+  imports: [ItemArtComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { '[class]': "'r-' + tip().rarity" },
   template: `
@@ -14,7 +16,7 @@ import type { TipItem } from './price-tip';
     </div>
     <div class="main">
       @if (tip().icon) {
-        <img class="icon" [src]="tip().icon" alt="" />
+        <app-item-art class="icon" [src]="tip().icon" [sockets]="tip().sockets" [base]="tip().base ?? ''" />
       }
       <div class="body">
         @for (sec of tip().sections; track $index; let last = $last) {
@@ -82,10 +84,9 @@ import type { TipItem } from './price-tip';
     }
     .icon {
       flex: none;
-      max-width: 96px;
-      max-height: 190px;
+      --art-w: 96px;
+      --art-h: 190px;
       margin: 8px 0 8px 8px;
-      object-fit: contain;
     }
     .body {
       flex: 1;

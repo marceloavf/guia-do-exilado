@@ -1,16 +1,23 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { bridge, type CastlesState } from '../background/bridge';
 import { ConfigService } from '../background/config.service';
-import type { CastleFaction } from '../../../../ipc/types';
+import { I18n } from '../i18n/i18n';
+import type { Castle, CastleFaction, CastleWarReply } from '../../../../ipc/types';
 import { type FollowError, addFollowed, bestTargets, defaultFaction, factionScores, indexMap, lords, myCastles, sameAccount } from './castles-data';
 import { DEMO_FOLLOW } from './castles-demo';
+import { castlePower } from './castles-power';
+import { parseTime } from './castles-time';
+import { type WarPeriod, warLog } from './castles-war';
 
 const TICK_MS = 20_000;
 const WAIT_NOTE_MS = 6_000;
 
+export type CastlesTab = 'map' | 'report';
+
 @Injectable({ providedIn: 'root' })
 export class CastlesService {
   private cfg = inject(ConfigService);
+  private i18n = inject(I18n);
   private started = false;
 
   readonly state = signal<CastlesState | null>(null);
@@ -18,7 +25,7 @@ export class CastlesService {
   private readonly seenOk = signal(false);
   readonly available = computed(() => (this.seenOk() || this.state()?.known === true) && this.state()?.status !== 'no-war');
   readonly busy = signal(false);
-  // The last button action failed (league change refused, no answer): the hero shows a short line.
+  // The last button action failed (league change refused, no answer): the page bar shows a short line.
   readonly failed = signal(false);
   // Update clicked too soon: seconds left, shown for a moment (0 = nothing to say).
   readonly waitS = signal(0);
@@ -35,8 +42,81 @@ export class CastlesService {
   readonly mine = computed(() => myCastles(this.castles(), this.account()));
   readonly lords = computed(() => lords(this.castles(), this.account()));
   readonly byIndex = computed(() => indexMap(this.castles()));
+  readonly destroyed = computed(() => this.state()?.destroyed ?? []);
+  private readonly held = computed(() => new Map(this.scores().map((f) => [f.info.id, f.count])));
 
-  // Map search ("48" or part of an account); the ranking and the friends list fill it too.
+  power(c: Castle): number {
+    return castlePower(c, this.held());
+  }
+
+  // --- names ---
+
+  private readonly names = computed(() => new Map([...this.castles(), ...this.destroyed()].map((c) => [c.index, c.name])));
+  readonly hasNames = computed(() => [...this.names().values()].some(Boolean));
+
+  // "Morukoa Castle", or "Castle 63" while the name is not known.
+  name(index: number): string {
+    return this.names().get(index) || this.i18n.t('castles.named', { n: index });
+  }
+
+  // Inside a sentence, where the generic name takes an article in Portuguese.
+  nameIn(index: number): string {
+    return this.names().get(index) || this.i18n.t('castles.namedIn', { n: index });
+  }
+
+  // On the map the number alone is enough.
+  mapLabel(index: number): string {
+    return this.names().get(index) || String(index);
+  }
+
+  // --- war report ---
+
+  readonly tab = signal<CastlesTab>('map');
+  readonly period = signal<WarPeriod>('day');
+  private readonly warReply = signal<{ league: string; reply: CastleWarReply; at: number } | null>(null);
+  readonly warBusy = signal(false);
+  // 'loading' until the history of the league on screen is here.
+  readonly warStatus = computed(() => {
+    const w = this.warReply();
+    return w && w.league === this.state()?.league ? w.reply.status : 'loading';
+  });
+  // When the app last read the history.
+  readonly warAt = computed(() => this.warReply()?.at ?? 0);
+  // Last time the server saved this history.
+  readonly savedAt = computed(() => this.warReply()?.reply.history?.updated ?? 0);
+  readonly log = computed(() => {
+    const s = this.state();
+    const w = this.warReply();
+    if (!s || !w?.reply.history || w.league !== s.league) return null;
+    // The app's own reading joins in only while it is good: an old one says nothing new.
+    return warLog(w.reply.history, s.castles, s.destroyed, parseTime(s.updatedAt) || s.fetchedAt);
+  });
+
+  private warAsk = 0;
+
+  async loadWar(force = false): Promise<void> {
+    const league = this.state()?.league;
+    if (!league) return;
+    const ask = ++this.warAsk;
+    this.warBusy.set(true);
+    let reply: CastleWarReply;
+    try {
+      reply = await bridge.castles.war(league, force);
+    } catch {
+      reply = { status: 'error', history: null };
+    }
+    // A newer request answers for itself.
+    if (ask !== this.warAsk) return;
+    this.warBusy.set(false);
+    // The player may have picked another league meanwhile.
+    if (this.state()?.league !== league) return;
+    // Both clocks move together: a lagging one would make the open report ask again at once.
+    const at = Date.now();
+    this.now.set(at);
+    this.warReply.set({ league, reply, at });
+  }
+
+  // Map search ("48", a name or part of an account); the ranking and the friends list fill it too.
   readonly query = signal('');
   // Castle picked on the map or in a list (official index).
   readonly selected = signal<number | null>(null);
@@ -50,7 +130,7 @@ export class CastlesService {
   private readonly demoFollow = signal<readonly string[]>(DEMO_FOLLOW);
   readonly followed = computed(() => (this.demo ? this.demoFollow() : (this.cfg.config().castles?.follow ?? [])));
   readonly myFaction = computed<CastleFaction>(() => defaultFaction(this.cfg.config().castles?.faction ?? '', this.mine(), this.scores()));
-  // Best enemy castles to attack for the chosen faction (side card and map reticle).
+  // Best enemy castles to attack for the chosen faction.
   readonly targets = computed(() => bestTargets(this.castles(), this.myFaction()));
 
   toggleQuery(text: string): void {
@@ -118,6 +198,7 @@ export class CastlesService {
     const readyAt = this.state()?.readyAt ?? 0;
     const left = () => Math.max(0, Math.ceil((readyAt - Date.now()) / 1000));
     this.stopWaitNote();
+    if (this.tab() === 'report') void this.loadWar(true);
     if (left() > 0) {
       const until = Date.now() + WAIT_NOTE_MS;
       this.waitS.set(left());
@@ -132,6 +213,9 @@ export class CastlesService {
 
   async setLeague(league: string): Promise<void> {
     this.stopWaitNote();
+    // Castle 48 of one league is not castle 48 of another.
+    this.selected.set(null);
+    this.query.set('');
     await this.run(() => bridge.castles.setLeague(league));
   }
 

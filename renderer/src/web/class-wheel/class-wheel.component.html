@@ -57,7 +57,7 @@
   <section class="card pn stage">
     <div class="wrap">
       <div class="pointer" aria-hidden="true"></div>
-      <svg #wheelSvg class="wheel" [class.turning]="spinning()" viewBox="-106 -106 212 212" role="img" [attr.aria-label]="'tools.tab.wheel' | t" [style.transform]="'rotate(' + wheel.rotation() + 'deg)'">
+      <svg #wheelSvg class="wheel" [class.turning]="spinning()" viewBox="-106 -106 212 212" role="img" [attr.aria-label]="'tools.tab.wheel' | t" [style.transform]="'rotate(' + (streamAngle() ?? wheel.rotation()) + 'deg)'">
         <defs>
           <clipPath id="cw-slice"><path [attr.d]="shape().d" /></clipPath>
           <clipPath id="cw-face"><circle cx="0" [attr.cy]="-MEDAL_AT" [attr.r]="MEDAL_R" /></clipPath>

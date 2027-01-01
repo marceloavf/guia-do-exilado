@@ -30,7 +30,8 @@ const MAIN = {
   'a3-19': [{ act: 'Act 3', quest: 'Legacy of the Vaal' }],
   'a4-01': [{ act: 'Act 4', quest: 'The Search' }],
   'a4-14': [{ act: 'Act 4', quest: 'Shrike Island' }],
-  'a4-22': [{ act: 'Act 4', quest: 'Dark Mists', includes: 'Tome' }],
+  // The Tome of this quest comes earlier, from Omniphobia in Journey's End (campaign-bonuses.json).
+  'a4-22': [{ act: 'Act 4', quest: 'Dark Mists', includes: 'Tome', without: 'Mist-shrouded Tome' }],
 };
 
 const OPTIONAL = {
@@ -50,7 +51,7 @@ for (const act of guide.acts) {
       s.rewards = MAIN[s.id].map((m) => {
         const q = find(m.act, m.quest, m.includes);
         n++;
-        return { quest: q.name, items: q.reward, ...(m.from ? { from: m.from } : {}) };
+        return { quest: q.name, items: m.without ? q.reward.split(', ').filter((x) => x !== m.without).join(', ') : q.reward, ...(m.from ? { from: m.from } : {}) };
       });
       s.rewards.push(...byHand);
     }

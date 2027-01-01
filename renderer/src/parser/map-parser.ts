@@ -31,7 +31,6 @@ export interface MapInfo {
   unidentified: boolean;
   corrupted: boolean;
   sanctified: boolean;
-  danger: number;
 }
 
 const SUMMARY = new Set([
@@ -92,7 +91,6 @@ export function parseMap(
     unidentified: item.unidentified,
     corrupted: item.corrupted,
     sanctified: item.sanctified,
-    danger: 0,
   };
 
   const found = new Map<string, MapModHit>();
@@ -131,7 +129,5 @@ export function parseMap(
   }
 
   info.mods = [...found.values()].sort((a, b) => b.rank - a.rank || a.label.localeCompare(b.label));
-  if (info.unknown.length && !hidden('000')) info.danger = Math.max(info.danger, ranks('000'));
-  for (const m of info.mods) info.danger = Math.max(info.danger, m.rank);
   return info;
 }

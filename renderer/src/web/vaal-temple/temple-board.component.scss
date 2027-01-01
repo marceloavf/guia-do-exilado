@@ -1,0 +1,271 @@
+:host {
+  display: block;
+  position: relative;
+}
+.wrap {
+  position: relative;
+  height: 100%;
+  &:not(.mini) {
+    overflow: clip;
+    touch-action: none;
+  }
+  &.zoomed {
+    cursor: grab;
+  }
+  &.dragging,
+  &.dragging * {
+    cursor: grabbing;
+  }
+}
+.moved {
+  height: 100%;
+}
+svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  user-select: none;
+  &.mini {
+    height: auto;
+    .cell {
+      cursor: default;
+      pointer-events: none;
+    }
+  }
+}
+.glow stop {
+  stop-color: var(--ember);
+  stop-opacity: 0.32;
+  &:last-child {
+    stop-opacity: 0;
+  }
+}
+.still,
+.halo,
+.link,
+.dot,
+.exit,
+.art,
+.cross,
+.tier,
+.axis,
+.throne,
+.gate {
+  pointer-events: none;
+}
+.dim {
+  opacity: 0.3;
+}
+g {
+  transition: opacity 0.15s;
+}
+.halo {
+  fill: none;
+  stroke: rgba(255, 155, 74, 0.4);
+  stroke-width: 6;
+}
+.cell {
+  fill: var(--room-fill);
+  stroke: var(--room-edge);
+  stroke-width: 1.2;
+  cursor: pointer;
+  outline: none;
+  &:hover {
+    filter: brightness(1.25);
+  }
+  &:not(.path, .room, .special) {
+    fill: #191715;
+    stroke: #3b352e;
+    stroke-dasharray: 5 5;
+  }
+  &.path {
+    fill: #24211d;
+    stroke: #37322b;
+  }
+  &.loose {
+    fill: #35201c;
+    stroke: #a2493d;
+    stroke-dasharray: 4 4;
+  }
+  &.open {
+    fill: rgba(255, 155, 74, 0.13);
+    stroke: #c98a52;
+    stroke-width: 1.6;
+    &:hover {
+      fill: rgba(255, 155, 74, 0.36);
+    }
+  }
+  &.route {
+    stroke: #8fe39c;
+    stroke-width: 2.6;
+  }
+  &.mark {
+    stroke: #ffe0b8;
+    stroke-width: 3;
+  }
+  &.lost {
+    fill: #3b1d19;
+    stroke: #e06a58;
+    stroke-width: 2.6;
+    stroke-dasharray: none;
+  }
+  &.sel {
+    stroke: #fff0d8;
+    stroke-width: 3.2;
+    stroke-dasharray: none;
+  }
+  &:focus-visible {
+    stroke: #fff3e2;
+    stroke-width: 3.6;
+  }
+}
+.throne {
+  fill: #33230f;
+  stroke: #f0b04f;
+  stroke-width: 2.4;
+}
+.gate {
+  fill: var(--ember);
+  stroke: #5c3517;
+  stroke-width: 3;
+}
+.dot {
+  fill: #7a674f;
+}
+.exit {
+  fill: #5d5143;
+}
+.link {
+  line {
+    stroke: #7d7365;
+    stroke-width: 2;
+  }
+  circle {
+    fill: #a99d8c;
+  }
+  &.off {
+    line {
+      stroke: #a2493d;
+    }
+    circle {
+      fill: #d4604f;
+    }
+  }
+}
+.art.off {
+  opacity: 0.45;
+  filter: grayscale(0.8);
+}
+.cross {
+  fill: none;
+  stroke: #ff8f7d;
+  stroke-width: 4;
+  stroke-linecap: round;
+}
+.tier {
+  font: 700 12px var(--font-body);
+  fill: #d8c7ae;
+  text-anchor: middle;
+  &.t3,
+  &.t4 {
+    fill: #f0b878;
+  }
+}
+.axis {
+  font: 600 13px var(--font-body);
+  fill: #8a7f72;
+  text-anchor: middle;
+}
+.entry-text {
+  font-size: 12px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  fill: #ffc58c;
+}
+.num {
+  pointer-events: none;
+  circle {
+    fill: #f0b878;
+    stroke: #2a1a10;
+    stroke-width: 2;
+  }
+  text {
+    font: 700 12px var(--font-body);
+    fill: #25170c;
+    text-anchor: middle;
+  }
+}
+.zoom {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  background: #171513;
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+  b {
+    min-width: 3rem;
+    font-variant-numeric: tabular-nums;
+    text-align: center;
+  }
+  button {
+    display: grid;
+    place-items: center;
+    min-width: 2rem;
+    height: 1.9rem;
+    border: 0;
+    border-radius: 8px;
+    background: none;
+    color: var(--text-2);
+    font: 600 var(--fs-sm) var(--font-body);
+    cursor: pointer;
+    &:hover:not(:disabled) {
+      background: rgba(201, 138, 82, 0.2);
+      color: #fff;
+    }
+    &:focus-visible {
+      outline: 2px solid var(--copper);
+    }
+    &:disabled {
+      opacity: 0.35;
+      cursor: default;
+    }
+  }
+  .all {
+    padding: 0 10px;
+    color: var(--copper-2);
+  }
+}
+.tip {
+  position: absolute;
+  z-index: 5;
+  width: max-content;
+  max-width: 250px;
+  padding: 8px 11px;
+  border: 1px solid var(--line-2);
+  border-radius: 10px;
+  background: #14110f;
+  box-shadow: var(--shadow);
+  pointer-events: none;
+  b {
+    display: block;
+    color: var(--title);
+    font-size: var(--fs-sm);
+  }
+  small {
+    color: var(--text-2);
+    font-size: var(--fs-xs);
+  }
+  &.no b {
+    color: #ff9d8f;
+  }
+  &.yes b {
+    color: #ffc58c;
+  }
+}

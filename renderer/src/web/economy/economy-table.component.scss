@@ -3,6 +3,7 @@
 }
 
 .content {
+  container: eco-table / inline-size;
   min-width: 0;
 }
 
@@ -122,15 +123,57 @@
 
 .r .n .nm {
   color: #f4ebde;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
 }
 
 .kd {
   display: block;
   font-size: var(--fs-xs);
   color: var(--muted);
+}
+
+// Beside the detail there is less room: the name comes first, and the detail has the chart and the change.
+@container eco-table (max-width: 640px) {
+  .r {
+    grid-template-columns: minmax(0, 1fr) 100px 110px 70px;
+  }
+
+  .r > :nth-child(4) {
+    display: none;
+  }
+}
+
+@container eco-table (max-width: 520px) {
+  .r {
+    grid-template-columns: minmax(0, 1fr) 80px 100px;
+  }
+
+  .r > :nth-child(5) {
+    display: none;
+  }
+}
+
+@container eco-table (max-width: 400px) {
+  .r {
+    grid-template-columns: minmax(0, 1fr) 72px;
+    gap: 8px;
+    padding: 6px 10px;
+  }
+
+  .r > :nth-child(3) {
+    display: none;
+  }
+
+  .r .n {
+    gap: 6px;
+  }
+
+  .r .n img,
+  .r .n .ph {
+    width: 32px;
+    height: 32px;
+  }
 }
 
 @media (min-width: 901px) {

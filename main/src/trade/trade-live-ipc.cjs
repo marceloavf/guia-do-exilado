@@ -1,10 +1,11 @@
 'use strict';
 // Live search wiring: the searches, the recent listings (memory only), the card over the game and the Windows notification.
 // Listing tokens never leave this process; every action on a listing is one player click.
-const { app, ipcMain, Notification } = require('electron');
+const { app, ipcMain } = require('electron');
 const shared = require('../app/shared.cjs');
 const { dlog } = require('../app/debug-log.cjs');
 const { tr, getLang } = require('../app/lang.cjs');
+const { notify } = require('../app/notify.cjs');
 const { foregroundInfo } = require('../app/win32.cjs');
 const mainWindow = require('../windowing/main-window.cjs');
 const liveWindow = require('../windowing/live-window.cjs');
@@ -12,7 +13,9 @@ const tradeAuth = require('./trade-auth.cjs');
 const { assertLiveSocketUrl, liveCookieHeader } = require('../app/security.cjs');
 const { sendWhisper } = require('./trade-ipc.cjs');
 const { JsonStore } = require('../host-files/store.cjs');
-const { LIVE_WAIT_MS } = require('./trade.cjs');
+const { LIVE_LIMITS } = require('./trade.cjs');
+const { pickItem } = require('./request-item.cjs');
+const { tokenExp } = require('./hideout-token.cjs');
 const { LiveSearches, LiveError, parseLink, readSaved, validPrice, LEAGUE_RE, WARN_MS, MAX_SEARCHES, MAX_SAVED, RUN_MS } = require('./trade-live.cjs');
 
 const { SITE } = require('./trade-site.cjs');
@@ -27,6 +30,8 @@ const QUERY_MAX_CHARS = 50_000;
 // A click this soon after the card appeared (or a row arrived) may have been meant for the game.
 const MISCLICK_MS = 700;
 const DISMISSED_MAX = 200;
+// Searches that stop together give one notice.
+const STOP_NOTICE_MS = 1500;
 
 let live = null;
 // The last write of the saved searches failed (the tab shows a short warning).
@@ -37,6 +42,8 @@ let currencyLoad = null;
 let found = [];
 const dismissed = new Set();
 let tick = null;
+let stops = [];
+let stopTimer = null;
 
 // Created on first use: shared.trade exists only after start-up. The saved searches come back turned off.
 function getLive() {
@@ -49,7 +56,7 @@ function getLive() {
     dlog('busca ao vivo: arquivo indisponível', { msg: String(err?.message || err) });
     saveFailed = true;
   }
-  live = new LiveSearches({ openSocket, fetchNew, canSign: () => tradeAuth.canSign(), onChange: push, onFound, onWarn, onSave: (searches) => saveSearches(store, searches), log: dlog });
+  live = new LiveSearches({ openSocket, fetchNew, canSign: () => tradeAuth.canSign(), onChange: push, onFound, onWarn, onStop, onSave: (searches) => saveSearches(store, searches), log: dlog });
   live.restore(readSaved(store?.read() ?? null));
   return live;
 }
@@ -70,7 +77,8 @@ function saveSearches(store, searches) {
 // The same cookies and user agent the login window got from the site (Cloudflare ties its pass to them).
 async function openSocket(url) {
   // The site asked to wait (429): the socket waits too.
-  if ((shared.trade?.liveBlockedUntil() || 0) > Date.now()) throw new Error('rate limited');
+  const waitMs = (shared.trade?.liveBlockedUntil() || 0) - Date.now();
+  if (waitMs > 0) throw Object.assign(new Error('rate limited'), { code: 'limited', waitMs });
   // The session only ever goes to the official live search address, with only the cookies it needs.
   const target = assertLiveSocketUrl(url);
   const ses = tradeAuth.authSession();
@@ -78,9 +86,9 @@ async function openSocket(url) {
   return new WebSocket(target, { headers: { Origin: SITE, 'User-Agent': ses.getUserAgent(), Cookie: liveCookieHeader(cookies) } });
 }
 
-function fetchNew(search, { ids, token }) {
-  if (ids) return shared.trade.fetchListings(ids, search.searchId, { maxWaitMs: LIVE_WAIT_MS });
-  return shared.trade.fetchLiveBatch(token, search.searchId);
+function fetchNew(search, { ids, token, signal }) {
+  if (ids) return shared.trade.fetchListings(ids, search.searchId, { ...LIVE_LIMITS, signal });
+  return shared.trade.fetchLiveBatch(token, search.searchId, signal);
 }
 
 function loadCurrencies() {
@@ -114,22 +122,10 @@ function priceOf(p) {
   return { amount: Number(p.amount), currency: id, text: c?.text || id, image: c?.image || '' };
 }
 
-function tokenExp(token) {
-  try {
-    return Number(JSON.parse(Buffer.from(String(token).split('.')[1], 'base64url').toString('utf8')).exp) * 1000 || 0;
-  } catch {
-    return 0;
-  }
-}
-
-// Only what the hover tooltip draws (same fields the price check tooltip reads).
-const TIP_FIELDS = ['name', 'typeLine', 'baseType', 'rarity', 'frameType', 'ilvl', 'icon', 'corrupted', 'mirrored', 'sanctified', 'identified',
-  'stackSize', 'maxStackSize', 'properties', 'requirements', 'sockets', 'socketedItems', 'enchantMods', 'runeMods', 'implicitMods',
-  'fracturedMods', 'desecratedMods', 'explicitMods', 'craftedMods', 'mutatedMods', 'descrText', 'secDescrText', 'flavourText'];
+const samePrice = (a, b) => a?.amount === b?.amount && a?.currency === b?.currency;
 
 function tipItem(it) {
-  const out = {};
-  for (const k of TIP_FIELDS) if (it[k] !== undefined) out[k] = it[k];
+  const out = pickItem(it);
   if (out.icon && !/^https:\/\/web\.poecdn\.com\//.test(out.icon)) delete out.icon;
   return out;
 }
@@ -248,14 +244,35 @@ function onFound(searchId, listings) {
   const s = getLive().get(searchId);
   if (!s) return;
   const at = Date.now();
-  const rows = listings.map((r) => toRow(s, r, at)).filter((r) => r.key);
+  // Two searches can find the same item: the second one says nothing new, unless the trip of the first has expired.
+  const rows = listings.map((r) => toRow(s, r, at)).filter((r) => r.key && !found.some((f) => f.key === r.key && samePrice(f.price, r.price) && !(f.tokenExp && f.tokenExp <= at)));
   if (!rows.length) return;
   const keys = new Set(rows.map((r) => r.key));
+  for (const k of keys) dismissed.delete(k);
   found = [...rows, ...found.filter((r) => !keys.has(r.key))].slice(0, MAX_FOUND);
   push();
   if (cardWanted() && cardRows(at).length) return refreshCard({ show: true, ding: true });
   const title = rows.length > 1 ? tr(`${rows.length} anúncios novos`, `${rows.length} new listings`) : tr('Anúncio novo', 'New listing');
-  notify(`${title} · ${s.name || s.league}`, describe(rows[0]));
+  notify({ title: `${title} · ${s.name || s.league}`, body: describe(rows[0]) }, openTab);
+}
+
+// The site stopped a search: without a notice the player would keep waiting for listings.
+function onStop(searchId, reason) {
+  const s = getLive().get(searchId);
+  if (!s) return;
+  stops.push({ name: s.name || s.league, reason });
+  stopTimer ??= setTimeout(() => {
+    const [names, why] = [stops.map((x) => x.name), stops[0].reason];
+    stops = [];
+    stopTimer = null;
+    notify({ title: names.length > 1 ? tr(`${names.length} buscas ao vivo pararam`, `${names.length} live searches stopped`) : tr(`Busca ao vivo parou · ${names[0]}`, `Live search stopped · ${names[0]}`), body: stopText(why) }, openTab);
+  }, STOP_NOTICE_MS);
+}
+
+function stopText(reason) {
+  if (reason === 'login') return tr('Entre de novo na sua conta do trade e ligue a busca.', 'Sign in to the trade site again and turn the search on.');
+  if (reason === 'limit') return tr('O limite do site de trade acabou. Espere um pouco e ligue de novo.', 'The trade site limit ran out. Wait a little and turn it on again.');
+  return tr('O site de trade não respondeu. Ligue de novo na aba Busca ao vivo.', 'The trade site did not answer. Turn it on again in the Live search tab.');
 }
 
 function onWarn(searchId) {
@@ -265,14 +282,7 @@ function onWarn(searchId) {
   if (cardWanted()) return refreshCard({ show: true, ding: false });
   refreshCard();
   const name = s.name || s.league;
-  notify(tr('Busca ao vivo pausa em 2 min', 'Live search pauses in 2 min'), tr(`${name}: renove na aba Busca ao vivo.`, `${name}: renew it in the Live search tab.`));
-}
-
-function notify(title, body) {
-  if (!Notification.isSupported()) return;
-  const n = new Notification({ title, body });
-  n.on('click', openTab);
-  n.show();
+  notify({ title: tr('Busca ao vivo pausa em 2 min', 'Live search pauses in 2 min'), body: tr(`${name}: renove na aba Busca ao vivo.`, `${name}: renew it in the Live search tab.`) }, openTab);
 }
 
 function openTab() {
@@ -298,7 +308,9 @@ function liveMessage(err) {
     case 'price':
       return tr('Preço máximo inválido.', 'Invalid maximum price.');
     case 'complex':
-      return tr('O site achou essa busca grande demais. Confira se está com a conta do trade conectada ou tire alguns filtros da busca.', 'The site says this search is too big. Check that you are signed in to the trade site, or remove some filters from the search.');
+      return tr('Busca grande demais para o site. Entre na conta do trade ou tire alguns filtros.', 'Search too big for the site. Sign in to the trade site or remove some filters.');
+    case 'refused':
+      return tr('O site não aceitou esta busca. Confira o link.', 'The site did not accept this search. Check the link.');
     case 'login':
       return tr('Entre na sua conta do trade para usar a busca ao vivo.', 'Sign in to the trade site to use live search.');
     case 'game':
@@ -363,7 +375,8 @@ function registerTradeLiveIpc() {
         searchId = await shared.trade.search(parsed.league, parsed.query).then(
           (s) => s.id,
           (err) => {
-            throw shared.trade._isComplexityError(err) ? new LiveError('complex') : err;
+            if (err?.status !== 400) throw err;
+            throw new LiveError(shared.trade._isComplexityError(err) ? 'complex' : 'refused');
           },
         );
       }
@@ -475,6 +488,7 @@ function registerTradeLiveIpc() {
       getLive();
       return cardPayload();
     },
+    running: () => !!live?.running(),
     // Closing the card drops what it showed; the listings stay in the tab.
     onClose: () => {
       const now = Date.now();

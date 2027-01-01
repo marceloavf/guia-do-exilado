@@ -1,0 +1,284 @@
+// The tree fills the screen and everything else floats over it. --panel: room taken by the bonus panel.
+:host {
+  position: absolute;
+  inset: 0;
+  --panel: 336px;
+}
+:host(.folded) {
+  --panel: 16px;
+}
+
+.float {
+  position: absolute;
+  z-index: 3;
+  border: 1px solid var(--line-2);
+  border-radius: 11px;
+  background: rgba(22, 18, 15, 0.86);
+}
+
+.title {
+  position: absolute;
+  z-index: 2;
+  top: 12px;
+  left: 0;
+  right: var(--panel);
+  text-align: center;
+  pointer-events: none;
+  text-shadow: 0 2px 12px #000;
+  h2 {
+    margin: 0;
+    font: 600 var(--fs-xl) / 1.15 var(--font-title);
+    color: var(--title);
+  }
+  span {
+    font-weight: 600;
+    color: #f1c97c;
+  }
+}
+
+.search {
+  left: 18px;
+  top: 66px;
+  width: 232px;
+  font-size: var(--fs-sm);
+}
+
+.results {
+  z-index: 4;
+  left: 18px;
+  top: 108px;
+  display: flex;
+  flex-direction: column;
+  width: 232px;
+  max-height: calc(100% - 108px - 130px);
+  padding: 4px;
+  overflow-y: auto;
+  background: rgba(22, 18, 15, 0.96);
+  p {
+    margin: 0;
+    padding: 6px 10px;
+    font-size: var(--fs-sm);
+    color: var(--muted);
+  }
+  button {
+    flex: none;
+    padding: 6px 10px;
+    border: 0;
+    border-radius: 8px;
+    background: none;
+    font: 400 var(--fs-sm) / 1.25 var(--font-body);
+    text-align: left;
+    color: var(--text-2);
+    cursor: pointer;
+    &:hover,
+    &:focus-visible {
+      background: #3a2a1b;
+      color: var(--title);
+    }
+    &.on {
+      color: #f1c97c;
+    }
+  }
+}
+
+.stages {
+  left: 18px;
+  top: 118px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  max-height: calc(100% - 118px - 120px);
+  padding: 8px 7px;
+  span {
+    font-size: var(--fs-xs);
+    color: var(--muted);
+  }
+  div {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-height: 0;
+    overflow-y: auto;
+    scrollbar-width: none;
+  }
+  button {
+    flex: none;
+    width: 36px;
+    height: 32px;
+    border: 1px solid var(--line-2);
+    border-radius: 9px;
+    background: none;
+    font: 600 var(--fs-sm) var(--font-body);
+    color: var(--text);
+    cursor: pointer;
+    &:hover {
+      border-color: var(--copper);
+    }
+    &.on {
+      border-color: var(--copper);
+      background: #5a3820;
+      color: var(--title);
+    }
+  }
+}
+
+.zoom {
+  left: 18px;
+  bottom: 22px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  button {
+    padding: 7px 12px;
+    border: 0;
+    background: none;
+    font: 400 var(--fs-sm) var(--font-body);
+    color: var(--text);
+    cursor: pointer;
+    &:hover {
+      background: #3a2a1b;
+    }
+    & + button {
+      border-top: 1px solid var(--line-2);
+    }
+  }
+}
+
+app-atlas-panel {
+  position: absolute;
+  z-index: 3;
+  right: 18px;
+  top: 66px;
+  bottom: 18px;
+  width: calc(var(--panel) - 18px);
+  &.folded {
+    bottom: auto;
+    width: 190px;
+  }
+}
+
+.bottom {
+  position: absolute;
+  z-index: 3;
+  left: 60px;
+  right: var(--panel);
+  bottom: 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  pointer-events: none;
+  button {
+    pointer-events: auto;
+    cursor: pointer;
+  }
+}
+
+.medals {
+  display: flex;
+  justify-content: center;
+  align-items: flex-end;
+}
+
+.medal {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  flex: none;
+  width: 94px;
+  padding: 4px 0 6px;
+  border: 0;
+  background: none;
+  font: 400 var(--fs-sm) / 1.15 var(--font-body);
+  color: var(--text-2);
+  text-shadow: 0 1px 6px #000, 0 0 3px #000;
+  b {
+    margin-top: 2px;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  small {
+    font-size: var(--fs-xs);
+    color: var(--muted);
+  }
+  &:last-child {
+    width: 124px;
+  }
+  .ring {
+    padding: 3px;
+    border-radius: 50%;
+    background: conic-gradient(rgb(var(--c)) var(--p), #2c251f var(--p));
+  }
+  app-atlas-medal {
+    filter: saturate(0.6) brightness(0.75);
+  }
+  &:hover app-atlas-medal,
+  &.on app-atlas-medal {
+    filter: none;
+  }
+  &.on {
+    color: var(--title);
+    .ring {
+      box-shadow: 0 0 24px rgba(var(--c), 0.75);
+    }
+  }
+}
+
+.title .bad,
+.medal .bad {
+  color: var(--danger);
+}
+
+@container atlas (max-width: 1230px) {
+  :host {
+    --panel: 288px;
+  }
+  .search,
+  .results {
+    width: 190px;
+  }
+  .title h2 {
+    font-size: var(--fs-lg);
+  }
+  .bottom {
+    left: 0;
+  }
+  .medal {
+    width: 74px;
+    font-size: var(--fs-xs);
+    &:last-child {
+      width: 108px;
+    }
+  }
+  .zoom {
+    bottom: 128px;
+  }
+  .stages {
+    max-height: calc(100% - 118px - 226px);
+  }
+}
+
+// The tabs and the buttons meet in the middle: the title goes under them, beside the search.
+@container atlas (max-width: 1130px) {
+  .title {
+    top: 64px;
+    left: 208px;
+  }
+}
+
+// A big "App size" leaves little room: only the open tree shows its name.
+@container atlas (max-width: 920px) {
+  .medal,
+  .medal:last-child {
+    width: 62px;
+  }
+  .medal.on:last-child {
+    width: 92px;
+  }
+  .medal:not(.on) b {
+    height: 0;
+    margin: 0;
+    opacity: 0;
+  }
+}

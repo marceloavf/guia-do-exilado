@@ -10,11 +10,13 @@ const CATALOG_FILES = [
   path.join(ROOT, 'renderer', 'public', 'data', 'gem-catalog.json'),
 ];
 const ITEM_CATALOG_FILES = CATALOG_FILES.map((f) => path.join(path.dirname(f), 'item-catalog.json'));
+const RUNE_FILES = CATALOG_FILES.map((f) => path.join(path.dirname(f), 'rune-ids.json'));
 const MAX_NOTES_CHARS = 8000;
 const MAX_NODE_DEPTH = 40;
 
 let catalog = null;
 let itemCatalog = null;
+let runes = null;
 
 // Unique names and mod text by game id (Maxroll), generated from Path of Building by npm run items:catalog.
 function loadItemCatalog() {
@@ -31,6 +33,35 @@ function loadItemCatalog() {
   }
   return itemCatalog;
 }
+
+const runeSlug = (name) =>
+  String(name)
+    .normalize('NFD')
+    .toLowerCase()
+    .replace(/[^a-z0-9\s-]/g, '')
+    .replace(/[\s-]+/g, '-');
+
+// Names of runes, soul cores and idols: by the game id (Maxroll) and by the address-like name (Mobalytics, PoE Vault).
+function loadRunes() {
+  if (runes) return runes;
+  runes = { byId: new Map(), bySlug: new Map() };
+  for (const file of RUNE_FILES) {
+    try {
+      const all = Object.entries(JSON.parse(fs.readFileSync(file, 'utf8')));
+      runes = { byId: new Map(all), bySlug: new Map(all.map(([, name]) => [runeSlug(name), name])) };
+      break;
+    } catch {
+      continue;
+    }
+  }
+  return runes;
+}
+
+const runeById = (id) => (id ? loadRunes().byId.get(String(id).split('/').at(-1)) || humanizeGameId(id) : '');
+const runeBySlug = (slug) => (slug ? loadRunes().bySlug.get(String(slug)) || humanizeSlug(slug).replace(/\b(?:Of|The)\b/g, (w) => w.toLowerCase()) : '');
+
+// Left out of the item when the build gives none.
+const withSockets = (item, names) => (names.length ? { ...item, sockets: names } : item);
 
 function uniqueById(id) {
   const u = loadItemCatalog().uniques;
@@ -57,11 +88,14 @@ function loadCatalog() {
     for (const [name, g] of Object.entries(gems || {})) {
       const entry = { name, id: String(g.id || ''), support: g.support === true };
       if (g.slug) bySlug.set(String(g.slug), entry);
-      if (entry.id) {
-        byId.set(entry.id, entry);
-        byTail.set(entry.id.split('/').pop(), entry);
+      // "old" = a renamed gem under its previous name; its id is the current gem's. "also" = other ids with this name.
+      for (const id of [entry.id, ...(g.also ?? [])]) {
+        if (!id || (g.old && byId.has(id))) continue;
+        byId.set(id, entry);
+        byTail.set(id.split('/').pop(), entry);
       }
     }
+    for (const [slug, entry] of bySlug) bySlug.set(slug, byId.get(entry.id) ?? entry);
     break;
   }
   catalog = { bySlug, byId, byTail };
@@ -146,7 +180,12 @@ function tidy(text) {
 }
 
 function joinNotes(parts) {
-  const text = parts.filter(Boolean).join('\n\n');
+  let text = '';
+  for (const part of parts.filter(Boolean)) {
+    text += (text && '\n\n') + part;
+    // The rest is cut anyway: a build can repeat one long note hundreds of times.
+    if (text.length > MAX_NOTES_CHARS) break;
+  }
   return text.length > MAX_NOTES_CHARS ? text.slice(0, MAX_NOTES_CHARS - 1).trimEnd() + '…' : text;
 }
 
@@ -155,6 +194,9 @@ Object.assign(exports, {
   gemById,
   uniqueById,
   modLinesById,
+  runeById,
+  runeBySlug,
+  withSockets,
   humanizeSlug,
   humanizeGameId,
   richText,

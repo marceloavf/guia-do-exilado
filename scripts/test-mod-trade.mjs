@@ -162,7 +162,7 @@ test('mod que não rola no tipo escolhido fica fora', () => {
 test('base: ilvl mínimo, preço, status e URL', () => {
   const rings = load('rings');
   const r = buildModTradeQuery('base', sel({ cls: 'rings', minItemLevel: 82 }), { data: rings, stats: new Map(), league: 'Rise of the Abyssal', status: 'online', price: { currency: 'divine', min: 1, max: 0 } });
-  assert.deepEqual(r.query.query.filters.type_filters.filters, { category: { option: 'accessory.ring' }, ilvl: { min: 82 } });
+  assert.deepEqual(r.query.query.filters.type_filters.filters, { category: { option: 'accessory.ring' }, rarity: { option: 'nonunique' }, ilvl: { min: 82 } });
   assert.deepEqual(r.query.query.filters.trade_filters, { filters: { price: { option: 'divine', min: 1 } } });
   assert.deepEqual(r.query.query.status, { option: 'online' });
   // The site ignores "?q=" since 18/12/2026: the query goes in the path as base64url gzip.
@@ -204,6 +204,25 @@ test('casamento: só texto exato ou oposto, nunca a forma solta', () => {
   assert.deepEqual(m.ids.get('Delirium Fog in Map dissipates #% slower'), [{ id: 'explicit.stat_2', neg: true }]);
   assert.deepEqual(m.ids.get('#% increased Experience gain in Map'), [{ id: 'explicit.stat_3', neg: false }]);
   assert.ok(m.missing.some((x) => x.id === 'Map contains # additional Rare Chests'));
+});
+
+test('mod que o site separa como (Local) procura também esse id: velocidade do arco e a da luva', () => {
+  const entries = [
+    { id: 'explicit.stat_681332047', text: '#% increased Attack Speed' },
+    { id: 'explicit.stat_210067635', text: '#% increased Attack Speed (Local)' },
+    { id: 'explicit.stat_3299347043', text: '# to maximum Life' },
+  ];
+  const speed = '#% increased Attack Speed';
+  const groupsOf = (cls, p) => {
+    const data = load(cls);
+    const { ids } = matchModStats(modDefs(data), [{ id: 'explicit', entries }], tradeOverrides('base', cls));
+    return buildModTradeQuery('base', sel({ cls, ...p }), { data, stats: ids }).query.query.stats;
+  };
+  const either = (value) => [{ id: 'explicit.stat_681332047', ...value }, { id: 'explicit.stat_210067635', ...value }];
+  assert.deepEqual(groupsOf('bows', { mods: { [speed]: 15 } }), [{ type: 'count', value: { min: 1 }, filters: either({ value: { min: 15 } }) }]);
+  assert.deepEqual(groupsOf('bows', { avoid: [speed] }), [{ type: 'not', filters: either({}) }]);
+  // A line with no local version keeps its single id.
+  assert.deepEqual(groupsOf('gloves', { mods: { '+# to maximum Life': 0 } }), [{ type: 'and', filters: [{ id: 'explicit.stat_3299347043' }] }]);
 });
 
 // The 12 tablets copied from the game by the author (debug-itens.log, English client, Ctrl+Alt+C).

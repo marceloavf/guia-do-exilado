@@ -1,0 +1,165 @@
+@if (rep(); as r) {
+  @let log = svc.log()!;
+  @if (note()) {
+    <p class="note" role="status">{{ note() }}</p>
+  }
+
+  <div class="top">
+    <section class="pn mp">
+      <app-castles-replay [log]="log" [at]="at()" [glow]="glow()" />
+      <div class="play">
+        <button type="button" class="btn small primary" (click)="toggle()">{{ playing() ? '❚❚' : '▶' }} {{ (playing() ? 'castles.rep.pause' : 'castles.rep.play') | t }}</button>
+        <input type="range" min="0" [max]="slider" [value]="share() * slider" (input)="slide($any($event.target).value)" [attr.aria-label]="'castles.rep.moment' | t" [attr.aria-valuetext]="when()" />
+        <b>{{ when() }}</b>
+      </div>
+    </section>
+
+    <section class="pn lead">
+      <h3>{{ title() }}</h3>
+      <p>{{ text() }}</p>
+      @for (f of board(); track f.id) {
+        <div class="lf" [class]="f.id">
+          <app-castles-portrait [faction]="f.id" />
+          <span>
+            <b class="fn">{{ f.id }}</b>
+            <small>{{ 'castles.rep.tookLost' | t: { a: f.taken, b: f.lost } }}</small>
+          </span>
+          <b class="big">{{ f.n }}</b>
+          <span class="dl">
+            <b [class.up]="f.d > 0" [class.bad]="f.d < 0">{{ signed(f.d) || ('castles.rep.same' | t) }}</b>
+            <small>{{ 'castles.rep.was' | t: { x: f.was } }}</small>
+          </span>
+        </div>
+      }
+    </section>
+  </div>
+
+  <section class="pn bx">
+    <h3 class="h">{{ 'castles.rep.chart' | t }}</h3>
+    <app-castles-chart [log]="log" [from]="r.from" [to]="r.to" [at]="at()" (pick)="goTo($event)" />
+  </section>
+
+  <div class="tiles">
+    <section class="pn tl">
+      <b>{{ num(r.takes.length) }}</b>
+      <span>{{ (r.takes.length === 1 ? 'castles.rep.takenOne' : 'castles.rep.takenN') | t }}</span>
+      <small>{{ r.previousTakes === null ? since() : ('castles.rep.previous' | t: { x: num(r.previousTakes) }) }}</small>
+    </section>
+    <section class="pn tl">
+      <b>{{ r.leadChanges }}</b>
+      <span>{{ (r.leadChanges === 1 ? 'castles.rep.leadOne' : 'castles.rep.leadN') | t }}</span>
+      <small>{{ r.leader ? ('castles.rep.ahead' | t: { f: r.leader }) : ('castles.rep.tie' | t) }}</small>
+    </section>
+    <section class="pn tl">
+      <b>{{ num(r.takers) }}</b>
+      <span>{{ (r.takers === 1 ? 'castles.rep.takerOne' : 'castles.rep.takerN') | t }}</span>
+      <small>{{ 'castles.rep.owners' | t: { x: num(r.owners) } }}</small>
+    </section>
+    <section class="pn bx">
+      <h3 class="h fold">
+        {{ 'castles.rep.hours' | t }}
+        <small class="keys">
+          @for (l of [0, 1, 2]; track l) {
+            <span><i [class]="'q' + l"></i>{{ 'castles.rep.level.' + l | t }}</span>
+          }
+          @if (missingHours()) {
+            <span><i class="none"></i>{{ 'castles.rep.level.none' | t }}</span>
+          }
+        </small>
+      </h3>
+      <div class="bars">
+        @for (b of bars(); track b.i) {
+          <span role="img" [title]="b.tip" [attr.aria-label]="b.tip">
+            <em>{{ b.i === r.peakHour ? b.n : '' }}</em>
+            <i [class]="b.look" [style.height.%]="b.height"></i>
+            <small>{{ b.i % 3 ? '' : b.i }}</small>
+          </span>
+        }
+      </div>
+    </section>
+  </div>
+
+  <div class="two">
+    <section class="pn bx">
+      <h3 class="h">{{ 'castles.rep.contested' | t }} <small>{{ 'castles.rep.contested.d' | t }}</small></h3>
+      @for (c of r.contested; track c.index) {
+        <div class="dis">
+          <span>
+            <b>{{ svc.name(c.index) }}</b>
+            <small>{{ (c.times === 1 ? 'castles.rep.fellOne' : 'castles.rep.fell') | t: { n: c.times } }}</small>
+          </span>
+          @for (h of c.hops; track $index) {
+            <span class="hop">
+              <i [style.background]="h.faction ? chart(h.faction) : '#6b5a4c'"></i>
+              <span>
+                <b class="fc" [class]="h.faction ?? ''">{{ h.faction ?? ('castles.destroyed' | t) }}</b>
+                <small>{{ h.now ? ('castles.ago' | t: { t: span(h.ms) }) : span(h.ms) }}</small>
+              </span>
+            </span>
+          }
+        </div>
+      } @empty {
+        <p class="empty">{{ 'castles.rep.empty' | t }}</p>
+      }
+    </section>
+
+    <section class="pn bx">
+      <h3 class="h">{{ 'castles.rep.takers' | t }} <small>{{ 'castles.rep.takenN' | t }}</small></h3>
+      @for (p of r.topTakers; track p.account; let i = $index) {
+        <div class="li">
+          <span class="pos">{{ i + 1 }}</span>
+          <span>
+            <b>{{ p.account }}</b>
+            <small><span class="fc" [class]="p.faction">{{ p.faction }}</span> · {{ 'castles.rep.lostHas' | t: { a: p.lost, b: p.has } }}</small>
+          </span>
+          <span class="r">{{ p.taken }}</span>
+        </div>
+      } @empty {
+        <p class="empty">{{ 'castles.rep.empty' | t }}</p>
+      }
+    </section>
+  </div>
+
+  <section class="pn bx">
+    <h3 class="h">{{ 'castles.rep.records' | t }} <small>{{ since() }}</small></h3>
+    @let k = r.records;
+    <div class="recs">
+      @if (k.longest; as x) {
+        <div>
+          <small>{{ 'castles.rep.longest' | t }}</small>
+          <b>{{ span(x.ms) }}</b>
+          <span>{{ svc.name(x.index) }}, <span class="fc" [class]="x.faction">{{ x.faction }}</span></span>
+        </div>
+      }
+      @if (k.shortest; as x) {
+        <div>
+          <small>{{ 'castles.rep.shortest' | t }}</small>
+          <b>{{ span(x.ms) }}</b>
+          <span>{{ svc.name(x.index) }}, {{ x.account || '—' }}</span>
+        </div>
+      }
+      @if (k.most; as x) {
+        <div>
+          <small>{{ 'castles.rep.most' | t }}</small>
+          <b>{{ castles(x.n) }}</b>
+          <span>{{ x.account }}, <span class="fc" [class]="x.faction">{{ x.faction }}</span></span>
+        </div>
+      }
+      @if (k.busiest; as x) {
+        <div>
+          <small>{{ 'castles.rep.busiest' | t }}</small>
+          <b>{{ castles(x.n) }}</b>
+          <span>{{ hourSlot(x.at) }}</span>
+        </div>
+      }
+    </div>
+  </section>
+} @else if (svc.warStatus() === 'loading' || svc.warBusy()) {
+  <p class="pn msg" role="status">{{ 'castles.rep.loading' | t }}</p>
+} @else {
+  <section class="pn msg">
+    <h3>{{ (svc.warStatus() === 'none' ? 'castles.rep.none' : 'castles.rep.error') | t }}</h3>
+    <p>{{ (svc.warStatus() === 'none' ? 'castles.rep.none.d' : 'castles.error.d') | t }}</p>
+    <button type="button" class="btn small primary" [disabled]="svc.warBusy()" [appBusy]="svc.warBusy()" (click)="svc.loadWar(true)">{{ 'castles.retry' | t }}</button>
+  </section>
+}

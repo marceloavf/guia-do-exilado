@@ -1,7 +1,7 @@
 // Only used when rebuilding gives back exactly the same text, so a search is never "customized" into something different.
 import type { SavedString, SavedVendorSel } from '../background/models';
 import { SEARCH_LIMIT } from './regex';
-import { LEGACY_CLASS_PATTERNS, type RegexLang, VENDOR_CLASSES, VENDOR_GROUPS, atLeast, atMost, buildVendorRegex, optPattern } from './vendor-regex';
+import { LEGACY_CLASS_PATTERNS, LEGACY_NUMBER_PATTERNS, type RegexLang, VENDOR_CLASSES, VENDOR_GROUPS, atLeast, atMost, buildVendorRegex, optPattern } from './vendor-regex';
 
 /** Longer texts are not vendor searches made by Create (the game limit is 250). */
 const MAX_TEXT = 400;
@@ -52,7 +52,7 @@ function readTerms(terms: string[], lang: RegexLang): Omit<SavedVendorSel, 'modM
     else if (req) sel.maxReqLevel = numberOf(req[1], atMost);
     else
       for (const p of pieces(term)) {
-        const ms = p.match(pt ? /^movimento aumentada em (.+)%$/ : /^(.+)% i\.\*mov$/);
+        const ms = p.match(pt ? /^\^velocidade de movimento aumentada em (.+)%$/ : /^(.+)% increased mov$/);
         const known = table.get(p);
         if (ms) sel.moveSpeed = numberOf(ms[1], atLeast);
         else if (known?.cls) sel.classes.push(known.cls);
@@ -66,8 +66,10 @@ function readTerms(terms: string[], lang: RegexLang): Omit<SavedVendorSel, 'modM
 const escapeRx = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /** Old patterns become the current ones (each whole "a|b" piece of a quoted term), so the saved search reopens and pastes right. */
-const upgradeLegacy = (text: string): string =>
-  Object.entries(LEGACY_CLASS_PATTERNS).reduce((t, [from, to]) => t.replace(new RegExp(`(?<=["|])${escapeRx(from)}(?=["|])`, 'g'), to), text);
+const upgradeLegacy = (text: string): string => {
+  const words = Object.entries(LEGACY_CLASS_PATTERNS).reduce((t, [from, to]) => t.replace(new RegExp(`(?<=["|])${escapeRx(from)}(?=["|])`, 'g'), () => to), text);
+  return LEGACY_NUMBER_PATTERNS.reduce((t, [from, to]) => t.replace(from, () => to), words);
+};
 
 export function recoverVendorSel(text: string): SavedVendorSel | null {
   const clean = upgradeLegacy(text.trim());
