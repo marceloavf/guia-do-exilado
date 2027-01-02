@@ -1785,7 +1785,6 @@ export const EN: Record<string, string> = {
   'price.travelNext': 'That one was already sold. Click again to go to the same seller\'s next one.',
   'price.cat': 'Catalyst',
   'price.extract.runes': 'Runes',
-  'price.extract.orb': 'Orb of Extraction',
   'price.demand': 'in demand',
   'price.demandHint': 'The site marks this item as in demand.',
   'price.gone': 'Gone',

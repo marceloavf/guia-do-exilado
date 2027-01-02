@@ -1779,7 +1779,6 @@ export const PT_BR: Record<string, string> = {
   'price.travelNext': 'Esse já foi vendido. Clique de novo para ir ao próximo do mesmo vendedor.',
   'price.cat': 'Catalisador',
   'price.extract.runes': 'Runas',
-  'price.extract.orb': 'Orb of Extraction',
   'price.demand': 'em alta',
   'price.demandHint': 'O site marca este item como muito procurado.',
   'price.gone': 'Vendido',

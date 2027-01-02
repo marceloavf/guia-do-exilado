@@ -492,6 +492,10 @@ input[type='text'] {
     border-radius: 50%;
     background: var(--copper);
   }
+  // The tag says its own date, in the place of these.
+  .plot:has(.tag) + .ends {
+    visibility: hidden;
+  }
   .tag {
     position: absolute;
     top: calc(100% + 2px);

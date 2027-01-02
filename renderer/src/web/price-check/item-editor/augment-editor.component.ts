@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { plainText } from '../../background/plain-text';
 import { TPipe } from '../../i18n/i18n';
-import { GamePipe } from '../game-text.service';
+import { GamePipe, GameTextService } from '../game-text.service';
 import { ClickOutsideDirective } from '../../ui/click-outside.directive';
 import { value } from '../filters/util';
 import { PriceCheckState } from '../price-check.state';
@@ -19,6 +19,7 @@ import { lowerIsBetter } from '../trade/stat-extra';
 export class AugmentEditorComponent {
   protected state = inject(PriceCheckState);
   private data = inject(PriceDataService);
+  private game = inject(GameTextService);
 
   protected readonly augKind = signal<'rune' | 'soulcore' | 'idol'>('rune');
   protected readonly augKinds = ['rune', 'soulcore', 'idol'] as const;
@@ -37,7 +38,7 @@ export class AugmentEditorComponent {
       // One value per "#" of the text; "Adds # to #" is searched by the average.
       let i = 0;
       const text = e.text.replace(/#/g, () => String((e.values[i++] ?? 0) * n));
-      if (q && !plainText(a.name).includes(q) && !plainText(text).includes(q)) continue;
+      if (q && ![a.name, text, this.game.name(a.name), this.game.stat(text)].some((x) => plainText(x).includes(q))) continue;
       rows.push({ name: a.name, icon: a.icon, tier: a.tier, text, id: e.id, value: (value(e.values.slice(0, i)) ?? e.values[0] ?? 0) * n });
     }
     return rows.slice(0, 60);
@@ -56,7 +57,7 @@ export class AugmentEditorComponent {
     this.state.plan.update((p) => {
       if (!p) return p;
       const stats = p.stats.filter((s) => s.key !== 'aug');
-      if (!same) stats.unshift({ key: 'aug', kind: 'stat', tradeId: r.id, tag: 'rune', text: `${r.text} (${r.name})`, value: r.value, enabled: true, min: lowerBetter ? null : r.value, max: lowerBetter ? r.value : null, lowerBetter, editor: r.name });
+      if (!same) stats.unshift({ key: 'aug', kind: 'stat', tradeId: r.id, tag: 'rune', text: `${r.text} (${r.name})`, textPt: this.game.pt() ? `${this.game.stat(r.text)} (${this.game.name(r.name)})` : undefined, value: r.value, enabled: true, min: lowerBetter ? null : r.value, max: lowerBetter ? r.value : null, lowerBetter, editor: r.name });
       return { ...p, stats };
     });
     this.state.dirty.set(true);

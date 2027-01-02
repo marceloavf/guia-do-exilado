@@ -61,7 +61,7 @@ ok(kind('https://poe.ninja/poe2/profile/%2E%2E/x/character/y').startsWith('erro:
 {
   // Character link copied from the poe.ninja builds list.
   const c = input.classifyInput('https://poe.ninja/poe2/builds/runesofaldur/character/Conta-0416/Persona#i=0');
-  same([c.kind, c.account, c.league, c.character, c.url], ['ninja', 'Conta-0416', 'runesofaldur', 'Persona', 'https://poe.ninja/poe2/profile/Conta-0416/runesofaldur/character/Persona'], 'poe.ninja: link de personagem da lista de builds');
+  same([c.kind, c.account, c.league, c.character, c.url], ['ninja', 'Conta-0416', 'runesofaldur', 'Persona', 'https://poe.ninja/poe2/builds/runesofaldur/character/Conta-0416/Persona'], 'poe.ninja: link de personagem da lista de builds');
 }
 const links = {
   'https://pobb.in/DttTF88yOjkA': ['paste', 'pobbin', 'https://pobb.in/DttTF88yOjkA/raw'],
@@ -855,6 +855,8 @@ ok(input.canRefresh(withSource('ninja', 'https://poe.ninja/poe2/profile/Conta-1/
   const { isLiveLink } = await import('../renderer/src/web/builds/follow/follow-link.ts');
   const links = {
     'https://poe.ninja/poe2/profile/Conta-1/standard/character/Boneco': true,
+    'https://poe.ninja/poe2/builds/standard/character/Conta-1/Boneco': true,
+    'https://poe.ninja/poe2/builds/standard': false,
     'https://maxroll.gg/poe2/build-guides/ice-shot-deadeye-build-guide': true,
     'https://maxroll.gg/poe2/planner/ab12cd34': true,
     'https://mobalytics.gg/poe-2/builds/chaos-dot-lich-starter': true,

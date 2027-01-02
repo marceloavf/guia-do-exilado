@@ -273,6 +273,15 @@ await test('gema bruta: nível pelas propriedades quando não vem no nome', () =
   assert.equal(p.priceFor(idx, named).div, 3.33);
 });
 
+await test('limite apertado: os itens principais são todos baixados antes das buscas a mais', async () => {
+  const site = siteWith([...many(150, 'currency', 'Divine Orb'), ...rares(300)]);
+  // 6 searches and 15 pages of currency, with no room left for an extra search.
+  const r = await p.readStash({ trade: site, league: 'Standard', account: 'Exilado#1234', budget: 23 });
+  assert.equal(r.listings.filter((l) => l.tab === 'currency').length, 150);
+  assert.equal(site.calls.filter((c) => c === 'search').length, 6);
+  assert.equal(r.capped, true);
+});
+
 await test('teto de pedidos: nunca passa e conta o que não foi lido', async () => {
   const t = fakeTrade({ totals: { currency: 1000, 'map.fragment': 1000, unique: 1000, all: 5000 } });
   const r = await p.readStash({ trade: t, league: 'Standard', account: 'Exilado#1234', budget: 20 });

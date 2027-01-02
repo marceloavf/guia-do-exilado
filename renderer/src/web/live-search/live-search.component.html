@@ -86,13 +86,13 @@
       }
     </header>
 
-    @if (authBusy()) {
+    @if (authBusy() && !auth()?.loggedIn) {
       <p class="acc">{{ 'set.price.login.waiting' | t }}</p>
     } @else if (auth()?.loggedIn) {
       <p class="acc in">
         <app-icon name="check" [size]="15" [stroke]="2.2" />
         <span>{{ auth()?.account ? ('set.price.login.onAs' | t: { name: auth()!.account }) : ('set.price.login.on' | t) }}</span>
-        <button class="link-btn" (click)="logout()">{{ 'set.price.login.logout' | t }}</button>
+        <button class="link-btn" [disabled]="authBusy()" (click)="logout()">{{ 'set.price.login.logout' | t }}</button>
       </p>
     } @else {
       <p class="acc">

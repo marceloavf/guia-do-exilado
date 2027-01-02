@@ -138,7 +138,7 @@ let castles = [];
     }
     close() {}
   };
-  const card = { rows: 0, warnings: 0, shown: 0, stopped: [] };
+  const card = { rows: 0, warnings: 0, shown: 0, stopped: [], close: null };
   const hex = (n) => String(n).padStart(32, '0');
   const INVITE = 'convite-do-vendedor';
   const listing = { item: { name: 'Grim Reach', typeLine: 'Warmonger Bow' }, listing: { price: { amount: 5, currency: 'divine' }, hideout_token: INVITE } };
@@ -147,9 +147,10 @@ let castles = [];
   shared.trade = { liveBlockedUntil: () => 0, data: async () => ({ static: [] }), fetchListings };
   shared.config = { live: { card: true } };
   shared.gameMissing = false;
-  const live = load('trade/trade-live-ipc.cjs', ['trade/trade.cjs', 'trade/rate-gate.cjs', 'trade/trade-live.cjs', 'trade/trade-site.cjs', 'trade/hideout-token.cjs', 'trade/request-item.cjs', 'app/security.cjs'], {
+  const live = load('trade/trade-live-ipc.cjs', ['trade/trade.cjs', 'trade/rate-gate.cjs', 'trade/trade-live.cjs', 'trade/trade-site.cjs', 'trade/hideout-token.cjs', 'trade/request-item.cjs', 'trade/league.cjs', 'app/security.cjs'], {
     'trade/trade-auth.cjs': { canSign: async () => true, authSession: () => ({ cookies: { get: async () => [] }, getUserAgent: () => 'x' }) },
     'windowing/live-window.cjs': {
+      registerLiveWindowIpc: ({ onClose }) => (card.close = onClose),
       updateLive: ({ rows, warnings }, opts) => (screens.push(['card', { rows }]), Object.assign(card, { rows: rows.length, warnings: warnings.length, stopped: warnings.filter((w) => w.reason).map((w) => [w.name, w.reason]), shown: card.shown + (opts?.show ? 1 : 0) })),
     },
   });
@@ -296,6 +297,10 @@ let castles = [];
   await pass(3 * 60 * 1000);
   same(card.stopped, [], 'busca ao vivo: a linha da busca parada sai do card sozinha');
   await refuse();
+  same(card.stopped, stoppedRows, 'busca ao vivo: a linha da busca parada volta ao card');
+  card.close();
+  same(card.stopped, [], 'busca ao vivo: fechar o card tira a linha da busca parada');
+  await refuse();
   for (const { id: each } of (await ask('live:state')).data.searches) {
     await ask('live:renew', each);
     await ask('live:stop', each);
@@ -361,6 +366,25 @@ let castles = [];
   const stopped = newNotices();
   same(texts(stopped), [['Busca ao vivo parou · Arco velho', 'O limite do site de trade acabou. Espere um pouco e ligue de novo.']], 'busca ao vivo: avisa quando o limite do site para a busca');
   same(await opens(stopped[0]), ['app', '#/ferramentas?tab=live'], 'busca ao vivo: clicar no aviso abre a aba para ligar de novo');
+
+  // "Turn all on" leaves out the searches of a league that has ended.
+  for (const s of (await ask('live:state')).data.searches) await ask('live:remove', s.id);
+  await ask('live:add-link', `${SITE}/trade/search/poe2/Standard/abcd1234`, 'De agora');
+  await ask('live:add-link', `${SITE}/trade/search/poe2/Antiga/efgh5678`, 'Da liga antiga');
+  for (const s of (await ask('live:state')).data.searches) await ask('live:stop', s.id);
+  shared.trade.leagueList = { value: { list: [{ id: 'Standard' }] } };
+  const listed = async () => (await ask('live:state')).data.searches.map((s) => [s.name, s.ended, s.status]).sort();
+  same(await listed(), [['Da liga antiga', true, 'paused'], ['De agora', false, 'paused']], 'busca ao vivo: a lista marca a busca de liga que acabou');
+  let since = connections;
+  const all = await ask('live:start-all');
+  await settle();
+  same([all.ok, connections - since, await listed()], [true, 1, [['Da liga antiga', true, 'paused'], ['De agora', false, 'connecting']]], 'busca ao vivo: ligar todas não liga a de liga que acabou');
+  for (const s of (await ask('live:state')).data.searches) if (!s.ended) await ask('live:remove', s.id);
+  since = connections;
+  const old = await ask('live:start-all');
+  await settle();
+  same([old.error, connections - since], ['As buscas desligadas são de uma liga que já acabou.', 0], 'busca ao vivo: só com buscas antigas, ligar todas diz que a liga acabou');
+  delete shared.trade.leagueList;
   live.stopTradeLive();
 }
 

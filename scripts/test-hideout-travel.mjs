@@ -161,6 +161,17 @@ const listing = (token) => ({ id: REF.id, listing: { hideout_token: token } });
 }
 
 {
+  // The PC's clock is ahead: every invite looks expired, and the second click still has to confirm.
+  const answers = [{ success: false, continue: 'xyz' }, { success: true }];
+  const sent = [];
+  const c = siteClient();
+  c.http = async (url, init) => (init.method === 'POST' ? (sent.push(init.body), answers.shift()) : { result: [listing(jwt(2, -400))] });
+  await assert.rejects(() => c.travelToHideout(jwt(1, -400), REF), (err) => err.code === 'demand');
+  assert.deepEqual(await c.travelToHideout(jwt(1, -400), REF), { success: true }, 'relógio adiantado: o segundo clique confirma');
+  assert.equal(sent[1].continue, 'xyz');
+}
+
+{
   const token = jwt(1, 300);
   const fail = { on: true };
   const c = siteClient(() => listing(jwt(2, 300)), () => {

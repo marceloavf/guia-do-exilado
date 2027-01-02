@@ -38,6 +38,8 @@ const FAIL_TTL_MS = 3 * 60 * 1000;
 const LEAGUES_TTL_MS = 60 * 60 * 1000;
 // The site did not read the hideout token (session, limit): it can still be used.
 const TRAVEL_KEEP_STATUS = new Set([401, 403, 408, 429]);
+// Least time to confirm an item in demand.
+const CONFIRM_MS = 60 * 1000;
 const NINJA_RETRY_MS = 30 * 1000;
 // A search in Economy asks for every category at once, from each player's computer.
 const NINJA_AT_ONCE = 4;
@@ -524,8 +526,7 @@ class TradeClient {
     // Checked before the rate gate, so a click while signed out does not use up the next slot.
     if (!(await this.hasLogin())) throw new TradeError(tr('Entre na sua conta do trade em Configurações → Preço.', 'Sign in to the trade site in Settings → Price check.'), { code: 'login' });
     const held = this.inDemand.get(asked);
-    const until = held && tokenExp(held.token);
-    const confirmed = until && until <= Date.now() ? null : held;
+    const confirmed = held && held.until <= Date.now() ? null : held;
     // One confirmation per answer of the site goes without the pause between clicks.
     const confirming = !!confirmed?.quick;
     if (confirming) this.inDemand.set(asked, { ...confirmed, quick: false });
@@ -563,7 +564,10 @@ class TradeClient {
     this.log('esconderijo: viagem pedida', { ok: !!j.success, disputado: !!j.continue });
     // Like the site: an item in demand needs a second click, with the same token and the value of this answer.
     if (!j.success && j.continue) {
-      this.inDemand.set(asked, { token, answer: j.continue, quick: !confirmed });
+      const exp = tokenExp(token);
+      // The site has just taken this token: one already past its time here means the PC's clock is ahead.
+      const until = exp && Math.max(exp, Date.now() + CONFIRM_MS);
+      this.inDemand.set(asked, { token, answer: j.continue, quick: !confirmed, until: until || Infinity });
       throw new TradeError(tr('O site diz que tem muita gente atrás deste item. Clique de novo para ir mesmo assim.', 'The site says this item is in demand. Click again to go anyway.'), { code: 'demand' });
     }
     this.spendToken(asked, token);

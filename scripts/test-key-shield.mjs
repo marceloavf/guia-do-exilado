@@ -383,4 +383,64 @@ for (const [name, order] of Object.entries(upTo)) {
   for (const k of ['Escape', 'Capslock', 'F5', 'D', '', undefined, 'Ctrl+Alt', 'Super+D', "Ctrl+'"]) same(letterOf(k), 0, `fora: ${k}`);
 }
 
+// ---------- The thread itself, with Windows faked: no real hook, no real key ----------
+{
+  const Module = require('node:module');
+  const shared = new Int32Array(new SharedArrayBuffer(rule.SHARED_BYTES));
+  const MARK = 77;
+  const [PASSED, HOLDS] = [9, 1];
+  const port = { watch: null, on: (_event, fn) => (port.watch = fn), postMessage: () => undefined };
+  const hook = { proc: null, set: 0, removed: [], got: [], events: [] };
+  const fakes = {
+    SetWindowsHookExW: () => (hook.set++, 'hook'),
+    UnhookWindowsHookEx: (h) => hook.removed.push(h),
+    CallNextHookEx: () => PASSED,
+    // Windows calls the hook from inside GetMessage; with no event left the wait ends.
+    GetMessageW: () => {
+      const e = hook.events.shift();
+      if (!e) return 0;
+      const [vk, up, extra] = e;
+      hook.got.push([hook.proc(0, 0, { vk, flags: up ? 0x80 : 0, extra }), Atomics.load(shared, rule.HELD + D)]);
+      return 1;
+    },
+  };
+  const koffi = {
+    load: () => ({ func: (sig) => fakes[/(\w+)\(/.exec(sig)[1]] ?? (() => 1) }),
+    struct: () => undefined,
+    proto: () => undefined,
+    pointer: () => undefined,
+    alloc: () => ({}),
+    decode: (event) => event,
+    register: (fn) => (hook.proc = fn),
+  };
+  const path = require.resolve('../main/src/shortcuts/key-shield-worker.cjs');
+  const cached = require.cache[path];
+  const orig = Module._load;
+  Module._load = function (request) {
+    if (request === 'koffi') return koffi;
+    if (request === 'node:worker_threads') return { parentPort: port, workerData: { keyShield: shared.buffer, ownKeyMark: MARK } };
+    return orig.apply(this, arguments);
+  };
+  try {
+    delete require.cache[path];
+    require(path);
+  } finally {
+    Module._load = orig;
+    require.cache[path] = cached;
+  }
+
+  port.watch();
+  same(hook.set, 0, 'thread: sem letra segurada não há gancho');
+  Atomics.store(shared, rule.HELD + D, 1);
+  Atomics.add(shared, rule.ASKED, 1);
+  hook.events = [[D, false, 0], [D, false, MARK], [D, true, MARK], [G, false, 0], [D, false, 0], [D, true, 0], [D, false, 0]];
+  port.watch();
+  same(
+    hook.got,
+    [[HOLDS, 1], [PASSED, 1], [PASSED, 1], [PASSED, 1], [HOLDS, 1], [PASSED, 0]],
+    'thread: a tecla do jogador fica retida, a do app (com a marca) e as outras passam, e a soltura passa',
+  );
+  same([hook.set, hook.removed, Atomics.load(shared, rule.HOOKED)], [1, ['hook'], 0], 'thread: o gancho sai logo depois da soltura');
+}
+
 done();

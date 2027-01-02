@@ -368,10 +368,48 @@ await test('uma busca que o site sempre recusa não impede as outras de religar'
   }
 });
 
-await test('uma conexão que nunca responde não prende as outras buscas', async () => {
-  const { live, pass } = await tenDropped(1006, (s, n) => n > 1 && s.onopen());
-  await pass(90 * 1000);
-  assert.equal(live.list().filter((s) => s.status === 'live').length, MAX_SEARCHES - 1);
+await test('uma conexão muda segura a fila só por alguns segundos, e tenta de novo sozinha', async () => {
+  const { live, at, start, sockets, pass } = await tenDropped(1006, (s, n) => n > 1 && s.onopen());
+  await pass(20 * 1000);
+  assert.ok(at[1] - at[0] <= 5_000, `a segunda esperou ${at[1] - at[0]} ms`);
+  assert.ok(at[MAX_SEARCHES - 1] - start <= 15_000, `a última esperou ${at[MAX_SEARCHES - 1] - start} ms`);
+  await pass(25 * 1000);
+  assert.equal(live.list().filter((s) => s.status === 'live').length, MAX_SEARCHES, 'a muda também voltou');
+  assert.ok(sockets[MAX_SEARCHES].closed, 'e a conexão muda foi fechada');
+});
+
+await test('site mudo para todas: param juntas, sem ficar insistindo', async () => {
+  const { live, at, stopped, pass } = await tenDropped(1006, () => {});
+  await pass(15 * 60 * 1000);
+  assert.deepEqual([live.list().map((s) => s.reason), stopped.length], [Array(MAX_SEARCHES).fill('failed'), MAX_SEARCHES]);
+  assert.ok(at.length <= 20, `${at.length} conexões novas`);
+});
+
+await test('a fila anda na hora quando o jogador pausa a busca da vez', async () => {
+  const { live, at, pass } = await tenDropped(1006, (s, n) => n > 1 && s.onopen());
+  await pass(5_500);
+  assert.equal(at.length, 1);
+  live.stop(live.list().find((s) => s.status === 'connecting').id);
+  await pass(1_000);
+  assert.ok(at.length > 1);
+});
+
+await test('pausada enquanto abre, a conexão muda não volta a tentar', async () => {
+  const { live, sockets, pass } = await tenDropped(1006, () => {});
+  for (const s of live.list()) live.stop(s.id);
+  const tried = sockets.length;
+  await pass(60 * 1000);
+  assert.equal(sockets.length, tried);
+  assert.ok(live.list().every((s) => s.status === 'paused'));
+});
+
+await test('anúncio que já saiu do ar não vira linha vazia', async () => {
+  const { live, sockets, found } = setup({ fetchNew: async () => [{ id: 'a'.repeat(32), gone: true }, { id: ID, listing: {}, item: {} }] });
+  await live.add({ league: 'Standard', searchId: 'Ab12Cd34Ef' });
+  sockets[0].onopen();
+  sockets[0].onmessage({ data: JSON.stringify({ new: ['a'.repeat(32), ID] }) });
+  await flush();
+  assert.deepEqual(found.map((f) => f.list.map((r) => r.id)), [[ID]]);
 });
 
 await test('o site limita a conta (1013): nenhuma conexão nova, e o motivo certo', async () => {
@@ -560,7 +598,7 @@ await test('o site pede para esperar: a conexão tenta de novo sem gastar as ten
   assert.deepEqual([live.list()[0].status, stopped], ['retrying', []]);
   assert.ok(tries <= 45, `espera longa não enche o registro: ${tries} tentativas em 20 min`);
   held = false;
-  await clock.advance(60_000);
+  await clock.advance(35_000);
   assert.equal(sockets.length, 1);
 });
 

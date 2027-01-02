@@ -109,11 +109,12 @@ function ninja(path) {
       `https://poe.ninja/poe2/pob/${id}`,
     );
   }
-  // Character links from the builds list (/poe2/builds/<league>/character/<account>/<character>) point to the same profile.
+  // Character links from the builds list (/poe2/builds/<league>/character/<account>/<character>) stay on that page: not every player there has a profile page.
   const fromList = seg[1] === 'builds' && seg[3] === 'character' && seg.length === 6;
   if ((seg[1] === 'profile' && seg[4] === 'character' && seg.length === 6) || fromList) {
     const [account, league, , character] = fromList ? [seg[4], seg[2], '', seg[5]] : seg.slice(2);
-    const url = `https://poe.ninja/poe2/profile/${enc(account)}/${enc(league)}/character/${enc(character)}`;
+    const at = fromList ? `builds/${enc(league)}/character/${enc(account)}` : `profile/${enc(account)}/${enc(league)}/character`;
+    const url = `https://poe.ninja/poe2/${at}/${enc(character)}`;
     return { kind: 'ninja', account, league, character, url };
   }
   return null;

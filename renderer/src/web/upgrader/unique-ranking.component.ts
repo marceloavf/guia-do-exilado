@@ -36,7 +36,7 @@ export class UniqueRankingComponent {
   protected readonly picked = computed(() => this.uniques().find((u) => u.name === this.store.uniquePicked()) ?? null);
   protected readonly shown = computed(() => (this.all() ? this.uniques() : this.uniques().filter((u, i) => i < FIRST || !!this.found(u) || u === this.picked())));
   protected readonly noneBetter = computed(() => !!this.uniques().length && !this.uniques().some((u) => u.score_percent > 0 && !u.wear_warnings?.length));
-  protected readonly ownRunes = computed(() => this.search.takesRunes() && this.store.uniquesAsked()?.augmentBehaviour === 'Copy Current');
+  protected readonly ownRunes = computed(() => this.search.takesRunes() && !!this.search.activeSlot()?.equipped && this.store.uniquesAsked()?.augmentBehaviour === 'Copy Current');
   protected readonly searched = computed(() => Object.keys(this.result().uniquesFound ?? {}).length);
   protected readonly maxLevel = computed(() => this.store.uniquesAsked()?.maxLevel ?? 0);
   protected readonly notCounted = computed(() => this.picked()?.lines.filter((l) => !l.counted).length ?? 0);

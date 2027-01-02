@@ -46,7 +46,7 @@ interface Entry {
 }
 
 function entries({ t, hotkeys, keyText, sections }: HelpSearchContext): Entry[] {
-  const entry = (hit: HelpHit, texts: readonly string[], extra?: string): Entry => ({ hit, extra, texts: texts.map((x) => plain(x, keyText)).filter(Boolean) });
+  const entry = (hit: HelpHit, texts: readonly string[], extra?: string): Entry => ({ hit, extra, texts: texts.map((x) => plain(x, keyText)).filter((x) => x && x !== hit.title) });
   return [
     ...LISTED_HOTKEYS.map((id) => entry({ icon: 'keyboard', title: t('help.hk.' + id), snippet: hotkeys[id] || t('help.unset'), key: id }, [], KEY_WORDS[id])),
     entry({ icon: 'keyboard', title: t('help.keys'), snippet: t('help.keys.d'), route: KEYS_ROUTE }, [], KEYS_PAGE_WORDS),

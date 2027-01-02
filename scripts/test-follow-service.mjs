@@ -347,6 +347,45 @@ const PRICED = ['Endgame (50+ div)', 'Act 1', 'Act 2', 'Early maps (Level 65+)',
   same(marks()[0], ['feita', 'feita', 'você'], 'e ao entrar nele o ato 2 fica feito');
 }
 
+// ---------- The Update button, and deleting a site build ----------
+{
+  provide(PobService, { profiles: () => [], setFollowed: () => undefined });
+  provide(I18n, { t: (key) => key });
+  const service = await start(buildOf(['Act 1']));
+  provide(FollowService, service);
+  provide(FollowImportStore, {});
+  const page = new FollowPageComponent();
+  const refreshable = (url) => (service.saved.set(buildOf(['Act 1'], { source: { kind: 'ninja', url } })), page.canRefresh());
+  const live = [
+    'https://maxroll.gg/poe2/build-guides/lich',
+    'https://maxroll.gg/poe2/planner/abc123',
+    'https://mobalytics.gg/poe-2/builds/lich',
+    'https://mobalytics.gg/poe-2/profile/alguem/builds/lich',
+    'https://www.poe-vault.com/poe2/witch/lich/guia',
+    'https://www.poe-vault.com/poe2/tools/build-planner?uid=abc',
+    'https://poe.ninja/poe2/profile/Conta-1234/liga/character/Brasa',
+    'https://poe.ninja/poe2/builds/liga/character/Conta-1234/Brasa',
+  ];
+  same(live.filter((url) => !refreshable(url)), [], 'atualizar: aparece com build do Maxroll, Mobalytics, PoE Vault e personagem do poe.ninja');
+  const fixed = ['', 'https://pobb.in/abc', 'https://poe.ninja/poe2/pob/abc', 'https://poe.ninja/poe2/builds/liga'];
+  same(fixed.filter(refreshable), [], 'atualizar: não aparece com código de PoB guardado num site, nem com outra página do poe.ninja');
+
+  const removed = [];
+  let reply = { ok: true };
+  bridge.follow.removeSiteBuild = async (id) => (removed.push(id), reply);
+  const shown = async (id) => {
+    await service.removeSiteBuild(id);
+    settle();
+    return screen.card.build?.name ?? null;
+  };
+  service.saved.set(buildOf(['Act 1'], { id: 'site' }));
+  same(await shown('outra'), 'Build', 'apagar outra build de site não tira a seguida da tela');
+  reply = { ok: false };
+  same(await shown('site'), 'Build', 'não deu para apagar: a build seguida continua na tela');
+  reply = { ok: true };
+  same([await shown('site'), removed], [null, ['outra', 'site', 'site']], 'apagar a build de site que está sendo seguida tira ela da tela');
+}
+
 // ---------- What the page says after a click ----------
 {
   const { ElementRef, Injector } = globalThis.__harnessModules['@angular/core'];

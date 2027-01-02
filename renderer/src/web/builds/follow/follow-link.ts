@@ -5,7 +5,7 @@ const enc = String.raw`[^/?#]+`;
 const LIVE_LINK = new RegExp(
   '^https://(?:' +
     [
-      `poe\\.ninja/poe2/profile/${enc}/${enc}/character/${enc}`,
+      `poe\\.ninja/poe2/(?:profile/${enc}/${enc}/character|builds/${enc}/character/${enc})/${enc}`,
       `maxroll\\.gg/poe2/(?:planner/${enc}|build-guides/.+)`,
       `mobalytics\\.gg/poe-2/(?:builds/${enc}|profile/${enc}/builds/${enc})`,
       `www\\.poe-vault\\.com/poe2/(?:tools/build-planner\\?uid=.+|${enc}/${enc}/${enc})`,

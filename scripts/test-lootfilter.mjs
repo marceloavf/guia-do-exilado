@@ -875,6 +875,10 @@ test('a rule without a tag counts too', () => {
   assert.deepEqual(landingOf('Hide\n\tBaseType "Divine"\n\n' + LADDER, IN_C, 'Divine Orb'), ['', 'Hide']);
 });
 
+test('a rule with Continue is not where the item lands', () => {
+  assert.deepEqual(landingOf('Show\n\tBaseType "Divine"\n\tSetFontSize 40\n\tContinue\n\n' + LADDER, IN_C, 'Divine Orb'), ['restex', 'Show']);
+});
+
 test('nothing is said when it is not certain', () => {
   // Stacks of six: whether the rule for three takes them depends on the drop. A rule by item level could take some.
   assert.equal(landingOf(LADDER, { type: 'currency->stacked', tier: 'six' }, 'Exalted Orb'), null);

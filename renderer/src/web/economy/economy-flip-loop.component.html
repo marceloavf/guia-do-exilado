@@ -3,7 +3,7 @@
   <b>
     <app-eco-amount [text]="eco.fmt(loop().amounts[0])" [src]="h.itemIcon(loop().steps[0])" [name]="h.name(loop().steps[0])" />
     @if (stakeDiv(); as d) {
-      <span class="muted">(<app-eco-amount [text]="eco.fmt(d)" [src]="eco.orbIcon('Divine Orb')" [name]="eco.nm('Divine Orb')" />)</span>
+      &ngsp;<span class="muted">(<app-eco-amount [text]="eco.fmt(d)" [src]="eco.orbIcon('Divine Orb')" [name]="eco.nm('Divine Orb')" />)</span>
     }
   </b>
 </div>

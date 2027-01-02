@@ -18,8 +18,10 @@ const MAX_RETRIES = 6;
 // A socket open this long counts as healthy: the next drop starts the retries again.
 const STABLE_MS = 2 * 60 * 1000;
 // Reconnections go one at a time: how long one may take, and how often the others look if it is done.
-const TURN_MS = 30_000;
+const TURN_MS = 4_000;
 const QUEUE_MS = 200;
+// A site that never answers leaves the socket opening forever.
+const OPEN_MS = 20_000;
 // What the trade page does with these: it stops for good (account limited) or waits (server restarting).
 const CLOSE_LIMITED = 1013;
 const CLOSE_RESTART = 1012;
@@ -370,8 +372,16 @@ class LiveSearches {
     // Removed or paused while the socket was opening.
     if (!this.searches.has(s.id) || s.gen !== gen || s.status !== 'connecting') return closeQuietly(socket);
     s.socket = socket;
+    s.openTimer = this.timers.set(() => {
+      s.openTimer = null;
+      s.socket = null;
+      this.log('busca ao vivo: conexão sem resposta', { id: s.id });
+      closeQuietly(socket);
+      this.refused(s);
+    }, OPEN_MS);
     socket.onopen = () => {
       if (s.socket !== socket) return;
+      this.opened(s);
       s.status = 'live';
       s.refused = 0;
       s.openedAt = this.now();
@@ -386,6 +396,7 @@ class LiveSearches {
     socket.onclose = (ev) => {
       if (s.socket !== socket) return;
       s.socket = null;
+      this.opened(s);
       this.log('busca ao vivo: conexão fechou', { id: s.id, code: ev?.code });
       const opened = s.openedAt;
       if (opened && this.now() - opened >= STABLE_MS) s.retries = 0;
@@ -394,6 +405,12 @@ class LiveSearches {
       if (!opened) return this.refused(s);
       this.retry(s, ev?.code === CLOSE_RESTART ? RESTART_MS : 0);
     };
+  }
+
+  // It answered, for better or worse.
+  opened(s) {
+    if (s.openTimer) this.timers.clear(s.openTimer);
+    s.openTimer = null;
   }
 
   // The site's limit holds the connection: that is not a failed try. A long wait is checked now and then: every try goes to the log.
@@ -425,9 +442,9 @@ class LiveSearches {
     this.wait(s, this.holdUntil - this.now());
   }
 
-  // Those waiting to reconnect stop too: all of them, or the ones in `which` (not one that dropped just now). The connected ones stay.
+  // Those waiting to reconnect stop too: all of them, or the ones in `which` (not one that dropped just now). A silent site keeps them connecting: those stop as well. The connected ones stay.
   giveUp(s, reason, which = () => true) {
-    for (const x of [...this.searches.values()]) if (x === s || (x.status === 'retrying' && which(x))) this.stopped(x, reason);
+    for (const x of [...this.searches.values()]) if (x === s || (x.status === 'retrying' && which(x)) || (x.status === 'connecting' && x.refused)) this.stopped(x, reason);
     // Whoever is left has one try, after the same wait.
     const left = [...this.searches.values()].some((x) => x.status === 'retrying');
     this.refusals = left ? MAX_RETRIES : 0;
@@ -517,7 +534,7 @@ class LiveSearches {
       if (ids) for (const x of ids) s.inflight.delete(x);
     }
     if (!this.searches.has(s.id) || s.status === 'paused') return;
-    const fresh = (Array.isArray(listings) ? listings : []).filter((r) => r && typeof r.id === 'string' && s.seen.get(r.id) !== priceText(r));
+    const fresh = (Array.isArray(listings) ? listings : []).filter((r) => r && !r.gone && typeof r.id === 'string' && s.seen.get(r.id) !== priceText(r));
     if (!fresh.length) return;
     for (const r of fresh) s.seen.set(r.id, priceText(r));
     if (s.seen.size > SEEN_MAX) s.seen = new Map([...s.seen].slice(-SEEN_MAX / 2));
@@ -568,7 +585,7 @@ class LiveSearches {
     // Batches still waiting for room would be downloaded for nobody.
     s.stop.abort();
     s.stop = new AbortController();
-    for (const t of ['retryTimer', 'endTimer', 'warnTimer']) {
+    for (const t of ['retryTimer', 'endTimer', 'warnTimer', 'openTimer']) {
       if (s[t]) this.timers.clear(s[t]);
       s[t] = null;
     }
