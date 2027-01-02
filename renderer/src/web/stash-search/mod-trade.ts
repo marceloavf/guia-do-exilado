@@ -62,7 +62,8 @@ export function matchModStats(defs: ModDef[], groups: TradeStatGroup[], override
     if (!over) {
       for (const t of d.texts) {
         const k = statKey(t);
-        for (const id of byKey.get(k) ?? []) found.push({ id, neg: false });
+        // A bow's attack speed is the site's "(Local)" stat, a glove's is not: the item text never tells which.
+        for (const id of [...(byKey.get(k) ?? []), ...(byKey.get(k + ' (local)') ?? [])]) found.push({ id, neg: false });
         if (!byKey.has(k) && flip(k) !== k) for (const id of byKey.get(flip(k)) ?? []) found.push({ id, neg: true });
       }
     }
@@ -167,7 +168,7 @@ export function buildModTradeQuery(kind: ModKind, sel: ModSelection, ctx: ModTra
   const rarity = sel.rarity.filter((r) => MOD_RARITIES[kind].includes(r));
   // The site takes one rarity or "any but unique"; two of three still keep uniques out, like the stash search.
   if (rarity.length === 1) typeFilters['rarity'] = { option: rarity[0] };
-  else if (rarity.length > 1) typeFilters['rarity'] = { option: 'nonunique' };
+  else if (rarity.length > 1 || kind === 'base') typeFilters['rarity'] = { option: 'nonunique' };
   if (kind === 'base' && positive(sel.minItemLevel)) typeFilters['ilvl'] = { min: sel.minItemLevel };
   const filters: Record<string, unknown> = { type_filters: { disabled: false, filters: typeFilters } };
   const p = ctx.price;

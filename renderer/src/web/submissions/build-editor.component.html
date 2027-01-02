@@ -1,0 +1,60 @@
+@if (build(); as b) {
+  <div class="two">
+    <div class="col">
+      <div class="box">
+        <h3>{{ 'content.link.title' | t }}</h3>
+        <div class="row">
+          <div class="f" style="flex: 1 1 16rem"><input maxlength="400" spellcheck="false" placeholder="https://" [value]="page()" [attr.aria-label]="'content.link.title' | t" (input)="page.set($any($event.target).value); setLinks()" /></div>
+          <button type="button" class="btn primary" [disabled]="!page().trim() || reading()" [attr.aria-busy]="reading() || null" (click)="fill()"><app-icon name="bolt" [size]="16" /> {{ (reading() ? 'content.link.busy' : 'content.link.fill') | t }}</button>
+        </div>
+        @if (readError(); as err) {
+          <p class="chk no" role="alert">{{ err }}</p>
+        } @else {
+          <p class="hint">{{ 'content.link.builds' | t }}</p>
+        }
+      </div>
+
+      <div class="box">
+        <div class="g2">
+          <label class="f"><span>{{ 'content.f.name' | t }}</span><input maxlength="60" [value]="b.name" (input)="set({ name: $any($event.target).value })" /></label>
+          <label class="f"><span>{{ 'content.f.skill' | t }}</span><input maxlength="60" [value]="b.skill" (input)="set({ skill: $any($event.target).value })" /></label>
+          <div class="f"><span>{{ 'builds.pick.class' | t }}</span><app-select [options]="classOptions()" [value]="b.class" (valueChange)="set({ class: $any($event), ascendancy: '' })" /></div>
+          <div class="f"><span>{{ 'builds.pick.asc' | t }}</span><app-select [options]="ascOptions()" [value]="b.ascendancy" [sort]="false" [disabled]="!b.class" (valueChange)="set({ ascendancy: $any($event) })" /></div>
+        </div>
+        <app-lang-bar [langs]="written()" [fixed]="!!b.own" [asks]="asks()" (add)="set({ other: { summary: '' } })" (drop)="dropLang($event)" />
+        <label class="f"><span>{{ 'content.f.summary' | t }}@if (b.other) { ({{ 'builds.l.' + b.lang | t }}) }</span><input maxlength="200" [value]="b.summary" (input)="set({ summary: $any($event.target).value })" /></label>
+        @if (b.other; as o) {
+          <label class="f"><span>{{ 'content.f.summary' | t }} ({{ 'builds.l.' + second() | t }})</span><input maxlength="200" [value]="o.summary" (input)="setOther($any($event.target).value)" /></label>
+        }
+        @if (b.own; as own) {
+          <div class="g2">
+            @for (d of details; track d) {
+              <label class="f"><span>{{ 'builds.f.' + d | t }}</span><input maxlength="60" [value]="own[d] ?? ''" (input)="setDetail(d, $any($event.target).value)" /></label>
+            }
+          </div>
+        }
+        <label class="f"><span>{{ 'content.f.video' | t }}</span><input maxlength="400" spellcheck="false" placeholder="https://www.youtube.com/watch?v=" [value]="video()" (input)="video.set($any($event.target).value); setLinks()" /></label>
+        <div class="g2">
+          <div class="f">
+            <span>{{ 'builds.pick.goal' | t }}</span>
+            <div class="chips">
+              @for (p of purposes; track p) {
+                <button type="button" class="chip" [class.on]="b.purposes.includes(p)" [attr.aria-pressed]="b.purposes.includes(p)" (click)="togglePurpose(p)">{{ 'builds.p.' + p | t }}</button>
+              }
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <app-send-box />
+      @if (store.draft()?.savedAt) {
+        <span class="hint" role="status">{{ 'content.save.' + store.draftSaved() | t }}</span>
+      }
+    </div>
+
+    <aside class="col">
+      <span class="hint">{{ 'content.card' | t }}</span>
+      <app-content-card [body]="b" [by]="store.home()?.name ?? ''" [partner]="store.home()?.role === 'partner'" />
+    </aside>
+  </div>
+}

@@ -1,9 +1,9 @@
 {
   "format": 1,
   "order": 90,
-  "notes": "Restructured again on 12/06/2026 at the author's request into the same layout for all five farm guides: About (with all requirements: Atlas tree, mechanic tree picks, Atlas Master and nodes), Tablets, Waystones, How to run, Common mistakes. Data now comes mainly from the author's own Mobalytics page \"0.5.5 Estratégias de farm\" (v9, 09/13/2026), read in the browser on 12/06/2026, including the Atlas Master nodes shown in each variant's tree; gaps filled with the complementary Mobalytics atlas strats page (0.5, 09/10/2026) and the earlier text. No creators, sites or sources are named in the visible text. Written for patch 0.5.5 (Forbidden Rites); version 1.0 (Conquerors of Wraeclast) comes out on 12/11/2026 and may change the Atlas, the trees, the Tablets and the masters: review the whole guide after launch. The Regex searches were taken from the author's page and were not tested in game (English client); no Portuguese versions yet. From the author's page: currency focus (Omens need another Tablet setup); 4 Abyss Tablets, per-pit effectiveness on 1 only, main and good mods, regex; 6-8 mod Waystone with Item Rarity, Monster Rarity, Pack Size; craft Alch > 2 Exalt > Vaal, optional Omen of Chaotic Effectiveness + Chaos; Jado with Unexpected Missions, Unforeseen Threats, Partial Translations, Long Days. The long questline walkthrough was cut to one line in About. Still unconfirmed: Abyss tree picks (Lord of the Pit, Vile Treasures, Balance of Power) - ask the author; Kulemak death still uses up the invitation; Omen of Chaotic Effectiveness in 1.0; The Well of Souls position on 1.0.",
+  "notes": "Rewritten on 12/29/2026 for 1.0 from the author's own Mobalytics page (published and approved by the author), same strategies and numbers; replaces the 0.5.5 text. Regexes: English client only, not tested in game.",
   "id": "farm-abyss",
-  "title": "Abyss: currency",
+  "title": "Abyss: Omens e currency",
   "category": "farm",
   "level": "iniciante",
   "readMin": 3,
@@ -13,18 +13,55 @@
   "about": [
     {
       "t": "p",
-      "text": "Antes de começar, complete a sua árvore do Atlas e a sua árvore do Abyss."
+      "text": "O foco é **Omen of Light**, **Omen of Abyssal Echoes** e raw currency."
     },
     {
       "t": "p",
-      "text": "Os pontos do Abyss vêm da questline de **The Well of Souls**, que termina no **Vessel of Kulemak**. Termine a questline antes de gastar em Tablets."
+      "text": "Na 1.0, os Omens do Abyss escalam com quantidade. **Monster Effectiveness** aumenta a quantidade de itens que os monstros dropam, por isso o setup inteiro é focado nela."
     },
     {
       "t": "p",
-      "text": "**Mestre do Atlas.** Recomendado: **Jado** com **Unexpected Missions**, **Unforeseen Threats**, **Partial Translations** e **Long Days**."
+      "text": "Os preços mudam com o mercado. Adapte o investimento à sua build e à sua currency."
+    },
+    {
+      "t": "links",
+      "items": [
+        {
+          "label": "Ver a árvore pronta no Mobalytics",
+          "url": "https://mobalytics.gg/poe-2/profile/zahduk-yrhbbw/atlas-trees/408de2fe-a96d-4b83-a93c-ab44b4cb979d"
+        }
+      ]
     }
   ],
   "chapters": [
+    {
+      "id": "onde-farmar",
+      "title": "Onde farmar",
+      "intro": "Os melhores mapas e quando usar Delirium.",
+      "blocks": [
+        {
+          "t": "p",
+          "text": "Faça em **mapas normais**. O melhor lugar é a **Nuke**: os mapas corrompidos em volta do castelo destruído, **Weylin Acropolis**. Passe o mouse no mapa e confira se aparece **Monsters have 100% more Effectiveness**."
+        },
+        {
+          "t": "callout",
+          "kind": "warn",
+          "text": "Esses mapas são bem mais difíceis. Se a build não aguentar, faça o mesmo setup fora da Nuke."
+        },
+        {
+          "t": "p",
+          "text": "Fora da Nuke, prefira mapas **Grass**, por causa do **Grass Mastery**."
+        },
+        {
+          "t": "h",
+          "text": "Delirium"
+        },
+        {
+          "t": "p",
+          "text": "Faça um **Grand Mirror** para espalhar Delirium na região e rode os mapas com **200% Delirious**. Se a build estiver fraca, faça sem Delirium."
+        }
+      ]
+    },
     {
       "id": "tablets",
       "title": "Tablets",
@@ -32,7 +69,44 @@
       "blocks": [
         {
           "t": "p",
-          "text": "Use quatro **Abyss Tablets** na torre."
+          "text": "Use três **Abyss Tablets**."
+        },
+        {
+          "t": "h",
+          "text": "Prefixos"
+        },
+        {
+          "t": "p",
+          "text": "**Monsters have #% increased Effectiveness**, junto com um destes:"
+        },
+        {
+          "t": "table",
+          "head": [
+            "Mod",
+            "Observação"
+          ],
+          "rows": [
+            [
+              "**Map has #% increased number of Rare Monsters**",
+              "O preferido"
+            ],
+            [
+              "**Map has #% increased Monster Rarity**",
+              "Bom"
+            ],
+            [
+              "**#% increased Rarity of Items found in Map**",
+              "Bom"
+            ]
+          ]
+        },
+        {
+          "t": "h",
+          "text": "Sufixos"
+        },
+        {
+          "t": "p",
+          "text": "**Abysses in Map have #% increased chance to lead to an Abyssal Depths**, junto com um dos mods abaixo. Na Abyssal Depths, todos os monstros raros têm Abyssal Modifier."
         },
         {
           "t": "table",
@@ -42,37 +116,33 @@
           ],
           "rows": [
             [
-              "**Abyssal Monsters have #% increased Effectiveness for each closed Pit, up to 100%**",
-              "Monstros mais fortes e loot melhor a cada poço fechado. **Use em uma Tablet só**"
-            ],
-            [
               "**Map has #% chance to contain four additional Abysses**",
-              "Mais Abysses por mapa"
+              "Mais Abysses no mapa"
             ],
             [
               "**# additional Rare Monsters are spawned from Abysses in Map**",
-              "Mais monstros raros saindo dos poços"
+              "Mais raros saindo dos poços"
+            ],
+            [
+              "**Abyssal Monsters have #% increased Effectiveness for each closed Pit**",
+              "Monstros mais fortes a cada poço fechado"
             ],
             [
               "**#% increased chance for Abyssal monsters in Map to have Abyssal Modifiers**",
-              "Monstros com mais mods, loot melhor"
-            ],
-            [
-              "**Map has # additional random Modifiers**",
-              "O melhor mod, mas é caro. O ideal é ter nas quatro Tablets, mas não é obrigatório"
+              "Mais monstros com mod do Abyss"
             ]
           ]
         },
         {
           "t": "p",
-          "text": "Outros mods bons: **Map has #% increased number of Rare Monsters**, **#% increased Pack Size in Map**, **Map has #% increased Monster Rarity**, **#% increased Rarity of Items found in Map** e **Abysses in Map spawn #% increased Monsters**."
+          "text": "**Versão barata para a Nuke:** raros adicionais nos Abysses com Monster Rarity ou Rare Monsters, sem Effectiveness."
         },
         {
           "t": "code",
           "label": "Abyss Tablets boas",
-          "pattern": "\"ze i|f rare m|wne|r ab|four|t,|ndo\"",
+          "pattern": "\"d effectiveness$|r rarity$|f rare m|f items f|epth|four|wned from ab|sed pit|e abyssal mod\"",
           "patternPt": "",
-          "note": "Destaca as Tablets com qualquer um dos mods acima (pack size, raros, poços, mods extras)."
+          "note": "Destaca as Tablets com qualquer um dos mods recomendados."
         },
         {
           "t": "goto",
@@ -88,11 +158,15 @@
       "blocks": [
         {
           "t": "p",
-          "text": "Use Waystones de 6 a 8 mods, com **Item Rarity**, **Monster Rarity** e **Pack Size**."
+          "text": "Use Waystones **corrompidas** de **6 a 8 mods**. As de 8 mods são as melhores."
         },
         {
           "t": "p",
-          "text": "Craft recomendado: **Orb of Alchemy**, dois **Exalted Orb** e, por último, **Vaal Orb**."
+          "text": "Priorize **Monster Effectiveness**, **Monster Rarity**, **Item Rarity** e **Pack Size**."
+        },
+        {
+          "t": "p",
+          "text": "**Craft:** Orb of Alchemy, depois dois Exalted Orbs e, por último, Vaal Orb."
         },
         {
           "t": "goto",
@@ -102,62 +176,132 @@
       ]
     },
     {
-      "id": "como-rodar",
-      "title": "Como rodar",
-      "intro": "O que fazer em cada mapa.",
+      "id": "arvore-e-mestre",
+      "title": "Árvore e mestre",
+      "intro": "O que escolher no Atlas, no Abyss e no Delirium.",
       "blocks": [
         {
-          "t": "p",
-          "text": "O foco é currency. Omens também podem cair, mas o farm de Omens usa outras Tablets."
+          "t": "h",
+          "text": "Árvore do Atlas"
         },
         {
           "t": "p",
-          "text": "Feche **todos** os poços antes do chefe do mapa. Com o mod de efetividade por poço, cada poço fechado deixa os próximos monstros mais fortes e com loot melhor."
+          "text": "Pegue **Effectiveness** em todas as escolhas que tiverem essa opção. A exceção é o **Nemesis Rising**."
+        },
+        {
+          "t": "table",
+          "head": [
+            "Ponto",
+            "Escolha"
+          ],
+          "rows": [
+            [
+              "**The Journey Ahead**",
+              "Effectiveness"
+            ],
+            [
+              "**Grass Mastery**",
+              "Effectiveness"
+            ],
+            [
+              "**Desert Mastery**",
+              "Effectiveness"
+            ],
+            [
+              "**Nemesis Rising**",
+              "Opção 3: mais chance de um raro adicional por grupo"
+            ]
+          ]
+        },
+        {
+          "t": "h",
+          "text": "Árvore do Abyss"
+        },
+        {
+          "t": "table",
+          "head": [
+            "Ponto",
+            "Escolha"
+          ],
+          "rows": [
+            [
+              "**Vile Treasures**",
+              "Omens"
+            ],
+            [
+              "**Lord of the Pit**",
+              "Agitation"
+            ],
+            [
+              "**Armaments of Evil**",
+              "Sockets"
+            ],
+            [
+              "**Balance of Power**",
+              "Ulaman"
+            ]
+          ]
         },
         {
           "t": "p",
-          "text": "Se abrir uma **Abyssal Depths**, entre. Todos os raros lá dentro têm mod do Abyss e no final tem baús. Se morrer lá dentro, não dá para voltar."
+          "text": "O **Ulaman** é melhor para currency. Se o foco for só o Omen of Light, teste o **Amanamu**. Os raros com **Amanamu's Void** podem dropar Omen: puxe eles para fora da nuvem antes de matar."
         },
         {
-          "t": "callout",
-          "kind": "good",
-          "text": "**Dica:** um **Rogue Exile** que nasce ao lado de um Abyss vira uma versão do Abyss e sempre solta um **Heart of the Well**. Puxar um Rogue Exile de outro lugar do mapa até o poço não funciona."
+          "t": "h",
+          "text": "Árvore do Delirium"
         },
         {
-          "t": "callout",
-          "kind": "info",
-          "text": "**Delirium:** se a build aguentar, coloque um Grand Mirror na rota (veja o guia de Delirium). Se a build está no limite, rode sem."
+          "t": "table",
+          "head": [
+            "Ponto",
+            "Escolha"
+          ],
+          "rows": [
+            [
+              "**Recurring Nightmares**",
+              "Opção 2: a névoa chega a +4 mapas"
+            ]
+          ]
+        },
+        {
+          "t": "h",
+          "text": "Mestre do Atlas"
+        },
+        {
+          "t": "table",
+          "head": [
+            "Mestre",
+            "Pontos"
+          ],
+          "rows": [
+            [
+              "**Jado** (principal)",
+              "**Unexpected Missions**, **Trove Seekers**, **Partial Translations** e **Keen Appraisal**"
+            ],
+            [
+              "**Doryani** (também funciona)",
+              "**Evolutionary Pressure**, **Stitch the Flesh**, **Disengaged Safeties** e **Improved Calibration**"
+            ]
+          ]
+        },
+        {
+          "t": "p",
+          "text": "Use o **Doryani** se a build estiver fraca, porque ele dá um revive a mais, ou se as suas Waystones forem muito boas. Nos outros casos, vá de **Jado**."
         }
       ]
     },
     {
-      "id": "erros-comuns",
-      "title": "Erros comuns",
+      "id": "como-rodar",
+      "title": "Como fazer o mapa",
+      "intro": "O que fazer em cada mapa.",
       "blocks": [
         {
-          "t": "callout",
-          "kind": "bad",
-          "text": "**Usar Tablets raras antes de terminar a questline.** Pegue todos os pontos da árvore primeiro."
+          "t": "p",
+          "text": "**1.** Feche todos os poços. Com **Agitation**, cada poço fechado dá 10% de Effectiveness aos monstros do Abyss, até 100%."
         },
         {
-          "t": "callout",
-          "kind": "bad",
-          "text": "**Colocar o mod de efetividade por poço em mais de uma Tablet.** Use em uma só."
-        },
-        {
-          "t": "callout",
-          "kind": "bad",
-          "text": "**Lutar contra o Kulemak sem a build pronta.** Se morrer, perde o convite."
-        },
-        {
-          "t": "callout",
-          "kind": "bad",
-          "text": "**Deixar poços abertos.** Feche todos antes de matar o chefe."
-        },
-        {
-          "t": "callout",
-          "kind": "bad",
-          "text": "**Colocar Delirium com a build no limite.** Você vai morrer muito no mapa."
+          "t": "p",
+          "text": "**2.** Se abrir uma **Abyssal Depths**, entre e vá até o final. O último raro libera os baús."
         }
       ]
     }

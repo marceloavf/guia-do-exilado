@@ -1,20 +1,28 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, afterRenderEffect, inject } from '@angular/core';
 import { TPipe } from '../i18n/i18n';
-import { SlideIndicatorDirective } from '../ui/slide-indicator.directive';
 import { GuidesState } from './guides.state';
 
 @Component({
   selector: 'app-guide-toc',
   host: { style: 'display: contents' },
-  imports: [TPipe, SlideIndicatorDirective],
+  imports: [TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './guide-toc.component.html',
   styleUrl: './guide-toc.component.scss',
 })
 export class GuideTocComponent {
   protected readonly state = inject(GuidesState);
+  private readonly el = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
 
-  protected num(i: number): string {
-    return String(i + 1).padStart(2, '0');
+  constructor() {
+    // Only the index scrolls: scrollIntoView would move the page as well.
+    afterRenderEffect(() => {
+      this.state.chapter();
+      const nav = this.el.querySelector('nav');
+      const on = nav?.querySelector('.on');
+      if (!nav || !on) return;
+      const [box, item] = [nav.getBoundingClientRect(), on.getBoundingClientRect()];
+      nav.scrollTop += Math.min(0, item.top - box.top) + Math.max(0, item.bottom - box.bottom);
+    });
   }
 }

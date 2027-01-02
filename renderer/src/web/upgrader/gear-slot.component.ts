@@ -1,11 +1,12 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { IconComponent } from '../ui/icon.component';
+import { ItemSocketsComponent } from '../ui/item-sockets.component';
 import type { GearSlot } from './gear-slots';
 import { UpgraderGearService } from './upgrader-gear.service';
 
 @Component({
   selector: 'button[app-gear-slot]',
-  imports: [IconComponent],
+  imports: [IconComponent, ItemSocketsComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
     type: 'button',
@@ -21,6 +22,7 @@ import { UpgraderGearService } from './upgrader-gear.service';
     } @else {
       <app-icon [name]="gear.icon(slot())" [size]="22" [stroke]="1.4" />
     }
+    <app-item-sockets [sockets]="slot().item?.sockets" [base]="slot().item?.base ?? ''" />
   `,
   styles: `
     :host {

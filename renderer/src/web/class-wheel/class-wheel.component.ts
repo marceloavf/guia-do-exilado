@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, computed, inject, signal, viewChild } from '@angular/core';
 import { DataService } from '../background/data.service';
+import { ObsAppViewService } from '../background/obs-app-view.service';
 import { TPipe } from '../i18n/i18n';
 import { classArt, type ClassArt } from '../ui/class-art';
 import { IconComponent } from '../ui/icon.component';
@@ -45,11 +46,14 @@ export class ClassWheelComponent {
   protected readonly wheel = inject(ClassWheelService);
   private readonly data = inject(DataService);
   private readonly motion = inject(MotionService);
+  private readonly obs = inject(ObsAppViewService);
   private readonly svg = viewChild<ElementRef<SVGSVGElement>>('wheelSvg');
   private anim: Animation | null = null;
   private timer = 0;
 
   protected readonly spinning = signal(false);
+  /** Angle of this moment, only while OBS records; the running animation hides it in the app. */
+  protected readonly streamAngle = signal<number | null>(null);
   protected readonly many = computed(() => this.wheel.entries().length > ART_MAX);
   protected readonly shape = computed(() => sliceShape(this.wheel.entries().length, RADIUS, RIM_RADIUS));
   protected readonly MEDAL_AT = MEDAL_AT;
@@ -124,6 +128,14 @@ export class ClassWheelComponent {
     if (!this.spinning()) this.wheel.reset();
   }
 
+  // The recording has no Web Animations: OBS would jump to the result before the wheel stops.
+  private followSpin(from: number, to: number): void {
+    const progress = this.anim?.effect?.getComputedTiming().progress;
+    if (typeof progress !== 'number') return;
+    this.streamAngle.set(from + (to - from) * progress);
+    requestAnimationFrame(() => this.followSpin(from, to));
+  }
+
   protected spin(): void {
     if (this.spinning()) return;
     this.wheel.dropLastResult();
@@ -134,12 +146,14 @@ export class ClassWheelComponent {
     const from = this.wheel.rotation();
     const to = targetRotation(from, landing, entries.length, calm ? CALM_TURNS : FULL_TURNS);
     this.spinning.set(true);
+    if (this.obs.recording()) this.streamAngle.set(from);
     this.wheel.startSpin(entries[landing.index], to);
     // Web Animations: the app's "no motion" CSS rule would cut a CSS transition to zero.
     const el = this.svg()?.nativeElement;
     const duration = calm ? SPIN_MS_CALM : SPIN_MS;
     this.anim?.cancel();
     this.anim = el?.animate([{ transform: `rotate(${from}deg)` }, { transform: `rotate(${to}deg)` }], { duration, easing: EASE }) ?? null;
+    if (this.obs.recording()) this.followSpin(from, to);
     let settled = false;
     const done = () => {
       if (settled) return;
@@ -147,6 +161,7 @@ export class ClassWheelComponent {
       clearTimeout(this.timer);
       this.anim?.cancel();
       this.anim = null;
+      this.streamAngle.set(null);
       this.spinning.set(false);
       this.wheel.settle();
     };

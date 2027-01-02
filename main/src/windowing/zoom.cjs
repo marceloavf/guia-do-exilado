@@ -27,7 +27,7 @@ function overlaySize(kind) {
 }
 
 // Same scale as the price check: these pages are designed in its px, and 100% keeps the text size it had.
-const PRICE_SCALE_KINDS = new Set(['hud', 'alarm', 'note', 'gems', 'follow', 'notice', 'castles', 'treq', 'live', 'layouts', 'runes', 'stash', 'compare']);
+const PRICE_SCALE_KINDS = new Set(['hud', 'alarm', 'note', 'gems', 'follow', 'notice', 'castles', 'treq', 'setup', 'live', 'layouts', 'runes', 'stash', 'compare']);
 const PRICE_FONT_BOOST = 1.3;
 
 function kindZoom(kind) {
@@ -115,6 +115,8 @@ function zoomOf(win) {
   if (win === shared.castlesWin) return kindZoom('castles');
   // --- slot: treq ---
   if (win === shared.treqWin) return kindZoom('treq');
+  // --- slot: patrimony ---
+  if (win === shared.setupWin) return kindZoom('setup');
   if (win === shared.widgetWins?.alarm) return kindZoom('alarm');
   if (win === shared.widgetWins?.note) return kindZoom('note');
   return overlayZoom();
@@ -124,4 +126,4 @@ function applyZoom(win) {
   if (win && !win.isDestroyed()) win.webContents.setZoomFactor(zoomOf(win));
 }
 
-Object.assign(exports, { appZoom, hudSize, savedHudWidth, applyZoom, overlayZoom, kindZoom, itemWidth, priceWidth, priceZoom, compareZoom, compareWidth, menuZoom, menuWidth, itemZoom });
+Object.assign(exports, { SIZE_MIN, SIZE_MAX, overlaySize, appZoom, hudSize, savedHudWidth, applyZoom, overlayZoom, kindZoom, itemWidth, priceWidth, priceZoom, compareZoom, compareWidth, menuZoom, menuWidth, itemZoom });

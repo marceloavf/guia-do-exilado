@@ -2,10 +2,16 @@
 import { BASE_CLASSES } from './base-classes';
 import { type ModLang, type ModSearch, type ModTokens, type RegexBase, type RegexModData, type StatLine, buildModSearch, hasMin, numberAtLeast, statLines } from './mod-regex';
 import type { ModKind, ModSelection } from './mod-selection';
+import { type RegexPrice, priceTerm } from './price-note';
 import { VENDOR_GROUPS, type VendorOption, optPattern } from './vendor-regex';
 
 // "Item Class: Tablet" / "Classe do Item: Tábua": with no type chosen, mods alone also hit other items.
-const TABLET_CLASS: Record<ModLang, string> = { en: 's: tab', pt: 'm: t.bua' };
+const KIND_CLASS: Record<Exclude<ModKind, 'base'>, Record<ModLang, string>> = {
+  tablet: { en: 's: tab', pt: 'm: t.bua' },
+  relic: { en: 's: rel', pt: 'm: rel' },
+};
+// The list has no unique modifiers, but a unique can have a line much like one of them.
+const NOT_UNIQUE: Record<ModLang, string> = { en: 'y: [rmn]', pt: 'ridade: [rmn]' };
 
 export const MOD_RARITIES: Record<ModKind, string[]> = { tablet: ['rare', 'magic', 'normal'], relic: [], base: ['rare', 'magic', 'normal'] };
 
@@ -42,6 +48,10 @@ export function needsBothSides(sel: ModSelection, picked: readonly StatLine[]): 
   return sel.mode === 'affix' && picked.length > 0 && !(picked.some((l) => l.gen === 1) && picked.some((l) => l.gen === 2));
 }
 
+// Most prefixes (or suffixes) of a rare one; other equipment gets the same lines from runes too, so its side does not tell.
+const SIDE_MAX = 2;
+const sideMaxOf = (kind: ModKind, cls: string, all = false): number => (kind !== 'base' || (cls === 'jewels' && !all) ? SIDE_MAX : 0);
+
 const EMPTY: ModSearch = { text: '', over: false, cut: [] };
 
 export interface SelectionSearchInput {
@@ -52,6 +62,7 @@ export interface SelectionSearchInput {
   tokens: ModTokens;
   lang: ModLang;
   all?: boolean;
+  price?: RegexPrice | null;
 }
 
 export function selectionSearch(i: SelectionSearchInput): ModSearch {
@@ -59,24 +70,27 @@ export function selectionSearch(i: SelectionSearchInput): ModSearch {
   const required: string[] = [];
   const bases = chosenBases(data, sel);
   if (bases.length) required.push(bases.map((b) => tokens.base(b.en)).join('|'));
-  else if (kind === 'tablet') required.push(TABLET_CLASS[lang]);
+  else if (kind !== 'base') required.push(KIND_CLASS[kind][lang]);
   // A base token is only unique inside its class ("gold" is also in other items), so the class always goes along.
   if (kind === 'base') {
     const cls = BASE_CLASSES.find((c) => c.id === sel.cls);
     if (cls) required.push(optPattern(cls, lang));
   }
-  required.push(rarityOptions(kind).filter((r) => sel.rarity.includes(r.id)).map((r) => optPattern(r, lang)).join('|'));
+  const rarity = rarityOptions(kind).filter((r) => sel.rarity.includes(r.id)).map((r) => optPattern(r, lang)).join('|');
+  required.push(rarity || (kind === 'base' ? NOT_UNIQUE[lang] : ''));
   // Every tablet has at least 1 use, and 1 is singular in the game ("1 use remaining", "Resta 1 utilização").
   if (kind === 'tablet' && sel.minUses > 1) required.push(lang === 'pt' ? `restam ${numberAtLeast(sel.minUses)} util` : `${numberAtLeast(sel.minUses)} uses rem`);
   if (kind === 'base' && sel.minItemLevel > 0) required.push(`${lang === 'pt' ? 'do item: ' : 'm level: '}${numberAtLeast(sel.minItemLevel)}`);
+  const price = priceTerm(i.price);
+  required.push(price);
   const possible = possibleLines(data, sel, i.all);
   const byKey = new Map(possible.map((l) => [l.key, l]));
   // Pick order (insertion order of `mods`) decides what is cut first past the limit.
   const pickedLines = Object.keys(sel.mods).flatMap((k) => byKey.get(k) ?? []);
   if (needsBothSides(sel, pickedLines)) return EMPTY;
   const avoid = (sel.avoid ?? []).filter((k) => byKey.has(k) && !Object.hasOwn(sel.mods, k));
-  const picked = pickedLines.map((l) => ({ key: l.key, gen: l.gen, min: minOf(sel, l) }));
+  const picked = pickedLines.map((l) => ({ key: l.key, gen: l.gen, anySide: l.anySide, min: minOf(sel, l) }));
   // A class alone (nothing chosen) is not worth a search.
-  const something = picked.length || avoid.length || bases.length || sel.rarity.length || sel.minUses || sel.minItemLevel;
-  return something ? buildModSearch({ required, picked, mode: sel.mode, avoid }, tokens) : EMPTY;
+  const something = picked.length || avoid.length || bases.length || sel.rarity.length || sel.minUses || sel.minItemLevel || price;
+  return something ? buildModSearch({ required, picked, mode: sel.mode, avoid, needN: sel.needN, sideMax: sideMaxOf(kind, sel.cls, i.all) }, tokens) : EMPTY;
 }

@@ -1,6 +1,7 @@
 // Remnant (Runeshape Combinations): each reward line read from the screen, by name and amount. Pure: no Angular.
 import type { RewardsScanLine } from '../../../../ipc/types';
 import { editDistance } from '../item-check/mod-tiers';
+import { gemKey, parseGem, type GemReward } from './gem-price';
 
 // Wrong letters accepted, as a share of the name.
 const MAX_WRONG = 0.15;
@@ -12,6 +13,8 @@ export interface RemnantRow {
   qty: number;
   // Divine, for the whole amount; null = no price.
   div: number | null;
+  // Priced by the trade site instead of poe.ninja.
+  gem?: GemReward;
 }
 
 const plain = (s: string): string => s.toLowerCase().replace(/[^\p{L}\p{N} ]/gu, '').replace(/\s+/g, ' ').trim();
@@ -48,14 +51,17 @@ export function closestName(text: string, names: readonly string[]): string | nu
 }
 
 // Top to bottom, as in the game. A reward whose amount was not read keeps its name and gets no price.
-// names: how the game writes each reward → its English name.
-export function remnantRows(lines: readonly RewardsScanLine[], names: ReadonlyMap<string, string>, prices: ReadonlyMap<string, { div: number }>): RemnantRow[] {
+// names and gems: how the game writes each one → its English name. One missing there may still have a price under its English name.
+export function remnantRows(lines: readonly RewardsScanLine[], names: ReadonlyMap<string, string>, prices: ReadonlyMap<string, { div: number; name?: string }>, gems?: ReadonlyMap<string, string>, gemPrices?: ReadonlyMap<string, number | null>): RemnantRow[] {
   const shown = [...names.keys()];
+  const others = [...prices.values()].flatMap((p) => (p.name ? [p.name] : []));
   return [...lines]
     .sort((a, b) => a.y - b.y)
     .flatMap((line) => {
+      const gem = gems && parseGem(line.t, gems);
+      if (gem) return [{ line, name: gem.name, qty: 1, div: gemPrices?.get(gemKey(gem)) ?? null, gem }];
       const read = parseReward(line.t);
-      const name = read && names.get(closestName(read.name, shown) ?? '');
+      const name = read && (names.get(closestName(read.name, shown) ?? '') ?? closestName(read.name, others));
       if (!read || !name) return [];
       const unit = prices.get(name.toLowerCase())?.div ?? null;
       return [{ line, name, qty: read.qty ?? 0, div: unit !== null && read.qty ? unit * read.qty : null }];

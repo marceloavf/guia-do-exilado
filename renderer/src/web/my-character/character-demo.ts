@@ -1,6 +1,6 @@
 // Browser test only: #/meu-personagem?demo=1. Items and gems read from scripts/fixtures/follow/pob-zahduk.xml (active sets);
 // the tree uses ids of passive-tree/tree-demo.ts, since the browser has no PoB2 tree.
-import type { PobBuildData } from '../background/bridge';
+import type { LastLevel, PobBuildData } from '../background/bridge';
 import type { FollowGem, FollowGroup, CharacterStage, FollowItem } from '../../../../ipc/models';
 
 const gem = (name: string, support = false, level: number | null = support ? 1 : 20): FollowGem => ({ name, support, level, gameId: '' });
@@ -219,12 +219,38 @@ const ITEMS: FollowItem[] = [
 // Tree ids of tree-demo.ts: most of the sample build's last stage, with a few points of its own.
 const TREE = [10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 100, 101, 102, 103, 104, 109, 110, 111, 112, 120, 121, 122, 129, 130, 131, 132, 139, 300, 301, 302];
 
+// 22 maps of about 4 minutes, with the hideout in between.
+export const DEMO_LAST_LEVEL: LastLevel = {
+  level: 91,
+  started: null,
+  areas: Array.from({ length: 22 }, (_, i) => [
+    { areaId: 'MapSteppe', seed: String(i + 1), secs: 262 },
+    { areaId: 'HideoutCanal', seed: '1', secs: 60 },
+  ]).flat(),
+};
+
 export const DEMO_CHARACTER = { className: 'Sorceress', ascendancy: 'Stormweaver', level: 92 };
 
 const DEMO_JEWEL: CharacterStage['jewels'][number] = {
   slotName: 'Jewel 7960',
   nodeId: 7960,
-  item: { slot: 'jewel', name: 'Demo Eye', base: 'Sapphire', rarity: 'rare', implicitCount: 0, mods: ['14% increased Spell Damage', '9% increased maximum Mana'] } as never,
+  item: { slot: 'jewel', name: 'Demo Eye', base: 'Sapphire', rarity: 'rare', implicitCount: 0, mods: ['12% increased Spell Damage', '10% increased Mana Regeneration Rate'], raw: 'Rarity: RARE\nDemo Eye\nSapphire\nItem Level: 82\nImplicits: 0\n12% increased Spell Damage\n10% increased Mana Regeneration Rate' } as never,
+};
+
+const SOCKETS: Partial<Record<FollowItem['slot'], string[]>> = { helmet: ['Perfect Iron Rune'], body: ['Perfect Iron Rune', 'Greater Glacial Rune', ''] };
+
+const socketText = (names: string[] = []): string[] => (names.length ? [`Sockets: ${names.map(() => 'S').join(' ')}`, ...names.map((n) => `Rune: ${n || 'None'}`)] : []);
+
+const pobText = (i: FollowItem): string =>
+  [`Rarity: ${String(i.rarity).toUpperCase()}`, i.name, i.base, 'Item Level: 82', ...(i.slot === 'helmet' ? ['Quality: 20'] : []), ...socketText(SOCKETS[i.slot]), `Implicits: ${i.implicitCount}`, ...i.mods.map((m, n) => (n < i.implicitCount && i.implicitCount > 1 ? `{enchant}{rune}${m}` : m))].join('\n');
+
+const DEMO_STAFF: CharacterStage['otherWeapons'][number]['item'] = {
+  name: 'Storm Beam',
+  base: 'Voltaic Staff',
+  rarity: 'rare',
+  implicitCount: 0,
+  mods: ['92% more Spell Damage', '+5 to Level of all Lightning Spell Skills', '+184 to maximum Mana', '29% increased Cast Speed'],
+  raw: 'Rarity: RARE\nStorm Beam\nVoltaic Staff\nItem Level: 82\nImplicits: 0\n92% more Spell Damage\n+5 to Level of all Lightning Spell Skills\n+184 to maximum Mana\n29% increased Cast Speed',
 };
 
 export function demoCharacterStage(): CharacterStage {
@@ -237,9 +263,9 @@ export function demoCharacterStage(): CharacterStage {
     userLevel: null,
     groups: GROUPS,
     tree: { version: 'demo', classId: 2, ascendClassId: 1, nodes: TREE, int: [101] },
-    items: ITEMS,
+    items: ITEMS.map((i) => ({ ...i, raw: pobText(i), sockets: SOCKETS[i.slot] })),
     jewels: [DEMO_JEWEL],
-    otherWeapons: [],
+    otherWeapons: [{ slotName: 'Weapon 1 Swap', item: DEMO_STAFF }],
     notes: '',
   };
 }

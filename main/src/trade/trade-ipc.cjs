@@ -24,6 +24,10 @@ async function sendWhisper(text) {
   return sent ? 'sent' : 'failed';
 }
 
+// Prices nobody is waiting for leave these searches free for the price check.
+const BACKGROUND = { reserve: 2 };
+const limits = (opts) => (opts?.background === true ? BACKGROUND : {});
+
 function registerTradeIpc() {
   const priceCall = (fn) => async (_e, ...args) => {
     try {
@@ -48,19 +52,29 @@ function registerTradeIpc() {
     const mods = list.slice(0, 60).map((m) => `${String(m?.id ?? '').slice(0, 24)}: ${String(m?.text ?? '').slice(0, 120)}`);
     dlog('trade: linhas sem id no site', { total: list.length, mods });
   });
+  // Back in the game after hours: the first price check already finds a new league.
+  shared.onGameFocused.push(() => shared.trade?.renewLeagues());
   ipcMain.handle('price:leagues', priceCall((force) => shared.trade.leagues(force === true)));
   ipcMain.handle('price:data', priceCall(() => shared.trade.data()));
   ipcMain.handle('price:stats-pt', priceCall(() => shared.trade.statsPt()));
-  ipcMain.handle('price:search', priceCall((league, query) => shared.trade.search(String(league), query)));
-  ipcMain.handle('price:fetch', priceCall((ids, queryId) => shared.trade.fetchListings(ids, String(queryId))));
-  ipcMain.handle('price:travel', priceCall((token) => shared.trade.travelToHideout(token)));
+  ipcMain.handle('price:search', priceCall((league, query, opts) => shared.trade.search(String(league), query, limits(opts))));
+  ipcMain.handle('price:fetch', priceCall((ids, queryId, opts) => shared.trade.fetchListings(ids, String(queryId), limits(opts))));
+  ipcMain.handle('price:travel', priceCall((token, id, queryId) => shared.trade.travelToHideout(token, { id, queryId })));
   ipcMain.handle('price:exchange', priceCall((league, query) => shared.trade.exchange(String(league), query)));
   ipcMain.handle('trade:auth-status', priceCall((force) => tradeAuth.status(force === true)));
-  ipcMain.handle('trade:auth-login', priceCall(() => tradeAuth.login()));
+  ipcMain.handle(
+    'trade:auth-login',
+    priceCall(async () => {
+      const r = await tradeAuth.login();
+      shared.trade.forgetSearches();
+      return r;
+    }),
+  );
   ipcMain.handle(
     'trade:auth-logout',
     priceCall(async () => {
       const r = await tradeAuth.logout();
+      shared.trade.forgetSearches();
       // Required here: trade-live-ipc already requires this file.
       require('./trade-live-ipc.cjs').pauseLiveForLogout();
       return r;

@@ -5,8 +5,8 @@ const { tr } = require('../app/lang.cjs');
 const MESSAGES = {
   empty: ['Cole um código do PoB ou o link de uma build.', 'Paste a PoB code or a build link.'],
   unsupported: [
-    'Esse link não é de um site aceito. Use pobb.in, poe.ninja, Maxroll, Mobalytics, PoE Vault, poe2db, pastebin ou rentry, ou cole o código do PoB.',
-    'This link is not from a supported site. Use pobb.in, poe.ninja, Maxroll, Mobalytics, PoE Vault, poe2db, pastebin or rentry, or paste the PoB code.',
+    'Esse link não é de um site aceito. Use pobb.in, pob.codes, poe.ninja, Maxroll, Mobalytics, PoE Vault, poe2db, pastebin ou rentry, ou cole o código do PoB.',
+    'This link is not from a supported site. Use pobb.in, pob.codes, poe.ninja, Maxroll, Mobalytics, PoE Vault, poe2db, pastebin or rentry, or paste the PoB code.',
   ],
   network: [
     'Não foi possível abrir a build agora. Confira a internet e tente de novo.',
@@ -28,6 +28,10 @@ const MESSAGES = {
     'Esse guia não tem um link do Path of Building para importar. Abra o guia e siga por lá.',
     'This guide has no Path of Building link to import. Open the guide and follow it there.',
   ],
+  'not-saved': [
+    'Não deu para gravar agora. Tente de novo daqui a pouco.',
+    'Could not save it right now. Try again in a moment.',
+  ],
   cancelled: ['Importação cancelada.', 'Import cancelled.'],
   wait: ['Espere alguns segundos para atualizar de novo.', 'Wait a few seconds to update again.'],
   busy: [
@@ -43,6 +47,7 @@ const CODES = new Set([
   'blocked',
   'not-found',
   'invalid',
+  'not-saved',
   'cancelled',
   'wait',
   'no-pob',

@@ -7,7 +7,7 @@ import { RegexState } from './regex.state';
 import { PanelChip, PanelNeedChange, PanelNumber, PanelNumberChange, PanelPic, PanelRarity, RegexSearchPanelComponent } from './regex-search-panel.component';
 import { RegexVendorEquipComponent } from './regex-vendor-equip.component';
 import { RegexVendorModsComponent } from './regex-vendor-mods.component';
-import { VENDOR_CLASSES, VENDOR_GROUPS, VendorGroup, buildVendorRegex, optionAllowed } from './vendor-regex';
+import { MOVE_SPEED_NAME, VENDOR_CLASSES, VENDOR_GROUPS, VendorGroup, buildVendorRegex, optionAllowed } from './vendor-regex';
 
 const FLASH_MS = 1800;
 const MAX_LEVEL = 99;
@@ -65,13 +65,16 @@ export class RegexVendorCreateComponent {
     };
   });
 
+  private moveText(): string {
+    return `${this.state.label(MOVE_SPEED_NAME).main} ≥ ${this.state.moveSpeed()}%`;
+  }
+
   protected readonly chips = computed<PanelChip[]>(() => {
     const pk = this.picked();
-    const t = (k: string, n: number) => this.i18n.t(k, { n });
     const s = this.state;
     return [
       ...pk.classes.map((c): PanelChip => ({ id: `c:${c.id}`, name: c.name, state: 'base' })),
-      ...(s.moveSpeed() ? [{ id: 'move', name: t('regex.explain.move', s.moveSpeed()), state: 'want' } as PanelChip] : []),
+      ...(s.moveSpeed() ? [{ id: 'move', name: this.moveText(), state: 'want' } as PanelChip] : []),
       ...pk.mods.filter((m) => m.group !== 'rarity').map((m): PanelChip => ({ id: `m:${m.group}:${m.id}`, name: m.name, state: 'want' })),
     ];
   });
@@ -108,7 +111,7 @@ export class RegexVendorCreateComponent {
     const pk = this.picked();
     const eq = pk.classes.map((c) => c.name);
     const mods = pk.mods.map((m) => m.name);
-    if (this.state.moveSpeed()) mods.unshift(this.i18n.t('regex.explain.move', { n: this.state.moveSpeed() }));
+    if (this.state.moveSpeed()) mods.unshift(this.moveText());
     const head = eq.length > 2 ? `${eq.slice(0, 2).join(', ')} +${eq.length - 2}` : eq.join(', ');
     const tail = mods.length > 2 ? `${mods.slice(0, 2).join(' + ')} +${mods.length - 2}` : mods.join(' + ');
     return [head, tail].filter(Boolean).join(' — ').slice(0, 80) || this.i18n.t('regex.vendor.category');
@@ -131,14 +134,14 @@ export class RegexVendorCreateComponent {
   // Updates in place when a saved search was opened to edit (keeping its star unless "Save and favorite"); does not clear the selection.
   protected save(fav: boolean): void {
     const text = this.result().text;
-    const name = (this.state.saveName().trim() || this.suggestedName()).trim();
-    if (!text || !name || this.result().over) return;
+    if (!text || this.result().over) return;
     const sel = this.state.vendorSel();
-    const fromId = this.state.fromSaved();
     // Saving the same search again updates it; a different one after a save is new (only a search opened to edit updates whatever changed).
-    const prev = this.cfg.config().regex.saved.find((s) => s.id === fromId);
-    const sameAsJustSaved = !prev || fromId !== this.state.justSavedId || prev.variants[0] === text;
-    const id = prev && sameAsJustSaved ? prev.id : crypto.randomUUID();
+    const prev = this.cfg.config().regex.saved.find((s) => s.id === this.state.fromSaved());
+    const same = prev && (prev.id !== this.state.justSavedId || prev.variants[0] === text) ? prev : undefined;
+    // The name box is cleared after a save, so saving the same search again keeps the name it got.
+    const name = this.state.saveName().trim() || same?.name || this.suggestedName();
+    const id = same?.id ?? crypto.randomUUID();
     this.cfg.update((c) => {
       const old = c.regex.saved.find((s) => s.id === id);
       const saved = old
@@ -148,6 +151,7 @@ export class RegexVendorCreateComponent {
     });
     this.state.fromSaved.set(id);
     this.state.justSavedId = id;
+    this.state.saveName.set('');
     this.flash(fav ? 'star' : 'save');
   }
 }

@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { PobService } from '../background/pob.service';
 import { TPipe } from '../i18n/i18n';
 import { IconComponent } from '../ui/icon.component';
 import { UpgradeSearchService } from './upgrade-search.service';
@@ -22,7 +23,11 @@ import { UpgradeSearchService } from './upgrade-search.service';
     } @else if (s.detectedNotice()) {
       <p class="line"><app-icon name="check" [size]="15" /> {{ s.detectedNotice() }}</p>
     }
-    @if (s.loadingMeta()) {
+    @if (pob.weaponsUnused()) {
+      <p class="line warn" role="status"><app-icon name="info" [size]="15" /> {{ 'weapons.unused' | t: { n: pob.weaponSetInUse() } }}</p>
+    }
+    <!-- Changing Map/Boss or weapons already has the ring on its button: two at once make the screen stutter. -->
+    @if (s.loadingMeta() && !(pob.busy() && pob.loadedBuild())) {
       <p class="wait-line" role="status">{{ 'busy.loading' | t }}</p>
     }
     @if (s.itemNotice()) {
@@ -88,4 +93,5 @@ import { UpgradeSearchService } from './upgrade-search.service';
 })
 export class SearchStatusComponent {
   protected readonly s = inject(UpgradeSearchService);
+  protected readonly pob = inject(PobService);
 }

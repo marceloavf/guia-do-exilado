@@ -26,6 +26,8 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
+      # Electron is only downloaded on first use: tests starting together would race for it.
+      - run: npx --no install-electron
       - run: npm run check:ipc
       - run: npm run check:i18n
       - run: npm run test:security

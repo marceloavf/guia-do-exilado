@@ -4,6 +4,7 @@ import { DataService } from '../background/data.service';
 import { I18n } from '../i18n/i18n';
 import type { ParsedItem } from '../../parser/item-parser';
 import type { MapInfo } from '../../parser/map-parser';
+import type { RegexPrice } from '../stash-search/price-note';
 import { MAP_MOD_DEFAULT_RANKS, MAP_MOD_LABELS } from './map-mods-pt';
 import { MAP_PROPS, MapSearch, buildMapTokens } from './map-regex';
 import { AVOID_RANK, DEFAULT_SEARCH_PREFS, MapMark, MapProfile, MapSearchPrefs, WANT_STARS, inSearch, markOf, rateMap, searchFor } from './map-verdict';
@@ -28,6 +29,12 @@ export class MapInfoService {
     return MAP_MOD_LABELS[id] ?? id;
   }
 
+  /** Every name the player may look for, in both languages. */
+  names(id: string): string {
+    const def = this.data.mapMods().find((m) => m.id === id);
+    return [MAP_MOD_LABELS[id], MAP_PROPS.find((p) => p.key === def?.prop)?.label, ...(def?.patterns[0] ?? [])].filter(Boolean).join(' / ');
+  }
+
   rank(id: string): number {
     // A danger rating on a property (left by old versions) has no meaning.
     if (id.startsWith('p-')) return 0;
@@ -37,11 +44,6 @@ export class MapInfoService {
 
   isHidden(id: string): boolean {
     return !!this.cfg.config().mapInfo.hidden[id];
-  }
-
-  cycleRank(id: string): void {
-    const rank = (this.rank(id) + 1) % RANK_COUNT;
-    this.cfg.update((c) => ({ ...c, mapInfo: { ...c.mapInfo, ranks: { ...c.mapInfo.ranks, [id]: rank } } }));
   }
 
   markOf(id: string): MapMark {
@@ -212,8 +214,9 @@ export class MapInfoService {
     };
   }
 
-  searchBy(o: MapSearchPrefs): MapSearch {
-    return searchFor(this.data.mapMods(), this.profileNow(), o, this.tokens(), this.data.namesMode());
+  // The price is only for the text to copy: the Waystone card judges without it.
+  searchBy(o: MapSearchPrefs, price: RegexPrice | null = null): MapSearch {
+    return searchFor(this.data.mapMods(), this.profileNow(), o, this.tokens(), this.data.namesMode(), price);
   }
 
   // Kept in the config because the Waystone card is another window and must judge the same way.

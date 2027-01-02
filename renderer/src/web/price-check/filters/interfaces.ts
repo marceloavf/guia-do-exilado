@@ -2,6 +2,25 @@ export type Listing = 'securable' | 'available' | 'online' | 'any';
 
 type StatKind = 'stat' | 'prop' | 'map';
 
+// `pt` is empty when the tables have no Portuguese for it.
+export interface ModText {
+  en: string;
+  pt: string;
+}
+
+// The number a tier starts at.
+export interface ModStep {
+  at: number;
+  text: ModText;
+}
+
+export interface AddedMod {
+  gen: 1 | 2;
+  // steps[0] is T1.
+  steps: ModStep[];
+  any: ModText;
+}
+
 export interface StatFilter {
   key: string;
   kind: StatKind;
@@ -58,6 +77,9 @@ export interface StatFilter {
   variant?: boolean;
   // A lower number is better (EE2 "better": -1): searched with a maximum.
   lowerBetter?: boolean;
+  // Not on the item: the player put it in the search (see addable-mods.ts).
+  added?: AddedMod;
+  textPt?: string;
 }
 
 export interface NumFilter {

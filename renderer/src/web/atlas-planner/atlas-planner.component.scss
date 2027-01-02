@@ -1,0 +1,90 @@
+:host {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  container: atlas / inline-size;
+}
+
+header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 18px 12px;
+  // Over the tree: only the two groups of buttons take the mouse.
+  &.over {
+    position: absolute;
+    z-index: 4;
+    inset: 0 0 auto;
+    pointer-events: none;
+    > * {
+      pointer-events: auto;
+    }
+  }
+}
+
+.tabs-line {
+  flex-wrap: nowrap;
+  padding: 3px 16px 0;
+  border: 1px solid var(--line-2);
+  border-radius: 12px;
+  background: rgba(22, 18, 15, 0.86);
+}
+
+.actions {
+  display: flex;
+  gap: 8px;
+  .btn {
+    height: 38px;
+    padding: 0 12px;
+    font-size: var(--fs-sm);
+  }
+}
+
+.msg {
+  margin: 0;
+  padding: 20px;
+  color: var(--muted);
+}
+
+.bad {
+  margin: 8px 0 0;
+  color: var(--danger);
+  font-size: var(--fs-sm);
+}
+
+// It lands over the medals of the trees: only its button takes the mouse.
+.toast {
+  pointer-events: none;
+  .link-btn {
+    margin-left: 12px;
+    pointer-events: auto;
+  }
+}
+
+form {
+  display: grid;
+  gap: 14px;
+}
+label {
+  display: grid;
+  gap: 6px;
+  color: var(--text-2);
+}
+textarea {
+  resize: vertical;
+}
+
+@container atlas (max-width: 1230px) {
+  header {
+    padding-inline: 12px;
+  }
+  .actions {
+    gap: 5px;
+    .btn {
+      padding: 0 9px;
+    }
+  }
+}

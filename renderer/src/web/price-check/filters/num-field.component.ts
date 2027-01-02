@@ -80,6 +80,9 @@ export class NumFieldComponent {
   readonly bare = input(false);
   readonly hint = input('');
   readonly floor = input(0);
+  readonly ceil = input(Infinity);
+  // What a cleared field goes back to (null = stays empty).
+  readonly cleared = input<number | null>(null);
   readonly valueChange = output<number | null>();
 
   protected wheel(ev: WheelEvent): void {
@@ -141,10 +144,20 @@ export class NumFieldComponent {
   }
 
   protected commit(ev: Event): void {
-    const v = (ev.target as HTMLInputElement).value.trim();
-    if (v === '') return this.valueChange.emit(null);
+    const el = ev.target as HTMLInputElement;
+    const v = el.value.trim();
+    if (v === '') {
+      el.value = String(this.cleared() ?? '');
+      return this.valueChange.emit(null);
+    }
     const n = Number(v.replace(',', '.'));
-    if (Number.isFinite(n)) this.valueChange.emit(n);
-    else (ev.target as HTMLInputElement).value = String(this.value() ?? '');
+    if (!Number.isFinite(n)) {
+      el.value = String(this.value() ?? '');
+      return;
+    }
+    const kept = Math.min(this.ceil(), Math.max(this.floor(), n));
+    // The value may be the same as before, and then the binding leaves the typed text there.
+    if (kept !== n) el.value = String(kept);
+    this.valueChange.emit(kept);
   }
 }

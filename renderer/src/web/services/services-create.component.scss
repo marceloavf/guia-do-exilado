@@ -1,13 +1,13 @@
 .scrim {
-  position: fixed;
+  // Inside the screen: the side menu and the bars never cover it.
+  position: absolute;
   inset: 0;
   z-index: 50;
   display: flex;
   align-items: flex-start;
   justify-content: center;
   overflow: auto;
-  // Clears the title bar and the status bar, which stay over the window.
-  padding: 68px 16px 72px;
+  padding: 16px;
   background: rgba(10, 9, 8, 0.7);
   animation: svc-fade var(--dur) var(--ease-out);
 }

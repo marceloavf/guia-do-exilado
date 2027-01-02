@@ -1,6 +1,7 @@
 // Usage: npm run icons:quest
 import fs from 'node:fs';
 import path from 'node:path';
+import { downloadImage } from './lib/safe-download.mjs';
 
 const root = path.resolve(import.meta.dirname, '..');
 const dataDir = path.join(root, 'renderer', 'public', 'data');
@@ -89,13 +90,13 @@ for (const [name, known] of wanted) {
         await sleep(1200);
       }
       if (!art || !ART.test(art)) throw new Error('sem imagem');
-      fs.writeFileSync(dest, Buffer.from(await (await get(art)).arrayBuffer()));
+      fs.writeFileSync(dest, await downloadImage(art, { hosts: ['poe2db.tw'], headers: { 'User-Agent': UA } }));
       console.log('ok  ', name, '->', art.split('/').slice(-2).join('/'));
       await sleep(1200);
     }
     withArt.push(name);
     if (!names.items[name]) {
-      const html = await (await get(`https://poe2db.tw/pt/${s}`)).text();
+      const html = await (await get(`https://poe2db.tw/br/${s}`)).text();
       const pt = /<title>([^<]+?) - PoE2DB/.exec(html)?.[1]?.trim();
       if (pt && pt !== name) {
         names.items[name] = pt;

@@ -192,6 +192,10 @@ export function ilvlIrrelevant(itemClass: string): boolean {
   return /^(Jewels|Tablets|Waystones|Coins?)$/.test(itemClass);
 }
 
+const IRREGULAR: Record<string, string> = { Quarterstaves: 'Quarterstaff', Staves: 'Staff', Foci: 'Focus' };
+export const singularClass = (cls: string): string => IRREGULAR[cls] ?? cls.replace(/s$/, '');
+export const pluralClass = (one: string): string => Object.keys(IRREGULAR).find((cls) => IRREGULAR[cls] === one) ?? one + 's';
+
 // The game writes the class sometimes in plural, sometimes singular ("Tablet", "Tablets").
 export function canonicalClass(cls: string): string {
   const c = cls.trim();

@@ -165,18 +165,3 @@ export function editDistance(a: string, b: string, cap = Infinity): number {
   }
   return prev[b.length];
 }
-
-const FUZZY_SHARE = 0.12;
-
-// Exact key first, else the closest known line within about one wrong letter in eight.
-export function closestKey(index: ReadonlyMap<string, unknown>, key: string): string | null {
-  if (index.has(key)) return key;
-  if (key.replace(/[^a-z]/g, '').length < 6) return null;
-  const cap = Math.floor(key.length * FUZZY_SHARE);
-  let best: { k: string; d: number } | null = null;
-  for (const k of index.keys()) {
-    const d = editDistance(key, k, cap);
-    if (d <= cap && (!best || d < best.d)) best = { k, d };
-  }
-  return best?.k ?? null;
-}

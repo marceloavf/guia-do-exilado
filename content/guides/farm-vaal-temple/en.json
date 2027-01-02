@@ -1,0 +1,318 @@
+{
+  "id": "farm-vaal-temple",
+  "title": "Vaal Temple: Atziri rush",
+  "category": "farm",
+  "level": "intermediario",
+  "readMin": 3,
+  "desc": "Build the temple, kill Atziri and sell the currency.",
+  "cover": "cover.webp",
+  "creator": "zahduk",
+  "about": [
+    {
+      "t": "p",
+      "text": "The focus is to kill **Atziri** once every two runs and sell the temple currency:"
+    },
+    {
+      "t": "table",
+      "head": [
+        "Type",
+        "What to sell"
+      ],
+      "rows": [
+        [
+          "Orbs",
+          "Orb of Extraction, Architect's Orb, Vaal Cultivation Orb"
+        ],
+        [
+          "Infusers",
+          "Vaal Catalysing Infuser, Vaal Blacksmith's Infuser"
+        ],
+        [
+          "Others",
+          "Core Destabiliser, Crystallised Corruption"
+        ]
+      ]
+    },
+    {
+      "t": "p",
+      "text": "**Atziri's Communion** is worth hundreds of Divines, but it is luck. **Flesh Crucible** is only worth a lot with the right effect. Check the price before you sell."
+    },
+    {
+      "t": "p",
+      "text": "Prices change with the market. Adapt what you invest to your build and your currency."
+    },
+    {
+      "t": "links",
+      "items": [
+        {
+          "label": "See the full tree on Mobalytics",
+          "url": "https://mobalytics.gg/poe-2/profile/zahduk-yrhbbw/atlas-trees/873ec4f5-4ce4-4d32-a582-50f12a0d843a"
+        }
+      ]
+    }
+  ],
+  "chapters": [
+    {
+      "id": "crystals",
+      "title": "Energised Crystals",
+      "intro": "How to collect crystals for the temple.",
+      "blocks": [
+        {
+          "t": "p",
+          "text": "Each temple run costs 6 crystals. Collect 60 and do 10 runs in a row."
+        },
+        {
+          "t": "p",
+          "text": "**1.** Use three **Temple Tablets** and run to the **Vaal Beacons**."
+        },
+        {
+          "t": "p",
+          "text": "**2.** Kill every monster around. The crystal comes right away, you don't need to open the chest."
+        },
+        {
+          "t": "p",
+          "text": "**3.** Nothing came? A monster is left somewhere. Walk around the Beacon."
+        },
+        {
+          "t": "p",
+          "text": "Beacons take almost no time, so you can collect while you open the Atlas or do another farm."
+        }
+      ]
+    },
+    {
+      "id": "tablets-e-waystones",
+      "title": "Tablets and Waystones",
+      "intro": "What to use on the maps.",
+      "blocks": [
+        {
+          "t": "h",
+          "text": "Tablets"
+        },
+        {
+          "t": "p",
+          "text": "**Cheap:** any three **Temple Tablets**."
+        },
+        {
+          "t": "p",
+          "text": "**Faster:** three Temple Tablets with **#% chance to gain an additional Crystal from Vaal Beacons in Map**. Only buy them if they are cheap."
+        },
+        {
+          "t": "code",
+          "label": "Temple Tablets with an extra crystal",
+          "pattern": "\"ple t\" \"al crys\"",
+          "patternPt": "",
+          "note": "Highlights only Temple Tablets with a chance for an extra crystal."
+        },
+        {
+          "t": "goto",
+          "label": "Build a search in Regex → Tablets",
+          "route": "/regex?type=tablet"
+        },
+        {
+          "t": "p",
+          "text": "**City:** a 4th Tablet fits, which is one more Beacon."
+        },
+        {
+          "t": "h",
+          "text": "Waystones"
+        },
+        {
+          "t": "p",
+          "text": "Use **T15 with 6 mods**. The map level counts: the temple has to be level 75 or higher to unlock Atziri."
+        },
+        {
+          "t": "p",
+          "text": "The mods matter little. Pick the ones that let your build run fast."
+        },
+        {
+          "t": "goto",
+          "label": "Build a search in Regex → Maps",
+          "route": "/regex?type=maps"
+        }
+      ]
+    },
+    {
+      "id": "arvore-e-mestre",
+      "title": "Tree and master",
+      "intro": "What to pick in the Atlas and temple trees.",
+      "blocks": [
+        {
+          "t": "h",
+          "text": "Atlas tree"
+        },
+        {
+          "t": "table",
+          "head": [
+            "Point",
+            "Choice"
+          ],
+          "rows": [
+            [
+              "**History of the Precursors**",
+              "Cartography, for the 4th Tablet in a City"
+            ]
+          ]
+        },
+        {
+          "t": "p",
+          "text": "The rest barely changes this farm."
+        },
+        {
+          "t": "h",
+          "text": "Temple tree"
+        },
+        {
+          "t": "table",
+          "head": [
+            "Point",
+            "Choice"
+          ],
+          "rows": [
+            [
+              "**Atziri's Assets**",
+              "Temple Currency"
+            ],
+            [
+              "**Riches of the Empire**",
+              "Can duplicate the currency"
+            ]
+          ]
+        },
+        {
+          "t": "p",
+          "text": "These two unlock after the 1st Atziri. Before that, take the **Reduced Destabilisation** ones and **Expanded Designs**."
+        },
+        {
+          "t": "p",
+          "text": "Leave **The Lost Architect** and **Secrets of the Ancients** for last, because they get in the way of the Medallions and the Architect's rooms."
+        },
+        {
+          "t": "h",
+          "text": "Atlas Master"
+        },
+        {
+          "t": "table",
+          "head": [
+            "Master",
+            "Points"
+          ],
+          "rows": [
+            [
+              "**Jado** (main)",
+              "**Partial Translations**, **Untold Histories**, **Unexpected Missions** and **Long Days**"
+            ],
+            [
+              "**Doryani** (also works)",
+              "**Stitch the Flesh**, **Disengaged Safeties**, **Hidden Patterns** and **Volatile Connection**"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "montar-o-templo",
+      "title": "Building the temple",
+      "intro": "The path to Atziri, the rooms and the Medallions.",
+      "blocks": [
+        {
+          "t": "p",
+          "text": "**1.** Make a straight line of only **Path** through the middle, up to Atziri."
+        },
+        {
+          "t": "p",
+          "text": "**2.** Put one or two rooms next to the end of the line. They disappear before the path does."
+        },
+        {
+          "t": "p",
+          "text": "**3.** Don't kill the **Architect** until the line is ready."
+        },
+        {
+          "t": "p",
+          "text": "The app's **Vaal Temple** tab shows this layout step by step, under **Ready layouts**."
+        },
+        {
+          "t": "h",
+          "text": "Rooms to put next to it"
+        },
+        {
+          "t": "table",
+          "head": [
+            "Rooms",
+            "What they do"
+          ],
+          "rows": [
+            [
+              "**Bronzeworks** and **Workshop** at tier 3",
+              "Infusers to sell"
+            ],
+            [
+              "**Surgeon's Ward** and **Prosthetic Research** at tier 3",
+              "A bonus for your character, until you die"
+            ]
+          ]
+        },
+        {
+          "t": "h",
+          "text": "Medallions"
+        },
+        {
+          "t": "table",
+          "head": [
+            "Medallion",
+            "What it does"
+          ],
+          "rows": [
+            [
+              "**Puhuarte's**",
+              "Swaps the rooms in your hand"
+            ],
+            [
+              "**Quipolatl's**",
+              "Raises the tier of a room"
+            ],
+            [
+              "**Juatalotli's**",
+              "Protects a room. Never use it on the path"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "como-rodar",
+      "title": "How to run",
+      "intro": "The two runs and the Atziri fight.",
+      "blocks": [
+        {
+          "t": "p",
+          "text": "**1st run:** complete half of the rooms, kill the Architect and place the **Royal Access Chamber** near the line."
+        },
+        {
+          "t": "p",
+          "text": "**2nd run:** connect the Chamber and Atziri, enter the Chamber and kill Atziri. Repeat."
+        },
+        {
+          "t": "p",
+          "text": "Fill the left and right ends with the Architect's bad rooms. That way the Chamber appears near the middle."
+        },
+        {
+          "t": "p",
+          "text": "Of his rooms, prefer **Kishara's Vault**, **Vault of Reverence** and **Ancient Reliquary Vault**."
+        },
+        {
+          "t": "h",
+          "text": "The Atziri fight"
+        },
+        {
+          "t": "p",
+          "text": "She burns a lot. Bring a charm against **Ignite** and maxed fire resistance."
+        },
+        {
+          "t": "callout",
+          "kind": "warn",
+          "text": "Take **Atziri's Medallion** before you leave and use it on the vault. Without it, you lose all the loot."
+        }
+      ]
+    }
+  ]
+}

@@ -1,4 +1,5 @@
 .detail {
+  container: eco-detail / inline-size;
   padding: 18px 20px;
   border: 1px solid var(--glass-line);
   border-radius: 14px;
@@ -117,6 +118,22 @@
 
 .detail .link:hover {
   color: var(--copper-2);
+}
+
+@container eco-detail (max-width: 300px) {
+  .detail .d-head {
+    gap: 8px;
+  }
+
+  .detail .d-head .big {
+    width: 44px;
+    height: 44px;
+    border-radius: 10px;
+  }
+
+  .detail .d-head .d-title h3 {
+    font-size: var(--fs-lg);
+  }
 }
 
 @media (min-width: 901px) {

@@ -1,7 +1,7 @@
 import type { StatFilter } from '../interfaces';
 import { rareSideMax, type ParsedItem } from '../../../../parser/item-parser';
 
-// "has N empty affixes" for items that can still get mods; checked only in the "Item base" preset.
+// "has N empty affixes" for items that can still get mods. Like EE2: checked in the "Item base" preset and on tablets and relics.
 export function emptyModifierFilter(item: ParsedItem, stats: StatFilter[], isWaystone: boolean, baseMode: boolean): StatFilter | null {
   if (isWaystone || item.corrupted || item.mirrored || item.sanctified || item.unidentified) return null;
   if (item.rarity !== 'Rare' && item.rarity !== 'Magic') return null;
@@ -23,7 +23,8 @@ export function emptyModifierFilter(item: ParsedItem, stats: StatFilter[], isWay
   if (emptyPre + emptySuf <= 0) return null;
   const kind = item.suffixes === maxSuf ? 'prefix' : item.prefixes === maxPre ? 'suffix' : 'affix';
   const n = kind === 'prefix' ? emptyPre : kind === 'suffix' ? emptySuf : emptyPre + emptySuf;
+  const enabled = baseMode || /^(Tablets?|Relics)$/.test(item.itemClass);
   const id = `pseudo.pseudo_number_of_empty_${kind}_mods`;
   const text = kind === 'affix' ? `${n} Empty Modifiers` : `${n} Empty ${kind === 'prefix' ? 'Prefix' : 'Suffix'} Modifiers`;
-  return { key: id, kind: 'stat', tradeId: id, tag: 'pseudo', text, value: n, enabled: baseMode, hidden: !baseMode, min: n, max: null };
+  return { key: id, kind: 'stat', tradeId: id, tag: 'pseudo', text, value: n, enabled, hidden: !enabled, min: n, max: null };
 }

@@ -74,39 +74,11 @@
         </div>
         @if (need() === 'atleast') {
           <span class="need-n">
-            <input type="number" min="1" [max]="wantCount()" [value]="n()" (change)="setN($any($event.target).value)" [attr.aria-label]="'rxb.need.atleast' | t" />
+            <input type="number" min="1" [max]="wantCount()" [value]="n()" (change)="setN($any($event.target))" [attr.aria-label]="'rxb.need.atleast' | t" />
             {{ 'rxb.need.of' | t: { m: wantCount() } }}
           </span>
         }
       </div>
-    }
-
-    <div class="rx" [class.over]="over()">
-      <div class="lab">
-        <span>{{ 'rxb.rx' | t }}</span>
-        <span class="cnt">{{ 'rxb.count' | t: { n: text().length, max: limit } }}</span>
-      </div>
-      <div class="code">{{ text() || ('regex.rxPlaceholder' | t) }}</div>
-      <div class="meter"><i [style.width.%]="fill()"></i></div>
-    </div>
-
-    @if (over()) {
-      <p class="warn-line"><app-icon name="info" [size]="14" /><span>{{ 'regex.tooLong' | t }}</span></p>
-    }
-    @for (w of warnings(); track w) {
-      <p class="warn-line"><app-icon name="info" [size]="14" /><span>{{ w }}</span></p>
-    }
-    @if (need() === 'atleast' && showNeed()) {
-      <p class="warn-line"><app-icon name="info" [size]="14" /><span>{{ 'rxb.warn.atleast' | t: { n: n() } }}</span></p>
-    }
-    @if (hasAvoid()) {
-      <p class="warn-line"><app-icon name="info" [size]="14" /><span>{{ 'rxb.warn.avoid' | t }}</span></p>
-    }
-    @if (cut().length) {
-      <p class="cut">{{ 'rxb.cut' | t: { names: cut().join(', ') } }}</p>
-    }
-    @if (trade() && skipped().length) {
-      <p class="cut">{{ 'rxb.noTradeList' | t: { names: skipped().join(', ') } }}</p>
     }
 
     @if (trade()) {
@@ -123,11 +95,48 @@
           </span>
         </label>
       </div>
+      @if (tradeSvc.price().max >= 1) {
+        <label class="in-rx" [title]="'rxb.priceInRegex.d' | t">
+          <span>{{ 'rxb.priceInRegex' | t }}</span>
+          <input type="checkbox" class="toggle" [checked]="tradeSvc.price().inRegex" (change)="tradeSvc.setPrice({ inRegex: $any($event.target).checked })" />
+        </label>
+      }
+    }
+
+    <div class="rx" [class.over]="over()">
+      <div class="lab">
+        <span>{{ 'rxb.rx' | t }}</span>
+        <span class="cnt">{{ 'rxb.count' | t: { n: text().length, max: limit } }}</span>
+      </div>
+      <div class="code">{{ text() || ('regex.rxPlaceholder' | t) }}</div>
+      <div class="meter"><i [style.width.%]="fill()"></i></div>
+    </div>
+
+    @for (w of warnings(); track w) {
+      <p class="warn-line"><app-icon name="info" [size]="14" /><span>{{ w }}</span></p>
+    }
+    @if (hasAvoid()) {
+      <p class="warn-line"><app-icon name="info" [size]="14" /><span>{{ 'rxb.warn.avoid' | t }}</span></p>
+    }
+    @if (cut().length) {
+      <p class="cut">{{ 'rxb.cut' | t: { names: cut().join(', ') } }}</p>
+    }
+    @if (trade() && skipped().length) {
+      <p class="cut">{{ 'rxb.noTradeList' | t: { names: skipped().join(', ') } }}</p>
+    }
+
+    @if (trade()) {
       @if (tradeNote()) {
         <p class="note">{{ tradeNote() }}</p>
       }
     }
   </div>
+
+  @if (over()) {
+    <p class="left" role="status">{{ 'regex.tooLong' | t }}</p>
+  } @else if (cut().length; as n) {
+    <p class="left" role="status">{{ (n === 1 ? 'rxb.leftOne' : 'rxb.leftMany') | t: { n } }}</p>
+  }
 
   <footer class="pf">
     <button class="btn primary grow" [class.ok]="done() === 'copy'" (click)="copy.emit()" [disabled]="!canUse()" [title]="'rxb.copyHint' | t">

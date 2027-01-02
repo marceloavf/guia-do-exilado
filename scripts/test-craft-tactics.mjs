@@ -3,7 +3,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import assert from 'node:assert/strict';
-import * as E from '../renderer/src/web/craft/craft-engine.ts';
+import { E } from './fixtures/craft-engine.mjs';
+import { minLevelOk } from './fixtures/craft-min-level.mjs';
 
 const root = path.resolve(import.meta.dirname, '..');
 const cache = new Map();
@@ -138,8 +139,9 @@ test('falha: essência acima do iLvl; segunda essência no mesmo item', () => {
   it = full(it, S);
   for (let i = 0; i < RUNS; i++) {
     const r = apply(it, S, essence(S, 'Swift Alloy'));
-    if (!r.ok) assert.ok(['craft.err.essenceLimit', 'craft.err.noSuffix'].includes(r.key), r.key);
-    else assert.ok(r.removed.some((x) => x.src === 'essence'), 'duas essências no item');
+    // Refusing by luck let the player click until it worked.
+    assert.ok(r.ok, r.key);
+    assert.ok(r.removed.some((x) => x.src === 'essence'), 'duas essências no item');
   }
 });
 
@@ -209,18 +211,19 @@ test('Greater Exaltation com prefixos cheios põe os 2 no sufixo; Sinistral + Gr
   assert.equal(side(two, 1).length, 3);
 });
 
-test('Perfect Transmute → Perfect Aug → Perfect Regal → Perfect Exalt: mods com nível ≥ 70/70/50/50', () => {
+test('Perfect Transmute → Perfect Aug → Perfect Regal → Perfect Exalt: mods com nível ≥ 70/70/50/50, ou o melhor tier do tipo', () => {
   const S = 'Wands';
   for (let i = 0; i < RUNS; i++) {
     let it = ok(apply(fresh(S), S, cur('transmute:perfect')), 'perfect transmute');
-    assert.ok(it.mods[0].row.lvl >= 70);
+    const ok70 = (m) => minLevelOk(m.row, 70, load(S).mods, 82);
+    assert.ok(ok70(it.mods[0]));
     const a = apply(it, S, cur('augment:perfect'));
-    if (a.ok) assert.ok(a.added[0].row.lvl >= 70);
+    if (a.ok) assert.ok(ok70(a.added[0]));
     it = ok(apply(a.ok ? a.item : it, S, cur('regal:perfect')), 'perfect regal');
     const x = apply(it, S, cur('exalt:perfect'), om('om-gr-exal'));
-    if (x.ok) assert.ok(x.added.every((m) => m.row.lvl >= 50));
+    if (x.ok) assert.ok(x.added.every((m) => minLevelOk(m.row, 50, load(S).mods, 82)));
   }
-  assert.equal(apply(fresh(S, 45), S, cur('transmute:perfect')).key, 'craft.err.noPool');
+  assert.equal(apply(fresh(S, 45), S, cur('transmute:perfect')).key, 'craft.err.ilvlLow');
 });
 
 // 6. Alchemy and Regal omens.
@@ -280,15 +283,57 @@ test('cetro: osso funciona, mas presságio de lorde recusa (o cetro não tem mod
   for (const id of ['om-black', 'om-liege', 'om-sover']) assert.equal(apply(it, S, bone, om(id)).key, 'craft.err.noDesecratedSide', id);
 });
 
-test('armadura só tem profanado no sufixo: Sinistral Necromancy recusa, Dextral e sem presságio vão no sufixo', () => {
-  const S = 'Body_Armours_int';
-  const rib = E.boneMaterials(load(S)).find((b) => b.name === 'Preserved Rib');
-  for (let i = 0; i < RUNS; i++) {
-    const it = ok(apply(fresh(S), S, cur('alchemy')), 'alchemy');
-    assert.equal(apply(it, S, rib, om('om-sin-necro')).key, 'craft.err.noDesecratedSide');
-    assert.equal(ok(apply(it, S, rib), 'rib').mods.find((m) => m.unrevealed).row.gen, 2);
-    assert.equal(ok(apply(it, S, rib, om('om-dex-necro')), 'dextral').mods.find((m) => m.unrevealed).row.gen, 2);
+test('osso em armadura: Sinistral Necromancy dá prefixo, Dextral dá sufixo, sem presságio sai dos dois lados', () => {
+  for (const S of ['Body_Armours_dex', 'Helmets_int', 'Gloves_str', 'Boots_int', 'Tower_Shields']) {
+    const rib = E.boneMaterials(load(S)).find((b) => b.name === 'Preserved Rib');
+    const sides = new Set();
+    for (let i = 0; i < RUNS / 5; i++) {
+      const it = ok(apply(fresh(S), S, cur('alchemy')), 'alchemy');
+      assert.equal(ok(apply(it, S, rib, om('om-sin-necro')), 'sinistral').mods.find((m) => m.unrevealed).row.gen, 1);
+      assert.equal(ok(apply(it, S, rib, om('om-dex-necro')), 'dextral').mods.find((m) => m.unrevealed).row.gen, 2);
+      sides.add(ok(apply(it, S, rib), 'rib').mods.find((m) => m.unrevealed).row.gen);
+    }
+    assert.equal(sides.size, 2, `${S}: o osso só caiu de um lado`);
   }
+});
+
+test('revelação em elmo vazio: perto de 22 em 120 opções são exclusivas do Abismo (contagem feita no jogo)', () => {
+  const S = 'Helmets_dex_int';
+  const d = load(S);
+  const rib = E.boneMaterials(d).find((b) => b.name === 'Preserved Rib');
+  let own = 0;
+  let all = 0;
+  for (let i = 0; i < RUNS * 4; i++) {
+    const u = ok(apply({ ...fresh(S), rarity: 'rare' }, S, rib), 'rib');
+    for (const o of E.revealOptions(u, d, rnd)) {
+      all++;
+      if (o.lord) own++;
+    }
+  }
+  assert.ok(own / all > 0.12 && own / all < 0.26, `${((own / all) * 100).toFixed(1)}% exclusivas`);
+});
+
+test('revelação em anel: sempre 1 a 3 opções do Abismo, 1 em 85% das vezes (Craft of Exile)', () => {
+  const S = 'Rings';
+  const d = load(S);
+  const bone = E.boneMaterials(d).find((b) => b.name === 'Preserved Collarbone');
+  const seen = [0, 0, 0, 0];
+  for (let i = 0; i < 3000; i++) {
+    const options = E.revealOptions(ok(apply(ok(apply(fresh(S), S, cur('alchemy')), 'alchemy'), S, bone), 'osso'), d, rnd);
+    assert.equal(new Set(options.map((o) => o.fam)).size, 3);
+    seen[options.filter((o) => o.lord).length]++;
+  }
+  assert.equal(seen[0], 0);
+  assert.ok(Math.abs(seen[1] / 3000 - 0.85) < 0.03, seen.join());
+});
+
+test('presságio de lorde: aljava recusa, e dois juntos também', () => {
+  const quiver = ok(apply(fresh('Quivers'), 'Quivers', cur('alchemy')), 'alchemy');
+  assert.equal(apply(quiver, 'Quivers', E.boneMaterials(load('Quivers'))[1], om('om-black')).key, 'craft.err.omenLord');
+  const S = 'Bows';
+  const it = ok(apply(fresh(S), S, cur('alchemy')), 'alchemy');
+  const bone = E.boneMaterials(load(S)).find((b) => b.name === 'Preserved Jawbone');
+  assert.equal(apply(it, S, bone, [...om('om-black'), ...om('om-liege')]).key, 'craft.err.oneLord');
 });
 
 test('osso em item cheio tira um mod aleatório do mesmo lado (PoE2DB) e nunca o fraturado', () => {
@@ -302,7 +347,6 @@ test('osso em item cheio tira um mod aleatório do mesmo lado (PoE2DB) e nunca o
       assert.ok(!r.removed[0].fractured);
       assert.equal(r.item.mods.length, E.totalMax(it));
       assert.equal(r.added[0].row.gen, r.removed[0].row.gen);
-      if (S === 'Helmets_int') assert.equal(r.removed[0].row.gen, 2, 'elmo: tirou prefixo para profanado');
     }
   }
 });
@@ -315,7 +359,7 @@ test('Omen of Light: Annul tira só o profanado e dá para profanar de novo; sem
     assert.equal(apply(it, S, cur('annul'), om('om-light')).key, 'craft.err.noDesecrated');
     it = ok(apply(it, S, bone), 'osso');
     const opts = E.revealOptions(it, load(S), rnd);
-    assert.ok(opts.every((o) => o.lvl >= 40), 'Ancient com opção abaixo do nível 40');
+    assert.ok(opts.every((o) => minLevelOk(o, 40, [...load(S).mods, ...load(S).desecrated], 82)), 'Ancient com opção abaixo do nível 40');
     it = E.reveal(it, opts[0], rnd).item;
     const r = apply(it, S, cur('annul'), om('om-light'));
     assert.ok(ok(r, 'light') && r.removed[0].src === 'desecrated' && r.item.mods.length === 4);
@@ -371,10 +415,11 @@ test('Fracturing nunca fratura profanado; 3 comuns + 1 profanado não bastam', (
   }
 });
 
-test('Essence of the Breach: mod fraturado; recusa se já tem fraturado', () => {
+test('Essence of the Breach: mod fraturado, também em item já fraturado; depois dela o Fracturing Orb recusa', () => {
   const S = 'Rings';
   const breach = essence(S, 'Essence of the Breach');
-  for (let i = 0; i < RUNS / 10; i++) {
+  let both = 0;
+  for (let i = 0; i < RUNS / 5; i++) {
     const it = ok(apply(fresh(S), S, cur('alchemy')), 'alchemy');
     const r = apply(it, S, breach);
     if (!r.ok) {
@@ -383,8 +428,14 @@ test('Essence of the Breach: mod fraturado; recusa se já tem fraturado', () => 
     }
     assert.ok(r.item.mods.find((m) => m.row.id === breach.row.id).fractured);
     assert.equal(apply(r.item, S, cur('fracture')).key, 'craft.err.alreadyFractured');
-    assert.equal(apply(ok(apply(it, S, cur('fracture')), 'fracture'), S, breach).key, 'craft.err.alreadyFractured');
+    const f = ok(apply(it, S, cur('fracture')), 'fracture');
+    const two = apply(f, S, breach);
+    if (!two.ok) continue;
+    both++;
+    assert.equal(two.item.mods.filter((m) => m.fractured).length, 2);
+    assert.ok(two.item.mods.some((m) => m.uid === f.mods.find((x) => x.fractured).uid), 'o fraturado saiu');
   }
+  assert.ok(both > 0, 'nunca entrou em item fraturado');
 });
 
 test('Divine + Sanctification: 78% a 122% arredondado para cima, e o item trava', () => {
@@ -444,6 +495,49 @@ test('runas: corpo com 2 soquetes; Serle\'s Triumph dá +1 sufixo e só 1 por it
   const rune = E.socketMaterials(d).find((m) => !E.isBound(m.socket));
   it = ok(apply(it, S, rune), 'runa');
   assert.equal(apply(it, S, rune).key, 'craft.err.socketsFull');
+});
+
+test('runas de influência: os modificadores entram no sorteio só com a runa no item', () => {
+  for (const [S, fam, src] of [['Gloves_int', 'KolrsHunt', 'marksman'], ['Gloves_int', 'KatlasGloom', 'decay'], ['Boots_dex', 'UhtredsSidereus', 'chronomancy'], ['Helmets_str', 'VoranasCarnage', 'berserking'], ['Body_Armours_int', 'MedvedsTending', 'soul'], ['Bows', 'ThrudsMight', 'destruction']]) {
+    const d = load(S);
+    const rune = E.socketMaterials(d).find((m) => m.socket.fam === fam) ?? assert.fail(`${S}: sem ${fam}`);
+    const ids = new Set(d.sources.find((s) => s.id === src).rows.map((r) => r.id));
+    const plain = fresh(S);
+    const runed = ok(apply(plain, S, rune), fam);
+    let got = 0;
+    for (let i = 0; i < RUNS; i++) {
+      assert.ok(!full(ok(apply(plain, S, cur('alchemy')), 'alchemy'), S).mods.some((m) => ids.has(m.row.id)), `${src} sem a runa`);
+      const r = full(ok(apply(runed, S, cur('alchemy')), 'alchemy'), S);
+      if (r.mods.some((m) => ids.has(m.row.id))) got++;
+    }
+    assert.ok(got > 0, `${S}: ${src} nunca saiu com a runa`);
+  }
+});
+
+test('Soul no peito de energy shield só dá defesa de energy shield', () => {
+  const rows = load('Body_Armours_int').sources.find((s) => s.id === 'soul').rows.filter((r) => r.w > 0);
+  assert.ok(rows.length > 0 && !rows.some((r) => /increased (Armour|Evasion Rating|Armour and|Evasion and)/.test(r.en)), rows.map((r) => r.en).join(' / '));
+});
+
+test('osso em joia mostra um modificador do Abismo e completa com os normais', () => {
+  for (const S of ['Ruby', 'Diamond']) {
+    const rare = ok(apply(fresh(S), S, cur('alchemy')), 'alchemy');
+    const open = { ...rare, mods: rare.mods.filter((m) => m.row.gen === 1).slice(0, 1) };
+    for (let i = 0; i < RUNS; i++) {
+      const r = ok(apply(open, S, E.boneMaterials(load(S))[0]), 'osso');
+      const own = E.revealOptions(r, load(S)).map((o) => load(S).desecrated.includes(o));
+      assert.ok(own.includes(true) && own.includes(false), `${S}: ${own}`);
+    }
+  }
+});
+
+test('Abyssal Echoes ligado antes do osso espera a revelação', () => {
+  const S = 'Rings';
+  let it = ok(apply(fresh(S), S, cur('alchemy')), 'alquimia');
+  it = { ...it, mods: it.mods.slice(0, 3) };
+  const r = apply(it, S, E.boneMaterials(load(S))[1], om('om-sin-necro', 'om-echoes'));
+  ok(r, 'osso com Echoes');
+  assert.ok(r.unspent.includes('om-echoes') && !r.unspent.includes('om-sin-necro'), 'só o Echoes fica guardado');
 });
 
 if (failed.length) {

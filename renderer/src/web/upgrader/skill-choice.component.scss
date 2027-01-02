@@ -32,22 +32,8 @@ app-icon {
   flex: 1 1 14rem;
   flex-direction: column;
   gap: 4px;
+  min-width: 0;
   max-width: 26rem;
   color: var(--muted);
   font-size: var(--fs-xs);
-}
-
-.spin {
-  width: 13px;
-  height: 13px;
-  border: 2px solid currentColor;
-  border-right-color: transparent;
-  border-radius: 50%;
-  animation: spin 0.8s linear infinite;
-}
-
-@keyframes spin {
-  to {
-    transform: rotate(360deg);
-  }
 }
