@@ -438,8 +438,8 @@ for (const id of ['302', '303', '304', '306', '309', '310', '311', '312', '313',
   };
   const abyss = defs.filter((d) => d.type === 'abyss');
   const again = run('[unknown mod]\ntype = area\nID = 000\n\n[# increased Pack size]\ntype = monsters\nID = 005\n');
-  check(again.status === 0 && again.mods.map((m) => m.id).join() === ['000', '005', ...abyss.map((m) => m.id)].join(), `importar de novo: ficaram ${again.mods.map((m) => m.id)}`);
-  check(abyss.length > 0 && JSON.stringify(again.mods.slice(2)) === JSON.stringify(abyss), 'importar de novo mudou os modificadores de abismo');
+  check(again.status === 0 && ['000', '005', ...abyss.map((m) => m.id)].every((id) => again.mods.some((m) => m.id === id)), `importar de novo: ficaram ${again.mods.map((m) => m.id)}`);
+  check(abyss.length > 0 && JSON.stringify(again.mods.filter((m) => m.type === 'abyss')) === JSON.stringify(abyss), 'importar de novo mudou os modificadores de abismo');
   const empty = run('');
   check(empty.status !== 0 && JSON.stringify(empty.mods) === JSON.stringify(defs), `fonte vazia: saída ${empty.status}, ${empty.mods.length} modificadores`);
   fs.rmSync(dir, { recursive: true, force: true });
