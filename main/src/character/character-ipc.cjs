@@ -1,5 +1,5 @@
 'use strict';
-// Meu personagem: a PoB2 code, PoB2 paste link or PoB2 file of the player's real character, saved as pob-builds/character.xml.
+// Meu personagem: a PoB2 code, PoB2 paste link, poe.ninja character or PoB2 file of the player's real character, saved as pob-builds/character.xml.
 // main never writes config.character: the renderer keeps the profile and the config entry.
 const fs = require('node:fs');
 const path = require('node:path');
@@ -11,6 +11,7 @@ const { replaceOnDisk } = require('../host-files/store.cjs');
 const { parseBuildMeta, isPobXml } = require('../pob/pob-build-data.cjs');
 const { classifyInput } = require('../follow/import-input.cjs');
 const { pobXmlFromText, xmlFromPaste } = require('../follow/import-paste.cjs');
+const { readCharacter } = require('../follow/import-ninja.cjs');
 const { FollowError } = require('../follow/follow-errors.cjs');
 const { CHARACTER_FILE, characterProfile } = require('./character-profile.cjs');
 const { activeStageFromPobXml } = require('../follow/pob-follow.cjs');
@@ -18,13 +19,16 @@ const { activeStageFromPobXml } = require('../follow/pob-follow.cjs');
 // Same cap as the follow PoB files, so the file is never refused when read back.
 const MAX_POB_BYTES = 16 * 1024 * 1024;
 const FETCH_CODES = new Set(['network', 'blocked', 'not-found']);
+// poe.ninja asks apps not to hammer its character pages: one refresh per click, with a gap.
+const REFRESH_GAP_MS = 30000;
 
 let importing = false;
+let lastRefresh = 0;
 
 function defaultDeps() {
   const net = require('../follow/import-net.cjs');
   const page = require('../follow/page-window.cjs');
-  return { fetchText: net.fetchText, pageFetch: page.pageFetch, dir: path.join(app.getPath('userData'), 'pob-builds') };
+  return { fetchText: net.fetchText, pageFetch: page.pageFetch, pageCopy: page.pageCopy, dir: path.join(app.getPath('userData'), 'pob-builds') };
 }
 
 function fromMain(e) {
@@ -38,7 +42,7 @@ function fromMain(e) {
 
 const refuse = (code) => ({ ok: false, code });
 
-// Only a real character: PoB2 codes and paste links. Site planners and guides are someone else's build.
+// Only a real character: PoB2 codes, paste links and poe.ninja characters. Site planners and guides are someone else's build.
 async function xmlFor(input, deps) {
   const target = classifyInput(input);
   if (target.error === 'empty') return refuse('empty');
@@ -51,11 +55,15 @@ async function xmlFor(input, deps) {
       return refuse('invalid');
     }
   }
-  if (target.kind !== 'paste') return refuse('not-pob');
+  const ninja = target.kind === 'ninja';
+  if (target.kind !== 'paste' && !ninja) return refuse('not-pob');
   try {
+    if (ninja) return { ok: true, xml: pobXmlFromText((await readCharacter(target, deps)).code), link: target.url };
     return { ok: true, xml: await xmlFromPaste(target, deps) };
   } catch (err) {
     const code = err instanceof FollowError ? err.code : '';
+    // The player closed the site's check, or the character is missing or private there.
+    if (ninja && (code === 'cancelled' || code === 'not-found')) return refuse(code);
     return refuse(code && !FETCH_CODES.has(code) ? 'invalid' : 'fetch');
   }
 }
@@ -76,7 +84,15 @@ function writeAtomic(dir, xml) {
 
 async function importCharacter(input, deps = defaultDeps()) {
   const got = await xmlFor(String(input ?? ''), deps);
-  return got.ok ? saveCharacter(got.xml, deps.dir) : got;
+  return got.ok ? saveCharacter(got.xml, deps.dir, got.link) : got;
+}
+
+// Update button: the saved poe.ninja link read again.
+async function refreshCharacter(link, deps = defaultDeps()) {
+  if (classifyInput(link).kind !== 'ninja') return refuse('not-pob');
+  if (Date.now() - lastRefresh < REFRESH_GAP_MS) return refuse('wait');
+  lastRefresh = Date.now();
+  return importCharacter(link, deps);
 }
 
 // The file is copied: moving or deleting the player's own file later changes nothing here.
@@ -101,12 +117,22 @@ async function pickCharacterFile() {
   return res.canceled || !res.filePaths[0] ? refuse('cancelled') : importCharacterFile(res.filePaths[0]);
 }
 
-function saveCharacter(xml, dir) {
+function savedXml(dir) {
+  try {
+    return fs.readFileSync(path.join(dir, CHARACTER_FILE), 'utf8');
+  } catch {
+    return '';
+  }
+}
+
+// link = the poe.ninja character it came from; changed = not the character that was already saved.
+function saveCharacter(xml, dir, link = '') {
   if (!isPobXml(xml) || Buffer.byteLength(xml, 'utf8') > MAX_POB_BYTES) return refuse('invalid');
   const m = parseBuildMeta(xml);
   const meta = { level: m.level > 0 ? m.level : null, className: m.className, ascendancy: m.ascendClassName };
   try {
-    return { ok: true, xmlPath: writeAtomic(dir, xml), meta };
+    const changed = savedXml(dir) !== xml;
+    return { ok: true, xmlPath: writeAtomic(dir, xml), meta, link, changed };
   } catch (err) {
     dlog('meu personagem: arquivo não gravado', { code: err?.code || 'erro' });
     return refuse('disk');
@@ -145,8 +171,9 @@ async function characterStage(itemSetId = '', treeSetId = '', config = shared.co
 
 function registerCharacterIpc() {
   ipcMain.handle('character:import', (e, input) => (fromMain(e) ? guarded(() => importCharacter(input)) : refuse('invalid')));
+  ipcMain.handle('character:refresh', (e) => (fromMain(e) ? guarded(() => refreshCharacter(String(shared.config?.character?.sourceUrl || ''))) : refuse('invalid')));
   ipcMain.handle('character:open-file', (e) => (fromMain(e) ? guarded(pickCharacterFile) : refuse('invalid')));
   ipcMain.handle('character:stage', (e, itemSetId, treeSetId) => (fromMain(e) ? characterStage(itemSetId, treeSetId) : null));
 }
 
-Object.assign(exports, { registerCharacterIpc, importCharacter, importCharacterFile, characterStage });
+Object.assign(exports, { registerCharacterIpc, importCharacter, refreshCharacter, importCharacterFile, characterStage });

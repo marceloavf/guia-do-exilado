@@ -78,6 +78,9 @@
 
 @if (popup() === 'update') {
   <app-modal [heading]="'upg.update' | t" width="34rem" initialFocus="textarea" (closed)="popup.set(null)">
+    @if (character.canRefresh()) {
+      <app-character-refresh class="renew-box" />
+    }
     <app-character-paste [rows]="5" (saved)="popup.set(null)">
       <button type="button" class="btn ghost" (click)="popup.set(null)">{{ 'upg.cancel' | t }}</button>
     </app-character-paste>

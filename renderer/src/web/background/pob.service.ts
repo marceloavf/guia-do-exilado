@@ -240,17 +240,29 @@ export class PobService implements OnDestroy {
     return this.saveCharacter(() => bridge.character.import(clean), /^https?:\/\//i.test(clean) ? clean : '');
   }
 
+  // A character is on its way: one at a time.
+  readonly savingCharacter = signal(false);
+
+  refreshCharacter(): Promise<CharacterImportResult> {
+    return this.saveCharacter(() => bridge.character.refresh(), this.cfg.config().character?.sourceUrl ?? '', true);
+  }
+
   openCharacterFile(): Promise<CharacterImportResult> {
     return this.saveCharacter(() => bridge.character.openFile(), '');
   }
 
-  private async saveCharacter(read: () => Promise<CharacterImportResult>, sourceUrl: string): Promise<CharacterImportResult> {
-    this.reading.update((n) => n + 1);
+  // onlyChanged: the same character again keeps the page and the Upgrader as they are.
+  private async saveCharacter(read: () => Promise<CharacterImportResult>, sourceUrl: string, onlyChanged = false): Promise<CharacterImportResult> {
+    this.savingCharacter.set(true);
+    // An update that may change nothing leaves the Upgrader in use.
+    const counted = onlyChanged ? 0 : 1;
+    this.reading.update((n) => n + counted);
     let res: CharacterImportResult;
     try {
       res = await read();
-      if (!res.ok) return res;
+      if (!res.ok || (onlyChanged && !res.changed)) return res;
       const { level, className, ascendancy } = res.meta;
+      const link = res.link || sourceUrl;
       const profile: PobBuildProfile = {
         id: CHARACTER_PROFILE_ID,
         name: this.defaultName({ className, ascendClassName: ascendancy, level: level ? String(level) : '' }) || 'PoB2',
@@ -265,10 +277,11 @@ export class PobService implements OnDestroy {
         ...c,
         // The first paste turns the comparison on (Ctrl+Shift+C, upgrade tile); a later turn-off in Settings is kept.
         pob: { ...c.pob, enabled: c.character?.profileId ? c.pob.enabled : true, profiles: [...(c.pob.profiles ?? []).filter((p) => p.id !== CHARACTER_PROFILE_ID), profile] },
-        character: { profileId: CHARACTER_PROFILE_ID, pastedAt: Date.now(), level, className, ascendancy, sourceUrl },
+        character: { profileId: CHARACTER_PROFILE_ID, pastedAt: Date.now(), level, className, ascendancy, sourceUrl: link },
       }));
     } finally {
-      this.reading.update((n) => n - 1);
+      this.savingCharacter.set(false);
+      this.reading.update((n) => n - counted);
     }
     // The old character's numbers never stay next to the new one's items.
     this.ownWeapons();

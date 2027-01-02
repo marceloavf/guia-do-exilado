@@ -244,6 +244,7 @@ contextBridge.exposeInMainWorld('exilado', {
   // --- slot: character ---
   character: {
     import: (input) => ipcRenderer.invoke('character:import', String(input ?? '')),
+    refresh: () => ipcRenderer.invoke('character:refresh'),
     openFile: () => ipcRenderer.invoke('character:open-file'),
     stage: (itemSetId, treeSetId) => ipcRenderer.invoke('character:stage', String(itemSetId ?? ''), String(treeSetId ?? '')),
   },

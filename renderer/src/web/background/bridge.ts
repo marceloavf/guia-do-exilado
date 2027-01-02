@@ -264,6 +264,7 @@ function browserFallback(): ExiladoBridge {
     // --- slot: character ---
     character: {
       import: async (input) => (upgraderDemo() ? demoImport() : input.trim() ? { ok: false, code: 'fetch' } : { ok: false, code: 'empty' }),
+      refresh: async () => (await new Promise((r) => setTimeout(r, 1500)), demoImport()),
       openFile: async () => ({ ok: false, code: 'cancelled' }),
       stage: async () => (/[?&]demo=1/.test(location.hash) ? demoCharacterStage() : null),
     },

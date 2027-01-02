@@ -39,7 +39,10 @@ const answer = async (url) => {
   if (got instanceof Error) throw got;
   return typeof got === 'number' ? { status: got, body: '' } : { status: 200, body: got };
 };
-stub('follow/page-window.cjs', { pageFetch: (_site, url) => answer(url) });
+stub('follow/page-window.cjs', {
+  pageFetch: (_site, url) => answer(url),
+  pageCopy: (_site, url) => answer(url).then(({ body }) => ({ text: body, seen: null })),
+});
 globalThis.fetch = async (url) => answer(url).then(({ status, body }) => new Response(body, { status }));
 mock.timers.enable({ apis: ['setTimeout', 'Date'], now: Date.UTC(2026, 0, 1) });
 const watched = new Map();
@@ -245,7 +248,7 @@ mock.timers.tick(8_000);
 // ---------- Update button: a poe.ninja character ----------
 {
   const NINJA = 'https://poe.ninja/poe2/profile/Conta-1/liga/character/Arqueira';
-  const character = (xml) => JSON.stringify({ charModel: { pathOfBuildingExport: code(xml) } });
+  const character = (xml) => code(xml);
   same((await ask('follow:refresh')).code, 'unsupported', 'atualizar: código colado não tem de onde atualizar');
   sites[NINJA] = character(pob(['Personagem']));
   await ask('follow:import', NINJA);

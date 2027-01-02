@@ -692,20 +692,25 @@ same(
   'Maxroll: resposta quebrada',
 );
 
+const ninjaBuild = (opts) => {
+  const { charModel } = fixture('ninja-character.json');
+  return ninja.buildFromNinja({ code: charModel.pathOfBuildingExport, char: charModel }, opts);
+};
+
 // --- long notes ---
 {
   const { joinNotes } = require('../main/src/follow/import-common.cjs');
   const { notesCut } = await import('../renderer/src/web/builds/follow/follow-stage.ts');
-  const kept = (text) => store.cleanBuild({ ...ninja.buildFromNinjaModel(fixture('ninja-character.json'), { id: 'n' }), notes: text }).notes;
+  const kept = (text) => store.cleanBuild({ ...ninjaBuild({ id: 'n' }), notes: text }).notes;
   same([kept(joinNotes(['a'.repeat(9000)])), kept('b'.repeat(9000)), kept(joinNotes(['curta…']))].map(notesCut), [true, true, false], 'notas cortadas no limite são avisadas; curtas não');
 }
 
 // --- poe.ninja ---
-const pathfinder = ninja.buildFromNinjaModel(fixture('ninja-character.json'), { id: 'n' });
+const pathfinder = ninjaBuild({ id: 'n' });
 const st = pathfinder.stages[0];
 {
   const { pobXmlOf } = require('../main/src/follow/pob-follow.cjs');
-  same([/<PathOfBuilding2?\b/.test(pobXmlOf(pathfinder)), pobXmlOf(pathfinder) === pobXmlOf(ninja.buildFromNinjaModel(fixture('ninja-character.json'), { id: 'n2' }))], [true, true], 'poe.ninja: o PoB do personagem vem junto e é igual quando nada mudou');
+  same([/<PathOfBuilding2?\b/.test(pobXmlOf(pathfinder)), pobXmlOf(pathfinder) === pobXmlOf(ninjaBuild({ id: 'n2' }))], [true, true], 'poe.ninja: o PoB do personagem vem junto e é igual quando nada mudou');
 }
 same(
   [
@@ -719,16 +724,14 @@ same(
   ['Ranger', 'Pathfinder', 1, 9, 163, 13],
   'poe.ninja: build do personagem',
 );
-same(
-  ninja.modelPath({ account: 'Conta-1', league: 'standard', character: 'Meu Boneco' }),
-  '/api/protected/characters/poe2/profile/characters/Conta-1/standard/Meu%20Boneco/model/1',
-  'poe.ninja: endereço do modelo',
-);
-same(
-  await codeOf(() => ninja.buildFromNinjaModel({ charModel: {} })),
-  'not-found',
-  'poe.ninja: personagem sem código do PoB',
-);
+{
+  const label = new RegExp(ninja.COPY_LABEL, 'i');
+  same(['Copy PoB code', 'Copiar código do PoB', 'Copy link', 'Favorite'].map((t) => label.test(t)), [true, true, false, false], 'poe.ninja: o botão de copiar o código, em inglês ou português');
+  const api = 'https://poe.ninja/api/protected/characters/poe2/profile/characters/Conta-1/standard/Meu%20Boneco';
+  same([`${api}/model/840`, `${api}/pob-export/840`, 'https://poe.ninja/api/events?view=character'].map(ninja.isModelUrl), [true, false, false], 'poe.ninja: das respostas da página, só os dados do personagem');
+}
+same(await codeOf(() => ninja.buildFromNinja({ code: '<html>', char: null })), 'invalid', 'poe.ninja: o que veio do botão não é uma build');
+ok(input.classifyInput('https://poe.ninja/pt-br/poe2/profile/Conta-1/standard/character/Boneco').url === 'https://poe.ninja/poe2/profile/Conta-1/standard/character/Boneco', 'poe.ninja em português: o mesmo personagem');
 
 // --- Update button: only a poe.ninja character changes over time ---
 const withSource = (kind, url) => ({ source: { kind, url } });
@@ -795,10 +798,10 @@ same(
   'blocked',
   'pastebin bloqueado não tenta a janela',
 );
-const ninjaModel = JSON.stringify(fixture('ninja-character.json'));
+const ninjaChar = fixture('ninja-character.json').charModel;
 const viaNinja = await importBuild(
   'https://poe.ninja/poe2/profile/Conta-1/runesofaldur/character/Boneco',
-  deps({ pageFetch: async () => ({ status: 200, body: ninjaModel }) }),
+  deps({ pageCopy: async () => ({ text: ninjaChar.pathOfBuildingExport, seen: null }) }),
 );
 same(
   [viaNinja.name, viaNinja.source.kind],
@@ -809,7 +812,7 @@ same(
   await codeOf(() =>
     importBuild(
       'https://poe.ninja/poe2/profile/C/l/character/x',
-      deps({ pageFetch: async () => ({ status: 404, body: '' }) }),
+      deps({ pageCopy: async () => errors.fail('not-found') }),
     ),
   ),
   'not-found',
@@ -1081,6 +1084,70 @@ same(busy?.code, 'cancelled', 'importação em andamento usa o código "cancelle
   else delete require.cache[at];
   same(err?.code, 'network', 'página do site travou: a importação termina com um aviso');
 }
+{
+  // The page's own copy button: the code comes back, and the player's clipboard stays as it was.
+  const { EventEmitter } = await import('node:events');
+  const vm = await import('node:vm');
+  const clipboard = [];
+  // api = status of the page's request for the character; late = the buttons show up only after some looks at the page.
+  const open = async (buttons, { page = 200, api = 200, late = 0, asks = true } = {}) => {
+    let looks = 0;
+    const navigator = { clipboard: { writeText: async (v) => clipboard.push(v) } };
+    const pressed = [];
+    const document = {
+      title: 'Profile',
+      readyState: 'complete',
+      querySelector: () => null,
+      querySelectorAll: () => (looks++ < late ? [] : buttons).map((b) => ({ disabled: false, ...b, click: () => (pressed.push(b.textContent), b.copy?.(navigator, document)) })),
+    };
+    document.execCommand = () => clipboard.push('execCommand');
+    const world = vm.createContext({ navigator, document, getSelection: () => 'SELECIONADO', location: { origin: 'https://poe.ninja' } });
+    world.window = world;
+    class Page extends EventEmitter {
+      webContents = Object.assign(new EventEmitter(), {
+        setAudioMuted() {},
+        setWindowOpenHandler() {},
+        executeJavaScript: async (js) => vm.runInContext(js, world),
+        debugger: Object.assign(new EventEmitter(), { attach() {}, detach() {}, isAttached: () => true, sendCommand: async () => ({}) }),
+      });
+      isDestroyed = () => false;
+      destroy() {}
+      async loadURL(url) {
+        if (url === 'about:blank') return;
+        const got = (type, at, status) => this.webContents.debugger.emit('message', {}, 'Network.responseReceived', { type, response: { url: at, status } });
+        got('Document', url, page);
+        if (asks) this.webContents.debugger.emit('message', {}, 'Network.requestWillBeSent', { requestId: '1', request: { url: 'https://poe.ninja/api/protected/characters/x/model/8' } });
+        if (api) got('Fetch', 'https://poe.ninja/api/protected/characters/x/model/8', api);
+      }
+    }
+    const session = { fromPartition: () => ({ webRequest: { onBeforeRequest() {} }, setPermissionRequestHandler() {} }) };
+    const at = require.resolve('electron');
+    const kept = require.cache[at];
+    require.cache[at] = { id: at, filename: at, loaded: true, exports: { BrowserWindow: Page, session } };
+    const realSetTimeout = globalThis.setTimeout;
+    const now = Date.now;
+    let skew = 0;
+    Date.now = () => now() + skew;
+    globalThis.setTimeout = (fn, ms, ...args) => realSetTimeout(() => ((skew += ms), fn(...args)), 0);
+    const { pageCopy } = require('../main/src/follow/page-window.cjs');
+    const res = await pageCopy('ninja', 'https://poe.ninja/poe2/profile/C/l/character/x', { label: ninja.COPY_LABEL, capture: ninja.isModelUrl, api: ninja.isCharacterApi, pick: () => null }).then((r) => r.text, (e) => e.code);
+    globalThis.setTimeout = realSetTimeout;
+    Date.now = now;
+    if (kept) require.cache[at] = kept;
+    else delete require.cache[at];
+    return [res, pressed];
+  };
+  const rich = (navigator) => navigator.clipboard.write([{ types: ['text/plain'], getType: async () => new Blob(['CODIGO']) }]);
+  same(await open([{ textContent: 'Copy link' }, { textContent: 'Copy PoB code', copy: rich }]), ['CODIGO', ['Copy PoB code']], 'poe.ninja: aperta uma vez só o botão certo');
+  same(await open([{ textContent: 'Copiar código do PoB', copy: (n) => n.clipboard.writeText('OUTRO') }]), ['OUTRO', ['Copiar código do PoB']], 'poe.ninja: página em português');
+  same(await open([{ textContent: 'Copy link' }]), ['not-found', []], 'poe.ninja: página sem o botão: personagem que não existe ou é privado');
+  same(await open([{ textContent: 'Copy PoB code' }]), ['network', ['Copy PoB code']], 'poe.ninja: o site não deu o código: não fica esperando para sempre');
+  same(await open([{ textContent: 'Copy PoB code', copy: (_n, doc) => doc.execCommand('copy') }]), ['SELECIONADO', ['Copy PoB code']], 'poe.ninja: cópia do jeito antigo também é pega');
+  same(await open([{ textContent: 'Copy PoB code', copy: rich }], { late: 6 }), ['CODIGO', ['Copy PoB code']], 'poe.ninja: botão que demora a aparecer');
+  same((await open([], { api: 0, asks: false }))[0], 'not-found', 'poe.ninja: página que não pede personagem nenhum: ele não existe');
+  same([(await open([], { api: 0 }))[0], (await open([], { api: 429 }))[0], (await open([], { api: 500 }))[0], (await open([], { page: 503, api: 0 }))[0], (await open([], { api: 404 }))[0]], ['network', 'blocked', 'network', 'blocked', 'not-found'], 'poe.ninja: site lento ou com erro não vira personagem que não existe');
+  same(clipboard, [], 'poe.ninja: a área de transferência do jogador não muda');
+}
 // --- runes of the items ---
 {
   const { buildFromPlan } = require('../main/src/follow/import-poevault.cjs');
@@ -1168,8 +1235,8 @@ try {
       checksOnStart({ ...saved, source: { kind: 'pob', url: '' } }),
       checksOnStart({ ...saved, source: { kind: 'ninja', url: 'https://poe.ninja/poe2/profile/A-1/liga/character/B' } }),
     ],
-    [true, false, false, true],
-    'conferência ao abrir: com link sim; editada no PoB2, sem link: não',
+    [true, false, false, false],
+    'conferência ao abrir: com link sim; editada no PoB2, sem link e poe.ninja (só por clique): não',
   );
   {
     const sent = [];

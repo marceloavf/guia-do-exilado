@@ -15,8 +15,7 @@ import { FollowSwapDialogComponent } from './follow-swap-dialog.component';
 import { FollowTreeComponent } from './follow-tree.component';
 import { SavedBuildsComponent } from './saved-builds.component';
 import { FollowService } from './follow.service';
-
-const NINJA_CHARACTER = /^https:\/\/poe\.ninja\/poe2\/profile\/[^/]+\/[^/]+\/character\/[^/]+$/;
+import { isNinjaCharacter } from './ninja-link';
 
 type Popup = 'how' | 'change' | null;
 
@@ -68,10 +67,9 @@ export class FollowPageComponent {
       .join(' · ');
   });
 
-  // Same rule as canRefresh in main/src/follow/import-input.cjs: only a poe.ninja character link changes over time.
   protected readonly canRefresh = computed(() => {
     const src = this.build()?.source;
-    return src?.kind === 'ninja' && NINJA_CHARACTER.test(src.url);
+    return src?.kind === 'ninja' && isNinjaCharacter(src.url);
   });
 
   protected readonly imported = computed(() => {

@@ -1198,12 +1198,15 @@ export interface FollowNoticeGroup {
 }
 
 export type CharacterImportResult =
-  | { ok: true; xmlPath: string; meta: { level: number | null; className: string; ascendancy: string } }
-  | { ok: false; code: 'not-pob' | 'empty' | 'fetch' | 'invalid' | 'file' | 'disk' | 'cancelled' };
+  // link = poe.ninja character it came from ('' = pasted or from a file); changed = not the one already saved.
+  | { ok: true; xmlPath: string; meta: { level: number | null; className: string; ascendancy: string }; link: string; changed: boolean }
+  | { ok: false; code: 'not-pob' | 'empty' | 'fetch' | 'not-found' | 'invalid' | 'file' | 'disk' | 'wait' | 'cancelled' };
 
 export interface ExiladoCharacterApi {
-  // Main window. input = PoB2 code or PoB2 paste link; saved as pob-builds/character.xml.
+  // Main window. input = PoB2 code, PoB2 paste link or poe.ninja character; saved as pob-builds/character.xml.
   import(input: string): Promise<CharacterImportResult>;
+  // Main window, Update button: the saved poe.ninja character read again (30 s between clicks).
+  refresh(): Promise<CharacterImportResult>;
   // Main window. Asks for a PoB2 .xml file and copies it to the same place.
   openFile(): Promise<CharacterImportResult>;
   // Main window. Items, gems and tree active in the pasted PoB, as one stage; null without a readable character.

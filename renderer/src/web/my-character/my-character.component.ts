@@ -21,6 +21,7 @@ import type { FollowItem } from '../../../../ipc/models';
 import { characterDiff, type CharacterDiff } from './character-diff';
 import { DEMO_CHARACTER } from './character-demo';
 import { CharacterPasteComponent } from './character-paste.component';
+import { CharacterRefreshComponent } from './character-refresh.component';
 import { CharacterService } from './character.service';
 import { ItemMenuComponent } from './item-menu.component';
 import { LevelBoxComponent } from './level-box.component';
@@ -45,7 +46,7 @@ interface OpenMenu {
 
 @Component({
   selector: 'app-my-character',
-  imports: [NgTemplateOutlet, TPipe, IconComponent, RouterLink, CharacterPasteComponent, FollowDollComponent, FollowGemsComponent, FollowTreeComponent, ItemMenuComponent, LevelBoxComponent, WeaponSetsComponent],
+  imports: [NgTemplateOutlet, TPipe, IconComponent, RouterLink, CharacterPasteComponent, CharacterRefreshComponent, FollowDollComponent, FollowGemsComponent, FollowTreeComponent, ItemMenuComponent, LevelBoxComponent, WeaponSetsComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './my-character.component.html',
   styleUrls: ['../patrimony/patrimony.component.scss', '../builds/follow/follow-side.scss', './my-character.component.scss'],

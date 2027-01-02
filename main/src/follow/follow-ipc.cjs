@@ -182,8 +182,9 @@ async function importAndFollow(input, { needsFile = false } = {}) {
 }
 
 // Builds from a link, not changed by the player in PoB2; pasted codes and Upgrader builds update from their file.
+// poe.ninja only on the player's click: its rules forbid apps asking on their own.
 function checksOnStart(build) {
-  return Boolean(build?.source?.url) && !build.pob?.edited && !classifyInput(build.source.url).error;
+  return Boolean(build?.source?.url) && build.source.kind !== 'ninja' && !build.pob?.edited && !classifyInput(build.source.url).error;
 }
 
 // Key order differs between a fresh import and the saved file: compared with sorted keys.

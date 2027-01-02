@@ -95,7 +95,9 @@ function pobcodesRaw(seg) {
   return paste('paste', HOSTS.pobcodesApi, `https://api.pob.codes/${id}/raw`, `https://pob.codes/b/${id}`);
 }
 
-function ninja(seg) {
+function ninja(path) {
+  // The translated site puts its language first (/pt-br/poe2/...).
+  const seg = RE_LOCALE.test(path[0] || '') ? path.slice(1) : path;
   if (seg[0] !== 'poe2') return null;
   if (seg[1] === 'pob') {
     const id = seg[2] === 'raw' ? seg[3] : seg[2];

@@ -17,6 +17,7 @@ function defaultDeps() {
     fetchJson: net.fetchJson,
     pageFetch: page.pageFetch,
     pageCapture: page.pageCapture,
+    pageCopy: page.pageCopy,
     newId: store.newId,
     now: Date.now,
   };

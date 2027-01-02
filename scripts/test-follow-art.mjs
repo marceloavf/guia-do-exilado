@@ -107,7 +107,7 @@ if (!fs.existsSync(rawFile)) {
   process.exit(errors ? 1 : 0);
 }
 const raw = JSON.parse(fs.readFileSync(rawFile, 'utf8'));
-const build = ninja.buildFromNinjaModel(raw.model, { id: 'n' });
+const build = ninja.buildFromNinja({ code: raw.model.charModel.pathOfBuildingExport, char: raw.model.charModel }, { id: 'n' });
 const stage = build.stages[0];
 const poecdn = (u) => typeof u === 'string' && u.startsWith('https://web.poecdn.com/');
 ok(stage.items.length > 0 && stage.items.every((i) => poecdn(i.icon)), 'poe.ninja: todo item com a arte do personagem');
@@ -122,7 +122,7 @@ ok(/LineageKhatal/.test(gems.find((g) => g.name === "Khatal's Rejuvenation")?.ic
 const bad = structuredClone(raw.model);
 for (const it of bad.charModel.items) it.itemData.icon = 'https://evil.example/x.png';
 bad.charModel.skills = null;
-const plain = ninja.buildFromNinjaModel(bad, { id: 'n' }).stages[0];
+const plain = ninja.buildFromNinja({ code: bad.charModel.pathOfBuildingExport, char: bad.charModel }, { id: 'n' }).stages[0];
 ok(plain.items.filter((i) => i.slot.startsWith('flask') || i.slot.startsWith('charm')).every((i) => poecdn(i.icon)), 'frascos ainda com arte');
 ok(plain.items.filter((i) => !/^(flask|charm)/.test(i.slot)).every((i) => !('icon' in i)), 'arte de outro site é ignorada');
 ok(plain.groups.flatMap((g) => g.gems).every((g) => !('icon' in g)), 'sem skills no modelo, gemas sem arte da fonte');

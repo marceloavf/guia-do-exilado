@@ -7,7 +7,7 @@ const DPS = 358_000;
 const EHP = 15_900;
 
 export function demoImport(): CharacterImportResult {
-  return { ok: true, xmlPath: 'demo.xml', meta: { level: DEMO_CHARACTER.level, className: DEMO_CHARACTER.className, ascendancy: DEMO_CHARACTER.ascendancy } };
+  return { ok: true, xmlPath: 'demo.xml', meta: { level: DEMO_CHARACTER.level, className: DEMO_CHARACTER.className, ascendancy: DEMO_CHARACTER.ascendancy }, link: '', changed: false };
 }
 
 export function demoSkills(context: 'MAP' | 'BOSS' = 'MAP'): PobDamageSkill[] {
