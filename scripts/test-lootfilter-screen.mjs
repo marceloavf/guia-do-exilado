@@ -302,10 +302,10 @@ Show # $type->currency $tier->restex
   await s.select('ddd');
   s.offerBring.set(false);
   await s.removeBase(tier(s, 'c'), 'Exalted Orb');
-  same(s.toast(), 'Exalted Orb: agora fica escondido, pela regra "Restante".', 'tirar um item que o filtro esconde mais abaixo: a tela avisa que ele some do jogo');
+  same(s.toast(), 'Exalted Orb: agora fica escondido na maior parte das vezes, pela regra "Restante".', 'tirar um item que o filtro esconde mais abaixo: a tela avisa que ele some do jogo');
   await s.removeBase(tier(s, 'c'), 'Divine Orb');
   same(s.toast(), 'Orbe Divino: agora usa a regra "Fora da lista".', 'e avisa quando ele passa a usar o visual de item fora da lista');
-  same([0, 1, 9].map((n) => s.landingText(n)), ['agora fica escondido, pela regra "Restante".', 'agora usa a regra "Fora da lista".', ''], 'o mesmo texto fica em "Minhas mudanças"');
+  same([0, 1, 9].map((n) => s.landingText(n)), ['agora fica escondido na maior parte das vezes, pela regra "Restante".', 'agora usa a regra "Fora da lista".', ''], 'o mesmo texto fica em "Minhas mudanças"');
   await s.resetAll();
   await s.select('ccc');
 }

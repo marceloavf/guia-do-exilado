@@ -11,7 +11,7 @@ const ENGINE = path.join(ROOT, 'renderer/src/web/vaal-temple/engine');
 const [, repo, copied] = /(https:\/\/github\.com\/[\w-]+\/[\w-]+)\/tree\/([0-9a-f]{7,40})/.exec(fs.readFileSync(path.join(ROOT, 'NOTICE.md'), 'utf8')) ?? [];
 if (!copied) throw new Error('NOTICE.md sem o commit de onde as regras foram copiadas');
 const files = fs.readdirSync(ENGINE).filter((f) => f.endsWith('.mjs'));
-// The copy differs from the original only by the comment at its top.
+// The copy differs from the original by the comment at its top and by the links that hold with a Commander (`holds` in connections.mjs).
 const withoutHeader = (text) => text.replace(/\r\n/g, '\n').replace(/^(\/\/.*\n)+\n/, '');
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gde-temple-'));

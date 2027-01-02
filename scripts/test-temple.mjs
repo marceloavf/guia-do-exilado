@@ -55,6 +55,34 @@ same(E.blockReason(build('E8:garrison'), at('E7'), 'vault', 15, false), null, 'r
 ok(build('E8:garrison E7:spymaster')[at('E8')].id === 'legion', 'Garrison ao lado de Spymaster vira Legion');
 ok(build('E8:garrison E7:synth')[at('E8')].id === 'transcendent', 'Garrison ao lado de Synthflesh vira Transcendent');
 
+// --- Russian tech: looser placement, and links that hold once the rooms are there.
+{
+  const russian = (list, x, id) => E.blockReason(build(list), at(x), id, 15, true, true)?.code ?? null;
+  const on = (list, x) => E.reachable(build(list)).has(at(x));
+  for (const [list, x, id, strict] of [
+    ['E8:garrison E7:spymaster', 'D8', 'spymaster', 'spyLegion'],
+    ['E8:commander', 'E7', 'thaumaturge', 'noLink'],
+    ['E8:corruption E7:thaumaturge', 'E6', 'commander', 'noLink'],
+    ['E8:smithy E7:golem E6:smithy', 'E5', 'golem', 'repeat'],
+    ['E8:armoury E7:alchemy', 'E6', 'armoury', 'pair'],
+  ]) same([why(list, x, id), russian(list, x, id)], [strict, null], `russian tech libera ${id} em ${x}: ${list}`);
+  for (const [list, x, id, code] of [
+    ['E8:commander E7:thaumaturge', 'E6', 'commander', 'noLink'],
+    ['E8:corruption E7:thaumaturge E6:commander', 'E5', 'thaumaturge', 'noLink'],
+    ['E8:garrison', 'E7', 'vault', 'noLink'],
+    ['E8:garrison', 'A1', 'spymaster', 'notTouching'],
+    ['E8:garrison E7:commander', 'D8', 'spymaster', 'legionCommander'],
+  ]) same(russian(list, x, id), code, `russian tech não libera ${id} em ${x}: ${list}`);
+  same(russian('E8:garrison E7:spymaster D8:armoury C8:garrison B8:commander', 'F8', 'spymaster'), 'spyLegion', 'Commander mais longe na corrente também segura o Spymaster');
+  same(russian('E8:path E7:path D7:thaumaturge C7:commander E6:thaumaturge', 'D6', 'commander'), 'noLink', 'cada Thaumaturge fica com um Commander só');
+  const boss = build('E8:commander E7:thaumaturge E6:architect');
+  ok(!E.planTurn(boss, ['path', 'path', 'path'].map((id) => E.tile(id)), [], 'rush', true).moves.some((m) => m.i === at('F8')), 'a rota não dá a volta em salas já ligadas');
+  ok(on('E8:commander E7:thaumaturge E6:corruption', 'E6'), 'Commander, Thaumaturge e Corruption ligados à entrada');
+  ok(on('E8:corruption E7:thaumaturge E6:commander', 'E6'), 'a mesma ligação no outro sentido');
+  ok(on('E8:garrison E7:commander D8:spymaster', 'E7'), 'Garrison que vira Legion continua ligada ao Commander');
+  same(why('E8:garrison E7:spymaster', 'F8', 'commander'), 'noLink', 'regra normal: Commander não começa em Legion');
+}
+
 // --- Snakes: rooms linked to each other without going through the entrance; the biggest is the first.
 {
   const count = (b) => E.snakesOf(b).reduce((n, k) => (k ? { ...n, [k]: (n[k] ?? 0) + 1 } : n), {});
