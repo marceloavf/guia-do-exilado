@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterNextRender, inject, input, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterNextRender, computed, inject, input, output, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import type { CharacterImportResult } from '../background/bridge';
 import { PobService } from '../background/pob.service';
@@ -9,6 +9,7 @@ const ERROR_KEYS: Record<string, string> = {
   'not-pob': 'character.err.notPob',
   empty: 'character.err.empty',
   fetch: 'character.err.fetch',
+  'not-found': 'character.err.notFound',
   invalid: 'character.err.invalid',
   file: 'character.err.file',
   disk: 'character.err.disk',
@@ -24,11 +25,14 @@ const ERROR_KEYS: Record<string, string> = {
     @if (error()) {
       <p class="err" role="alert">{{ error() }}</p>
     }
+    @if (saving() && fromSite()) {
+      <p class="wait" role="status"><app-icon name="hourglass" [size]="15" /> {{ 'character.fetching' | t }}</p>
+    }
     <div class="acts">
-      <button type="button" class="btn" [disabled]="saving()" (click)="openFile()"><app-icon name="folder" [size]="15" /> {{ 'character.file' | t }}</button>
+      <button type="button" class="btn" [disabled]="pob.savingCharacter()" (click)="openFile()"><app-icon name="folder" [size]="15" /> {{ 'character.file' | t }}</button>
       <span></span>
       <ng-content />
-      <button type="button" class="btn primary" [disabled]="saving() || !code().trim()" (click)="save()">{{ (saving() ? 'character.saving' : 'character.save') | t }}</button>
+      <button type="button" class="btn primary" [disabled]="pob.savingCharacter() || !code().trim()" (click)="save()">{{ (saving() ? 'character.saving' : 'character.save') | t }}</button>
     </div>
   `,
   styles: `
@@ -48,6 +52,14 @@ const ERROR_KEYS: Record<string, string> = {
       color: #f7b3aa;
       font-size: var(--fs-sm);
     }
+    .wait {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin: 0;
+      color: var(--text-2);
+      font-size: var(--fs-sm);
+    }
     .acts {
       display: flex;
       flex-wrap: wrap;
@@ -59,7 +71,7 @@ const ERROR_KEYS: Record<string, string> = {
   `,
 })
 export class CharacterPasteComponent {
-  private readonly pob = inject(PobService);
+  protected readonly pob = inject(PobService);
   private readonly i18n = inject(I18n);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   private readonly destroyRef = inject(DestroyRef);
@@ -70,6 +82,7 @@ export class CharacterPasteComponent {
   protected readonly code = signal('');
   protected readonly saving = signal(false);
   protected readonly error = signal('');
+  protected readonly fromSite = computed(() => /^\s*(?:https?:\/\/)?(?:www\.)?poe\.ninja\//i.test(this.code()));
 
   constructor() {
     afterNextRender(() => {

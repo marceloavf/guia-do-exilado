@@ -3,6 +3,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import zlib from 'node:zlib';
 import { createRequire } from 'node:module';
 import { ROOT, requireMain, collector } from './fixtures/test-harness.mjs';
 
@@ -15,7 +16,7 @@ const xml = fs.readFileSync(path.join(fixtures, 'pob-zahduk.xml'), 'utf8');
 const electron = { app: { getPath: () => os.tmpdir() }, ipcMain: { handle: () => undefined } };
 const characterIpc = requireMain('character/character-ipc.cjs', {
   electron,
-  real: ['host-files/store.cjs', 'character/character-profile.cjs', 'pob/pob-build-data.cjs', 'follow/import-input.cjs', 'follow/import-paste.cjs', 'follow/follow-errors.cjs'],
+  real: ['host-files/store.cjs', 'character/character-profile.cjs', 'pob/pob-build-data.cjs', 'follow/import-input.cjs', 'follow/import-paste.cjs', 'follow/import-ninja.cjs', 'follow/follow-errors.cjs'],
 });
 const { FollowError } = require('../main/src/follow/follow-errors.cjs');
 const { characterProfile, CHARACTER_PROFILE_ID, CHARACTER_FILE } = require('../main/src/character/character-profile.cjs');
@@ -40,7 +41,7 @@ fs.fsyncSync = (fd) => (onDisk.push(fs.fstatSync(fd).size), fsyncSync(fd));
 const fromCode = await characterIpc.importCharacter(code, deps());
 fs.fsyncSync = fsyncSync;
 same(onDisk, [fs.statSync(path.join(dir, CHARACTER_FILE)).size], 'queda de energia: o personagem já está no disco');
-same(fromCode, { ok: true, xmlPath: path.join(dir, CHARACTER_FILE), meta: { level: 100, className: 'Sorceress', ascendancy: 'Stormweaver' } }, 'código do PoB2');
+same(fromCode, { ok: true, xmlPath: path.join(dir, CHARACTER_FILE), meta: { level: 100, className: 'Sorceress', ascendancy: 'Stormweaver' }, link: '', changed: true }, 'código do PoB2');
 ok(fs.readFileSync(path.join(dir, CHARACTER_FILE), 'utf8').startsWith('<?xml'), 'character.xml gravado com o XML');
 same(fs.readdirSync(dir), [CHARACTER_FILE], 'nenhum arquivo temporário sobra');
 same(fetched.length, 0, 'código não vai à internet');
@@ -69,7 +70,6 @@ const notPob = [
   'https://maxroll.gg/poe2/build-guides/stormweaver',
   'https://mobalytics.gg/poe-2/builds/some-build',
   'https://www.poe-vault.com/poe2/sorceress/stormweaver/guide',
-  'https://poe.ninja/poe2/profile/Acc-1234/Standard/character/Name',
   'https://example.com/build',
   'olá mundo',
 ];
@@ -115,11 +115,48 @@ same((await characterIpc.importCharacter(code, deps(''))).ok, false, 'arquivo oc
 fs.renameSync = rename;
 same(fs.readdirSync(dir), [CHARACTER_FILE], 'e não sobra arquivo pela metade');
 
+// --- a poe.ninja character: the link stays, and Update reads it again ---
+{
+  const LINK = 'https://poe.ninja/poe2/profile/Conta-1/liga/character/Nome';
+  const asked = [];
+  const site = (answer) => ({
+    ...deps(''),
+    pageCopy: async (key, url) => {
+      asked.push([key, url]);
+      if (answer instanceof Error) throw answer;
+      return { text: answer, seen: null };
+    },
+  });
+  fs.rmSync(path.join(dir, CHARACTER_FILE));
+  const first = await characterIpc.importCharacter('poe.ninja/pt-br/poe2/profile/Conta-1/liga/character/Nome', site(code));
+  same([first.ok, first.link, first.changed, asked], [true, LINK, true, [['ninja', LINK]]], 'personagem do poe.ninja: salvo com o link dele');
+  same(await characterIpc.importCharacter(LINK, site(new FollowError('not-found'))), { ok: false, code: 'not-found' }, 'personagem que não existe ou é privado');
+  same(await characterIpc.importCharacter(LINK, site(new FollowError('cancelled'))), { ok: false, code: 'cancelled' }, 'verificação do site fechada pelo jogador: sem aviso de erro');
+  same(await characterIpc.importCharacter(LINK, site(new FollowError('blocked'))), { ok: false, code: 'fetch' }, 'site que não deixou abrir');
+  same(await characterIpc.importCharacter(LINK, site('<html>')), { ok: false, code: 'invalid' }, 'site que devolve outra coisa');
+
+  const { now } = Date;
+  let clock = now();
+  Date.now = () => clock;
+  asked.length = 0;
+  const again = await characterIpc.refreshCharacter(LINK, site(code));
+  same([again.ok, again.changed], [true, false], 'atualizar: nada mudou');
+  same([await characterIpc.refreshCharacter(LINK, site(code)), asked.length], [{ ok: false, code: 'wait' }, 1], 'clique logo depois não vai ao site');
+  clock += 30_000;
+  const other = zlib.deflateSync(xml.replace('level="100"', 'level="99"')).toString('base64');
+  const newer = await characterIpc.refreshCharacter(LINK, site(other));
+  same([newer.changed, newer.meta.level], [true, 99], 'atualizar 30 segundos depois: o personagem mudou');
+  clock += 30_000;
+  same([await characterIpc.refreshCharacter('', site(code)), await characterIpc.refreshCharacter('https://pobb.in/abc', site(code)), asked.length], [{ ok: false, code: 'not-pob' }, { ok: false, code: 'not-pob' }, 2], 'personagem colado não tem de onde atualizar');
+  Date.now = now;
+  same((await characterIpc.importCharacter(code, deps())).link, '', 'código colado por cima: o link antigo sai');
+}
+
 // --- opened from a PoB2 file ---
 const fileDir = fs.mkdtempSync(path.join(os.tmpdir(), 'exilado-character-file-'));
 const own = path.join(fileDir, 'meu.xml');
 fs.writeFileSync(own, xml);
-same(await characterIpc.importCharacterFile(own, dir), fromCode, 'arquivo do PoB2');
+same(await characterIpc.importCharacterFile(own, dir), { ...fromCode, changed: false }, 'arquivo do PoB2: o mesmo personagem que já estava salvo');
 fs.writeFileSync(own, '<html></html>');
 same(await characterIpc.importCharacterFile(own, dir), { ok: false, code: 'file' }, 'arquivo que não é do PoB2');
 same(await characterIpc.importCharacterFile(path.join(fileDir, 'sumiu.xml'), dir), { ok: false, code: 'file' }, 'arquivo que não existe');

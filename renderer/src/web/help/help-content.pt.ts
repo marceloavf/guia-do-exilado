@@ -289,7 +289,7 @@ export const HELP_PT: HelpSection[] = [
       { t: 'h', text: 'Meu personagem' },
       {
         t: 'p',
-        text: 'O Upgrader compara com o **seu personagem**. Copie o código do Path of Building 2 e cole no **Upgrader** ou em **Meu personagem**. Cole de novo quando subir de nível ou trocar de item.',
+        text: 'O Upgrader compara com o **seu personagem**. Copie o código do Path of Building 2 e cole no **Upgrader** ou em **Meu personagem**. Cole de novo quando subir de nível ou trocar de item. Também vale o link do seu personagem no poe.ninja: aí é só clicar em **Atualizar**.',
       },
       { t: 'tip', text: '**Dica:** em **Meu personagem**, clique num item para simular no Craft ou achar um melhor. Na barra de cima do Upgrader você escolhe se avalia para **Mapa** ou para **Chefe**.' },
       { t: 'goto', label: 'Abrir o Upgrader', route: '/upgrader' },

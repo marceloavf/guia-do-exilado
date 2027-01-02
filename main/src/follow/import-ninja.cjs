@@ -1,14 +1,17 @@
 'use strict';
-// poe.ninja character page → the character's PoB export (one stage). Plain requests get a Cloudflare 403, so the page window asks.
+// poe.ninja character page → the character's PoB export (one stage). Only what the page itself asks for: its rules forbid other requests.
 const { buildFromPobText } = require('./import-paste.cjs');
-const { statusError } = require('./import-net.cjs');
-const { fail } = require('./follow-errors.cjs');
 const { gameIcon } = require('./follow-model.cjs');
 const { pobXmlOf, withPobXml } = require('./pob-follow.cjs');
 
-function modelPath(target) {
-  const e = encodeURIComponent;
-  return `/api/protected/characters/poe2/profile/characters/${e(target.account)}/${e(target.league)}/${e(target.character)}/model/1`;
+const COPY_LABEL = '\\bPoB\\b';
+const isCharacterApi = (url) => String(url).includes('/api/protected/characters/');
+const isModelUrl = (url) => /\/characters\/.+\/model\/\d+$/.test(String(url).split('?')[0]);
+
+// The character as the page shows it: the PoB code of its copy button and the page's own data (only for the art; null when missed).
+async function readCharacter(target, deps) {
+  const { text, seen } = await deps.pageCopy('ninja', target.url, { label: COPY_LABEL, capture: isModelUrl, api: isCharacterApi, pick: (json) => json?.charModel ?? null });
+  return { code: text, char: seen };
 }
 
 const arr = (v) => (Array.isArray(v) ? v : []);
@@ -43,27 +46,16 @@ function withIcons(build, { items, gems }) {
   return withPobXml({ ...build, stages }, pobXmlOf(build));
 }
 
-// model = the JSON of the character model endpoint.
-function buildFromNinjaModel(model, opts = {}) {
-  const code = model?.charModel?.pathOfBuildingExport;
-  if (typeof code !== 'string' || !code.trim()) fail('not-found');
-  return withIcons(buildFromPobText(code, { ...opts, sourceKind: 'ninja' }), ninjaIcons(model.charModel));
+function buildFromNinja({ code, char }, opts = {}) {
+  return withIcons(buildFromPobText(code, { ...opts, sourceKind: 'ninja' }), ninjaIcons(char));
 }
 
 async function importNinja(target, opts, deps) {
-  const res = await deps.pageFetch('ninja', target.url, modelPath(target));
-  if (res.status !== 200) fail(statusError(res.status));
-  let json;
-  try {
-    json = JSON.parse(res.body);
-  } catch {
-    fail('invalid');
-  }
-  return buildFromNinjaModel(json, {
+  return buildFromNinja(await readCharacter(target, deps), {
     ...opts,
     name: opts.name || target.character,
     sourceUrl: target.url,
   });
 }
 
-Object.assign(exports, { modelPath, ninjaIcons, buildFromNinjaModel, importNinja });
+Object.assign(exports, { COPY_LABEL, isCharacterApi, isModelUrl, readCharacter, buildFromNinja, importNinja });

@@ -21,7 +21,7 @@ import { barStats } from './pob-sheet';
         @if (character.info()?.level; as lv) {
           <b>{{ 'level.char' | t }} {{ lv }}</b> ·
         }
-        {{ 'character.pastedAt' | t: { date: character.pastedDate() } }}
+        {{ character.dateKey() | t: { date: character.pastedDate() } }}
       </p>
       @if (character.stale(); as st) {
         <p class="old">{{ 'upg.nowLevel' | t: { now: st.now } }}</p>

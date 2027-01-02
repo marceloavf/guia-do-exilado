@@ -6,6 +6,8 @@ import { PobService } from '../background/pob.service';
 import { TPipe } from '../i18n/i18n';
 import { WaystoneTradeService } from '../map-check/waystone-trade.service';
 import { CharacterPasteComponent } from '../my-character/character-paste.component';
+import { CharacterRefreshComponent } from '../my-character/character-refresh.component';
+import { CharacterService } from '../my-character/character.service';
 import { BusyDirective } from '../ui/busy.directive';
 import { IconComponent } from '../ui/icon.component';
 import { ModalComponent } from '../ui/modal.component';
@@ -35,6 +37,7 @@ import { UpgraderSkillService } from './upgrader-skill.service';
     ModalComponent,
     SlideIndicatorDirective,
     CharacterPasteComponent,
+    CharacterRefreshComponent,
     CompareTabComponent,
     GearDollComponent,
     GearPanelComponent,
@@ -52,6 +55,7 @@ import { UpgraderSkillService } from './upgrader-skill.service';
 })
 export class UpgraderComponent implements OnInit {
   protected readonly pob = inject(PobService);
+  protected readonly character = inject(CharacterService);
   protected readonly gear = inject(UpgraderGearService);
   protected readonly search = inject(UpgradeSearchService);
   protected readonly skill = inject(UpgraderSkillService);
