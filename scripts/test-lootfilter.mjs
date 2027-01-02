@@ -1046,6 +1046,17 @@ test('a saved hide on a tier with Continue counts as the tier switched off', () 
   assert.deepEqual(hidesAsOff(hidden, [hide(at('border'))]), [hide(at('border'))]);
 });
 
+test('switching a tier off and on again drops the hide an older version saved for it', () => {
+  const target = { type: 'decorators->rare', tier: 'border' };
+  const hide = intent({ type: 'set-visibility', target, visibility: 'Hide' });
+  const other = intent({ type: 'set-visibility', target: T3, visibility: 'Hide' });
+  const enabled = (on) => intent({ type: 'set-enabled', target, enabled: on });
+  const base = sample();
+  const off = mergeIntents(base, [hide, other], [enabled(false)]);
+  assert.deepEqual(off, [other, enabled(false)]);
+  assert.deepEqual(hidesAsOff(base, mergeIntents(base, off, [enabled(true)])), [other]);
+});
+
 test('a name the filter writes with a space at the end can be taken out and put back', () => {
   const base = parseFilter('Show # $type->omen $tier->rest\n\tBaseType "Omen " "Relic "\n');
   const target = { type: 'omen', tier: 'rest' };

@@ -88,13 +88,22 @@ function withLastItem(base, list, { target }) {
   return list.filter((i, n) => n !== at && !(at >= 0 && n > at && i.type === 'add-base' && sameItem(list[at])(i)));
 }
 
+// With Continue a rule further down still shows the item, so a saved hide of that tier does nothing.
+function isUselessHide(base, i) {
+  if (i.type !== 'set-visibility' || i.visibility !== 'Hide') return false;
+  const block = base.chunks[findTier(base, i.target.type, i.target.tier)];
+  return !!block && block.hasContinue && block.visibility !== 'Hide';
+}
+
 // A change that leaves the online filter as it is just undoes the older one.
 function mergeIntents(base, current, incoming, original = serializeFilter(base)) {
   return incoming.reduce((list, intent) => {
     if (BASE_TYPES.has(intent.type)) return mergeBaseIntent(base, list, intent);
     const key = intentKey(intent);
     const from = intent.type === 'set-enabled' && intent.enabled ? withLastItem(base, list, intent) : list;
-    const kept = from.filter((i) => intentKey(i) !== key);
+    // The newest click on a tier wins over a hide that an older version saved for it.
+    const oldHide = (i) => intent.type === 'set-enabled' && i.target.type === intent.target.type && i.target.tier === intent.target.tier && isUselessHide(base, i);
+    const kept = from.filter((i) => intentKey(i) !== key && !oldHide(i));
     const { filter, unresolved } = applyIntents(base, [intent]);
     const noChange = unresolved.length === 0 && serializeFilter(filter) === original;
     return noChange ? kept : [...kept, intent];
@@ -113,13 +122,9 @@ function bringIntents(base, saved) {
   return intents.filter((i, n) => !lost.has(n) && (BASE_TYPES.has(i.type) || changes(i)));
 }
 
-// With Continue a rule further down still shows the item, so a saved hide of that tier is read as the tier switched off.
+// A saved hide that does nothing is read as the tier switched off.
 function hidesAsOff(base, list) {
-  const useless = (i) => {
-    if (i.type !== 'set-visibility' || i.visibility !== 'Hide') return false;
-    const block = base.chunks[findTier(base, i.target.type, i.target.tier)];
-    return !!block && block.hasContinue && block.visibility !== 'Hide';
-  };
+  const useless = (i) => isUselessHide(base, i);
   const off = list.filter(useless).map((i) => ({ type: 'set-enabled', target: i.target, enabled: false }));
   return off.length ? mergeIntents(base, list.filter((i) => !useless(i)), off) : list;
 }
