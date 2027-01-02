@@ -24,6 +24,8 @@ const HEAVY_METHODS = new Set([
   'trader_parse_url',
 ]);
 const STDERR_TAIL_LIMIT = 50;
+// What trader_bridge.lua reports with ConPrintf; the other lines are PoB's own chatter.
+const LUA_REPORT = '[pob-lua] [upgrader] ';
 const PATH_PARAMS = ['pob_path', 'build_path', 'saved_path'];
 
 class PobWorker {
@@ -34,6 +36,7 @@ class PobWorker {
     this.proc = null;
     this._alive = false;
     this.reqId = 0;
+    this.presetSeq = 0;
     this.stderrTail = [];
     this.pending = new Map();
     this.queue = Promise.resolve();
@@ -101,6 +104,8 @@ class PobWorker {
       return this.proc;
     }
     this.shuttingDown = false;
+    // The lines of the engine before this one would explain the wrong crash.
+    this.stderrTail = [];
     this._emitStatus('starting', '');
 
     const child = this._spawnHostProcess();
@@ -113,6 +118,7 @@ class PobWorker {
         if (!line) continue;
         this.stderrTail.push(line);
         if (this.stderrTail.length > STDERR_TAIL_LIMIT) this.stderrTail.shift();
+        if (line.startsWith(LUA_REPORT)) this.log('pob-lua', { msg: line.slice(LUA_REPORT.length) });
       }
     };
 
@@ -215,14 +221,17 @@ class PobWorker {
     }
   }
 
-  /** Never rejects: resolves with { ok: true, data } or { ok: false, error, code, details }. */
-  request(method, params = {}, timeoutMs) {
+  /**
+   * Never rejects: resolves with { ok: true, data } or { ok: false, error, code, details }.
+   * `wanted` is asked when the request's turn comes: false skips it (SUPERSEDED), so what is on screen now does not wait for it.
+   */
+  request(method, params = {}, timeoutMs, wanted) {
     // Just looking at \\server\share hands the Windows login hash to that server.
     if (PATH_PARAMS.some((k) => isNetworkPath(String(params?.[k] || '').trim()))) {
       return Promise.resolve({ ok: false, error: 'Network folders are not accepted.', code: 'POB_PATH_INVALID', details: null });
     }
     // lua51.dll is native code: only folders the main process trusts (asked outside the queue).
-    if (!this.trust || READ_ONLY_METHODS.has(method)) return this._enqueue(method, params, timeoutMs);
+    if (!this.trust || READ_ONLY_METHODS.has(method)) return this._enqueue(method, params, timeoutMs, wanted);
     const given = params && typeof params === 'object' ? params : {};
     return this._gateFolder(String(given.pob_path || '').trim()).then((folder) => {
       if (!folder) {
@@ -230,7 +239,7 @@ class PobWorker {
       }
       return this.trust.allow(folder).then((ok) =>
         ok
-          ? this._enqueue(method, { ...given, pob_path: folder }, timeoutMs)
+          ? this._enqueue(method, { ...given, pob_path: folder }, timeoutMs, wanted)
           : { ok: false, error: 'Path of Building folder not confirmed.', code: 'POB_PATH_UNTRUSTED', details: { pob_path: folder } },
       );
     });
@@ -247,8 +256,9 @@ class PobWorker {
     return String(found.data?.selected?.path || '');
   }
 
-  _enqueue(method, params = {}, timeoutMs) {
+  _enqueue(method, params = {}, timeoutMs, wanted = undefined) {
     const run = async () => {
+      if (wanted && !wanted()) return { ok: false, error: 'No longer needed.', code: 'SUPERSEDED', details: null };
       const effectiveTimeout = timeoutMs || (HEAVY_METHODS.has(method) ? HEAVY_TIMEOUT_MS : DEFAULT_TIMEOUT_MS);
       let child;
       try {
@@ -321,6 +331,7 @@ class PobWorker {
       tree_set: opts.treeSet || '',
       loadout: opts.loadout || '',
       skill: opts.skill || '',
+      weapon_set: opts.weaponSet || 0,
     };
     if (opts.pobPath) this.pobPath = String(opts.pobPath);
     const res = await this.request('load_build', params);
@@ -335,7 +346,10 @@ class PobWorker {
     if (opts.treeSet !== undefined) params.tree_set = opts.treeSet;
     if (opts.loadout !== undefined) params.loadout = opts.loadout;
     if (opts.skill !== undefined) params.skill = opts.skill;
-    return this.request('set_preset', params);
+    if (opts.weaponSet !== undefined) params.weapon_set = opts.weaponSet;
+    // Only the newest choice is worked out: the ones clicked on the way would hold it back.
+    const seq = ++this.presetSeq;
+    return this.request('set_preset', params, undefined, () => seq === this.presetSeq);
   }
 
   damageSkills(opts = {}) {
@@ -347,11 +361,12 @@ class PobWorker {
       tree_set: opts.treeSet || '',
       loadout: opts.loadout || '',
       skill: opts.skill || '',
+      weapon_set: opts.weaponSet || 0,
     });
   }
 
   evaluateItem(opts = {}) {
-    return this.request('evaluate_item', {
+    const params = {
       item_raw: String(opts.itemRaw || ''),
       build_path: opts.buildPath || undefined,
       pob_path: opts.pobPath || undefined,
@@ -360,8 +375,10 @@ class PobWorker {
       tree_set: opts.treeSet ?? undefined,
       loadout: opts.loadout ?? undefined,
       skill: opts.skill ?? undefined,
+      weapon_set: opts.weaponSet || 0,
       value_profile: opts.valueProfile || undefined,
-    });
+    };
+    return this.request('evaluate_item', params, undefined, typeof opts.wanted === 'function' ? opts.wanted : undefined);
   }
 
   traderGetMeta(opts = {}) {
@@ -373,6 +390,7 @@ class PobWorker {
       tree_set: opts.treeSet ?? undefined,
       loadout: opts.loadout ?? undefined,
       skill: opts.skill ?? undefined,
+      weapon_set: opts.weaponSet || 0,
     });
   }
 
@@ -385,6 +403,7 @@ class PobWorker {
       tree_set: opts.treeSet ?? undefined,
       loadout: opts.loadout ?? undefined,
       skill: opts.skill ?? undefined,
+      weapon_set: opts.weaponSet || 0,
       item_raw: String(opts.itemRaw || ''),
     });
   }
@@ -398,6 +417,7 @@ class PobWorker {
       tree_set: opts.treeSet ?? undefined,
       loadout: opts.loadout ?? undefined,
       skill: opts.skill ?? undefined,
+      weapon_set: opts.weaponSet || 0,
       slot_name: opts.slotName || 'Weapon 1',
       node_id: opts.nodeId ?? undefined,
       jewel_type: opts.jewelType || 'Base',
@@ -414,6 +434,7 @@ class PobWorker {
       tree_set: opts.treeSet ?? undefined,
       loadout: opts.loadout ?? undefined,
       skill: opts.skill ?? undefined,
+      weapon_set: opts.weaponSet || 0,
       slot_name: opts.slotName || 'Weapon 1',
       node_id: opts.nodeId ?? undefined,
       jewel_type: opts.jewelType || 'Base',
@@ -444,6 +465,7 @@ class PobWorker {
       tree_set: opts.treeSet ?? undefined,
       loadout: opts.loadout ?? undefined,
       skill: opts.skill ?? undefined,
+      weapon_set: opts.weaponSet || 0,
       slot_name: opts.slotName || 'Weapon 1',
       node_id: opts.nodeId ?? undefined,
       listings: Array.isArray(opts.listings) ? opts.listings : [],
@@ -458,10 +480,17 @@ class PobWorker {
     });
   }
 
+  // With the sets the evaluation asks for next, or PoB2 would load the build twice.
   traderParseUrl(opts = {}) {
     return this.request('trader_parse_url', {
       build_path: opts.buildPath || undefined,
       pob_path: opts.pobPath || undefined,
+      context: opts.context || undefined,
+      item_set: opts.itemSet ?? undefined,
+      tree_set: opts.treeSet ?? undefined,
+      loadout: opts.loadout ?? undefined,
+      skill: opts.skill ?? undefined,
+      weapon_set: opts.weaponSet || 0,
       url: String(opts.url || ''),
     });
   }

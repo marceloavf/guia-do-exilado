@@ -130,8 +130,9 @@ function base64Url(bytes: Uint8Array): string {
   return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
 
-const pathUrl = (base: string, league: string, query: unknown): string =>
-  `${base}${encodeURIComponent(league.trim() || 'Standard')}/${base64Url(gzip(new TextEncoder().encode(JSON.stringify(query ?? {}))))}`;
+const encodeQuery = (query: unknown): string => base64Url(gzip(new TextEncoder().encode(JSON.stringify(query ?? {}))));
+
+const pathUrl = (base: string, league: string, query: unknown): string => `${base}${encodeURIComponent(league.trim() || 'Standard')}/${encodeQuery(query)}`;
 
 // `body` is the search ({ query, sort }) or its query; the path holds only the query: the site sorts by price on its own.
 export function tradeSearchUrl(league: string, body: unknown): string {
@@ -141,4 +142,41 @@ export function tradeSearchUrl(league: string, body: unknown): string {
 // Bulk exchange page: the same encoding of the exchange query ({ status, have, want, minimum }).
 export function tradeExchangeUrl(league: string, query: unknown): string {
   return pathUrl(TRADE_EXCHANGE_BASE, league, query);
+}
+
+export type TradeQuery = Record<string, unknown>;
+
+const LINK_CODE = /^https:\/\/pathofexile2\.com\/(?:[a-z]{2}\/)?trade\/search\/poe2\/[^/?]+\/([\w-]+)=*$/;
+
+// The search inside a link, or null when it has none to read (empty search, short id, another site).
+export async function tradeLinkQuery(url: string): Promise<TradeQuery | null> {
+  const code = LINK_CODE.exec(url)?.[1];
+  if (!code) return null;
+  try {
+    const bytes = Uint8Array.from(atob(code.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
+    const query: unknown = JSON.parse(await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).text());
+    return query && typeof query === 'object' ? (query as TradeQuery) : null;
+  } catch {
+    return null;
+  }
+}
+
+export function withTradeQuery(url: string, query: TradeQuery): string {
+  return url.replace(/[^/]*$/, encodeQuery(query));
+}
+
+export type NameKind = 'uniques' | 'types';
+
+// The Portuguese site refuses English names. Null when one of them has no translation.
+export function ptQuery(query: TradeQuery, ptName: (en: string, kind: NameKind) => string | undefined): TradeQuery | null {
+  const out = { ...query };
+  for (const [key, kind] of [['name', 'uniques'], ['type', 'types']] as const) {
+    const value = query[key] as string | { option?: string } | undefined;
+    const en = typeof value === 'object' ? value?.option : value;
+    if (!en) continue;
+    const pt = ptName(en, kind);
+    if (!pt) return null;
+    out[key] = typeof value === 'object' ? { ...value, option: pt } : pt;
+  }
+  return out;
 }

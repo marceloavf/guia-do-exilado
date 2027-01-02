@@ -1,0 +1,83 @@
+<header [class.over]="store.tab() !== 'presets' && store.dataset()">
+  <nav class="tabs-line" appSlideInd=".on" [attr.aria-label]="'nav.atlas' | t">
+    @for (x of tabs; track x) {
+      <button type="button" [class.on]="store.tab() === x" [attr.aria-current]="store.tab() === x ? 'page' : null" (click)="store.tab.set(x)">{{ 'atlas.tab.' + x | t }}</button>
+    }
+  </nav>
+  <div class="actions">
+    @if (store.tab() === 'build') {
+      <button type="button" class="btn" [disabled]="!store.history().length" [title]="'atlas.undo' | t" [attr.aria-label]="'atlas.undo' | t" (click)="store.undo()"><app-icon name="undo" [size]="17" /></button>
+      <button type="button" class="btn" [disabled]="!store.activeAlloc().nodes.length" [title]="'atlas.clearTree' | t" [attr.aria-label]="'atlas.clearTree' | t" (click)="store.clearActiveTree()"><app-icon name="trash" [size]="17" /></button>
+    }
+    <button type="button" class="btn" [title]="'atlas.new' | t" [attr.aria-label]="'atlas.new' | t" (click)="store.clearAll()"><app-icon name="plus" [size]="17" /></button>
+    <button type="button" class="btn" [disabled]="!store.dataset()" [title]="'atlas.import' | t" [attr.aria-label]="'atlas.import' | t" (click)="openImport()"><app-icon name="download" [size]="17" /></button>
+    <button type="button" class="btn" [disabled]="!store.dataset()" [title]="'atlas.copy' | t" [attr.aria-label]="'atlas.copy' | t" (click)="store.copyCode()"><app-icon name="copy" [size]="17" /></button>
+    <button type="button" class="btn primary" [disabled]="!store.dataset()" (click)="openSave()"><app-icon name="bookmark" [size]="16" />{{ 'atlas.save' | t }}</button>
+  </div>
+</header>
+
+@if (store.loadError()) {
+  <p class="msg bad" role="alert">{{ 'atlas.loadError' | t }}</p>
+} @else if (!store.dataset()) {
+  <p class="msg">{{ 'atlas.loading' | t }}</p>
+} @else {
+  @switch (store.tab()) {
+    @case ('build') {
+      <app-atlas-build />
+    }
+    @case ('presets') {
+      <app-atlas-models />
+    }
+    @case ('summary') {
+      <app-atlas-summary />
+    }
+  }
+}
+
+@if (dialog() === 'save') {
+  <app-modal [heading]="'atlas.save.title' | t" width="28rem" initialFocus="input" (closed)="dialog.set(null)">
+    <form id="atlas-save" (submit)="$event.preventDefault(); save(false)">
+      <label>
+        {{ 'atlas.save.name' | t }}
+        <input type="text" [maxLength]="nameMax" [value]="nameInput()" (input)="nameInput.set(typed($event))" />
+      </label>
+      <label>
+        {{ 'atlas.save.notes' | t }}
+        <textarea rows="4" [maxLength]="notesMax" [value]="notesInput()" (input)="notesInput.set(typed($event))"></textarea>
+      </label>
+    </form>
+    @if (store.full()) {
+      <p class="bad" role="alert">{{ 'atlas.save.full' | t: { n: savedMax } }}</p>
+    }
+    <div modal-foot>
+      @if (store.openSaved()) {
+        <button type="button" class="btn" [disabled]="!nameInput().trim() || store.full()" (click)="save(true)">{{ 'atlas.save.new' | t }}</button>
+      }
+      <button type="submit" form="atlas-save" class="btn primary" [disabled]="!nameInput().trim() || (store.full() && !store.openSaved())">{{ 'atlas.save' | t }}</button>
+    </div>
+  </app-modal>
+}
+
+@if (dialog() === 'import') {
+  <app-modal [heading]="'atlas.import.title' | t" width="34rem" initialFocus="textarea" (closed)="dialog.set(null)">
+    <label>
+      {{ 'atlas.import.label' | t }}
+      <textarea rows="6" spellcheck="false" [value]="importInput()" (input)="importInput.set(typed($event)); badImport.set(false)"></textarea>
+    </label>
+    @if (badImport()) {
+      <p class="bad" role="alert">{{ 'atlas.import.bad' | t }}</p>
+    }
+    <div modal-foot>
+      <button type="button" class="btn primary" [disabled]="!importInput().trim()" (click)="doImport()">{{ 'atlas.import' | t }}</button>
+    </div>
+  </app-modal>
+}
+
+@if (store.toast()) {
+  <div class="toast" role="status">
+    {{ store.toast() }}
+    @if (store.toastUndo()) {
+      <button type="button" class="link-btn" (click)="store.runToastUndo()">{{ 'atlas.undo' | t }}</button>
+    }
+  </div>
+}

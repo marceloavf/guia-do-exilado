@@ -6,7 +6,7 @@ import { downloadImage } from './lib/safe-download.mjs';
 const root = path.resolve(import.meta.dirname, '..');
 const outDir = path.join(root, 'renderer', 'public', 'icons', 'ninja');
 const UA = 'Mozilla/5.0 (compatible; guia-do-exilado-import; +https://github.com/zahduk/guia-do-exilado)';
-const KINDS = ['Currency', 'Fragments', 'Runes', 'SoulCores', 'Essences', 'Idols', 'UncutGems', 'LineageSupportGems', 'Abyss', 'Ritual', 'Expedition', 'Delirium', 'Breach', 'Verisium'];
+const KINDS = ['Currency', 'Fragments', 'Runes', 'SoulCores', 'Essences', 'Idols', 'UncutGems', 'LineageSupportGems', 'Abyss', 'Ritual', 'Expedition', 'Delirium', 'Breach', 'Verisium', 'Forgemarks'];
 const IMAGE_HOSTS = ['web.poecdn.com', 'cdn.poe2db.tw'];
 const img = (url) => downloadImage(url, { hosts: IMAGE_HOSTS, headers: { 'User-Agent': UA } });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -34,12 +34,17 @@ try {
 const names = {};
 const jobs = [];
 const failedKinds = [];
+const elsewhere = [];
+const pictureOf = (url) => path.basename(url, '.webp').toLowerCase();
 for (const kind of KINDS) {
   try {
     const j = await (await get(`https://poe.ninja/poe2/api/economy/exchange/current/overview?league=${encodeURIComponent(league)}&type=${kind}`)).json();
     for (const it of j.items ?? []) {
       // A path without the leading "/" would turn into another host.
-      if (typeof it.image !== 'string' || !it.image.startsWith('/')) continue;
+      if (typeof it.image !== 'string' || !it.image.startsWith('/')) {
+        if (typeof it.image === 'string') elsewhere.push({ name: it.name.toLowerCase(), slug: it.name.replace(/['’]/g, '').replace(/\s+/g, '_'), picture: pictureOf(it.image) });
+        continue;
+      }
       const file = `${kind.toLowerCase()}-${it.id}.png`.replace(/[^a-z0-9._-]/g, '_');
       names[it.name.toLowerCase()] = 'icons/ninja/' + file;
       jobs.push({ url: 'https://web.poecdn.com' + it.image, file });
@@ -95,6 +100,33 @@ for (const [n, p] of Object.entries(EXTRA)) {
   if (!fs.existsSync(dest) || fs.statSync(dest).size < 100) fs.writeFileSync(dest, await img(`https://cdn.poe2db.tw/image/Art/2DItems/Currency/${p}.webp`));
   names[n] = `icons/misc/${f}.webp`;
 }
+
+// poe.ninja's own image address is closed to other sites: PoE2DB has the same picture on the item's page.
+const extraIcons = JSON.parse(fs.readFileSync(path.join(root, 'renderer', 'public', 'data', 'icons-extra.json'), 'utf8'));
+const known = () => ({ ...extraIcons, ...previous, ...names });
+const notFound = [];
+for (const it of elsewhere.filter((x) => !known()[x.name])) {
+  // Items with the same picture share the file.
+  const same = elsewhere.find((x) => x.picture === it.picture && known()[x.name]);
+  if (same) {
+    names[it.name] = known()[same.name];
+    continue;
+  }
+  try {
+    const html = await (await get(`https://poe2db.tw/us/${encodeURIComponent(it.slug)}`)).text();
+    const url = [...html.matchAll(/https:\/\/cdn\.poe2db\.tw\/image\/Art\/2DItems\/[^"'\\\s)]+\.webp/g)].map((m) => m[0]).find((u) => pictureOf(u) === it.picture);
+    if (!url) throw new Error('página sem a imagem ' + it.picture);
+    const file = path.basename(url);
+    const dest = path.join(miscDir, file);
+    if (!fs.existsSync(dest) || fs.statSync(dest).size < 100) fs.writeFileSync(dest, await img(url));
+    names[it.name] = 'icons/misc/' + file;
+  } catch (e) {
+    notFound.push(it.name);
+    console.log('SEM IMAGEM', it.name, e.message);
+  }
+  await sleep(1200);
+}
+if (notFound.length) console.log('ficaram sem imagem:', notFound.join(', '));
 
 const merged = { ...previous, ...names };
 fs.writeFileSync(iconsFile, JSON.stringify({ league, generated: new Date().toISOString().slice(0, 10), names: merged }));

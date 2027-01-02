@@ -19,7 +19,7 @@ const ROUND_FROM = 10;
 export class MapsRegexBoxComponent {
   protected readonly state = inject(MapsState);
   protected readonly maps = inject(MapInfoService);
-  private readonly trade = inject(WaystoneTradeService);
+  protected readonly trade = inject(WaystoneTradeService);
 
   readonly code = input(true);
 

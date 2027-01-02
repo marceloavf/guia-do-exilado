@@ -46,9 +46,11 @@ function stripTestEnv(env) {
 
 // Channels only the main window uses: sign-in to the trade site, folder pickers and the ones that type into the game.
 const MAIN_WINDOW_ONLY = new Set([
-  'trade:auth-login', 'trade:auth-logout', 'pob:pick-folder', 'pob:pick-xml', 'shell:openExports', 'sessions:reveal',
-  'lootfilter:apply', 'lootfilter:fetch-update', 'anoints:search',
-  'services:login', 'services:logout', 'services:request', 'services:reminder-dismiss', 'services:reminder-rate', 'update:install',
+  'trade:auth-login', 'trade:auth-logout', 'pob:pick-folder', 'pob:pick-xml', 'shell:openExports', 'sessions:reveal', 'session-stash:refresh',
+  'log:pick', 'lootfilter:pick-folder', 'lootfilter:apply', 'lootfilter:fetch-update', 'anoints:search',
+  'services:login', 'services:logout', 'services:add-link', 'services:remove-link', 'services:create', 'services:remove', 'services:renew',
+  'services:request', 'services:vouch', 'services:reminder-dismiss', 'services:reminder-rate', 'update:install',
+  'content:home', 'content:queue', 'content:open', 'content:check', 'content:send', 'content:read-link', 'content:withdraw', 'content:take-down', 'content:return', 'content:approve',
 ]);
 
 // IPC only from the top frame of an app page (same rule as navigation); a few channels only from the main window.
@@ -147,12 +149,15 @@ function cleanFields(out, before) {
   // --- slot: display --- (ultrawide mode moves where the overlays open)
   if (out.display !== undefined) {
     const mode = isObj(out.display) ? out.display.ultrawide : undefined;
-    const ok = mode === 'auto' || mode === 'always' || mode === 'never';
+    const ok = mode === 'auto' || mode === 'never';
     out.display = { ...(isObj(out.display) ? out.display : {}), ultrawide: ok ? mode : 'auto' };
   }
 
   // --- slot: tradeRequests --- (bad flag keeps the previous one; replies lose control characters)
   if (out.tradeRequests !== undefined) out.tradeRequests = cleanTradeRequests(out.tradeRequests, before.tradeRequests);
+
+  // --- slot: discord --- (shares data with other people: only an explicit true turns it on)
+  if (out.discord !== undefined) out.discord = { presence: isObj(out.discord) && out.discord.presence === true };
 
   // Empty means automatic detection.
   if (isObj(out.window) && out.window.gameTitle !== undefined && out.window.gameTitle !== '' && !isValidGameTitle(out.window.gameTitle)) {

@@ -3,8 +3,8 @@ import { bridge } from '../background/bridge';
 import { I18n, TPipe } from '../i18n/i18n';
 import { IconComponent } from '../ui/icon.component';
 import { CraftCardComponent } from './craft-card.component';
-import { modText } from './craft-engine';
 import { CraftRevealComponent } from './craft-reveal.component';
+import { craftItemText } from './craft-text';
 import { CraftState } from './craft.state';
 
 const MAX_REPEAT = 500;
@@ -29,20 +29,11 @@ export class CraftItemComponent {
   }
 
   protected async copyItem(): Promise<void> {
-    const v = this.state.view();
     const it = this.state.item();
-    if (!v || !it) return;
-    const lines = [`Item Class: ${this.state.data()?.title.en ?? ''}`, `Rarity: ${v.rarity === 'rare' ? 'Rare' : v.rarity === 'magic' ? 'Magic' : 'Normal'}`, v.name, it.base.name, '--------', `Item Level: ${it.ilvl}`];
-    if (it.socketed.length) {
-      lines.push('--------');
-      for (const s of it.socketed) lines.push(s.en + ' (rune)');
-    }
-    if (it.mods.length) {
-      lines.push('--------');
-      for (const m of it.mods) lines.push(m.unrevealed ? '(unrevealed desecrated modifier)' : modText(m, 'en') + (m.fractured ? ' (fractured)' : ''));
-    }
-    for (const flag of [it.sanctified && 'Sanctified', it.corrupted && 'Corrupted']) if (flag) lines.push('--------', flag);
-    const ok = await bridge.clipboard.write(lines.join('\n')).catch(() => false);
+    if (!it) return;
+    const data = this.state.data();
+    // The game has one class for every jewel.
+    const ok = await bridge.clipboard.write(craftItemText(it, data?.group === 'jewel' ? 'Jewels' : (data?.title.en ?? ''))).catch(() => false);
     if (ok) this.state.say(this.i18n.t('craft.copied'), 'ok');
     else this.state.say(this.i18n.t('regex.copyFail'), 'err');
   }

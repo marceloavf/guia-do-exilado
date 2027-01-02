@@ -85,6 +85,15 @@
   display: flex;
   flex-direction: column;
   padding-bottom: 0;
+  // Readable over the bright parts of the act pictures.
+  text-shadow:
+    0 0 3px #0e0b09,
+    0 0 6px #0e0b09,
+    0 0 14px rgba(14, 11, 9, 0.95),
+    0 0 26px rgba(14, 11, 9, 0.8);
+  .btn {
+    text-shadow: none;
+  }
 }
 
 .eyebrow {

@@ -129,6 +129,7 @@ function ensureBuildFromParams(state, params = {}) {
     tree_set: treeSet,
     loadout,
     skill,
+    weapon_set: params.weapon_set,
   });
 }
 

@@ -1,11 +1,13 @@
 import { ChangeDetectionStrategy, Component, Input } from '@angular/core';
 import { bridge } from '../background/bridge';
+import { TPipe } from '../i18n/i18n';
 import { YOUTUBE_PATH } from '../ui/brand-paths';
 import { type GuideBlock } from './guide-types';
 
 @Component({
   selector: 'app-guide-video',
   host: { style: 'display: contents' },
+  imports: [TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './guide-video.component.html',
   styleUrl: './guide-video.component.scss',

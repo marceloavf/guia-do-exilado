@@ -1,15 +1,18 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { TRADE_SEARCH_LINK_RE } from '../background/trade-site';
-import { bridge, type PobTraderSearchResult, type PobTraderSlotInfo, type TradeAuthState } from '../background/bridge';
+import { bridge, type PobTraderMetaData, type PobTraderSearchResult, type PobTraderSlotInfo, type TradeAuthState } from '../background/bridge';
 import { DataService } from '../background/data.service';
 import { PobService } from '../background/pob.service';
+import { weaponSetOf } from '../builds/follow/weapon-sets';
 import { slotLabel } from '../compare/compare-text';
+import { readItemText } from '../compare/item-text';
 import { I18n } from '../i18n/i18n';
 import { ItemLangService } from '../item-check/item-lang.service';
 import { WaystoneTradeService } from '../map-check/waystone-trade.service';
+import { siteErrorKey } from '../price-check/trade/site-error';
 import type { SelectOption } from '../ui/select.component';
 import { screenSlot, slotKey } from './gear-slots';
-import { DEFAULT_WEIGHTS, MAX_PAGES, PobUpgradeStore } from './pob-upgrade.store';
+import { DEFAULT_WEIGHTS, MAX_LEVEL, MAX_PAGES, MAX_SOCKETS, PobUpgradeStore } from './pob-upgrade.store';
 
 // Same limit as PoB2.
 const MAX_CONSTRAINTS = 5;
@@ -75,7 +78,7 @@ export class UpgradeSearchService {
   readonly pasteUrl = this.store.pasteUrl;
 
   // Another slot picked, or measured against another item: its results are not these.
-  private readonly resultFor = computed(() => `${this.selectedKey()}|${this.tempBaselineRaw()}`);
+  private readonly resultFor = computed(() => `${this.selectedKey()}|${this.pob.weaponSet()}|${this.tempBaselineRaw()}`);
   readonly result = computed(() => (this.store.resultKey() === this.resultFor() ? this.store.result() : null));
 
   readonly league = computed(() => this.leagueChoice() || this.trade.league());
@@ -88,7 +91,7 @@ export class UpgradeSearchService {
     return slots.find((s) => screenSlot(s.slot_name) === name && !s.node_id) ?? null;
   });
   readonly selectedKey = computed(() => slotKey(this.selectedSlot(), this.selectedNodeId()));
-  readonly canSearch = computed(() => !this.searching() && !this.loadingMeta() && !!this.activeSlot()?.supported);
+  readonly canSearch = computed(() => !this.pob.weaponsUnused() && !this.searching() && !this.loadingMeta() && !!this.activeSlot()?.supported);
 
   // A pasted temporary item replaces the slot's item in the search, so the option only follows the equipped unique.
   readonly slotUnique = computed(() => {
@@ -153,9 +156,12 @@ export class UpgradeSearchService {
   }
 
   statLabel(stat: string, fallback: string): string {
-    const key = 'pob.up.stat.' + stat;
+    // PoB2 repeats most numbers for the minions, with this in front of the name.
+    const own = stat.replace(/^Minion/, '');
+    const key = 'pob.up.stat.' + own;
     const t = this.i18n.t(key);
-    return t === key ? fallback : t;
+    if (t === key) return fallback;
+    return own === stat ? t : this.i18n.t('pob.up.stat.minion', { stat: t });
   }
 
   itemName(en: string): string {
@@ -178,10 +184,13 @@ export class UpgradeSearchService {
     return Number.isFinite(v) ? v.toLocaleString(this.i18n.locale(), { maximumFractionDigits: digits }) : '0';
   }
 
-  // The PoB2 engine answers in English, so known codes get the interface text; TRADER_ERROR messages are already localized.
-  private errorText(res: { error: string; code?: string }): string {
+  // The PoB2 engine answers in English, so known codes get the interface text; so does what the trade site refuses.
+  private errorText(res: { error: string; code?: string; status?: number }): string {
     const code = res.code || '';
-    if (code === 'TRADER_ERROR') return res.error;
+    if (code === 'TRADER_ERROR') {
+      const key = siteErrorKey(res);
+      return key ? this.i18n.t(key) : res.error;
+    }
     for (const key of [`pob.up.err.${code}`, `compare.err.${code}.body`]) {
       const t = this.i18n.t(key);
       if (code && t !== key) return t;
@@ -224,7 +233,11 @@ export class UpgradeSearchService {
     if (!key || !loaded || this.incoming > 0 || key === this.store.lastMetaKey) return;
     this.store.lastMetaKey = key;
     this.store.result.set(null);
-    void this.loadMeta();
+    const known = this.store.metas.get(this.metaKey());
+    if (known) {
+      this.error.set('');
+      this.showMeta(known, key);
+    } else void this.loadMeta();
   }
 
   // An item sent from the game or from the comparison.
@@ -239,20 +252,16 @@ export class UpgradeSearchService {
   private profileKey(): string {
     const p = this.pob.activeProfile();
     // The character keeps the same id and file when pasted again; only the date tells.
-    return p ? `${p.id}:${this.store.pastedAt()}|${p.xmlPath}|${p.context}|${p.itemSetId ?? ''}|${p.treeSetId ?? ''}|${p.loadoutId ?? ''}|${p.skillId ?? ''}` : '';
+    return p ? `${p.id}:${this.store.pastedAt()}|${p.xmlPath}|${p.context}|${p.itemSetId ?? ''}|${p.treeSetId ?? ''}|${p.loadoutId ?? ''}|${p.skillId ?? ''}|${this.pob.weaponSet()}|${this.pob.weaponSkill()}` : '';
+  }
+
+  // Another PoB2 folder can have other stats for the same build.
+  private metaKey(): string {
+    return `${this.pob.pobConfig().pobPath}|${this.profileKey()}`;
   }
 
   private buildOpts() {
-    const prof = this.pob.activeProfile();
-    return {
-      buildPath: prof?.xmlPath,
-      pobPath: this.pob.pobConfig().pobPath || undefined,
-      context: prof?.context,
-      itemSet: prof?.itemSetId || '',
-      treeSet: prof?.treeSetId || '',
-      loadout: prof?.loadoutId || '',
-      skill: prof?.skillId || '',
-    };
+    return this.pob.buildOpts(this.pob.activeProfile());
   }
 
   async loadMeta(): Promise<void> {
@@ -269,22 +278,8 @@ export class UpgradeSearchService {
         this.error.set(this.errorText(res));
         return;
       }
-      this.meta.set(res.data);
-      // Per build, not per item set/tree/loadout/skill: switching those keeps what the player typed.
-      const buildKey = forKey.split('|').slice(0, 2).join('|');
-      if (this.store.maxLevelFor !== buildKey) {
-        this.store.maxLevelFor = buildKey;
-        const lvl = res.data.build_meta?.level;
-        // Without a limit the search brings items the character cannot equip yet.
-        this.maxLevel.set(lvl && lvl > 0 ? lvl : null);
-      }
-      // The picked slot is gone (another character, a jewel socket no longer taken): back to the first one.
-      if (!this.activeSlot()) {
-        this.showSlot(FIRST_SLOT, null);
-        this.clearSlotChoices();
-      }
-      this.store.lastModsKey = '';
-      if (this.optionsUsed) void this.loadSlotMods();
+      this.store.metas.set(this.metaKey(), res.data);
+      this.showMeta(res.data, forKey);
     } catch (err) {
       if (forKey !== this.profileKey()) return;
       this.store.lastMetaKey = '';
@@ -294,11 +289,35 @@ export class UpgradeSearchService {
     }
   }
 
+  private showMeta(meta: PobTraderMetaData, forKey: string): void {
+    this.meta.set(meta);
+    // Per build, not per item set/tree/loadout/skill: switching those keeps what the player typed.
+    const buildKey = forKey.split('|').slice(0, 2).join('|');
+    if (this.store.maxLevelFor !== buildKey) {
+      this.store.maxLevelFor = buildKey;
+      const lvl = meta.build_meta?.level;
+      // Without a limit the search brings items the character cannot equip yet.
+      this.maxLevel.set(lvl && lvl > 0 ? lvl : null);
+    }
+    // The picked slot is gone (another character, a jewel socket no longer taken): back to the first one.
+    if (!this.activeSlot()) {
+      this.showSlot(FIRST_SLOT, null);
+      this.clearSlotChoices();
+    }
+    // The other weapon set has another weapon in the same slot: what was asked of the bow makes no sense for the staff.
+    const set = this.pob.weaponSet();
+    if (set !== this.store.choicesSet && weaponSetOf(this.activeSlot()?.slot_name ?? '')) this.clearSlotChoices();
+    this.store.choicesSet = set;
+    this.store.lastModsKey = '';
+    if (this.optionsUsed) void this.loadSlotMods();
+  }
+
   private async loadSlotMods(): Promise<void> {
     const slot = this.activeSlot();
     if (!this.pob.activeProfile()?.xmlPath || !slot) return;
     const baseline = this.tempBaselineRaw();
-    const key = `${slot.slot_name}|${slot.node_id ?? ''}|${this.jewelType()}|${baseline.length}`;
+    const jewelType = slot.is_jewel ? this.jewelType() : 'Base';
+    const key = `${slot.slot_name}|${slot.node_id ?? ''}|${jewelType}|${baseline.length}`;
     if (key === this.store.lastModsKey) return;
     this.store.lastModsKey = key;
     const o = this.buildOpts();
@@ -307,7 +326,7 @@ export class UpgradeSearchService {
         ...o,
         slotName: slot.slot_name,
         nodeId: slot.node_id ?? undefined,
-        jewelType: this.jewelType(),
+        jewelType,
         baselineItemRaw: baseline || undefined,
       })
       .catch((err: unknown) => ({ ok: false as const, error: String(err) }));
@@ -352,8 +371,11 @@ export class UpgradeSearchService {
         return;
       }
       const d = det.data;
+      // PoB2 gives a name back without its accents: "Vingan??a", "Hipnotica".
+      const own = readItemText(raw)?.name ?? '';
+      const named = (name = '') => (name && /[À-ÿ]/.test(own) ? own : this.itemName(name));
       if (!d.matched || !d.slot_name) {
-        const label = this.itemName(d.item?.name || d.item?.base_name || d.item_name || '') || d.item_class || '—';
+        const label = named(d.item?.name || d.item?.base_name || d.item_name) || d.item_class || '—';
         this.itemNotice.set(this.i18n.t('pob.up.fromItem.notEquippable', { item: label }));
         return;
       }
@@ -362,7 +384,7 @@ export class UpgradeSearchService {
       this.requiredMods.set([]);
       this.blockedMods.set([]);
       this.store.lastModsKey = '';
-      const name = this.itemName(d.item?.name || '');
+      const name = named(d.item?.name);
       const base = this.itemName(d.item?.base_name || '');
       this.tempBaselineRaw.set(d.needs_temp_baseline && d.item ? raw : '');
       this.tempBaselineLabel.set(d.needs_temp_baseline && d.item ? (name && base && name !== base ? `${name}, ${base}` : name || base) : '');
@@ -432,6 +454,21 @@ export class UpgradeSearchService {
     this.fetchPages.set(Math.max(1, Math.min(MAX_PAGES, Number.isFinite(n) && String(v ?? '').trim() !== '' ? n : MAX_PAGES)));
   }
 
+  // Read when the player leaves the box: before that it may be empty or half typed.
+  typedPages(box: { value: string }): void {
+    this.setPages(box.value);
+    box.value = String(this.fetchPages());
+  }
+
+  // What the search would ignore or never find does not stay on screen.
+  tidyLimits(): void {
+    const whole = (v: number | null, max: number): number | null => (v !== null && v >= 0.5 ? Math.min(max, Math.round(v)) : null);
+    if ((this.maxPrice() ?? 0) <= 0) this.maxPrice.set(null);
+    if ((this.minWeight() ?? 0) < 0) this.minWeight.set(null);
+    this.maxLevel.set(whole(this.maxLevel(), MAX_LEVEL));
+    this.minSockets.set(whole(this.minSockets(), MAX_SOCKETS));
+  }
+
   numOrNull(v: unknown): number | null {
     const n = Number(v);
     return v === '' || v === null || v === undefined || !Number.isFinite(n) ? null : n;
@@ -478,42 +515,51 @@ export class UpgradeSearchService {
 
   async runSearch(): Promise<void> {
     const slot = this.activeSlot();
-    if (!this.pob.activeProfile()?.xmlPath || !slot?.supported || this.searching()) return;
+    if (!this.pob.activeProfile()?.xmlPath || !slot?.supported || this.searching() || this.pob.weaponsUnused()) return;
     const positive = (v: number | null) => (v && v > 0 ? v : null);
-    await this.run(() =>
-      bridge.pobTrader.searchUpgrades({
-        ...this.buildOpts(),
-        slotName: slot.slot_name,
-        nodeId: slot.node_id ?? undefined,
-        jewelType: this.jewelType(),
-        league: this.league(),
-        tradeType: this.tradeType(),
-        fetchPages: this.fetchPages(),
-        adjustWeight: true,
-        statWeights: this.statWeights(),
-        includeCorrupted: this.includeCorrupted(),
-        includeMirrored: this.includeMirrored(),
-        includeRunes: this.augmentBehaviour() === 'Keep',
-        augmentBehaviour: this.augmentBehaviour(),
-        anointBehaviour: this.anointBehaviour(),
-        maxPrice: positive(this.maxPrice()),
-        maxPriceType: this.maxPriceType() || null,
-        maxLevel: positive(this.maxLevel()),
-        // The field is hidden for jewels, but keeps what was typed for the last slot.
-        sockets: slot.is_jewel ? null : positive(this.minSockets()),
-        onlyUnique: this.onlyUnique() && !!this.slotUnique(),
-        minWeight: this.minWeight(),
-        requiredMods: this.requiredMods(),
-        blockedMods: this.blockedMods(),
-        baselineItemRaw: this.tempBaselineRaw() || undefined,
-      }),
-    );
+    // Read now: the league may still have to be asked, and the player can change slot meanwhile.
+    const opts = {
+      ...this.buildOpts(),
+      slotName: slot.slot_name,
+      nodeId: slot.node_id ?? undefined,
+      // Only jewels and amulets show these two fields, but what was picked there stays for the other slots.
+      jewelType: slot.is_jewel ? this.jewelType() : 'Base',
+      anointBehaviour: slot.is_amulet ? this.anointBehaviour() : 'Keep',
+      tradeType: this.tradeType(),
+      fetchPages: this.fetchPages(),
+      adjustWeight: true,
+      statWeights: this.statWeights(),
+      includeCorrupted: this.includeCorrupted(),
+      includeMirrored: this.includeMirrored(),
+      includeRunes: this.augmentBehaviour() === 'Keep',
+      augmentBehaviour: this.augmentBehaviour(),
+      maxPrice: positive(this.maxPrice()),
+      maxPriceType: this.maxPriceType() || null,
+      maxLevel: positive(this.maxLevel()),
+      // The field is hidden for jewels, but keeps what was typed for the last slot.
+      sockets: slot.is_jewel ? null : positive(this.minSockets()),
+      onlyUnique: this.onlyUnique() && !!this.slotUnique(),
+      minWeight: this.minWeight(),
+      requiredMods: this.requiredMods(),
+      blockedMods: this.blockedMods(),
+      baselineItemRaw: this.tempBaselineRaw() || undefined,
+    };
+    await this.run(async () => {
+      // With no league known, "Standard" would bring items of the wrong market with no warning.
+      if (!this.leagueChoice() && !this.trade.leagueKnown()) {
+        // The app repeats a failed answer for 3 minutes; a click asks the site again.
+        bridge.price.forgetFailures();
+        const err = await this.trade.load();
+        if (err && !this.trade.leagueKnown()) return { ok: false, error: err };
+      }
+      return bridge.pobTrader.searchUpgrades({ ...opts, league: this.league() });
+    });
   }
 
   async runUrlSearch(): Promise<void> {
     const slot = this.activeSlot();
     const url = this.pasteUrl().trim();
-    if (!this.pob.activeProfile()?.xmlPath || !slot || !url || this.searching()) return;
+    if (!this.pob.activeProfile()?.xmlPath || !slot || !url || this.searching() || this.pob.weaponsUnused()) return;
     if (!TRADE_SEARCH_LINK_RE.test(url)) {
       this.error.set(this.i18n.t('pob.up.url.invalid'));
       return;
@@ -528,7 +574,7 @@ export class UpgradeSearchService {
         nodeId: slot.node_id ?? undefined,
         statWeights: this.statWeights(),
         augmentBehaviour: this.augmentBehaviour(),
-        anointBehaviour: this.anointBehaviour(),
+        anointBehaviour: slot.is_amulet ? this.anointBehaviour() : 'Keep',
         baselineItemRaw: this.tempBaselineRaw() || undefined,
       }),
     );
@@ -549,8 +595,8 @@ export class UpgradeSearchService {
     const slot = this.resultFor();
     try {
       const res = await call();
-      // The player switched build or set while searching: this result belongs to the old one.
-      if (this.profileKey() !== startedFor) return;
+      // The player switched build, set or Map/Boss while searching: this result belongs to the old one.
+      if (this.profileKey() !== startedFor) return this.error.set(this.i18n.t('upg.search.changed'));
       if (!res.ok) {
         this.error.set(this.errorText(res));
         return;

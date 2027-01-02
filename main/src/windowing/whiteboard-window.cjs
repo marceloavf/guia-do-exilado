@@ -7,6 +7,7 @@ const { foregroundInfo, isKeyDown, vkOf } = require('../app/win32.cjs');
 const shared = require('../app/shared.cjs');
 const { dlog } = require('../app/debug-log.cjs');
 const { tr } = require('../app/lang.cjs');
+const { ensureFolder } = require('../host-files/user-folder.cjs');
 const { PRELOAD } = require('../app/constants.cjs');
 const { applyZoom } = require('./zoom.cjs');
 const { gameBounds } = require('./game-place.cjs');
@@ -264,7 +265,7 @@ async function savePng(dataUrl) {
   const dir = app.getPath('pictures');
   const prefix = tr('lousa', 'whiteboard');
   const now = new Date();
-  await fs.promises.mkdir(dir, { recursive: true });
+  await ensureFolder(dir);
   for (let n = 0; n < SAME_NAME_TRIES; n++) {
     const name = pngFileName(prefix, now, n);
     try {

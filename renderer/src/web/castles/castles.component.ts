@@ -1,48 +1,44 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, Injector, afterNextRender, computed, inject, signal, viewChild } from '@angular/core';
-import { TPipe } from '../i18n/i18n';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject } from '@angular/core';
+import { I18n, TPipe } from '../i18n/i18n';
 import { BusyDirective } from '../ui/busy.directive';
-import { IconComponent } from '../ui/icon.component';
 import { CastlesConquestsComponent } from './castles-conquests.component';
-import { CastlesDetailComponent } from './castles-detail.component';
+import { leagueShort } from './castles-data';
 import { CastlesFactionsComponent } from './castles-factions.component';
 import { CastlesFriendsComponent } from './castles-friends.component';
-import { CastlesGuideComponent } from './castles-guide.component';
-import { CastlesHeroComponent } from './castles-hero.component';
+import { CastlesListsComponent } from './castles-lists.component';
 import { CastlesMapComponent } from './castles-map.component';
-import { CastlesMineComponent } from './castles-mine.component';
 import { CastlesRankingComponent } from './castles-ranking.component';
-import { CastlesSideFactionComponent } from './castles-side-faction.component';
-import { CastlesTargetComponent } from './castles-target.component';
+import { CastlesRefreshComponent } from './castles-refresh.component';
+import { CastlesReportComponent } from './castles-report.component';
 import { CastlesService } from './castles.service';
+import { clockHM } from './castles-time';
+import type { WarPeriod } from './castles-war';
 
-// Castles tab (Conquerors of Wraeclast). Browser test: #/castelos?demo=1.
+const PERIODS: readonly WarPeriod[] = ['day', 'week', 'all'];
+
+// Castles tab (Conquerors of Wraeclast): war map and war report. Browser test: #/castelos?demo=1.
 @Component({
   selector: 'app-castles',
   imports: [
     BusyDirective,
     TPipe,
-    IconComponent,
-    CastlesHeroComponent,
     CastlesFactionsComponent,
     CastlesMapComponent,
-    CastlesMineComponent,
-    CastlesDetailComponent,
-    CastlesSideFactionComponent,
-    CastlesTargetComponent,
     CastlesConquestsComponent,
     CastlesRankingComponent,
     CastlesFriendsComponent,
-    CastlesGuideComponent,
+    CastlesListsComponent,
+    CastlesReportComponent,
+    CastlesRefreshComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './castles.component.html',
-  styleUrl: './castles.component.scss',
+  styleUrls: ['./castles-ui.scss', './castles.component.scss'],
 })
 export class CastlesComponent {
   protected readonly svc = inject(CastlesService);
-  private injector = inject(Injector);
-  private readonly guide = viewChild(CastlesGuideComponent);
-  protected readonly guideOpen = signal(false);
+  private i18n = inject(I18n);
+  protected readonly periods = PERIODS;
 
   protected readonly view = computed(() => {
     const s = this.svc.state();
@@ -50,6 +46,20 @@ export class CastlesComponent {
     if (s.status === 'no-war') return 'no-war';
     if (s.castles.length) return 'data';
     return s.status === 'error' ? 'error' : 'loading';
+  });
+
+  protected readonly leagues = computed(() => {
+    const s = this.svc.state();
+    const list = s?.leagues.length ? s.leagues : s?.league ? [s.league] : [];
+    return list.map((name) => {
+      const short = leagueShort(name);
+      return { name, label: short === 'trade' ? this.i18n.t('castles.league.trade') : short, on: name === s?.league };
+    });
+  });
+
+  protected readonly staleAt = computed(() => {
+    const s = this.svc.state();
+    return s?.status === 'error' && s.castles.length && s.fetchedAt ? clockHM(this.i18n, s.fetchedAt) : '';
   });
 
   constructor() {
@@ -64,13 +74,7 @@ export class CastlesComponent {
     });
   }
 
-  protected openGuide(): void {
-    this.guideOpen.set(true);
-    afterNextRender(() => this.guide()?.open(), { injector: this.injector });
-  }
-
-  protected toggleGuide(): void {
-    if (this.guideOpen()) this.guideOpen.set(false);
-    else this.openGuide();
+  protected pick(name: string): void {
+    if (name !== this.svc.state()?.league) void this.svc.setLeague(name);
   }
 }

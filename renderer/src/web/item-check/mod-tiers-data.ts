@@ -16,6 +16,7 @@ export interface ClassMods {
 }
 
 const modRows = (d: CraftClassData): CraftRow[] => [...d.mods, ...(d.desecrated ?? [])];
+const markedRows = (d: CraftClassData): ClassMods['rows'] => [...d.mods, ...(d.desecrated ?? []).map((r) => ({ ...r, own: true }))];
 
 // A failed load is tried again next time.
 export function craftIndex(): Promise<CraftIndex | null> {
@@ -57,14 +58,24 @@ function craftClass(slug: string): Promise<CraftClassData | null> {
 // These three have one file each, whatever the defence.
 export const craftSlug = (page: string): string => page.trim().replace(/ /g, '_').replace(/^(Tower_Shields|Crest_Shields|Targes)_.*/, '$1');
 
+// A failed load is tried again next time.
 export function classTiers(slug: string): Promise<TierIndex | null> {
   let p = indexes.get(slug);
   if (!p) {
-    p = craftClass(slug).then((d) => (d ? buildIndex([modRows(d)]) : null));
+    p = craftClass(slug).then((d) => {
+      if (!d) indexes.delete(slug);
+      return d ? buildIndex([modRows(d)]) : null;
+    });
     indexes.set(slug, p);
   }
   return p;
 }
+
+// Empty when the class has no table.
+export const classRows = async (slug: string): Promise<ClassMods['rows']> => {
+  const d = await craftClass(slug);
+  return d ? markedRows(d) : [];
+};
 
 // Every class: used when the item behind the text is unknown (Well of Souls). A failed load is tried again next time.
 export function allClasses(): Promise<ClassMods[]> {
@@ -84,5 +95,5 @@ export function allClasses(): Promise<ClassMods[]> {
 
 async function loadClass(slug: string): Promise<ClassMods | null> {
   const d = await craftClass(slug);
-  return d ? { slug, rows: [...d.mods, ...(d.desecrated ?? []).map((r) => ({ ...r, own: true }))], art: [...new Set(d.bases.map((b) => b.img).filter(Boolean))] } : null;
+  return d ? { slug, rows: markedRows(d), art: [...new Set(d.bases.map((b) => b.img).filter(Boolean))] } : null;
 }

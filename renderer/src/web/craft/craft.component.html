@@ -4,13 +4,18 @@
   } @else if (state.failed() || !state.view()) {
     <p class="state err">{{ 'craft.loadError' | t }}</p>
   } @else {
-    <app-craft-setup />
-    <div class="cols">
-      <app-craft-materials />
-      <app-craft-item />
-      <div class="stack">
-        <section class="panel"><app-craft-history /></section>
-        <app-craft-spending />
+    <div class="fit">
+      <div class="cols">
+        <div class="stack">
+          <app-craft-setup />
+          <app-craft-materials />
+        </div>
+        <app-craft-item />
+        <div class="stack side">
+          <section class="panel hist"><app-craft-history /></section>
+          <app-craft-spending />
+          <p class="keys">{{ 'craft.keys' | t }}</p>
+        </div>
       </div>
     </div>
     <app-craft-pool />
@@ -46,3 +51,17 @@
     }
   </div>
 </div>
+
+<!-- Before the question below: closing the list gives the focus back first. -->
+@if (state.picking()) {
+  <app-craft-character-dialog (picked)="pickItem($event)" (closed)="state.picking.set(false)" />
+}
+@if (state.replaceAsk(); as raw) {
+  <app-modal [heading]="'craft.replace.title' | t" width="28rem" initialFocus="#craft-keep" (closed)="state.replaceAsk.set(null)">
+    <p class="ask">{{ 'craft.replace.text' | t }}</p>
+    <div modal-foot>
+      <button type="button" class="btn" id="craft-keep" (click)="state.replaceAsk.set(null)">{{ 'craft.replace.keep' | t }}</button>
+      <button type="button" class="btn primary" (click)="state.importText(raw)">{{ 'craft.replace.yes' | t }}</button>
+    </div>
+  </app-modal>
+}

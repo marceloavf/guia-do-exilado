@@ -23,6 +23,7 @@ for (const line of fs.readFileSync(file, 'utf8').split('\n').filter(Boolean)) {
   });
 }
 out.sort((a, b) => a.name.localeCompare(b.name));
+if (!out.length) throw new Error('nenhum augment lido: lista mantida como estava');
 const dest = path.join('renderer', 'public', 'data', 'augments.json');
 fs.writeFileSync(dest, JSON.stringify(out));
 console.log(out.length, 'itens ->', dest, (fs.statSync(dest).size / 1024).toFixed(0) + ' KB');

@@ -24,7 +24,7 @@
         @for (r of visible(); track r.id) {
           @let pr = h.price(r.p, r.id);
           <tr class="click" tabindex="0" [class.sel]="detail()?.id === r.id" [attr.aria-current]="detail()?.id === r.id || null" (click)="picked.set(r.id)" (keydown.enter)="picked.set(r.id)" (keydown.space)="$event.preventDefault(); picked.set(r.id)">
-            <td class="grow"><app-eco-item [src]="h.icon(r.n, r.img)" [name]="eco.nm(r.n)" /></td>
+            <td class="grow"><app-eco-item class="two-lines" [src]="h.icon(r.n, r.img)" [name]="eco.nm(r.n)" /></td>
             <td class="num">
               <b><app-eco-amount [text]="pr.text" [src]="pr.icon" [name]="pr.alt" /></b>
             </td>

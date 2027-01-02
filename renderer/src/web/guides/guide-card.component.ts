@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
-import { TPipe } from '../i18n/i18n';
+import { I18n, TPipe } from '../i18n/i18n';
 import { IconComponent } from '../ui/icon.component';
 import { type Guide } from './guide-types';
 import { GuidesState } from './guides.state';
@@ -14,6 +14,7 @@ import { GuidesState } from './guides.state';
 })
 export class GuideCardComponent {
   protected readonly state = inject(GuidesState);
+  protected readonly i18n = inject(I18n);
   readonly g = input.required<Guide>();
   protected readonly stopped = computed(() => this.state.stoppedAt(this.g()));
 }

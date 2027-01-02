@@ -3,12 +3,14 @@ import { IconsService } from '../../background/icons.service';
 import { FollowGemData } from '../../builds/follow/card/follow-gem-data';
 import { FollowArtService } from '../../builds/follow/follow-art.service';
 import { GamePipe } from '../game-text.service';
+import { ItemArtComponent } from '../../ui/item-art.component';
+import { socketNames } from '../item-editor/empty-sockets';
 import { PriceCheckState } from '../price-check.state';
 
 // Picture, name and base of the item; what comes inside the tag sits beside the picture.
 @Component({
   selector: 'app-item-title',
-  imports: [GamePipe],
+  imports: [GamePipe, ItemArtComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './item-title.component.html',
   styleUrl: './item-title.component.scss',
@@ -22,6 +24,12 @@ export class ItemTitleComponent {
   protected readonly LONG_NAME = 24;
   // Address that failed to load: the drawn shape takes its place.
   protected readonly broken = signal('');
+
+  protected readonly base = computed(() => this.state.plan()?.unique?.type ?? this.state.plan()?.baseType ?? '');
+  protected readonly sockets = computed(() => {
+    const it = this.state.item();
+    return it ? socketNames(it, this.state.augAll()) : [];
+  });
 
   protected readonly image = computed(() => {
     const p = this.state.plan();

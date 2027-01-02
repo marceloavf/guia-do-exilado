@@ -1,0 +1,83 @@
+<div class="setup-card">
+  <app-overlay-hero [canPin]="false" (closed)="act('close')" (dragStart)="dragStart()" (dragEnd)="dragEnd()">
+    <b class="kicker">{{ 'setup.title' | t }}</b>
+  </app-overlay-hero>
+
+  @if (card(); as c) {
+    @switch (c.phase) {
+      @case ('step') {
+        @if (cur(); as s) {
+          <div class="what">
+            <span class="pic"><img [src]="s.pic" alt="" /></span>
+            <span>
+              <b>{{ s.name }}</b>
+              <small>{{ 'setup.step' | t: { a: c.index + 1, b: rows().length } }}</small>
+            </span>
+          </div>
+          <div class="code">
+            {{ s.code }}
+            <button class="b" [class.ok]="c.copied" (click)="act('copy')">
+              @if (c.copied) {
+                ✓ {{ 'setup.copied' | t }}
+              } @else {
+                <app-icon name="copy" [size]="15" [stroke]="2" /> {{ 'setup.copy' | t }}
+              }
+            </button>
+          </div>
+          <p>{{ 'setup.paste' | t }} <b>{{ 'setup.public' | t }}</b>.</p>
+          <div class="foot">
+            @if (c.index) {
+              <button class="b" (click)="act('prev')">{{ 'setup.back' | t }}</button>
+            }
+            <button class="b" (click)="act('skip')">{{ 'setup.skip' | t }}</button>
+            <button class="b pri" (click)="act('next')">{{ (c.index === rows().length - 1 ? 'setup.check' : 'setup.next') | t }}</button>
+          </div>
+        }
+      }
+      @case ('result') {
+        <div class="list">
+          @for (s of rows(); track s.code) {
+            <div>
+              <img [src]="s.pic" alt="" /><b>{{ s.name }}</b>
+              <span [class.miss]="!s.status" [class.skip]="s.status === 'skipped'">
+                {{ (s.status === 'found' ? 'setup.found' : s.status === 'skipped' ? 'setup.skip' : problem() ? 'setup.unchecked' : 'setup.notFound') | t }}
+              </span>
+            </div>
+          }
+        </div>
+        @if (missing() && problem()) {
+          <p role="status">{{ problem() }}</p>
+        } @else if (missing()) {
+          <p>{{ 'setup.fixTip' | t }} <b>{{ 'setup.public' | t }}</b>. {{ 'setup.empty' | t }}</p>
+        }
+        <div class="foot">
+          @if (missing() && problem()) {
+            <button class="b" (click)="act('check')">{{ 'setup.checkNow' | t }}</button>
+          } @else if (missing()) {
+            <button class="b" (click)="act('fix')">{{ 'setup.fix' | t }}</button>
+          }
+          <button class="b pri" (click)="act('done')">{{ 'setup.done' | t }}</button>
+        </div>
+      }
+      @default {
+        <div class="wait" role="status">
+          <i></i>
+          <span>
+            @if (c.phase === 'check') {
+              <b>{{ 'setup.checking' | t }}</b>
+            } @else {
+              <b>{{ 'setup.travel' | t }}</b>
+              <small [class.miss]="problem()">{{ problem() || ('setup.travel.d' | t) }}</small>
+            }
+          </span>
+        </div>
+        <div class="foot">
+          <button class="b" (click)="act('prev')">{{ 'setup.back' | t }}</button>
+          @if (c.phase === 'travel') {
+            <button class="b end" (click)="act('check')">{{ 'setup.checkNow' | t }}</button>
+          }
+        </div>
+      }
+    }
+  }
+</div>

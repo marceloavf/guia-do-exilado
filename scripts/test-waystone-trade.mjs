@@ -11,7 +11,7 @@ registerHooks({
   resolve: (spec, ctx, next) => (/^\.\.?\//.test(spec) && !path.extname(spec) && ctx.parentURL?.endsWith('.ts') ? next(spec + '.ts', ctx) : next(spec, ctx)),
 });
 
-const { DELIRIOUS_STAT, TRADE_SEARCH_BASE, buildWaystoneTradeQuery, buildWaystoneTradeUrl, matchWaystoneStats, statKey, tradeIdsFor, tradeProps } =
+const { DELIRIOUS_STAT, MOD_COUNT_STAT, TRADE_SEARCH_BASE, buildWaystoneTradeQuery, buildWaystoneTradeUrl, matchWaystoneStats, statKey, tradeIdsFor, tradeProps } =
   await import('../renderer/src/web/map-check/waystone-trade.ts');
 
 let errors = 0;
@@ -135,6 +135,15 @@ test('corrompido, não corrompido e ambos', () => {
   assert.deepEqual(filtersOf({ corrupted: 'yes' }).misc_filters, { disabled: false, filters: { corrupted: { option: 'true' } } });
   assert.equal(filtersOf({ corrupted: 'no' }).misc_filters.filters.corrupted.option, 'false');
   assert.equal(filtersOf({ corrupted: 'any' }).misc_filters, undefined);
+});
+
+test('mínimo de modificadores vai como contagem exata do site, junto com os outros filtros', () => {
+  assert.deepEqual(statsOf({ modsMin: 8, delirious: 'yes' }), [
+    { type: 'and', filters: [{ id: DELIRIOUS_STAT }] },
+    { type: 'and', filters: [{ id: MOD_COUNT_STAT, value: { min: 8 } }] },
+  ]);
+  assert.equal(statsOf({ modsMin: 0 }), undefined);
+  assert.equal(statsOf({}), undefined);
 });
 
 test('sanctified entra nos misc_filters junto com corrompido', () => {

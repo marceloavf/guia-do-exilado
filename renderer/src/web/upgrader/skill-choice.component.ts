@@ -13,13 +13,11 @@ import { UpgraderSkillService } from './upgrader-skill.service';
     @if (skill.mute()) {
       <p class="note" role="status"><app-icon name="info" [size]="15" /> {{ warning() | t }}</p>
     }
-    @if (skill.loading()) {
-      <p class="wait" role="status"><span class="spin"></span> {{ 'upg.skill.loading' | t }}</p>
-    } @else if (skill.failed()) {
+    @if (skill.failed()) {
       <p class="wait">
         {{ 'upg.skill.fail' | t }} <button type="button" class="link-btn" (click)="skill.retry()">{{ 'upg.retry' | t }}</button>
       </p>
-    } @else if (skill.options().length) {
+    } @else if (skill.loading() || skill.options().length) {
       <div class="set">
         @if (!skill.mute()) {
           <span>{{ 'upg.skill.label' | t }}</span>
@@ -28,8 +26,8 @@ import { UpgraderSkillService } from './upgrader-skill.service';
           [options]="skill.options()"
           [value]="skill.chosen()"
           [sort]="false"
-          [disabled]="pob.busy()"
-          [placeholder]="'upg.skill.pick' | t"
+          [disabled]="pob.busy() || skill.loading()"
+          [placeholder]="(skill.loading() ? 'upg.skill.loading' : 'upg.skill.pick') | t"
           [label]="'upg.skill.label' | t"
           (valueChange)="skill.choose($any($event))"
         />

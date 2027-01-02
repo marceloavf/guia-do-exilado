@@ -30,7 +30,7 @@ const web = '../renderer/src/web/';
 const { SEARCH_LIMIT, savedIcon } = await import(web + 'stash-search/regex.ts');
 const { REGEX_LIBRARY } = await import(web + 'stash-search/regex-library.ts');
 const { VENDOR_CLASSES, VENDOR_GROUPS, buildVendorRegex, optPattern, atLeast, atMost, optionAllowed } = await import(web + 'stash-search/vendor-regex.ts');
-const { recoverVendorSel } = await import(web + 'stash-search/vendor-regex-recover.ts');
+const { recoverVendorSel, refreshSavedText } = await import(web + 'stash-search/vendor-regex-recover.ts');
 const { cleanSel } = await import(web + 'stash-search/saved-sel.ts');
 const { modTokens, buildModSearch } = await import(web + 'stash-search/mod-regex.ts');
 const map = await import(web + 'map-check/map-regex.ts');
@@ -108,8 +108,8 @@ for (const lang of ['en', 'pt']) {
 
 // Numbers out of range never make an invalid or wrong search.
 for (const [label, s, want] of [
-  ['velocidade 150', { moveSpeed: 150 }, '"99% i.*mov"'],
-  ['velocidade 0.5', { moveSpeed: 0.5 }, '"\\d+% i.*mov"'],
+  ['velocidade 150', { moveSpeed: 150 }, '"99% increased mov"'],
+  ['velocidade 0.5', { moveSpeed: 0.5 }, '"\\d+% increased mov"'],
   ['velocidade negativa', { moveSpeed: -5 }, ''],
   ['velocidade NaN', { moveSpeed: NaN }, ''],
   ['nível de item 1000', { minItemLevel: 1000 }, '"m level: 99"'],
@@ -169,7 +169,7 @@ same(optionAllowed(new Set(['wands', 'sceptres']), 'defmods', 'spirit'), true, '
     if (!got) continue;
     const lang = /"m: |"de: |"es: |ia a dano|aumentada em/.test(t) ? 'pt' : 'en';
     const again = buildVendorRegex({ ...got, classes: new Set(got.classes), options: new Set(got.options), lang }).text;
-    if (again !== t.trim().replace(/(?<=["|])s: cr(?=["|])/g, 's: cro').replace(/(?<=["|])s: ta(?=["|])/g, 's: tal')) bad++;
+    if (again !== t.trim().replace(/(?<=["|])s: cr(?=["|])/g, 's: crossbows').replace(/(?<=["|])s: ta(?=["|])/g, 's: talismans')) bad++;
   }
   same(bad, 0, `vendor: ${garbage.length} textos estranhos não quebram nem viram escolhas erradas`);
 }
@@ -194,6 +194,19 @@ same(optionAllowed(new Set(['wands', 'sceptres']), 'defmods', 'spirit'), true, '
     for (const c of e.sel.classes ?? []) for (const m of e.sel.mods ?? []) ok(optionAllowed(new Set([c]), ...m.split(':')), `biblioteca ${e.id}: ${m} existe em ${c}`);
     ok(e.text !== e.textPt || !/[a-z]{4}/.test(e.text) || e.id === 'lib-res', `biblioteca ${e.id}: texto pt diferente do en`);
   }
+}
+{
+  // Two-Stone Rings and the Abyss modifiers name two resistances in one line.
+  const lines = {
+    en: [['+30% to Fire Resistance', '+14% to Fire and Cold Resistances', '+14% to Cold and Lightning Resistances', '+9% to Fire and Chaos Resistances', '+9% to Cold and Chaos Resistances', '+9% to Lightning and Chaos Resistances', '+12% to all Elemental Resistances'], ['+13% to Chaos Resistance', 'Minions have +20% to Chaos Resistance']],
+    pt: [['+30% à resistência a dano de fogo', '+9% de resistência a dano de caos e fogo', '+9% à resistência a dano de caos e elétrico'], ['+13% à resistência a dano de caos']],
+  };
+  const lib = REGEX_LIBRARY.find((e) => e.id === 'lib-res');
+  for (const [lang, text] of [['en', lib.text], ['pt', lib.textPt]]) {
+    const hits = (line) => quoted(text).every((rx) => new RegExp(rx, 'i').test(line));
+    same(lines[lang].map((list) => list.filter(hits)), [lines[lang][0], []], `biblioteca lib-res ${lang}: também acha o mod que junta um elemento com caos`);
+  }
+  same(refreshSavedText('"(fire|cold|lightning) res|all elemental res"'), lib.text, 'biblioteca lib-res: a cópia já salva passa a achar também');
 }
 for (const name of ['', '!!!', '<script>', '(.*)+', 'Botas rápidas', 'BOOTS', '🙂', 'x'.repeat(10000)]) {
   ok(typeof savedIcon(name) === 'string' && savedIcon(name).length > 0, `ícone para "${name.slice(0, 20)}"`);
@@ -258,6 +271,10 @@ function makeComponents(saved) {
   same(back.vendorSel(), { ...state.vendorSel(), classes: ['boots'], options: ['defmods:life'], moveSpeed: 20 }, 'as escolhas do Vendedor continuam ao voltar para a tela');
   back.resetVendor();
   ok(!state.hasSelection(), 'limpar vale para as duas');
+  state.toggleOption('defmods', 'spirit');
+  state.toggleOption('defmods', 'life');
+  state.toggleClass('boots');
+  same(state.vendorSel().options, ['defmods:life'], 'a busca salva não guarda o que a classe escolhida não tem');
 }
 const importText = async (c, text) => {
   await throwsNot(() => {
@@ -267,8 +284,8 @@ const importText = async (c, text) => {
 };
 
 const SAMPLE = [
-  { id: 'a', name: 'Botas rápidas', category: 'Vendedor', variants: ['"s: boo" "(3\\d|[4-9]\\d)% i.*mov"'], fav: true, sel: { ...vendorEmpty, classes: ['boots'], moveSpeed: 30 } },
-  { id: 'b', name: 'Anéis "vida" | (res)', category: 'Bases de itens', variants: ['"m life|ld res"', '"^\\+.*ills$"'], kind: 'base', sel: { cls: 'rings', bases: ['Iron Ring'], attr: '', rarity: ['rare'], mods: { '+# to maximum Life': 40 }, mode: 'all', minUses: 0, minItemLevel: 75, allMods: false } },
+  { id: 'a', name: 'Botas rápidas', category: 'Vendedor', variants: ['"s: boo" "(3\\d|[4-9]\\d)% increased mov"'], fav: true, sel: { ...vendorEmpty, classes: ['boots'], moveSpeed: 30 } },
+  { id: 'b', name: 'Anéis "vida" | (res)', category: 'Bases de itens', variants: ['"^[^ ]+ (to|increased) max.*life$"', '"^\\+.*level of.*ills$"'], kind: 'base', sel: { cls: 'rings', bases: ['Iron Ring'], attr: '', rarity: ['rare'], mods: { '+# to maximum Life': 40 }, mode: 'all', minUses: 0, minItemLevel: 75, allMods: false } },
   { id: 'c', name: 'Tábua', category: 'Tablets', variants: ['"irradi"'], kind: 'tablet', fav: false },
   { id: 'd', name: 'Sem nada', category: '', variants: ['"x"'] },
 ];
@@ -293,6 +310,13 @@ const SAMPLE = [
   same(await importText(dst, text), 'regex.saved.importedSkip {"n":0,"s":4}', 'importar de novo: nada duplicado');
   same(dst.cfg.config().regex.saved.length, 4, 'importar de novo: lista igual');
   same(await importText(dst, '﻿  ' + text + '\n\n'), 'regex.saved.importedSkip {"n":0,"s":4}', 'importar com BOM e espaços');
+}
+{
+  // A collection from an old version comes with the patterns of today, and is the same search as one already fixed here.
+  const c = makeComponents([{ id: 'x', name: 'Bestas', category: '', variants: ['"s: crossbows"'] }]);
+  const old = [{ name: 'Bestas', variants: ['"s: cr"'] }, { name: 'Anel', variants: ['"s: ri" "re res"'] }];
+  same(await importText(c, JSON.stringify({ kind: 'regex-collection', items: old })), 'regex.saved.importedSkip {"n":1,"s":1}', 'importar coleção antiga: a que já existe corrigida não repete');
+  same(c.cfg.config().regex.saved.map((s) => s.variants[0]), ['"s: ri" "^\\+\\d+% to fire.*res"', '"s: crossbows"'], 'importar coleção antiga: entra corrigida');
 }
 {
   // Within one import, repeated items count once.

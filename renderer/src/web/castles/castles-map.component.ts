@@ -1,125 +1,92 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterNextRender, computed, effect, inject, signal, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterNextRender, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
 import type { Castle, CastleFaction } from '../../../../ipc/types';
 import { I18n, TPipe } from '../i18n/i18n';
-import { CastlesShieldComponent, PIP_FILL, PIP_STROKE, SHIELD_VIEW_H, SHIELD_VIEW_W, pipXs, shieldParts } from './castles-shield';
-import { DAY_MS, FACTIONS, type CastleTier, castleTier, factionInfo, findCastles, isFollowed, sameAccount, takenWithin } from './castles-data';
-import { bakeLayer, factionSvg, paintGeo, paperSvg } from './castles-paint';
+import { CastlesDetailComponent } from './castles-detail.component';
+import { DAY_MS, FACTIONS, castleTier, factionInfo, findCastles, isFollowed, sameAccount, takenWithin } from './castles-data';
+import { type LabelSpot, mapGeo, neighbourPairs, placeLabels, territories } from './castles-geo';
+import { CASTLE_GLYPH, RUIN } from './castles-medal.component';
+import { CastlesPicksComponent } from './castles-picks.component';
+import { strengthColor } from './castles-power';
+import { CastlesRefreshComponent } from './castles-refresh.component';
 import { CastlesService } from './castles.service';
 import { parseTime, span } from './castles-time';
 
-const MIN_W = 360;
-const FOCUS_W = 620;
-const PICK_PAD = 120;
-const ZOOM_IN = 1.25;
-const WHEEL_IN = 1.15;
-const TIP_W = 250;
-const TIP_H = 190;
+// Width of the cards over the map, on screen: the castles stay to their right.
+const CARDS_W = 272;
+const MAX_ZOOM = 4;
+const ZOOM_IN = 1.3;
+const WHEEL_IN = 1.2;
+const PICK_ZOOM = 1.8;
+// Close enough for every label to have room.
+const ALL_LABELS_ZOOM = 1.75;
+const LABEL_PX = 12.5;
+// Medal radius by size: few, some and many commanders.
+const RADIUS = [11.5, 13, 15];
+const TIP_W = 272;
+const TIP_H = 165;
 // A press that moved more than this is a drag, not a click on a castle.
 const CLICK_SLOP = 4;
-// Bitmap resolution of the painted layers (map units to pixels).
-const BAKE_SCALE = 2;
-// Pixel budget of one baked layer; a huge map gets a lower scale instead of a giant canvas.
-const MAX_BAKE_PX = 12_000_000;
-const WEAK_STRENGTH = 0.4;
-// Faction names on the map are sized in em of the --fs-sm token (about 15 px).
-const LABEL_EM_BASE = 15.2;
-// Every castle is the same shield on the map; the tier shows as pips under it.
-const SHIELD_W = 30;
-const SHIELD_H = (SHIELD_W * SHIELD_VIEW_H) / SHIELD_VIEW_W;
-const NODE_R = SHIELD_H / 2;
-const PIP_GAP = 5;
-// Roads stop a little before the shield and bow slightly so crossing lines stay apart.
-const ROAD_GAP = NODE_R + 3;
-const ROAD_BEND = 0.08;
-// Attack and blood moon tags: height in map units and the smallest height on screen.
-const TAG_H = 20;
-const TAG_MIN_PX = 19;
-// Tags near the right edge open to the left so they are not cut.
-const TAG_ROOM = 150;
+const WEAK = 0.7;
 
 export type MapLayer = 'all' | 'fac' | 'new' | 'weak';
 const MAP_LAYERS: readonly MapLayer[] = ['all', 'fac', 'new', 'weak'];
-
-export type MapTag = 'attack' | 'moon';
 
 interface MapNode {
   c: Castle;
   x: number;
   y: number;
-  pips: number[];
-  symbol: string;
-  tag: MapTag | null;
+  r: number;
+  dash: string;
+  heat: string;
+  ink: string;
   mine: boolean;
   friend: boolean;
   lit: boolean;
-  match: boolean;
 }
 
-interface Road {
-  a: Castle;
-  b: Castle;
-  d: string;
-}
-
-interface RoadLine {
-  key: string;
-  d: string;
-  color: string;
-  dim: boolean;
-}
-
-interface Baked {
-  paper: string;
-  layers: string[];
+interface Tip {
+  title: string;
+  c: Castle | null;
+  left: number;
+  top: number;
 }
 
 @Component({
   selector: 'app-castles-map',
-  imports: [TPipe, CastlesShieldComponent],
+  imports: [TPipe, CastlesPicksComponent, CastlesDetailComponent, CastlesRefreshComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './castles-map.component.html',
-  styleUrl: './castles-map.component.scss',
+  styleUrls: ['./castles-ui.scss', './castles-map.component.scss'],
 })
 export class CastlesMapComponent {
   protected readonly svc = inject(CastlesService);
   private i18n = inject(I18n);
   private host = inject<ElementRef<HTMLElement>>(ElementRef);
   private destroyRef = inject(DestroyRef);
+  private readonly box = viewChild<ElementRef<HTMLElement>>('box');
 
-  protected readonly factions = FACTIONS;
   protected readonly layersList = MAP_LAYERS;
-  protected readonly tiers: readonly CastleTier[] = [0, 1, 2];
   protected readonly layer = signal<MapLayer>('all');
-  protected readonly hover = signal<{ n: MapNode; left: number; top: number } | null>(null);
-  protected readonly shield = { w: SHIELD_W, h: SHIELD_H, r: NODE_R, pipY: SHIELD_H / 2 + 4 };
-  protected readonly pipFill = PIP_FILL;
-  protected readonly pipStroke = PIP_STROKE;
-  protected readonly tagH = TAG_H;
-  // Best target reticle and routes; the toolbar turns them off for this visit.
-  protected readonly showTarget = signal(true);
+  protected readonly labelsOn = signal(false);
+  protected readonly tip = signal<Tip | null>(null);
+  protected readonly glyph = CASTLE_GLYPH;
+  protected readonly ruin = RUIN;
+  protected readonly zoomIn = ZOOM_IN;
 
-  // One shield per faction, defined once and reused by every castle on the map.
-  protected readonly symbols = FACTIONS.map((f) => ({ id: `cw-s-${f.id}`, parts: shieldParts(f.id) }));
-
-  // Only a change in places, owners or size redraws the territories; a reading with the same map keeps them.
-  private readonly geoKey = computed(() =>
-    this.svc
-      .castles()
-      .map((c) => `${c.index}:${c.faction}:${c.x}:${c.y}:${castleTier(c.commanders)}`)
-      .join('|'),
-  );
+  // Only a change in places or owners redraws the land; a reading with the same map keeps it.
+  private readonly landKey = computed(() => [...this.svc.castles().map((c) => `${c.index}:${c.faction}:${c.x}:${c.y}`), ...this.svc.destroyed().map((c) => `${c.index}:x:${c.x}:${c.y}`)].join('|'));
   protected readonly geo = computed(() => {
-    this.geoKey();
-    return paintGeo(untracked(() => this.svc.castles()));
+    this.landKey();
+    return untracked(() => mapGeo([...this.svc.castles(), ...this.svc.destroyed()]));
   });
-  protected readonly baked = signal<Baked | null>(null);
-  private bakeRun = 0;
+  protected readonly lands = computed(() => {
+    const geo = this.geo();
+    const byIndex = untracked(() => this.svc.byIndex());
+    const paths = territories(geo, (i) => byIndex.get(i)?.faction ?? null);
+    return FACTIONS.map((f) => ({ id: f.id, color: f.paint, d: paths.get(f.id) ?? '' }));
+  });
 
-  protected readonly labels = computed(() =>
-    this.geo().labels.map((l) => ({ ...l, name: l.faction.toUpperCase(), em: l.size / LABEL_EM_BASE, faction: l.faction })),
-  );
-
-  private readonly matches = computed(() => new Set(findCastles(this.svc.castles(), this.svc.query()).map((c) => c.index)));
+  private readonly matches = computed(() => new Set(findCastles<{ index: number; name: string; account?: string }>([...this.svc.castles(), ...this.svc.destroyed()], this.svc.query()).map((c) => c.index)));
   protected readonly matchCount = computed(() => (this.svc.query().trim() ? this.matches().size : -1));
 
   protected readonly nodes = computed<MapNode[]>(() => {
@@ -130,256 +97,222 @@ export class CastlesMapComponent {
     const layer = this.layer();
     const now = this.svc.now();
     const matches = this.matches();
-    const searching = this.matchCount() >= 0;
+    const searching = this.matchCount() > 0;
+    const grow = this.grow();
     const out: MapNode[] = [];
     for (const c of this.svc.castles()) {
       const p = pos.get(c.index);
       if (!p) continue;
-      const tier = castleTier(c.commanders);
-      const match = matches.has(c.index);
+      const r = RADIUS[castleTier(c.commanders)] * grow;
+      const ring = 2 * Math.PI * (r + 1.6);
       out.push({
         c,
         x: p.x,
         y: p.y,
-        pips: pipXs(tier, PIP_GAP),
-        symbol: `#cw-s-${c.faction}`,
-        tag: c.underAttack ? 'attack' : c.bloodMoon ? 'moon' : null,
+        r,
+        dash: `${ring * c.strength} ${ring}`,
+        heat: strengthColor(c.strength),
+        ink: factionInfo(c.faction).ink,
         mine: sameAccount(c.account, acc),
         friend: !!c.account && isFollowed(friends, c.account),
-        lit: (searching ? match : true) && this.inLayer(c, layer, myFac, now),
-        match,
+        lit: searching ? matches.has(c.index) : this.inLayer(c, layer, myFac, now),
       });
     }
-    return out.sort((a, b) => a.y - b.y);
+    return out;
+  });
+  protected readonly ruins = computed(() => {
+    const { pos } = this.geo();
+    return this.svc.destroyed().map((d) => ({ index: d.index, ...pos.get(d.index)! }));
   });
 
-  protected readonly tagged = computed(() => this.nodes().filter((n) => n.tag));
-
-  protected readonly best = computed(() => (this.showTarget() ? (this.svc.targets()[0] ?? null) : null));
-
-  // Every pair of neighbours once (official indexes), drawn once per reading.
-  private readonly roadGeo = computed<Road[]>(() => {
+  // Every pair of neighbours once, in a few paths: same side, front, and the picked castle's.
+  protected readonly roads = computed(() => {
     const { pos } = this.geo();
-    const byIndex = this.svc.byIndex();
-    const seen = new Set<string>();
-    const out: Road[] = [];
-    for (const a of this.svc.castles()) {
+    const picked = this.svc.selected();
+    const lit = new Set(this.nodes().filter((n) => n.lit).map((n) => n.c.index));
+    const out = { same: '', front: '', sameDim: '', frontDim: '', hot: '' };
+    for (const [a, b] of neighbourPairs(this.svc.castles(), this.svc.byIndex())) {
       const pa = pos.get(a.index);
-      if (!pa) continue;
-      for (const i of a.adjacent) {
-        const b = byIndex.get(i);
-        const pb = pos.get(i);
-        const key = a.index < i ? `${a.index}-${i}` : `${i}-${a.index}`;
-        if (!b || !pb || i === a.index || seen.has(key)) continue;
-        seen.add(key);
-        out.push({ a, b, d: roadPath(pa.x, pa.y, pb.x, pb.y) });
-      }
+      const pb = pos.get(b.index);
+      if (!pa || !pb) continue;
+      const d = `M${pa.x} ${pa.y}L${pb.x} ${pb.y}`;
+      const kind = a.faction === b.faction ? 'same' : 'front';
+      if (picked === a.index || picked === b.index) out.hot += d;
+      else if (lit.has(a.index) && lit.has(b.index)) out[kind] += d;
+      else out[`${kind}Dim`] += d;
     }
     return out;
   });
 
-  // Roads grouped into a few paths: same faction, front, the picked castle's and the best target's routes.
-  protected readonly roads = computed(() => {
-    const myFac = this.myFaction();
-    const fading = this.layer() === 'fac';
+  protected readonly labels = computed(() => {
     const picked = this.svc.selected();
-    const target = this.best()?.castle.index ?? null;
-    const groups = new Map<string, RoadLine>();
-    let hot = '';
-    let route = '';
-    for (const { a, b, d } of this.roadGeo()) {
-      if (target !== null && ((a.index === target && b.faction === myFac) || (b.index === target && a.faction === myFac))) {
-        route += d;
-        continue;
-      }
-      if (picked !== null && (a.index === picked || b.index === picked)) {
-        hot += d;
-        continue;
-      }
-      const dim = fading && a.faction !== myFac && b.faction !== myFac;
-      const kind = a.faction === b.faction ? a.faction : 'front';
-      const key = `${kind}${dim ? '-dim' : ''}`;
-      const cur = groups.get(key);
-      groups.set(key, cur ? { ...cur, d: cur.d + d } : { key, d, dim, color: kind === 'front' ? '' : factionInfo(a.faction).light });
+    const near = new Set(this.svc.selectedCastle()?.adjacent ?? []);
+    const all = this.labelsOn() || this.zoom() > ALL_LABELS_ZOOM;
+    const size = LABEL_PX * this.unit();
+    const spots = this.nodes().map((n): LabelSpot & { node: MapNode } => ({
+      node: n,
+      index: n.c.index,
+      text: this.svc.mapLabel(n.c.index),
+      x: n.x,
+      y: n.y,
+      r: n.r + (n.mine ? 7 : 3.4),
+      rank: n.c.index === picked ? 0 : n.mine ? 1 : n.c.underAttack ? 2 : near.has(n.c.index) ? 3 : 4,
+    }));
+    const lit = new Map(spots.map((s) => [s.index, s.node]));
+    return {
+      size,
+      list: placeLabels(all ? spots : spots.filter((s) => s.rank < 4), size).map((l) => {
+        const n = lit.get(l.index)!;
+        return { index: l.index, text: l.text, x: l.lx, y: l.ly, kind: ['sel', 'mine', 'atk', '', ''][l.rank], dim: !n.lit && l.rank > 0 };
+      }),
+    };
+  });
+
+  // --- view ---
+
+  private readonly size = signal<{ w: number; h: number }>({ w: 0, h: 0 });
+  private readonly zoom = signal(1);
+  private readonly centre = signal<{ x: number; y: number }>({ x: 0, y: 0 });
+
+  // Whole map to the right of the cards: map units per screen pixel and the room left for them.
+  private readonly fitted = computed(() => {
+    const { w, h } = this.geo();
+    const box = this.size();
+    if (!box.w || !box.h) return { unit: 1, left: 0 };
+    let unit = h / box.h;
+    let left = 0;
+    // The room is a screen width, so it grows with the scale it changes: a few rounds settle it.
+    for (let i = 0; i < 6; i++) {
+      left = Math.max(0, CARDS_W * unit - 20);
+      unit = Math.max(h / box.h, (w + left) / box.w);
     }
-    const lines = [...groups.values()];
-    return { same: lines.filter((l) => l.color), front: lines.filter((l) => !l.color), hot, route };
+    return { unit, left };
+  });
+  protected readonly unit = computed(() => this.fitted().unit / this.zoom());
+  // Medals grow a little when the whole map is far away.
+  private readonly grow = computed(() => (this.zoom() > 1 ? 1 : Math.min(1.2, Math.max(1, this.unit() * 0.8))));
+  private readonly viewRect = computed(() => {
+    const { w, h } = this.geo();
+    const box = this.size();
+    const unit = this.unit();
+    const vw = (box.w || w) * unit;
+    const vh = (box.h || h) * unit;
+    const c = this.zoom() > 1 ? this.centre() : { x: (w - this.fitted().left) / 2, y: h / 2 };
+    return { x: c.x - vw / 2, y: c.y - vh / 2, w: vw, h: vh };
+  });
+  protected readonly viewBox = computed(() => {
+    const v = this.viewRect();
+    return `${v.x} ${v.y} ${v.w} ${v.h}`;
   });
 
-  protected readonly myFaction = computed(() => this.svc.myFaction());
-
-  // Screen pixels per map unit, so tags keep a readable size when the whole map is shown.
-  private readonly svgPx = signal(0);
-  protected readonly tagScale = computed(() => {
-    const [, , w] = this.current();
-    const perUnit = this.svgPx() / w;
-    return perUnit > 0 ? Math.max(1, TAG_MIN_PX / (TAG_H * perUnit)) : 1;
-  });
-
-  protected tagLeft(n: MapNode): boolean {
-    return n.x + SHIELD_W / 2 + TAG_ROOM * this.tagScale() > this.geo().w;
-  }
+  private from: { x: number; y: number; cx: number; cy: number } | null = null;
+  private moved = false;
+  protected readonly dragging = signal(false);
+  // Window listeners only while a drag is on, so mouse moves elsewhere in the app cost nothing.
+  private readonly onMove = (e: MouseEvent): void => this.drag(e);
+  private readonly onUp = (): void => this.dragEnd();
 
   constructor() {
     afterNextRender(() => {
-      const svg = this.host.nativeElement.querySelector('svg.war');
-      if (!svg) return;
-      const ro = new ResizeObserver(() => this.svgPx.set(svg.getBoundingClientRect().width));
-      ro.observe(svg);
+      const el = this.box()?.nativeElement;
+      if (!el) return;
+      const ro = new ResizeObserver(() => this.size.set({ w: el.clientWidth, h: el.clientHeight }));
+      ro.observe(el);
       this.destroyRef.onDestroy(() => ro.disconnect());
     });
     effect(() => {
-      const g = this.geo();
-      untracked(() => void this.bake(g));
-    });
-    effect(() => {
       const f = this.svc.focusOn();
-      if (f) untracked(() => this.focus(f.index));
+      if (!f) return;
+      untracked(() => {
+        this.focus(f.index);
+        // Used once: coming back to this tab must not scroll to it again.
+        this.svc.focusOn.set(null);
+      });
     });
-    // A new search moves the view to what it found; a reading every few minutes does not.
-    effect(() => {
-      const q = this.svc.query();
-      if (q.trim()) untracked(() => this.showMatches());
-    });
-    // A map that changed size would leave a zoomed view over a stale area: fit it back inside.
-    let size = '';
-    effect(() => {
-      const { w, h } = this.geo();
-      const next = `${w}x${h}`;
-      if (next === size) return;
-      size = next;
-      untracked(() => this.refit(w, h));
-    });
-    this.destroyRef.onDestroy(() => {
-      this.bakeRun++;
-      this.unlisten();
-    });
+    this.destroyRef.onDestroy(() => this.unlisten());
   }
 
   private inLayer(c: Castle, layer: MapLayer, myFac: CastleFaction, now: number): boolean {
     if (layer === 'fac') return c.faction === myFac;
     if (layer === 'new') return takenWithin(c, now, DAY_MS);
-    if (layer === 'weak') return c.strength < WEAK_STRENGTH && c.faction !== myFac;
+    if (layer === 'weak') return c.strength < WEAK;
     return true;
   }
 
-  protected paintFaded(f: CastleFaction): boolean {
-    return this.layer() === 'fac' && f !== this.myFaction();
+  protected setQuery(v: string): void {
+    this.svc.query.set(v);
   }
 
-  private async bake(g: ReturnType<typeof paintGeo>): Promise<void> {
-    const run = ++this.bakeRun;
-    const scale = Math.min(BAKE_SCALE, Math.sqrt(MAX_BAKE_PX / Math.max(1, g.w * g.h)));
-    const paper = await bakeLayer(paperSvg(g.w, g.h), g.w, g.h, scale);
-    const layers: string[] = [];
-    for (let i = 0; i < FACTIONS.length; i++) {
-      // A newer reading started its own bake: stop painting layers nobody will see.
-      if (run !== this.bakeRun) return;
-      layers.push(await bakeLayer(factionSvg(g.w, g.h, g.dots[i], FACTIONS[i].paint), g.w, g.h, scale));
+  // Enter in the search opens the first castle found.
+  protected openFirst(): void {
+    const [first] = this.matches();
+    if (first !== undefined) this.svc.show(first);
+  }
+
+  // factor 0 = the whole map again. px, py = the point that stays under the mouse.
+  protected zoomBy(factor: number, px?: number, py?: number): void {
+    const cur = this.zoom();
+    const next = factor ? Math.min(MAX_ZOOM, Math.max(1, cur * factor)) : 1;
+    const v = this.viewRect();
+    const c = { x: v.x + v.w / 2, y: v.y + v.h / 2 };
+    const keep = 1 - cur / next;
+    this.zoom.set(next);
+    if (next > 1) this.moveTo(cur === 1 && px === undefined ? this.geo().w / 2 : c.x + ((px ?? c.x) - c.x) * keep, c.y + ((py ?? c.y) - c.y) * keep);
+  }
+
+  // What colours and rings show, for screen readers.
+  protected spoken(n: MapNode): string {
+    const marks = [n.c.underAttack && 'castles.map.tag.attack', n.c.bloodMoon && 'castles.map.tag.moon', n.mine ? 'castles.map.legendMine' : n.friend && 'castles.map.legendFriend'];
+    return [this.svc.name(n.c.index), n.c.faction, ...marks.filter((k) => !!k).map((k) => this.i18n.t(k as string))].join(', ');
+  }
+
+  private moveTo(x: number, y: number): void {
+    const { w, h } = this.geo();
+    this.centre.set({ x: Math.min(w, Math.max(0, x)), y: Math.min(h, Math.max(0, y)) });
+  }
+
+  private focus(index: number): void {
+    const p = this.geo().pos.get(index);
+    if (p && this.zoom() > 1) {
+      this.zoom.set(Math.max(this.zoom(), PICK_ZOOM));
+      this.moveTo(p.x, p.y);
     }
-    if (run === this.bakeRun) this.baked.set({ paper, layers });
-  }
-
-  // --- view: zoom and drag ---
-
-  private readonly view = signal<[number, number, number, number] | null>(null);
-  protected readonly viewBox = computed(() => {
-    const { w, h } = this.geo();
-    return (this.view() ?? [0, 0, w, h]).join(' ');
-  });
-
-  private dragFrom: { x: number; y: number; vx: number; vy: number } | null = null;
-  // Window listeners only while a drag is on, so mouse moves elsewhere in the app cost nothing.
-  private readonly onMove = (e: MouseEvent): void => this.drag(e);
-  private readonly onUp = (): void => this.dragEnd();
-  private moved = false;
-  protected readonly dragging = signal(false);
-
-  private current(): [number, number, number, number] {
-    const { w, h } = this.geo();
-    return this.view() ?? [0, 0, w, h];
-  }
-
-  private zoomBy(k: number, px?: number, py?: number): void {
-    const { w: fullW, h: fullH } = this.geo();
-    const [x, y, w, h] = this.current();
-    const cx = px ?? x + w / 2;
-    const cy = py ?? y + h / 2;
-    const nw = Math.min(fullW, Math.max(MIN_W, w / k));
-    const nh = nw * (fullH / fullW);
-    this.setView(cx - ((cx - x) * nw) / w, cy - ((cy - y) * nh) / h, nw, nh);
-  }
-
-  // Keeps the view over the map: dragging or zooming at an edge never leaves only empty space.
-  private setView(x: number, y: number, w: number, h: number): void {
-    const { w: fullW, h: fullH } = this.geo();
-    const clamp = (v: number, max: number) => Math.min(Math.max(v, 0), Math.max(0, max));
-    this.view.set([clamp(x, fullW - w), clamp(y, fullH - h), w, h]);
-  }
-
-  private refit(fullW: number, fullH: number): void {
-    const v = this.view();
-    if (!v) return;
-    const nw = Math.min(fullW, Math.max(MIN_W, v[2]));
-    this.setView(v[0], v[1], nw, nw * (fullH / fullW));
-  }
-
-  protected zoomIn(): void {
-    this.zoomBy(ZOOM_IN);
-  }
-
-  protected zoomOut(): void {
-    this.zoomBy(1 / ZOOM_IN);
-  }
-
-  protected fit(): void {
-    this.view.set(null);
-  }
-
-  private scrollIntoView(): void {
     const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
     this.host.nativeElement.scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'nearest' });
   }
 
-  focus(index: number): void {
-    const p = this.geo().pos.get(index);
-    if (!p) return;
-    const { w, h } = this.geo();
-    const fw = Math.min(FOCUS_W, w);
-    const fh = fw * (h / w);
-    this.setView(p.x - fw / 2, p.y - fh / 2, fw, fh);
-    this.scrollIntoView();
-  }
-
-  protected showMatches(): void {
-    const { pos, w: fullW, h: fullH } = this.geo();
-    const pts = [...this.matches()].map((i) => pos.get(i)).filter((p) => !!p);
-    if (!pts.length) return;
-    const xs = pts.map((p) => p.x);
-    const ys = pts.map((p) => p.y);
-    const ratio = fullH / fullW;
-    const boxW = Math.max(...xs) - Math.min(...xs) + 2 * PICK_PAD;
-    const boxH = Math.max(...ys) - Math.min(...ys) + 2 * PICK_PAD;
-    const w = Math.min(fullW, Math.max(MIN_W, boxW, boxH / ratio));
-    const h = w * ratio;
-    this.setView((Math.max(...xs) + Math.min(...xs)) / 2 - w / 2, (Math.max(...ys) + Math.min(...ys)) / 2 - h / 2, w, h);
-  }
-
+  // The page scrolls with the wheel; with Ctrl it zooms the map.
   protected wheel(e: WheelEvent, svg: Element): void {
+    if (!e.ctrlKey) return;
     e.preventDefault();
     const r = svg.getBoundingClientRect();
-    const [x, y, w, h] = this.current();
-    this.zoomBy(e.deltaY < 0 ? WHEEL_IN : 1 / WHEEL_IN, x + ((e.clientX - r.left) / r.width) * w, y + ((e.clientY - r.top) / r.height) * h);
+    const v = this.viewRect();
+    this.zoomBy(e.deltaY < 0 ? WHEEL_IN : 1 / WHEEL_IN, v.x + ((e.clientX - r.left) / r.width) * v.w, v.y + ((e.clientY - r.top) / r.height) * v.h);
   }
 
   protected dragStart(e: MouseEvent): void {
     if (e.button !== 0) return;
-    const [x, y] = this.current();
-    this.dragFrom = { x: e.clientX, y: e.clientY, vx: x, vy: y };
     this.moved = false;
+    if (this.zoom() === 1) return;
+    const c = this.centre();
+    this.from = { x: e.clientX, y: e.clientY, cx: c.x, cy: c.y };
     this.dragging.set(true);
     window.addEventListener('mousemove', this.onMove);
     window.addEventListener('mouseup', this.onUp);
+  }
+
+  private drag(e: MouseEvent): void {
+    if (!this.from) return;
+    const dx = e.clientX - this.from.x;
+    const dy = e.clientY - this.from.y;
+    if (Math.hypot(dx, dy) > CLICK_SLOP) this.moved = true;
+    this.moveTo(this.from.cx - dx * this.unit(), this.from.cy - dy * this.unit());
+  }
+
+  private dragEnd(): void {
+    this.unlisten();
+    this.from = null;
+    this.dragging.set(false);
   }
 
   private unlisten(): void {
@@ -387,96 +320,45 @@ export class CastlesMapComponent {
     window.removeEventListener('mouseup', this.onUp);
   }
 
-  protected drag(e: MouseEvent): void {
-    if (!this.dragFrom) return;
-    const svg = this.host.nativeElement.querySelector('svg.war');
-    if (!svg) return;
-    if (Math.hypot(e.clientX - this.dragFrom.x, e.clientY - this.dragFrom.y) > CLICK_SLOP) this.moved = true;
-    const r = svg.getBoundingClientRect();
-    const [, , w, h] = this.current();
-    this.setView(this.dragFrom.vx - ((e.clientX - this.dragFrom.x) / r.width) * w, this.dragFrom.vy - ((e.clientY - this.dragFrom.y) / r.height) * h, w, h);
+  protected pick(index: number): void {
+    if (!this.moved) this.svc.select(index);
   }
 
-  protected dragEnd(): void {
-    this.unlisten();
-    this.dragFrom = null;
-    this.dragging.set(false);
+  // A click on the ground closes the castle that is open.
+  protected clear(): void {
+    if (!this.moved) this.svc.selected.set(null);
   }
 
-  protected pick(n: MapNode): void {
-    if (!this.moved) this.svc.select(n.c.index);
+  protected showTip(index: number, c: Castle | null, at: { x: number; y: number }, box: HTMLElement): void {
+    if (this.from) return;
+    const r = box.getBoundingClientRect();
+    let left = at.x - r.left + 16;
+    let top = at.y - r.top + 14;
+    if (left + TIP_W > r.width) left -= TIP_W;
+    if (top + TIP_H > r.height) top -= TIP_H;
+    this.tip.set({ title: this.svc.name(index), c, left: Math.max(0, left), top: Math.max(0, top) });
   }
 
-  protected pickKey(n: MapNode, e: Event): void {
-    e.preventDefault();
-    this.svc.select(n.c.index);
-  }
-
+  // Reached with the keyboard: beside the castle.
   protected showTipAt(n: MapNode, el: Element, box: HTMLElement): void {
     const r = el.getBoundingClientRect();
-    const b = box.getBoundingClientRect();
-    let left = r.right - b.left + 8;
-    let top = r.top - b.top;
-    if (left > b.width - TIP_W) left = r.left - b.left - TIP_W - 8;
-    if (top > b.height - TIP_H) top = b.height - TIP_H;
-    this.hover.set({ n, left: Math.max(0, left), top: Math.max(0, top) });
-  }
-
-  protected showTip(n: MapNode, e: MouseEvent, box: HTMLElement): void {
-    if (this.dragFrom) return;
-    const r = box.getBoundingClientRect();
-    let left = e.clientX - r.left + 16;
-    let top = e.clientY - r.top + 16;
-    if (left > r.width - TIP_W) left -= TIP_W + 30;
-    if (top > r.height - TIP_H) top -= TIP_H + 20;
-    this.hover.set({ n, left: Math.max(0, left), top: Math.max(0, top) });
-  }
-
-  // --- text helpers ---
-
-  protected setQuery(v: string): void {
-    this.svc.query.set(v);
-  }
-
-  protected color(f: CastleFaction): string {
-    return factionInfo(f).light;
-  }
-
-  protected tagText(tag: MapTag): string {
-    return this.i18n.t('castles.map.tag.' + tag);
-  }
-
-  protected name(c: Castle): string {
-    return this.i18n.t('castles.named', { t: this.i18n.t('castles.tier.' + castleTier(c.commanders)), n: c.index });
-  }
-
-  protected pct(s: number): number {
-    return Math.round(s * 100);
+    this.showTip(n.c.index, n.c, { x: r.right, y: r.top }, box);
   }
 
   protected num(n: number): string {
     return n.toLocaleString(this.i18n.locale());
   }
 
+  protected pct(s: number): number {
+    return Math.round(s * 100);
+  }
+
+  protected heat(s: number): string {
+    return strengthColor(s);
+  }
+
   protected taken(c: Castle): string {
     const at = parseTime(c.captured);
     return at ? this.i18n.t('castles.ago', { t: span(this.i18n, this.svc.now() - at) }) : '—';
   }
-}
-
-// Slightly curved road between two castles, cut short at both shields.
-function roadPath(x1: number, y1: number, x2: number, y2: number): string {
-  const dx = x2 - x1;
-  const dy = y2 - y1;
-  const len = Math.hypot(dx, dy) || 1;
-  const ux = (dx / len) * ROAD_GAP;
-  const uy = (dy / len) * ROAD_GAP;
-  const ax = x1 + ux;
-  const ay = y1 + uy;
-  const bx = x2 - ux;
-  const by = y2 - uy;
-  const mx = (ax + bx) / 2 + (by - ay) * ROAD_BEND;
-  const my = (ay + by) / 2 - (bx - ax) * ROAD_BEND;
-  const f = (v: number): string => v.toFixed(1);
-  return `M${f(ax)} ${f(ay)}Q${f(mx)} ${f(my)} ${f(bx)} ${f(by)}`;
 }

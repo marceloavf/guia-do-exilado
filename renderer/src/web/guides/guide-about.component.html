@@ -1,0 +1,37 @@
+@if (state.guide(); as g) {
+  <header class="top" [class.pic]="g.cover">
+    @if (g.cover) {
+      <img [src]="g.cover" alt="" />
+    }
+    <div class="name">
+      <div>
+        <p>{{ 'guides.cat.' + g.category | t }} · <b [class]="'lvl ' + g.level">{{ 'guides.lvl.' + g.level | t }}</b> · {{ g.readMin }} {{ 'guides.readMin' | t }}</p>
+        <h1>{{ state.loc(g.title) }}</h1>
+      </div>
+      <app-guide-marks [id]="g.id" />
+    </div>
+  </header>
+  @let c = state.creator(g.creator);
+  @if (c) {
+    <div class="creator">
+      <div class="cwho">
+        <small>{{ 'guides.by' | t }}</small>
+        <b>{{ c.name }}</b>
+      </div>
+      <div class="csoc">
+        @if (c.youtube) {
+          <button class="btn yt" (click)="state.link(c.youtube)"><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="youtubePath" /></svg> YouTube</button>
+        }
+        @if (c.twitch) {
+          <button class="btn tw" (click)="state.link(c.twitch)"><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="twitchPath" /></svg> Twitch</button>
+        }
+        @if (c.mobalytics) {
+          <button class="btn" (click)="state.link(c.mobalytics)"><app-icon name="route" [size]="16" /> Mobalytics</button>
+        }
+        @if (c.maxroll) {
+          <button class="btn" (click)="state.link(c.maxroll)"><app-icon name="route" [size]="16" /> Maxroll</button>
+        }
+      </div>
+    </div>
+  }
+}

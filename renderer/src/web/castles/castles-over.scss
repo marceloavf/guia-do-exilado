@@ -1,0 +1,21 @@
+// Cards that float over the war map.
+.card-over {
+  overflow: hidden auto;
+  border: 1px solid rgba(255, 220, 180, 0.14);
+  border-radius: 14px;
+  background: rgba(24, 20, 17, 0.94);
+  box-shadow: 0 12px 34px rgba(0, 0, 0, 0.5);
+}
+
+.nm {
+  display: block;
+  color: var(--title);
+  font-family: var(--font-title);
+  font-size: var(--fs-md);
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.li {
+  padding: 3px 6px;
+}

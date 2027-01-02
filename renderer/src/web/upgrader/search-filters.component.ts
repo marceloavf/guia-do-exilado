@@ -20,11 +20,11 @@ import { UpgradeSearchService } from './upgrade-search.service';
     </div>
     <label>
       <span>{{ 'pob.up.maxPrice' | t }}</span>
-      <input type="number" min="0" [placeholder]="'pob.up.noLimit' | t" [ngModel]="s.maxPrice()" (ngModelChange)="s.maxPrice.set(s.numOrNull($event))" />
+      <input type="number" min="0" [placeholder]="'pob.up.noLimit' | t" [ngModel]="s.maxPrice()" (ngModelChange)="s.maxPrice.set(s.numOrNull($event))" (change)="s.tidyLimits()" />
     </label>
     <div>
       <span>{{ 'pob.up.currency' | t }}</span>
-      <app-select [options]="s.currencyOptions()" [value]="s.maxPriceType()" [sort]="false" [label]="'pob.up.currency' | t" (valueChange)="s.maxPriceType.set($any($event))" />
+      <app-select class="one-line" [options]="s.currencyOptions()" [value]="s.maxPriceType()" [sort]="false" [label]="'pob.up.currency' | t" (valueChange)="s.maxPriceType.set($any($event))" />
     </div>
   `,
   styles: `
@@ -46,6 +46,10 @@ import { UpgradeSearchService } from './upgrade-search.service';
       min-width: 0;
       color: var(--muted);
       font-size: var(--fs-xs);
+    }
+    /* "Any currency (limit in ...)" takes three lines or more and leaves the button; cut, it shows whole on hover. */
+    .one-line {
+      --select-wrap: nowrap;
     }
     input {
       width: 100%;

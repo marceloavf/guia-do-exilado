@@ -8,6 +8,7 @@ const { PRELOAD } = require('../app/constants.cjs');
 const { appZoom } = require('./zoom.cjs');
 const gameFocus = require('../shortcuts/game-focus.cjs');
 const overlays = require('./overlays.cjs');
+const { reloadOnCrash } = require('./crash-reload.cjs');
 const splashWindow = require('./splash-window.cjs');
 
 function showMainOverGame() {
@@ -75,6 +76,7 @@ function createMainWindow() {
       backgroundThrottling: false, // the timer runs in this window
     },
   });
+  splashWindow.endOnClick(shared.mainWin.webContents);
   shared.mainWin.loadURL(overlays.rendererUrl('campanha'));
   // Old zoom stored in the profile: the main window stays at 100%.
   shared.mainWin.webContents.on('did-finish-load', () => {
@@ -82,20 +84,26 @@ function createMainWindow() {
     syncTitleBar();
     splashWindow.finishSplash();
   });
+  // Chromium keeps the zoom by address, and the router's own address still has the one from an earlier run.
+  shared.mainWin.webContents.on('did-navigate-in-page', (_e, _url, isMainFrame) => {
+    const { webContents } = shared.mainWin ?? {};
+    if (isMainFrame && webContents && webContents.getZoomFactor() !== appZoom()) webContents.setZoomFactor(appZoom());
+  });
   shared.mainWin.once('ready-to-show', () => {
     if (shared.config?.window?.startMinimized === true && !process.env.GDE_SNAPSHOT_DIR) return;
     if (foregroundInfo().poeFocused) shared.mainWin.showInactive();
     else shared.mainWin.show();
   });
-  // Ignores the ESC still held since opening (and its auto-repeat).
   // A reload or a crashed page never sends the field's blur.
   const dropKeyCapture = () => (shared.keyCapture = false);
   shared.mainWin.webContents.on('did-start-navigation', (e) => {
     if (e.isMainFrame && !e.isSameDocument) dropKeyCapture();
   });
   shared.mainWin.webContents.on('render-process-gone', dropKeyCapture);
+  reloadOnCrash(shared.mainWin, 'principal', () => overlays.rendererUrl('campanha'));
   shared.mainWin.webContents.on('before-input-event', (ev, input) => {
     if (input.key !== 'Escape' || input.type !== 'keyDown' || !shared.overGame) return;
+    // Ignores the ESC still held since opening (and its auto-repeat).
     if (shared.escHeld || shared.keyCapture || input.isAutoRepeat || Date.now() - overGameAt < 400) return;
     ev.preventDefault();
     hideMain();

@@ -24,6 +24,8 @@ export class IconsService {
 
   // '' if the app does not have it yet (then use the internet address).
   get(name: string): string {
-    return this.map()[name.toLowerCase()] ?? '';
+    const key = name.toLowerCase();
+    // "constructor" and the like are in every object without being an icon.
+    return Object.hasOwn(this.map(), key) ? this.map()[key] : '';
   }
 }

@@ -62,6 +62,7 @@ try {
 }
 const prevPt = new Map((prev?.mods ?? []).filter((m) => m.ptPatterns).map((m) => [m.id, m.ptPatterns]));
 const mods = [...byId.values()].sort((a, b) => a.id.localeCompare(b.id)).map((m) => (prevPt.has(m.id) ? { ...m, ptPatterns: prevPt.get(m.id) } : m));
+if (!mods.length) throw new Error('nenhum modificador lido: lista mantida como estava');
 const out = {
   _source: 'Padrões de modificadores de mapa derivados do Exile-UI (MIT, (c) 2022 Lailloken).',
   ...(prev?._sourcePt ? { _sourcePt: prev._sourcePt } : {}),

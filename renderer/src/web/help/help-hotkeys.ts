@@ -20,11 +20,11 @@ const one = (...ids: HotkeyId[]): HotkeyRow[] => ids.map((id) => ({ label: 'help
 const buyer = (id: HotkeyId, name: string): HotkeyRow => ({ label: 'help.buyer.' + name, keys: [id] });
 const pair = (name: string, a: HotkeyId, b: HotkeyId): HotkeyRow => ({ label: 'help.pair.' + name, keys: [a, b] });
 
-// One list per column; with the cards above, every key of the config appears once (scripts/test-help.mjs).
+// One list per column; with the cards above, every key of the config but rewardsScan (Settings only) appears once (scripts/test-help.mjs).
 export const HOTKEY_COLUMNS: readonly (readonly HotkeyGroup[])[] = [
   [
     { id: 'items', rows: one('priceCheck', 'pobCompare', 'macroMenu', 'hideout') },
-    { id: 'build', rows: one('followBuild', 'runeshape', 'rewardsScan') },
+    { id: 'build', rows: one('followBuild', 'runeshape') },
     { id: 'stream', rows: one('whiteboard') },
   ],
   [
@@ -41,21 +41,22 @@ export const HOTKEY_COLUMNS: readonly (readonly HotkeyGroup[])[] = [
   ],
 ];
 
-// Listed only when experimental.json turns the feature on (bridge.rewardsScan.available).
-const EXPERIMENTAL_HOTKEYS: ReadonlySet<HotkeyId> = new Set<HotkeyId>(['rewardsScan']);
-
-export function hotkeyColumns(experimental: boolean): readonly (readonly HotkeyGroup[])[] {
-  if (experimental) return HOTKEY_COLUMNS;
-  return HOTKEY_COLUMNS.map((col) => col.map((g) => ({ ...g, rows: g.rows.filter((r) => !r.keys.some((k) => EXPERIMENTAL_HOTKEYS.has(k))) })));
-}
-
 const keysOf = (groups: readonly HotkeyGroup[]): HotkeyId[] => groups.flatMap((g) => g.rows.flatMap((r) => r.keys));
-export const LISTED_HOTKEYS: readonly HotkeyId[] = [...TOP_HOTKEYS, ...keysOf(hotkeyColumns(false).flat())];
+export const LISTED_HOTKEYS: readonly HotkeyId[] = [...TOP_HOTKEYS, ...keysOf(HOTKEY_COLUMNS.flat())];
 // Keys that work over the game, without the ones read inside an open overlay.
-export const GAME_HOTKEYS: readonly HotkeyId[] = [...TOP_HOTKEYS, ...keysOf(hotkeyColumns(false).flat().filter((g) => !g.single))];
+export const GAME_HOTKEYS: readonly HotkeyId[] = [...TOP_HOTKEYS, ...keysOf(HOTKEY_COLUMNS.flat().filter((g) => !g.single))];
 
 // Windows reports a refused key the way Electron names it; the config may differ in case.
 export function hasConflict(key: string, conflicts: readonly string[]): boolean {
   const k = key.toLowerCase();
   return !!k && conflicts.some((c) => c.toLowerCase() === k);
+}
+
+export const SETTINGS_KEY_ROUTE = '/configuracoes?s=interface';
+
+// Where to change a refused key: its row in Help, or Settings for the one that is only there.
+export function refusedKey(hotkeys: Readonly<Record<HotkeyId, string>>, conflicts: readonly string[]): { id?: HotkeyId; route?: string } {
+  const id = LISTED_HOTKEYS.find((x) => hasConflict(hotkeys[x] ?? '', conflicts));
+  if (id) return { id };
+  return hasConflict(hotkeys.rewardsScan ?? '', conflicts) ? { route: SETTINGS_KEY_ROUTE } : {};
 }

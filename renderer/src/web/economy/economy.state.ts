@@ -26,6 +26,7 @@ export const KINDS: { id: string; label: string; slug: string; icon: string; ima
   { id: 'Delirium', label: 'eco.kind.Delirium', slug: 'liquid-emotions', icon: 'moon', image: KIND_IMG('WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvRGlzdGlsbGVkRW1vdGlvbnMvRGlzdGlsbGVkUGFyYW5vaWEiLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/279e807e8f/DistilledParanoia.png') },
   { id: 'Breach', label: 'eco.kind.Breach', slug: 'breach-catalyst', icon: 'spark', image: KIND_IMG('WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQnJlYWNoL0JyZWFjaENhdGFseXN0TWFuYSIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/61d3a7a832/BreachCatalystMana.png') },
   { id: 'Verisium', label: 'eco.kind.Verisium', slug: 'verisium', icon: 'hammer', image: KIND_IMG('WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvRXhwZWRpdGlvbjIvUmVmaW5lZFZlcmlzaXVtIiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/35616acb9f/RefinedVerisium.png') },
+  { id: 'Forgemarks', label: 'eco.kind.Forgemarks', slug: 'forgemarks', icon: 'hammer', image: 'icons/misc/Sanguine_Iron.webp' },
   { id: 'UniqueWeapons', label: 'eco.kind.UniqueWeapons', slug: 'unique-weapons', icon: 'sword', image: KIND_IMG('WzI1LDE0LHsiZiI6IjJESXRlbXMvV2VhcG9ucy9PbmVIYW5kV2VhcG9ucy9PbmVIYW5kTWFjZXMvVW5pcXVlcy9Nam9sbmVyIiwidyI6MiwiaCI6Mywic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/9216de28a2/Mjolner.png'), section: 'eco.uniques' },
   { id: 'UniqueArmours', label: 'eco.kind.UniqueArmours', slug: 'unique-armours', icon: 'armour', image: KIND_IMG('WzI1LDE0LHsiZiI6IjJESXRlbXMvQXJtb3Vycy9HbG92ZXMvVW5pcXVlcy9NYWxpZ2Fyb3NWaXJ0dW9zaXR5IiwidyI6MiwiaCI6Miwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/08f6808733/MaligarosVirtuosity.png'), section: 'eco.uniques' },
   { id: 'UniqueAccessories', label: 'eco.kind.UniqueAccessories', slug: 'unique-accessories', icon: 'amuletIc', image: KIND_IMG('WzI1LDE0LHsiZiI6IjJESXRlbXMvQmVsdHMvVW5pcXVlcy9IZWFkaHVudGVyIiwidyI6MiwiaCI6MSwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/24accb4eec/Headhunter.png'), section: 'eco.uniques' },
@@ -52,6 +53,17 @@ export interface Row {
   detailsId: string;
   noPrice?: boolean;
 }
+
+class PriceFailure extends Error {
+  readonly code: string;
+  constructor(r: { error: string; code?: string }) {
+    super(r.error);
+    this.code = r.code ?? '';
+  }
+}
+
+// The main process writes its messages in the language of that moment; these are written again when shown.
+const FAILURE_KEYS: Record<string, string> = { 'offline-trade': 'eco.err.offlineTrade', 'offline-ninja': 'eco.err.offlineNinja', down: 'eco.err.down' };
 
 export type SortKey = 'name' | 'div' | 'ex' | 'change';
 
@@ -96,7 +108,14 @@ export class EconomyState {
   // Counts the loads still running: a quick second click must not clear the first one's spinner.
   private readonly loads = signal(0);
   readonly busy = computed(() => this.loads() > 0);
-  readonly error = signal('');
+  private readonly failure = signal<Error | null>(null);
+  readonly error = computed(() => {
+    const f = this.failure();
+    const key = f instanceof PriceFailure ? FAILURE_KEYS[f.code] : '';
+    return key ? this.i18n.t(key) : (f?.message ?? '');
+  });
+  // Opened without internet: not even the league is known, so no tab has anything to load.
+  readonly unreachable = computed(() => !this.league() && !!this.error());
   readonly refreshed = signal<RefreshResult>('');
   readonly sortKey = signal<SortKey>('div');
   readonly sortDesc = signal(true);
@@ -146,7 +165,7 @@ export class EconomyState {
     this.loads.update((n) => n + 1);
     try {
       const l = await bridge.price.leagues();
-      if (!l.ok) throw new Error(l.error);
+      if (!l.ok) throw new PriceFailure(l);
       this.leagues.set(l.data.list);
       const wanted = this.cfg.config().price.league;
       const has = (id: string) => l.data.list.some((x) => x.id === id);
@@ -157,7 +176,7 @@ export class EconomyState {
       await this.loadView();
       if (this.mode() === 'currency') await this.loadAllForSearch();
     } catch (e) {
-      this.error.set(e instanceof Error ? e.message : String(e));
+      this.failure.set(e instanceof Error ? e : new Error(String(e)));
       this.refreshed.set('fail');
     } finally {
       this.loads.update((n) => Math.max(0, n - 1));
@@ -167,7 +186,7 @@ export class EconomyState {
   // Currency is always loaded (cards and converter).
   private async loadView(): Promise<void> {
     this.loads.update((n) => n + 1);
-    this.error.set('');
+    this.failure.set(null);
     this.refreshed.set('');
     const league = this.league();
     try {
@@ -177,7 +196,7 @@ export class EconomyState {
       // The answer comes from memory unless the prices are old.
       const bad = await this.loadShown([...need], league);
       if (!bad) return;
-      this.error.set(bad.message);
+      this.failure.set(bad);
       this.refreshed.set('fail');
     } finally {
       this.loads.update((n) => Math.max(0, n - 1));
@@ -198,7 +217,7 @@ export class EconomyState {
     await this.icons.load();
     const league = this.league();
     const r = await bridge.price.ninja(league, kind, force);
-    if (!r.ok) throw new Error(r.error);
+    if (!r.ok) throw new PriceFailure(r);
     if (!r.data || league !== this.league()) return;
     const at = r.data.at;
     const exRate = r.data.rates['exalted'];
@@ -263,8 +282,12 @@ export class EconomyState {
   // If it fails, the old prices stay.
   async refresh(): Promise<void> {
     this.refreshed.set('');
-    this.error.set('');
-    if (!this.leagues().length) return this.start();
+    this.failure.set(null);
+    if (!this.leagues().length) {
+      // The app repeats a failed answer for 3 minutes; a click asks the site again.
+      bridge.price.forgetFailures();
+      return this.start();
+    }
     const league = this.league();
     const mode = this.mode();
     const shown = this.shownKinds();
@@ -284,7 +307,7 @@ export class EconomyState {
       this.refreshed.set(this.priceStamp(kinds) === before ? 'same' : 'new');
     } catch (e) {
       if (!sameView()) return;
-      this.error.set(e instanceof Error ? e.message : String(e));
+      this.failure.set(e instanceof Error ? e : new Error(String(e)));
       this.refreshed.set('fail');
     } finally {
       this.loads.update((n) => Math.max(0, n - 1));

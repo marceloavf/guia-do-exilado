@@ -1,5 +1,8 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { I18n } from '../i18n/i18n';
+import { buildOf, merged } from '../submissions/content-blocks';
+import { ContentFeedService } from '../submissions/content-feed.service';
+import { classArt } from '../ui/class-art';
 
 export type BuildPurpose = 'league-start' | 'endgame';
 export type ContentLang = 'pt-BR' | 'en';
@@ -12,9 +15,10 @@ export interface BuildCreator {
   twitch: string;
   mobalytics: string;
   maxroll: string;
+  partner?: boolean;
 }
 
-type BuildLinkType = 'mobalytics' | 'maxroll' | 'video' | 'pob';
+type BuildLinkType = 'mobalytics' | 'maxroll' | 'vault' | 'video' | 'pob';
 
 interface BuildLink {
   type: BuildLinkType;
@@ -77,7 +81,7 @@ function parse(raw: unknown): Catalog {
           const type = x['type'];
           return { type: type as BuildLinkType, label: str(x['label'], 60), labelEn: str(x['labelEn'], 60) || undefined, url: url(x['url']) };
         })
-        .filter((l) => ['mobalytics', 'maxroll', 'video', 'pob'].includes(l.type) && l.url)
+        .filter((l) => ['mobalytics', 'maxroll', 'vault', 'video', 'pob'].includes(l.type) && l.url)
         .slice(0, 8);
       const status = o['status'];
       const image = str(o['image'], 120);
@@ -113,7 +117,13 @@ export class BuildsService {
   private readonly catalog = signal<Catalog>({ creators: [], builds: [] });
   readonly loaded = signal(false);
   private readonly i18n = inject(I18n);
-  readonly builds = computed(() => {
+  private readonly feed = inject(ContentFeedService);
+  readonly builds = computed<BuildEntry[]>(() => {
+    const lang = this.i18n.lang();
+    const sent = this.feed.builds().map((b) => ({ item: buildOf(b, lang, classArt(b.class, b.ascendancy)?.src ?? ''), order: b.own?.order, foreign: !b.other && b.lang !== lang }));
+    return merged(this.own(), sent, this.feed.gone());
+  });
+  private readonly own = computed<BuildEntry[]>(() => {
     const list = this.catalog().builds;
     if (this.i18n.lang() !== 'en') return list;
     return list.map((b) => ({ ...b, summary: b.summaryEn ?? b.summary, difficulty: b.difficultyEn ?? b.difficulty, links: b.links.map((l) => ({ ...l, label: l.labelEn ?? l.label })) }));
@@ -135,7 +145,10 @@ export class BuildsService {
   }
 
   creator(id: string): BuildCreator | undefined {
-    return this.catalog().creators.find((c) => c.id === id);
+    const sent = this.feed.creators().find((c) => c.id === id);
+    const own = this.catalog().creators.find((c) => c.id === id);
+    if (own) return sent?.partner ? { ...own, partner: true } : own;
+    return sent;
   }
 
   isFav(id: string): boolean {

@@ -5,6 +5,18 @@
   min-width: 0;
 }
 
+header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+small {
+  color: var(--muted);
+  font-size: var(--fs-xs);
+}
+
 h3 {
   margin: 0;
   color: var(--copper-2);
@@ -16,6 +28,11 @@ h3 {
 dl,
 dd {
   margin: 0;
+}
+
+// Numbers of the choice before, while PoB2 works out the new ones. By color: opacity here froze the window for a moment.
+.old dd {
+  color: #6f665b !important;
 }
 
 .big {

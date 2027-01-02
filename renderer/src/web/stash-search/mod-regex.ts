@@ -1,4 +1,6 @@
 // Data comes from renderer/public/data/regex/*.json; the search tokens are computed here.
+import { atLeastTerms } from './at-least';
+import { PRICE_NOTES } from './price-note';
 import { SEARCH_LIMIT } from './regex';
 
 export type ModLang = 'en' | 'pt';
@@ -29,6 +31,8 @@ export interface StatLine {
   en: string;
   pt: string;
   gen: number;
+  // Prefix on some types and suffix on others, or part of a hybrid: it does not count for its side alone.
+  anySide: boolean;
   max: number;
   // Empty = any.
   subs: string[];
@@ -49,10 +53,11 @@ export function statLines(data: RegexModData): StatLine[] {
       const dec = !!m.dec?.includes(i);
       const maxBySub = Object.fromEntries(m.subs.map((s) => [s, i === 0 ? Math.max(m.caps?.[s] ?? m.max, cur?.maxBySub[s] ?? 0) : 0]));
       if (!cur) {
-        out.set(en, { key: en, en, pt: m.pt[i] ?? en, gen: m.gen, max: i === 0 ? m.max : 0, subs: [...m.subs], dec, alt: i === 0 ? (m.alt ?? []) : [], maxBySub, old: !!m.old });
+        out.set(en, { key: en, en, pt: m.pt[i] ?? en, gen: m.gen, anySide: m.en.length > 1, max: i === 0 ? m.max : 0, subs: [...m.subs], dec, alt: i === 0 ? (m.alt ?? []) : [], maxBySub, old: !!m.old });
         return;
       }
       cur.dec ||= dec;
+      cur.anySide ||= m.en.length > 1 || cur.gen !== m.gen;
       cur.old &&= !!m.old;
       if (i === 0) cur.maxBySub = { ...cur.maxBySub, ...maxBySub };
       if (i === 0) cur.max = Math.max(cur.max, m.max);
@@ -90,7 +95,7 @@ const CLASS_NAMES: Record<ModLang, string[]> = {
 const COMMON: Record<ModLang, string[]> = {
   en: [
     'item class: #', ...CLASS_NAMES.en.map((c) => 'item class: ' + c), 'rarity: normal', 'rarity: magic', 'rarity: rare', 'rarity: unique', 'item level: #', 'quality: +#% (augmented)',
-    'corrupted', 'unidentified', 'sockets: s s s', 'can be used in a map device',
+    'corrupted', 'sanctified', 'fractured item', 'desecrated prefix', 'desecrated suffix', 'unidentified', 'sockets: s s s', 'can be used in a map device',
     'requires: level # (unmet), # (augmented) str, # (unmet) dex, # int', 'requires: # (unmet) strength, # dexterity, # intelligence', 'requires: level #, # str, # dex, # int',
     'physical damage: #-# (augmented)', 'elemental damage: #-# (fire), #-# (cold), #-# (lightning)', 'fire damage: #-# (fire)', 'cold damage: #-# (cold)',
     'lightning damage: #-# (lightning)', 'chaos damage: #-# (chaos)', 'critical hit chance: #.#%', 'attacks per second: #.#', 'reload time: #.#', 'block chance: #%',
@@ -103,7 +108,7 @@ const COMMON: Record<ModLang, string[]> = {
   ],
   pt: [
     'classe do item: #', ...CLASS_NAMES.pt.map((c) => 'classe do item: ' + c), 'raridade: normal', 'raridade: mágico', 'raridade: raro', 'raridade: único', 'nível do item: #',
-    'qualidade: +#% (augmented)', 'corrompido', 'não identificado', 'encaixes: s s s',
+    'qualidade: +#% (augmented)', 'corrompido', 'item rompido', 'prefixo profanado', 'sufixo profanado', 'não identificado', 'encaixes: s s s',
     'requer: nível # (unmet), # (augmented) for, # (unmet) des, # int', 'requer: # (unmet) força, # destreza, # inteligência', 'requer: nível #, # for, # des, # int',
     'dano físico: #-# (augmented)', 'dano elemental: #-# (fire), #-# (cold), #-# (lightning)', 'dano de fogo: #-# (fire)', 'dano de frio: #-# (cold)',
     'dano elétrico: #-# (lightning)', 'dano de caos: #-# (chaos)', 'chance de golpe crítico: #.#%', 'ataques por segundo: #.#', 'tempo de recarga: #.#',
@@ -204,7 +209,7 @@ const MAX_NAME_LINES = 5000;
 const genders = (phrase: string): string[] => [phrase, phrase.replace(/(\p{L}{3,})o\b/gu, '$1a')];
 
 // The game puts these around the base name of any equipment.
-const QUALITY_WORDS: Record<ModLang, string[]> = { en: ['exceptional', 'superior'], pt: ['excepcional', 'superior'] };
+const QUALITY_WORDS: Record<ModLang, string[]> = { en: ['exceptional', 'superior'], pt: ['excepcional', 'superior', 'de qualidade superior'] };
 
 // Item names have lines of their own: the rare name ("Carrion Slicer") and the magic name, with the base between affix names.
 // A piece hits a name when it is inside a name part or crosses the space between two of them ("ed p": "Honed Profane Cleaver").
@@ -269,7 +274,7 @@ function notEdge(bad: string[], good: string[], atEnd: boolean): string {
 }
 
 // A base whose whole name is inside other bases ("Stocky Mitts" in "Runeforged Stocky Mitts", "Ring Flail" in "Tearing Flail").
-function guardedName(name: string, holders: string[], affixes: string[]): string {
+function guardedName(name: string, holders: string[], affixes: string[], lang: ModLang): string {
   const before = new Set<string>();
   const after = new Set<string>();
   let gluedBefore = false;
@@ -289,7 +294,10 @@ function guardedName(name: string, holders: string[], affixes: string[]): string
   const edge = (bad: Set<string>, good: string[], atEnd: boolean) => {
     const alts = notEdge([...bad], good, atEnd);
     if (!alts) return atEnd ? '^' : '$';
-    return atEnd ? `(^|(${alts}) )` : `($| (${alts}))`;
+    if (atEnd) return `(^|(${alts}) )`;
+    // "Capuz de Caçador de Qualidade Superior" starts like the longer bases do.
+    const missed = lang === 'pt' && !new RegExp(`^(${alts})`).test('de qualidade superior');
+    return `($| (${alts}${missed ? '|de q' : ''}))`;
   };
   const lead = before.size ? edge(before, ending, true) : gluedBefore ? '\\b' : '';
   const trail = after.size ? edge(after, starting, false) : gluedAfter ? '\\b' : '';
@@ -313,7 +321,7 @@ function valueSlot(line: string): number {
 export function modTokens(data: RegexModData, lang: ModLang): ModTokens {
   const lines = statLines(data);
   const text = (l: StatLine) => clean(lang === 'pt' ? l.pt : l.en);
-  const extra = [...data.extra[lang], ...COMMON[lang]].map(clean);
+  const extra = [...data.extra[lang], ...COMMON[lang], ...PRICE_NOTES[lang]].map(clean);
   const names = data.bases.map((b) => clean(lang === 'pt' ? b.pt : b.en));
   const forms = (l: StatLine) => [text(l), ...l.alt.map((a) => clean(a[lang]))];
   const all = lines.flatMap(forms);
@@ -347,6 +355,18 @@ export function modTokens(data: RegexModData, lang: ModLang): ModTokens {
     return hash === token.to ? base + num : `${base}.*[^.\\d]${num}`;
   };
   const baseGuard = nameGuard(data, lang, false);
+  const affixes = (data.affixes?.[lang] ?? []).map(clean).flatMap((a) => (lang === 'pt' ? genders(a) : [a]));
+  // A magic item of another base: "d adorned g" would light "Anointed Adorned Gloves".
+  const besideAffix = (piece: string, rivals: string[]): boolean => {
+    for (let at = piece.indexOf(' '); at > 0; at = piece.indexOf(' ', at + 1)) {
+      if (at === piece.length - 1) continue;
+      const ends = new RegExp(escapeRx(piece.slice(0, at)) + '$');
+      const starts = new RegExp('^' + escapeRx(piece.slice(at + 1)));
+      const side = (left: string[], right: string[]) => left.some((x) => ends.test(x)) && right.some((x) => starts.test(x));
+      if (side(affixes, rivals) || side(rivals, affixes)) return true;
+    }
+    return false;
+  };
   return {
     term(key, min = 0) {
       const l = lines.find((x) => x.key === key);
@@ -371,9 +391,10 @@ export function modTokens(data: RegexModData, lang: ModLang): ModTokens {
       if (i < 0) return '';
       const name = dotted(names[i], lang);
       const holders = names.filter((o, j) => j !== i && o !== names[i] && o.includes(names[i]));
-      if (holders.length) return guardedName(name, holders.map((h) => dotted(h, lang)), (data.affixes?.[lang] ?? []).map((a) => dotted(clean(a), lang)));
+      if (holders.length) return guardedName(name, holders.map((h) => dotted(h, lang)), (data.affixes?.[lang] ?? []).map((a) => dotted(clean(a), lang)), lang);
       const others = wrap([...names.filter((_, j) => j !== i), ...all, ...extra]);
-      const token = shortestToken(name, others, 4, false, { must: data.word?.[lang], hitsName: baseGuard });
+      const rivals = names.filter((o) => o !== names[i]);
+      const token = shortestToken(name, others, 4, false, { must: data.word?.[lang], hitsName: (piece) => baseGuard(piece) || besideAffix(piece, rivals) });
       return token ? render(name, token) : toRegex(name);
     },
   };
@@ -385,6 +406,7 @@ export function numberAtLeast(n: number): string {
   if (n <= 0) return '\\d+';
   const s = String(n);
   const len = s.length;
+  if (/^10+$/.test(s)) return `\\d{${len},}`;
   const digits = (k: number) => (k === 0 ? '' : k === 1 ? '\\d' : `\\d{${k}}`);
   const range = (a: number) => (a === 9 ? '9' : `[${a}-9]`);
   const parts: string[] = [s.slice(0, len - 1) + range(Number(s[len - 1]))];
@@ -404,8 +426,11 @@ export type ModMode = 'any' | 'all' | 'affix' | 'atleast';
 export interface ModSearchInput {
   // Each already an "a|b" group.
   required: string[];
-  picked: { key: string; gen: number; min: number }[];
+  picked: { key: string; gen: number; min: number; anySide?: boolean }[];
   mode: ModMode;
+  // Mode "atleast": how many, and the most prefixes (or suffixes) the item can have (0 = unknown).
+  needN?: number;
+  sideMax?: number;
   // Keys the item must not have.
   avoid?: string[];
 }
@@ -416,6 +441,8 @@ export interface ModSearch {
   over: boolean;
   // Wanted or avoided keys left out (no token, or past the limit).
   cut: string[];
+  // "At least N" did not fit whole: items with fewer of the mods can match too.
+  loose?: boolean;
 }
 
 const quote = (terms: string[]) =>
@@ -433,7 +460,7 @@ export function buildModSearch(input: ModSearchInput, tokens: ModTokens): ModSea
     if (!t) cut.push(key);
     return t;
   };
-  const want = input.picked.map((p) => ({ gen: p.gen, key: p.key, t: tokenOf(p.key, p.min) })).filter((p) => p.t);
+  const want = input.picked.map((p) => ({ gen: p.gen, key: p.key, side: p.anySide ? 0 : p.gen, t: tokenOf(p.key, p.min) })).filter((p) => p.t);
   // Not yet confirmed in game: "!" before a term hides items that match it (one term per avoided mod).
   const avoid = (input.avoid ?? []).filter((k) => !input.picked.some((p) => p.key === k)).map((key) => ({ key, t: tokenOf(key) })).filter((a) => a.t);
   const wantTerms = (list: typeof want): string[] => {
@@ -454,5 +481,14 @@ export function buildModSearch(input: ModSearchInput, tokens: ModTokens): ModSea
     if (compose(kept, [...keptAvoid, a]).length > SEARCH_LIMIT) cut.push(a.key);
     else keptAvoid.push(a);
   }
-  return { text: compose(kept, keptAvoid), over: false, cut };
+  const text = compose(kept, keptAvoid);
+  if (input.mode !== 'atleast') return { text, over: false, cut };
+  const need = Math.min(input.picked.length, input.needN ?? 1);
+  // A wanted mod left out may be one of those the item has.
+  const missing = input.picked.length - kept.length;
+  const others = [...required, ...keptAvoid.map((a) => '!' + a.t)];
+  const room = SEARCH_LIMIT - quote(others).length;
+  const best = atLeastTerms(kept, need - missing, room, input.sideMax);
+  const loose = need > 1 && (best.loose || missing > 0);
+  return { text: quote([...required, ...best.terms, ...keptAvoid.map((a) => '!' + a.t)]), over: false, cut, loose };
 }

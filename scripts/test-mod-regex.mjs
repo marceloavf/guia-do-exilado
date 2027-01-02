@@ -5,9 +5,9 @@ import { registerHooks } from 'node:module';
 
 // The app imports TypeScript files without extension.
 registerHooks({
-  resolve: (spec, ctx, next) => (spec.startsWith('./') && !path.extname(spec) && ctx.parentURL?.endsWith('.ts') ? next(spec + '.ts', ctx) : next(spec, ctx)),
+  resolve: (spec, ctx, next) => (/^\.\.?\//.test(spec) && !path.extname(spec) && ctx.parentURL?.endsWith('.ts') ? next(spec + '.ts', ctx) : next(spec, ctx)),
 });
-const { statLines, modTokens, numberAtLeast, hasMin, mergeModData } = await import('../renderer/src/web/stash-search/mod-regex.ts');
+const { statLines, modTokens, numberAtLeast, hasMin } = await import('../renderer/src/web/stash-search/mod-regex.ts');
 const { BASE_CLASS_IDS } = await import('../renderer/src/web/stash-search/base-classes.ts');
 
 const root = path.resolve(import.meta.dirname, '..');
@@ -74,7 +74,7 @@ for (const file of fs.readdirSync(dir)) {
 }
 
 // Quality words of a name ("Exceptional Sapphire", "Safira Excepcional") never light up a modifier or another base.
-const QUALITY = { en: (n) => [`Exceptional ${n}`, `Superior ${n}`], pt: (n) => [`${n} Excepcional`, `${n} Superior`] };
+const QUALITY = { en: (n) => [`Exceptional ${n}`, `Superior ${n}`], pt: (n) => [`${n} Excepcional`, `${n} Superior`, `${n} de Qualidade Superior`] };
 for (const id of BASE_CLASS_IDS) {
   const data = JSON.parse(fs.readFileSync(path.join(dir, `${id}.json`), 'utf8'));
   for (const lang of ['en', 'pt']) {
@@ -95,6 +95,20 @@ for (const id of BASE_CLASS_IDS) {
   }
 }
 
+// The affix of a magic item next to another base's name ("Anointed Adorned Gloves") lights up only that base.
+for (const id of ['gloves', 'amulets', 'staves']) {
+  const data = JSON.parse(fs.readFileSync(path.join(dir, `${id}.json`), 'utf8'));
+  for (const lang of ['en', 'pt']) {
+    const tokens = modTokens(data, lang);
+    const magic = data.bases.map((b) => ({ base: b[lang], names: data.affixes[lang].map((a) => (lang === 'pt' || a.startsWith('of ') ? `${b[lang]} ${a}` : `${a} ${b[lang]}`)) }));
+    for (const b of data.bases) {
+      const rx = new RegExp(tokens.base(b.en), 'i');
+      const hit = magic.filter((m) => !m.base.includes(b[lang])).flatMap((m) => m.names).find((n) => rx.test(n));
+      if (hit) fail(`${id} ${lang}: base "${rx.source}" de "${b[lang]}" acende o mágico "${hit}"`);
+    }
+  }
+}
+
 // Lines from runes and alloys, seen on real items.
 for (const [id, key, line] of [
   ['helmets', '+# to maximum Life', 'Regenerate 0.35% of maximum Life per second'],
@@ -111,6 +125,12 @@ for (const [id, lang, line] of [
   ['charms', 'en', '#% increased maximum Charges'],
   ['lflasks', 'en', '#% increased maximum Charges'],
   ['mflasks', 'pt', 'Cargas máximas aumentadas em #%'],
+  ['lflasks', 'en', 'Grants #% of Life Recovery to Minions'],
+  ['mflasks', 'en', '#% more Recovery if used while on Low Mana'],
+  ['charms', 'pt', 'Também concede # de Guarda'],
+  ['tablet', 'en', '#% increased Expedition Monster Rarity in Map'],
+  // Saved searches point at this exact text.
+  ['lflasks', 'en', '#% Chance to gain a Charge when you kill an enemy'],
   ['jewels', 'en', '#% increased Damage with Daggers'],
   ['jewels', 'en', 'Fragment Skills deal #% increased Damage'],
   ['jewels', 'en', 'You can apply +# Maximum Impales on targets'],
@@ -122,42 +142,27 @@ for (const [id, lang, line] of [
   if (!statLines(data).some((l) => l[lang] === line && !l.old)) fail(`${id}: falta "${line}"`);
 }
 
-// "All equipment": every class gets every equipment modifier; each token must still find only its own line.
-const equip = BASE_CLASS_IDS.map((id) => {
-  const file = path.join(dir, `${id}.json`);
-  if (!fs.existsSync(file)) fail(`classe ${id} sem arquivo de dados`);
-  return fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : null;
-}).filter(Boolean);
-let mergedChecked = 0;
-for (const [i, own] of equip.entries()) {
-  const merged = mergeModData(own, equip);
-  const lines = statLines(merged);
-  const ownKeys = new Set(statLines(own).map((l) => l.key));
-  if (lines.filter((l) => ownKeys.has(l.key)).length !== ownKeys.size) fail(`${BASE_CLASS_IDS[i]}: perdeu mods próprios ao juntar`);
-  for (const l of statLines(own)) if (lines.find((x) => x.key === l.key).gen !== l.gen) fail(`${BASE_CLASS_IDS[i]}: "${l.en}" trocou de lado (prefixo/sufixo) ao juntar`);
-  for (const lang of ['en', 'pt']) {
-    const tokens = modTokens(merged, lang);
-    const of = (l) => (lang === 'pt' ? l.pt : l.en);
-    const texts = [...lines.map(of), ...lines.flatMap((x) => x.alt.map((a) => a[lang])), ...merged.extra[lang]];
-    for (const l of lines) {
-      const term = tokens.term(l.key);
-      if (!term) {
-        fail(`todos (${BASE_CLASS_IDS[i]}) ${lang}: sem token para "${of(l)}"`);
-        continue;
-      }
-      const rx = new RegExp(term, 'i');
-      mergedChecked++;
-      if (!rx.test(sample(of(l), 7))) fail(`todos (${BASE_CLASS_IDS[i]}) ${lang}: "${term}" não acha "${of(l)}"`);
-      const own = [of(l), ...l.alt.map((a) => a[lang])].map((o) => o.toLowerCase());
-      for (const o of texts) if (!own.includes(o.toLowerCase()) && rx.test(sample(o, 7))) fail(`todos (${BASE_CLASS_IDS[i]}) ${lang}: "${term}" de "${of(l)}" também acha "${o}"`);
-      if (hasMin(l)) {
-        const min = new RegExp(tokens.term(l.key, 45), 'i');
-        if (!min.test(sample(of(l), 45)) || min.test(sample(of(l), 12))) fail(`todos (${BASE_CLASS_IDS[i]}) ${lang}: mínimo errado em "${of(l)}" (${min.source})`);
-      }
-    }
-  }
+// PoE2DB shows other items on the flask and charm pages, and both flasks' modifiers on each of them.
+for (const [id, base, foreign] of [
+  ['lflasks', / Life Flask$/, /Low Mana|Mana Recovered/],
+  ['mflasks', / Mana Flask$/, /Low Life|Life Recover|Minions/],
+  ['charms', / Charm$/, /Recovery rate|Amount Recovered|Minions/],
+]) {
+  const data = JSON.parse(fs.readFileSync(path.join(dir, `${id}.json`), 'utf8'));
+  for (const b of data.bases) if (!base.test(b.en)) fail(`${id}: "${b.en}" não é uma base desta classe`);
+  for (const m of data.mods) if (foreign.test(m.en[0])) fail(`${id}: "${m.en[0]}" é de outra classe`);
 }
-if (!mergedChecked) fail('nenhum mod conferido em "todos os equipamentos"');
+
+// The game shows the singular at 1.
+for (const [id, plural, en, pt] of [
+  ['tablet', 'Map contains # additional Shrines', 'Map contains an additional Shrine', 'Mapa contém # altar adicional'],
+  ['tablet', 'Map is inhabited by # additional Rogue Exiles', 'Map is inhabited by # additional Rogue Exile', 'Mapa é habitado por # Exilado Renegado adicional'],
+  ['relic', 'The Merchant has # additional Choices', 'The Merchant has an additional Choice', 'O comerciante tem uma escolha adicional'],
+]) {
+  const data = JSON.parse(fs.readFileSync(path.join(dir, `${id}.json`), 'utf8'));
+  const alt = data.mods.filter((m) => m.en[0] === plural).flatMap((m) => m.alt ?? []);
+  if (!alt.some((a) => a.en === en && a.pt === pt)) fail(`${id}: falta o singular de "${plural}"`);
+}
 
 const { buildVendorRegex, VENDOR_CLASSES, VENDOR_GROUPS } = await import('../renderer/src/web/stash-search/vendor-regex.ts');
 const { recoverVendorSel } = await import('../renderer/src/web/stash-search/vendor-regex-recover.ts');
@@ -239,6 +244,13 @@ notHit('rings', 'en', ['+10 to Dexterity and Intelligence'], 'mod duplo');
 notHit('charms', 'en', ['Used when you become Poisoned', 'Used automatically when condition is met. Can only hold charges while in belt. Refill at Wells or by killing monsters.'], 'patuá');
 notHit('tablet', 'en', ['Void Abyss', 'Interdimensional Provocation', 'Celestial Emblem', 'Mythical Edict', 'Delirium Tablet of Madness', 'Crystallised Essence Tablet'], 'tábua');
 notHit('tablet', 'pt', ['Abismo Tocado pelo Vazio', 'Abismo Interdimensional', 'EncargoLegendário'], 'tábua');
+
+// The price note of an item for sale: no token of any class may light it up.
+const priceNotes = (label) => ['divine', 'exalted', 'chaos', 'alch', 'vaal', 'transmute', 'artificers', 'whetstone', 'scrap', 'greater-exalted-orb', 'lesser-jewellers-orb'].flatMap((c) => [`${label}: ~b/o 5 ${c}`, `${label}: ~price 5 ${c}`]);
+for (const id of fs.readdirSync(dir).map((f) => path.basename(f, '.json'))) {
+  notHit(id, 'en', priceNotes('Note'), `preço em ${id}`);
+  notHit(id, 'pt', priceNotes('Nota'), `preço em ${id}`);
+}
 
 // Real items copied on the Portuguese client (21/12/2026): each token lights only lines of its own stat, and every one of them.
 // The rare name line is left out: the Portuguese words of rare names are not known yet.
@@ -349,5 +361,5 @@ for (const id of ['rings', 'foci', 'crossbows']) {
   }
 }
 
-console.log(errors ? `${errors} erro(s) em ${checked} buscas` : `Tudo certo: ${checked} buscas conferidas (${mergedChecked} com todos os equipamentos).`);
+console.log(errors ? `${errors} erro(s) em ${checked} buscas` : `Tudo certo: ${checked} buscas conferidas.`);
 process.exit(errors ? 1 : 0);

@@ -15,6 +15,7 @@ registerHooks({
 });
 const view = await import('../renderer/src/web/economy/economy-history.ts');
 const trade = await import('../renderer/src/web/economy/economy-trade.ts');
+const { ninjaImage } = await import('../renderer/src/web/ui/ninja-image.ts');
 
 const { EXALTED: EX, DIVINE: DIV, CHAOS: CH, HOUR, DAY } = m;
 const OMEN = 'Metadata/Items/Currency/OmenTest';
@@ -559,6 +560,23 @@ test('gamble: único sem base no catálogo ganha a base do poe.ninja', () => {
   assert.deepEqual(cat, [{ name: 'Mjölner', base: 'Torment Club' }, { name: 'Headhunter', base: 'Heavy Belt' }]);
 });
 
+test('gamble: único com o mesmo nome em três bases tem uma linha para cada', () => {
+  const catalog = Object.values(JSON.parse(fs.readFileSync(new URL('../renderer/public/data/item-catalog.json', import.meta.url), 'utf8')).uniques);
+  const prices = { Ruby: 41.9, Sapphire: 25, Emerald: 6.98 };
+  const rows = trade.gambleRows(catalog.filter((u) => u.name === 'Grand Spectrum'), (_name, base) => ({ div: prices[base], icon: '' }));
+  assert.deepEqual(rows.map((r) => [r.base, r.best]), Object.entries(prices));
+});
+
+test('imagens: os itens da liga nova vêm com o app, e o endereço do poe.ninja fica de fora', () => {
+  const pub = new URL('../renderer/public/', import.meta.url);
+  const { names: icons } = JSON.parse(fs.readFileSync(new URL('data/icons.json', pub), 'utf8'));
+  for (const n of ["Sevira's Devotion", "Silas' Hunger", "Sevira's First Signet", 'Vaal Siphoner', 'Regal Shard', 'Exceptional Verisium', 'Thaumaturgic Flux (Level 15)']) assert.ok(icons[n.toLowerCase()], n);
+  for (const [n, file] of Object.entries(icons)) assert.ok(fs.existsSync(new URL(file, pub)), `${n}: ${file}`);
+  assert.equal(ninjaImage('https://assets.poe.ninja/poe2/items/x.webp'), '');
+  assert.equal(ninjaImage('https://web.poecdn.com/x.png'), 'https://web.poecdn.com/x.png');
+  assert.equal(ninjaImage('/gen/x.png'), 'https://web.poecdn.com/gen/x.png');
+});
+
 test('pelo nome: item fora do câmbio do site abre na busca normal', () => {
   const site = new Set(['chaos', 'hawk-idol']);
   assert.equal(trade.onExchange('chaos', 'Currency', site), true);
@@ -600,6 +618,13 @@ test('flip: a pesquisa acha pelo nome do jogo e traduzido, com volume mínimo', 
   assert.deepEqual(find('PRESSAGIO'), [pairs[0]]);
   assert.equal(find('omen', 0).length, 2);
   assert.deepEqual(find('nada'), []);
+});
+
+test('confiança: os quatro níveis têm palavra nos dois idiomas', () => {
+  for (const f of ['pt-BR', 'en']) {
+    const text = fs.readFileSync(new URL(`../renderer/src/web/i18n/${f}.ts`, import.meta.url), 'utf8');
+    for (const n of [1, 2, 3, 4]) assert.match(text, new RegExp(`'eco2\\.conf\\.${n}': '\\S+'`));
+  }
 });
 
 test('voltas: item do meio, passos e pesquisa por qualquer passo', () => {

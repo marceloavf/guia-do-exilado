@@ -33,10 +33,13 @@ export class EconomyGambleComponent implements OnInit {
   private i18n = inject(I18n);
 
   private readonly catalog = signal<{ name: string; base: string }[]>([]);
-  protected readonly loading = signal(true);
+  private readonly loading = signal(true);
+  protected readonly waiting = computed(() => this.loading() && !this.eco.unreachable());
   private readonly catalogFailed = signal(false);
   // Derived, so a Refresh that brings the prices also clears it.
-  protected readonly failed = computed(() => this.catalogFailed() || !UNIQUE_KINDS.some((k) => this.eco.data()[k]?.length));
+  protected readonly failed = computed(() => !this.waiting() && !this.noPrices() && (this.catalogFailed() || !UNIQUE_KINDS.some((k) => this.eco.data()[k]?.length)));
+  // Every category answered and none has a price (Standard).
+  protected readonly noPrices = computed(() => !this.waiting() && !this.catalogFailed() && UNIQUE_KINDS.every((k) => this.eco.data()[k]?.length === 0));
   protected readonly costs = signal<Record<string, BaseCost>>({});
   protected readonly text = signal('');
 

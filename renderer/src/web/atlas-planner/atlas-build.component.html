@@ -1,0 +1,58 @@
+<app-atlas-canvas #tree [insets]="insets()" />
+
+<div class="title">
+  <h2>{{ 'atlas.tree.' + active() | t }}</h2>
+  <span [class.bad]="store.isOver(active())">{{ 'atlas.points' | t: { n: store.activeAlloc().nodes.length, max: store.maxIn(active()) } }}</span>
+</div>
+
+<input
+  #box
+  class="float search"
+  type="search"
+  [value]="store.search()"
+  [placeholder]="'atlas.search.placeholder' | t"
+  [attr.aria-label]="'atlas.search.placeholder' | t"
+  (input)="search($event)"
+/>
+@if (results(); as found) {
+  <div class="float results" role="group" [attr.aria-label]="'atlas.search.results' | t">
+    @for (r of found; track r.id) {
+      <button type="button" [class.on]="r.taken" [attr.aria-pressed]="r.taken" (pointerenter)="store.pointed.set({ id: r.id })" (pointerleave)="store.hoveredNodeId.set(null)" (focus)="store.pointed.set({ id: r.id })" (blur)="store.hoveredNodeId.set(null)" (click)="pick(r.id, box)">{{ r.name }}</button>
+    } @empty {
+      <p role="status">{{ 'atlas.search.none' | t }}</p>
+    }
+  </div>
+}
+
+<div class="float stages" role="group" [attr.aria-label]="'atlas.stages.label' | t">
+  <span>{{ 'atlas.stages.label' | t }}</span>
+  <div>
+    @for (st of store.plan().stages; track st.id) {
+      <button type="button" [class.on]="store.plan().stageIndex === $index" [title]="stageTitle(st, $index)" [attr.aria-label]="stageTitle(st, $index)" [attr.aria-pressed]="store.plan().stageIndex === $index" (click)="store.selectStage($index)">{{ $index + 1 }}</button>
+    }
+    @if (store.canAddStage()) {
+      <button type="button" [title]="'atlas.stages.add' | t" [attr.aria-label]="'atlas.stages.add' | t" (click)="store.addStage()">+</button>
+    }
+  </div>
+</div>
+
+<div class="float zoom">
+  <button type="button" (click)="tree.fit()">{{ 'atlas.fit' | t }}</button>
+  @if (tree.tall()) {
+    <button type="button" (click)="tree.near()">{{ 'atlas.near' | t }}</button>
+  }
+</div>
+
+<app-atlas-panel [(open)]="panel" [class.folded]="!panel()" />
+
+<nav class="bottom" [attr.aria-label]="'atlas.trees' | t">
+  <div class="medals">
+    @for (m of medals(); track m.id) {
+      <button type="button" class="medal" [class.on]="m.on" [style.--c]="m.rgb" [style.--p]="m.fill" [attr.aria-pressed]="m.on" (click)="store.selectTree(m.id)">
+        <span class="ring"><app-atlas-medal [tree]="m.id" [size]="m.on ? 64 : 48" /></span>
+        <b>{{ 'atlas.tree.' + m.id | t }}</b>
+        <small [class.bad]="m.over">{{ m.points }}/{{ m.max }}</small>
+      </button>
+    }
+  </div>
+</nav>

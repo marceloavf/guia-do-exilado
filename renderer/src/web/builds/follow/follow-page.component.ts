@@ -86,11 +86,11 @@ export class FollowPageComponent {
   }
 
   protected setSkip(e: { id: string; skipped: boolean }): void {
-    void this.follow.setStageSkip(e.id, e.skipped);
+    void this.store.mark(this.follow.setStageSkip(e.id, e.skipped));
   }
 
   protected setLevel(e: { id: string; level: number | null }): void {
-    void this.follow.setStageLevel(e.id, e.level);
+    void this.store.mark(this.follow.setStageLevel(e.id, e.level));
   }
 
   protected open(p: Exclude<Popup, null>, ev: Event): void {
