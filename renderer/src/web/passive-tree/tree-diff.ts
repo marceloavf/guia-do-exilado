@@ -1,4 +1,4 @@
-// green = new in this tree, white = kept, red = only in the tree before; the first tree is all new.
+// added = new in this tree, removed = only in the tree before; the first tree is all new. Colors in tree-paint.ts.
 
 export type NodeState = 'added' | 'kept' | 'removed';
 
@@ -17,6 +17,9 @@ export function diffSpecs(current: readonly number[], previous: readonly number[
   const removed = [...prev].filter((id) => !cur.has(id));
   return { added, kept, removed };
 }
+
+// A point the tree does not have: the build was made for another version of it.
+export const otherVersion = (tree: { nodes: Readonly<Record<string, unknown>>; quest?: readonly number[] }, nodes: readonly number[]): boolean => nodes.some((id) => !tree.nodes[id] && !tree.quest?.includes(id));
 
 export function stateMap(diff: TreeDiff): Map<number, NodeState> {
   const m = new Map<number, NodeState>();
@@ -59,12 +62,29 @@ export function stepIndex(index: number, step: number, count: number): number {
 // classId = class integerId, ascendClassId = 1-based index.
 export interface ClassLike {
   id: number;
+  name: string;
   startNode: number | null;
   ascendancies: readonly { id: string; name: string }[];
 }
 
 export function classOf(classes: readonly ClassLike[], classId: number): ClassLike | null {
   return classes.find((c) => c.id === classId) ?? null;
+}
+
+const fold = (name: string): string => name.toLowerCase().replace(/[^a-z0-9]+/g, '');
+
+/** Class and ascendancy ids of a tree; Maxroll, Mobalytics and PoE Vault trees bring none, so the build's names give them. */
+export function classIds(
+  classes: readonly ClassLike[],
+  tree: { classId?: number; ascendClassId?: number },
+  className: string,
+  ascendancy: string,
+): { classId?: number; ascendClassId?: number } {
+  if (tree.classId) return { classId: tree.classId, ascendClassId: tree.ascendClassId };
+  const cls = className ? classes.find((c) => fold(c.name) === fold(className)) : undefined;
+  if (!cls) return {};
+  const at = ascendancy ? cls.ascendancies.findIndex((a) => [a.name, a.id].some((n) => fold(n) === fold(ascendancy))) : -1;
+  return { classId: cls.id, ascendClassId: at + 1 };
 }
 
 export function ascendancyOf(classes: readonly ClassLike[], classId: number, ascendClassId: number): string | null {

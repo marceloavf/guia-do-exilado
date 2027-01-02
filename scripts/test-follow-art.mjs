@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { itemArt } from '../renderer/src/web/builds/follow/follow-art-lookup.ts';
+import { catalogGem, gemIcon, plainKeys } from '../renderer/src/web/gems/gem-logic.ts';
 import { changedSlots, fallbackIcon, itemLabel, labelOf, slotKind } from '../renderer/src/web/builds/follow/follow-doll-layout.ts';
 
 const require = createRequire(import.meta.url);
@@ -64,16 +65,25 @@ for (const [name, base, rarity, dir] of real) {
 }
 for (const [k, img] of Object.entries(realMaps.uniques)) ok(fs.existsSync(path.join(pub, img)), `imagem do único ${k} existe`);
 
-// Every gem the catalog knows has art (except the two poe2db has no page for).
-const gemIcons = data('gem-icons.json').names;
-const NO_ART = new Set(["morrigan's insight", "oisin's oath"]);
+// Every gem the catalog knows has art and a Portuguese name, spelled as PoB2 spells it (npm run icons:gems and gems:names).
+const gemIcons = plainKeys(data('gem-icons.json').names);
+const gemsPt = data('gem-names-pt.json').gems;
 const tier = / (I|II|III|IV|V)$/;
+const appIcon = (name) => gemIcons[name.toLowerCase()] ?? gemIcons[name.toLowerCase().replace(tier, '').trim()];
 for (const name of Object.keys(data('gem-catalog.json').gems)) {
-  const k = name.toLowerCase();
-  if (/[{}]/.test(name) || NO_ART.has(k)) continue;
-  const img = gemIcons[k] ?? gemIcons[k.replace(tier, '').trim()];
+  if (/[{}]/.test(name)) continue;
+  ok(gemsPt[name] ?? gemsPt[name.replace(tier, '')], `gema sem nome em português: ${name}`);
+  const img = appIcon(name);
   ok(img && fs.existsSync(path.join(pub, img)), `gema sem arte: ${name}`);
 }
+// A gem bound to a monster takes the picture of the gem that binds it, and the colour of "Spectre: {0}".
+for (const [g, img, color] of [
+  ['Spectre: Vaal Guard', 'bind spectre', 'blue'],
+  ['Companion', 'tame beast', 'green'],
+]) {
+  ok(gemIcon(gemIcons, g) === gemIcons[img] && catalogGem(data('gem-catalog.json').gems, g)?.color === color, `arte e cor de ${g}`);
+}
+ok(gemIcon(gemIcons, 'Fork IV') === gemIcons.fork && gemIcon(gemIcons, 'Unknown: Gem') === '', 'gema de outro nível usa a arte da base; desconhecida fica sem arte');
 for (const g of ["Cadigan's Masterwork", 'Blazing Vortex', 'Projected Mirage', 'Durability II', 'Projectile Acceleration', 'Heavy Projectiles II']) {
   ok(Boolean(gemIcons[g.toLowerCase()]), `gema nova com arte: ${g}`);
 }
@@ -106,21 +116,22 @@ if (!fs.existsSync(rawFile)) {
   process.exit(errors ? 1 : 0);
 }
 const raw = JSON.parse(fs.readFileSync(rawFile, 'utf8'));
-const build = ninja.buildFromNinjaModel(raw.model, { id: 'n' });
+const build = ninja.buildFromNinja({ code: raw.model.charModel.pathOfBuildingExport, char: raw.model.charModel }, { id: 'n' });
 const stage = build.stages[0];
 const poecdn = (u) => typeof u === 'string' && u.startsWith('https://web.poecdn.com/');
 ok(stage.items.length > 0 && stage.items.every((i) => poecdn(i.icon)), 'poe.ninja: todo item com a arte do personagem');
 ok(/Headhunter/.test(stage.items.find((i) => i.name === 'Headhunter')?.icon ?? ''), 'poe.ninja: arte do único certo');
 ok(/DousingCharm/.test(stage.items.find((i) => i.slot === 'charm1')?.icon ?? ''), 'poe.ninja: item mágico casado pelo nome completo');
 const gems = stage.groups.flatMap((g) => g.gems);
-ok(gems.length > 0 && gems.every((g) => poecdn(g.icon)), 'poe.ninja: toda gema com arte');
+// Gems renamed since this capture have no art of their own: the screen uses the app's picture.
+ok(gems.some((g) => poecdn(g.icon)) && gems.every((g) => poecdn(g.icon) || appIcon(g.name)), 'poe.ninja: toda gema com arte');
 ok(/LineageKhatal/.test(gems.find((g) => g.name === "Khatal's Rejuvenation")?.icon ?? ''), 'poe.ninja: suporte de linhagem com arte');
 
 // A model without art, or with art from another host, keeps the build as it was.
 const bad = structuredClone(raw.model);
 for (const it of bad.charModel.items) it.itemData.icon = 'https://evil.example/x.png';
 bad.charModel.skills = null;
-const plain = ninja.buildFromNinjaModel(bad, { id: 'n' }).stages[0];
+const plain = ninja.buildFromNinja({ code: bad.charModel.pathOfBuildingExport, char: bad.charModel }, { id: 'n' }).stages[0];
 ok(plain.items.filter((i) => i.slot.startsWith('flask') || i.slot.startsWith('charm')).every((i) => poecdn(i.icon)), 'frascos ainda com arte');
 ok(plain.items.filter((i) => !/^(flask|charm)/.test(i.slot)).every((i) => !('icon' in i)), 'arte de outro site é ignorada');
 ok(plain.groups.flatMap((g) => g.gems).every((g) => !('icon' in g)), 'sem skills no modelo, gemas sem arte da fonte');

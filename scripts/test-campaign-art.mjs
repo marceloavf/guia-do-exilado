@@ -28,4 +28,9 @@ assertWebp('endgame.webp');
 const { itemIconPath } = await import(pathToFileURL(path.join(root, 'renderer/src/web/background/item-icons.ts')).href);
 const { items } = JSON.parse(fs.readFileSync(path.join(root, 'renderer/public/data/item-icons.json'), 'utf8'));
 for (const name of items) assert.ok(fs.existsSync(path.join(root, 'renderer/public', itemIconPath(name))), `${name}: imagem existe`);
+// Drawn over text and art: without the alpha channel (color type 6) they come with a black box.
+for (const icon of ['quest_2', 'checkpoint']) {
+  const png = fs.readFileSync(path.join(root, `renderer/public/icons/game/${icon}.png`));
+  assert.equal(png[25], 6, `${icon}.png: fundo transparente`);
+}
 console.log(`imagens da campanha: ${acts.length} atos + endgame OK`);

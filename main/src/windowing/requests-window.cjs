@@ -5,15 +5,16 @@ const { foregroundInfo } = require('../app/win32.cjs');
 const shared = require('../app/shared.cjs');
 const { dlog } = require('../app/debug-log.cjs');
 const { PRELOAD } = require('../app/constants.cjs');
-const { applyZoom, kindZoom } = require('./zoom.cjs');
+const { applyZoom } = require('./zoom.cjs');
 const { placeOnGame } = require('./game-place.cjs');
 const overlays = require('./overlays.cjs');
 const overlayDrag = require('./overlay-drag.cjs');
+const { createOverlayCard } = require('./overlay-card.cjs');
 
 const KIND = 'tradeRequests';
 const SIZE_KIND = 'treq';
 const READY_SELECTOR = '.treq-card';
-// Top centre of the game's panel area (the 16:9 part on an ultrawide screen).
+// Top centre of the game's panel area (without the black bars of a very wide screen).
 const PLACE_FX = 0.5;
 const PLACE_FY = 0.02;
 const MIN_SIZE = 80;
@@ -47,6 +48,8 @@ function createRequestsWindow() {
     applyZoom(shared.treqWin);
     sendCard(false);
   });
+  // The focus poll would open it again right away, and a page that always crashes would never stop.
+  shared.treqWin.webContents.on('render-process-gone', () => (cardState.failedAt = Date.now()));
   shared.treqWin.on('closed', () => {
     shared.treqWin = null;
     cardState.visible = false;
@@ -61,19 +64,14 @@ function wanted() {
   return shared.config?.tradeRequests?.card !== false && !!cardState.payload?.requests?.length;
 }
 
-function windowSize() {
-  const z = kindZoom(SIZE_KIND);
-  return { width: Math.round(cardState.width * z), height: Math.round(cardState.height * z) };
-}
-
-function placeRequestsWindow() {
-  const size = windowSize();
-  const saved = overlayDrag.savedPos(KIND);
-  if (saved) return shared.treqWin.setBounds(overlayDrag.clampToScreen(saved.x, saved.y, size.width, size.height));
-  placeOnGame(shared.treqWin, { fx: PLACE_FX, fy: PLACE_FY, anchor: 'top', ...size });
-}
-
-const drag = overlayDrag.createWindowDrag({ getWin: () => shared.treqWin, onMoved: (b) => overlayDrag.savePos(KIND, b) });
+const { place: placeRequestsWindow, resize, drag, setPageSize } = createOverlayCard(KIND, {
+  sizeKind: SIZE_KIND,
+  getWin: () => shared.treqWin,
+  state: cardState,
+  min: MIN_SIZE,
+  max: MAX_SIZE,
+  firstPlace: (size) => placeOnGame(shared.treqWin, { fx: PLACE_FX, fy: PLACE_FY, anchor: 'top', ...size }),
+});
 
 async function showCard() {
   if (cardState.booting) return;
@@ -104,6 +102,7 @@ async function showCard() {
   cardState.pendingDing = false;
   if (cardState.visible) return;
   placeRequestsWindow();
+  resize.sendSide();
   shared.treqWin.showInactive();
   cardState.visible = true;
 }
@@ -165,17 +164,7 @@ function registerRequestsWindowIpc({ onClose }) {
   ipcMain.on('treq:card-drag-start', (e) => fromCard(e) && drag.start());
   ipcMain.on('treq:card-drag-end', (e) => fromCard(e) && drag.end());
   ipcMain.on('treq:card-pin', (e, on) => fromCard(e) && overlayDrag.setPinned(KIND, on));
-  ipcMain.on('treq:card-size', (e, width, height) => {
-    if (!fromCard(e)) return;
-    cardState.width = Math.max(MIN_SIZE, Math.min(MAX_SIZE, Math.round(Number(width) || cardState.width)));
-    cardState.height = Math.max(MIN_SIZE, Math.min(MAX_SIZE, Math.round(Number(height) || cardState.height)));
-    if (!shared.treqWin || shared.treqWin.isDestroyed() || drag.isDragging()) return;
-    if (cardState.visible) placeRequestsWindow();
-    else {
-      const b = shared.treqWin.getBounds();
-      shared.treqWin.setBounds({ x: b.x, y: b.y, ...windowSize() });
-    }
-  });
+  ipcMain.on('treq:card-size', (e, width, height) => fromCard(e) && setPageSize(width, height));
 }
 
-Object.assign(exports, { updateRequestsCard, syncRequestsCard, setRequestsGameFocus, isRequestsOpen, resizeRequestsWindow, registerRequestsWindowIpc });
+Object.assign(exports, { updateRequestsCard, syncRequestsCard, setRequestsGameFocus, isRequestsOpen, isRequestsVisible: () => cardState.visible, resizeRequestsWindow, registerRequestsWindowIpc });

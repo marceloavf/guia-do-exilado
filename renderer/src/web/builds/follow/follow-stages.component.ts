@@ -15,6 +15,7 @@ interface StageView {
   range: string;
   summary: string;
   icon: string;
+  here: boolean;
   done: boolean;
   skipped: boolean;
 }
@@ -36,7 +37,7 @@ interface StageView {
           <div class="bd">
             <button type="button" class="pick" [attr.aria-pressed]="i === selected()" [title]="s.title ? s.title + ' · ' + s.summary : s.summary" (click)="pick.emit(i)">
               <span class="t">{{ s.title || ('follow.stage.n' | t: { n: i + 1 }) }}</span>
-              @if (i === current() && level() != null) {
+              @if (s.here) {
                 <span class="you">{{ 'follow.stage.you' | t }}</span>
               }
             </button>
@@ -86,6 +87,8 @@ export class FollowStagesComponent {
   // The stage each one is compared with (-1 = none).
   readonly bases = input.required<readonly number[]>();
   readonly current = input(-1);
+  // False while the character has not got to any stage.
+  readonly reached = input(true);
   readonly selected = input(0);
   readonly level = input<number | null>(null);
   readonly pick = output<number>();
@@ -100,6 +103,8 @@ export class FollowStagesComponent {
     const starts = this.starts();
     const bases = this.bases();
     const lv = this.level();
+    // Act stages wait for the act: one that starts after the current stage was not entered, whatever the level.
+    const furthest = Math.min(lv ?? 0, starts[this.current()] ?? Infinity);
     return list.map((s, i) => {
       const start = starts[i] ?? null;
       const prev = list[bases[i]] ?? null;
@@ -111,7 +116,8 @@ export class FollowStagesComponent {
         range: this.range(start, this.nextStart(list, starts, i)),
         summary: this.summary(prev, s),
         icon: this.icon(prev, s),
-        done: !s.skipped && lv != null && start != null && start <= lv && i !== this.current(),
+        here: this.reached() && lv != null && i === this.current(),
+        done: this.reached() && !s.skipped && start != null && start <= furthest && i !== this.current(),
         skipped: !!s.skipped,
       };
     });
@@ -121,25 +127,22 @@ export class FollowStagesComponent {
     this.gems.load();
   }
 
-  // The field always ends showing what was kept: a bad number goes back to the old level.
+  // The field shows what is kept: a new level only once it is saved.
   protected commit(id: string, old: number | null, el: HTMLInputElement): void {
     const raw = el.value.trim();
     const n = Math.floor(Number(raw));
     // Text the number field refuses ("e", "-") reads as empty: it must not clear the level.
     const level = el.validity.badInput ? old : !raw ? null : n >= 1 ? Math.min(MAX_LEVEL, n) : old;
-    el.value = level == null ? '' : String(level);
+    el.value = old == null ? '' : String(old);
     if (level !== old) this.setLevel.emit({ id, level });
   }
 
-  // Start of the next kept stage that begins later (where this one ends).
+  // The lowest start above this one, wherever it is in the list (where this stage ends).
   private nextStart(list: readonly FollowStage[], starts: readonly (number | null)[], i: number): number | null {
     const own = starts[i];
     if (own == null) return null;
-    for (let j = i + 1; j < list.length; j++) {
-      const s = starts[j];
-      if (!list[j].skipped && s != null && s > own) return s;
-    }
-    return null;
+    const later = starts.filter((s, j): s is number => s != null && s > own && !list[j].skipped);
+    return later.length ? Math.min(...later) : null;
   }
 
   private range(start: number | null, next: number | null): string {

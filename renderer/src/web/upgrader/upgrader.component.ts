@@ -6,6 +6,8 @@ import { PobService } from '../background/pob.service';
 import { TPipe } from '../i18n/i18n';
 import { WaystoneTradeService } from '../map-check/waystone-trade.service';
 import { CharacterPasteComponent } from '../my-character/character-paste.component';
+import { CharacterRefreshComponent } from '../my-character/character-refresh.component';
+import { CharacterService } from '../my-character/character.service';
 import { BusyDirective } from '../ui/busy.directive';
 import { IconComponent } from '../ui/icon.component';
 import { ModalComponent } from '../ui/modal.component';
@@ -17,6 +19,7 @@ import { PobHelpComponent } from './pob-help.component';
 import { PobStatusComponent } from './pob-status.component';
 import { PobUpgradeStore, UPGRADER_TABS, type UpgraderTab } from './pob-upgrade.store';
 import { SearchTabComponent } from './search-tab.component';
+import { WeaponSetsComponent } from '../ui/weapon-sets.component';
 import { SkillChoiceComponent } from './skill-choice.component';
 import { UpgradeSearchService } from './upgrade-search.service';
 import { UpgraderGearService } from './upgrader-gear.service';
@@ -34,6 +37,7 @@ import { UpgraderSkillService } from './upgrader-skill.service';
     ModalComponent,
     SlideIndicatorDirective,
     CharacterPasteComponent,
+    CharacterRefreshComponent,
     CompareTabComponent,
     GearDollComponent,
     GearPanelComponent,
@@ -43,6 +47,7 @@ import { UpgraderSkillService } from './upgrader-skill.service';
     SkillChoiceComponent,
     UpgraderHeroComponent,
     UpgraderSheetComponent,
+    WeaponSetsComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './upgrader.component.html',
@@ -50,6 +55,7 @@ import { UpgraderSkillService } from './upgrader-skill.service';
 })
 export class UpgraderComponent implements OnInit {
   protected readonly pob = inject(PobService);
+  protected readonly character = inject(CharacterService);
   protected readonly gear = inject(UpgraderGearService);
   protected readonly search = inject(UpgradeSearchService);
   protected readonly skill = inject(UpgraderSkillService);
@@ -102,12 +108,15 @@ export class UpgraderComponent implements OnInit {
     if (!this.search.meta() && !this.search.loadingMeta()) this.search.syncMeta();
   }
 
+  // From the equipment: measured against what the character wears, whatever item was sent before.
   protected find(): void {
+    this.search.clearTempBaseline();
     this.tab.set('upgrade');
     void this.search.runSearch();
   }
 
   protected findByLink(): void {
+    this.search.clearTempBaseline();
     this.tab.set('upgrade');
     void this.search.runUrlSearch();
   }
@@ -122,7 +131,7 @@ export class UpgraderComponent implements OnInit {
     this.compare()?.test(raw, false);
   }
 
-  protected findBetter(raw: string): void {
-    this.pob.requestTradeUpgradeFromItem(raw);
+  protected findBetter(item: { raw: string; slotName: string }): void {
+    this.pob.requestTradeUpgradeFromItem(item.raw, Date.now(), item.slotName);
   }
 }

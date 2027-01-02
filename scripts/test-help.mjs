@@ -12,7 +12,7 @@ const tx = await import(web + 'help/help-text.ts');
 const hk = await import(web + 'ui/hotkey-state.ts');
 const { HELP_PT } = await import(web + 'help/help-content.pt.ts');
 const { HELP_EN } = await import(web + 'help/help-content.en.ts');
-const { HOTKEY_COLUMNS, GAME_HOTKEYS, LISTED_HOTKEYS, TOP_HOTKEYS, hasConflict, hotkeyColumns } = await import(web + 'help/help-hotkeys.ts');
+const { HOTKEY_COLUMNS, GAME_HOTKEYS, LISTED_HOTKEYS, TOP_HOTKEYS, hasConflict, refusedKey, SETTINGS_KEY_ROUTE } = await import(web + 'help/help-hotkeys.ts');
 const { FIX_FLOWS, FIX_NODES, flowTextKeys } = await import(web + 'help/help-fix.ts');
 const swap = await import(web + 'ui/hotkey-swap.ts');
 
@@ -36,7 +36,7 @@ same(tx.helpSegments('Press [[k:Ctrl+F]] then [[hk:regexMenu]].'), [
 ], 'teclas fixas e do jogador');
 same(tx.helpSegments(''), [], 'texto vazio');
 same(tx.plain('**A** [[k:Esc]] [[hk:omnikey]]', (id) => id.toUpperCase()), 'A Esc OMNIKEY', 'texto puro para a pesquisa');
-same(tx.blockText({ t: 'goto', label: 'X', route: '/x' }), '', 'botão não entra na pesquisa');
+same(tx.blockTexts({ t: 'goto', label: 'X', route: '/x' }), [], 'botão não entra na pesquisa');
 
 // Key state follows the feature switches.
 const cfg = {
@@ -50,6 +50,17 @@ same(hk.hotkeyState(cfg, 'priceCheck').state, 'off', 'preço desligado');
 same(hk.hotkeyState(cfg, 'zoneLayouts').state, 'unset', 'tecla vazia');
 same(hk.hotkeyState(cfg, 'next'), { keys: 'F2', state: 'on' }, 'tecla comum');
 same(hk.hotkeyState({ ...cfg, itemInfo: { enabled: true, omnikey: false } }, 'omnikey').state, 'off', 'omnikey desligada');
+{
+  const omnikey = (itemInfo, mapInfo, gems, on = true) =>
+    hk.hotkeyState({ ...cfg, itemInfo: { enabled: itemInfo, omnikey: on }, mapInfo: { enabled: mapInfo }, gems: { enabled: gems } }, 'omnikey').state;
+  same([omnikey(true, false, false), omnikey(false, true, false), omnikey(false, false, true)], ['on', 'on', 'on'], 'omnikey: ligada enquanto abre o card do item, a waystone ou as gemas da build');
+  same([omnikey(false, false, false), omnikey(true, true, true, false)], ['off', 'off'], 'omnikey: desligada sem nada para abrir, ou pela chave dela');
+}
+{
+  const guide = (escMenu) => ({ hotkeys: { guideHold: 'Escape', openGuide: '' }, window: { escMenu } });
+  same(hk.hotkeyState(guide(true), 'guideHold'), { keys: 'Escape', state: 'on' }, 'segurar para abrir o Guia: ligado');
+  same(['guideHold', 'openGuide'].map((id) => hk.hotkeyState(guide(false), id).state), ['off', 'off'], 'abrir o Guia pelas teclas desligado: a Ajuda diz que está desligado');
+}
 
 // Content: both languages match and every reference exists.
 const cfgSrc = fs.readFileSync(path.join(root, 'renderer/src/web/background/config.service.ts'), 'utf8');
@@ -66,7 +77,7 @@ for (const [lang, list] of [['pt', HELP_PT], ['en', HELP_EN]]) {
     const other = (lang === 'pt' ? HELP_EN : HELP_PT).find((x) => x.id === s.id);
     same(s.blocks.map((b) => b.t), other?.blocks.map((b) => b.t), `${lang}/${s.id}: blocos diferentes entre os idiomas`);
     ok(icons.includes(`${s.icon}:`) || icons.includes(`'${s.icon}'`), `${lang}/${s.id}: ícone ${s.icon} não existe`);
-    const texts = [s.title, s.intro, ...s.blocks.map(tx.blockText)];
+    const texts = [s.title, s.intro, ...s.blocks.flatMap(tx.blockTexts)];
     for (const b of s.blocks) {
       if (b.t === 'goto') ok(routes.has(b.route.slice(1).split('?')[0]), `${lang}/${s.id}: rota ${b.route} não existe`);
       if (b.t === 'demo') ok(demos.includes(b.demo), `${lang}/${s.id}: demo ${b.demo}`);
@@ -80,6 +91,10 @@ for (const [lang, list] of [['pt', HELP_PT], ['en', HELP_EN]]) {
   }
 }
 
+for (const [lang, list] of [['pt', HELP_PT], ['en', HELP_EN]]) {
+  ok(list.some((s) => s.blocks.some((b) => b.t === 'goto' && b.route === '/patrimonio')), `${lang}: a Ajuda explica e abre o Stash Tracker`);
+}
+
 // Start page: every key of the config shows once, and its short name exists in both languages.
 const dict = (f) => new Set([...fs.readFileSync(path.join(root, 'renderer/src/web/i18n', f), 'utf8').matchAll(/^\s*'([^']+)':/gm)].map((m) => m[1]));
 const pt = dict('pt-BR.ts');
@@ -87,7 +102,10 @@ const en = dict('en.ts');
 const both = (k, msg) => ok(pt.has(k) && en.has(k), `${msg}: falta ${k} em ${pt.has(k) ? 'inglês' : 'português'}`);
 const groups = HOTKEY_COLUMNS.flat();
 const listed = [...TOP_HOTKEYS, ...groups.flatMap((g) => g.rows.flatMap((r) => r.keys))];
-same([...listed].sort(), [...hotkeyIds].sort(), 'todos os atalhos aparecem em Todos os atalhos');
+// The rewards reading is chosen in Settings only.
+same([...listed, 'rewardsScan'].sort(), [...hotkeyIds].sort(), 'todos os atalhos aparecem em Todos os atalhos');
+both('help.hk.rewardsScan', 'nome do atalho no aviso de tecla trocada');
+ok(/name="rewardsScan"/.test(fs.readFileSync(path.join(root, 'renderer/src/web/rewards-scan/rewards-scan-settings.component.html'), 'utf8')), 'a tecla do F9 se escolhe em Configurações');
 ok(new Set(listed).size === listed.length, 'atalho repetido em Todos os atalhos');
 for (const id of listed) both('help.hk.' + id, 'nome do atalho');
 for (const id of TOP_HOTKEYS) both('help.top.' + id, 'frase do cartão');
@@ -101,12 +119,13 @@ for (const g of groups) {
     for (const id of row.keys) ok((swap.hotkeyGroup(id) !== 'global') === !!g.single, `${id}: grupo de tecla única diferente do da troca`);
   }
 }
-const shownKeys = (experimental) => hotkeyColumns(experimental).flat().flatMap((g) => g.rows.flatMap((r) => r.keys));
-ok(!shownKeys(false).includes('rewardsScan') && shownKeys(true).includes('rewardsScan'), 'atalho experimental só aparece com a função ligada');
-ok(!LISTED_HOTKEYS.includes('rewardsScan'), 'pesquisa não acha atalho experimental');
+ok(!LISTED_HOTKEYS.includes('rewardsScan') && !GAME_HOTKEYS.includes('rewardsScan'), 'a leitura do F9 não aparece na Ajuda nem na pesquisa');
 ok(!GAME_HOTKEYS.some((id) => swap.hotkeyGroup(id) !== 'global'), '"Qual atalho?" não lista tecla de painel aberto');
 ok(hasConflict('ctrl+f8', ['Ctrl+F8']), 'conflito sem diferença de maiúsculas');
 ok(!hasConflict('', ['']), 'tecla vazia nunca é conflito');
+same(refusedKey({ rewardsScan: 'F9', priceCheck: 'Ctrl+D' }, ['F9']), { route: SETTINGS_KEY_ROUTE }, 'tecla recusada que só existe em Configurações leva para lá');
+same(refusedKey({ rewardsScan: 'F9', priceCheck: 'Ctrl+D' }, ['F9', 'Ctrl+D']), { id: 'priceCheck' }, 'a recusada que está na Ajuda vem primeiro');
+same(refusedKey({ rewardsScan: '', priceCheck: 'Ctrl+D' }, []), {}, 'nada recusado');
 
 // "Not working": every node is reachable, every text exists in both languages.
 const reach = new Set();
@@ -191,11 +210,39 @@ for (const [q, want] of [
     ok(hits.every((h) => h.title && h.snippet), `${lang}: "${q}" com título e frase`);
   }
 }
+// A question in the player's own words finds the entry that answers it, first or near the top.
+for (const [run, q, want, top] of [
+  [search, 'trocar tecla', '/ajuda?v=keys', 1],
+  [search, 'preço do item', 'preco', 3],
+  [search, 'overlay não aparece', 'overlay', 1],
+  [search, 'não aparece no jogo', 'overlay', 1],
+  [search, 'jogo travando', 'freeze', 1],
+  [search, 'importar personagem', '/meu-personagem', 1],
+  [search, 'seguir build', 'guias', 1],
+  [search, 'árvore passiva', 'classes', 1],
+  [search, 'filtro de loot', '/filtro', 1],
+  [search, 'pedra-guia', 'mapas', 1],
+  [search, 'letra', 'configuracoes', 1],
+  [search, 'respec', 'classes', 1],
+  [search, 'resistencia caos', 'defences', 1],
+  [search, 'como contratar alguém', 'servicos', 3],
+  [searchEn, 'change key', '/ajuda?v=keys', 1],
+  [searchEn, 'price of item', 'preco', 3],
+  [searchEn, 'overlay not showing', 'overlay', 1],
+  [searchEn, 'import character', '/meu-personagem', 1],
+  [searchEn, 'follow build', 'guias', 3],
+  [searchEn, 'game freezing', 'freeze', 1],
+]) {
+  const at = run(q).findIndex((h) => [h.route, h.key, h.flow, h.topic].includes(want));
+  ok(at >= 0 && at < top, `"${q}" acha ${want} entre os ${top} primeiros (${run(q).map((h) => h.title).join(', ')})`);
+}
+same(search('tesoura do dragão'), [], 'palavras que não existem não acham nada');
+ok(search('não aparece no jogo').length <= 8, 'pergunta comum não vira uma lista enorme');
 for (const list of [HELP_PT, HELP_EN]) {
   const text = (id) => JSON.stringify(list.find((s) => s.id === id));
   ok(!/colar o Regex|pasting the Regex/.test(text('regex')), 'Regex: a dica cita só opções que existem');
   ok(!/Relíquias/.test(text('regex')), 'Regex: Relics com o mesmo nome no texto todo');
-  for (const tab of list === HELP_PT ? ['Cotações', 'Começo de liga', 'Flip', 'Pelo nome', 'Gamble'] : ['Rates', 'League start', 'Flip', 'By name', 'Gamble']) ok(text('economia').includes(`**${tab}**`), `Economia: falta ${tab}`);
+  for (const tab of list === HELP_PT ? ['Cotações', 'Começo de liga', 'Flip', 'Altas e quedas', 'Gamble'] : ['Rates', 'League start', 'Flip', 'Ups and downs', 'Gamble']) ok(text('economia').includes(`**${tab}**`), `Economia: falta ${tab}`);
 }
 
 // Screen fixes from the 21/12 tests.
@@ -219,12 +266,12 @@ for (const [lang, d] of [['pt', rawDict('pt-BR.ts')], ['en', rawDict('en.ts')]])
   for (const k of ['craft.actions']) ok(!/\(s\)/.test(d[k] ?? ''), `${lang}: ${k} com (s)`);
   for (const k of ['craft.action', 'help.hk.movedTo', 'help.hk.movedNone', 'tools.removeSure', 'help.st.log', 'help.st.logWait', 'help.st.noLog', 'log.error']) ok(!!d[k], `${lang}: falta ${k}`);
   ok(/Upgrader/.test(d['pob.up.fromItem.noBuild'] ?? ''), `${lang}: item sem personagem aponta para o Upgrader`);
-  ok(/Comece aqui|Start here/.test(d['wb.set.noKey'] ?? ''), `${lang}: Lousa aponta para Comece aqui`);
 }
+ok(/<app-hotkey-field name="whiteboard"/.test(src('web/settings/settings-overlays.component.html')), 'Lousa, que vem sem tecla: dá para escolher a tecla nas configurações dela');
 
 // Regression: with the game closed the Start here badge said "not found" and the footer said "following the game".
 const { shownLogStatus } = await import(web + 'background/log-status.ts');
-same([['ok', false], ['ok', true], ['ok', undefined], ['not-found', true], ['error', true], ['waiting', true]].map(([s, gone]) => shownLogStatus(s, gone)), ['ok', 'waiting', 'ok', 'not-found', 'error', 'waiting'], 'rodapé com o jogo fechado');
+same([['ok', false], ['ok', true], ['ok', undefined], ['not-found', true], ['error', true], ['waiting', true]].map(([s, gone]) => shownLogStatus(s, gone)), ['ok', 'waiting', 'ok', 'open-game', 'error', 'waiting'], 'rodapé com o jogo fechado');
 
 console.log(errors ? `${errors} erro(s) em ${checked} verificações` : `Ajuda OK (${checked} verificações)`);
 process.exit(errors ? 1 : 0);

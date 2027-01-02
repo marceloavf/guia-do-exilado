@@ -8,7 +8,7 @@ import { EconomyAmountComponent } from './economy-amount.component';
 import { fold } from './economy-history';
 import { EconomyItemComponent } from './economy-item.component';
 import { EconomySearchBoxComponent } from './economy-search-box.component';
-import { GambleRow, ListingPrice, baseSearch, currencyPicture, fillBases, firstPricedListing, gambleRows, searchUrl, uniquePrice } from './economy-trade';
+import { CatalogUnique, GambleRow, ListingPrice, baseSearch, currencyPicture, fillBases, firstPricedListing, gambleRows, searchUrl, uniquePrice } from './economy-trade';
 
 const TOP = 60;
 const FETCH_LISTINGS = 10;
@@ -32,11 +32,15 @@ export class EconomyGambleComponent implements OnInit {
   private game = inject(DataService);
   private i18n = inject(I18n);
 
-  private readonly catalog = signal<{ name: string; base: string }[]>([]);
-  protected readonly loading = signal(true);
+  private readonly catalog = signal<CatalogUnique[]>([]);
+  private readonly uniqueOnlyBases = signal<string[]>([]);
+  private readonly loading = signal(true);
+  protected readonly waiting = computed(() => this.loading() && !this.eco.unreachable());
   private readonly catalogFailed = signal(false);
   // Derived, so a Refresh that brings the prices also clears it.
-  protected readonly failed = computed(() => this.catalogFailed() || !UNIQUE_KINDS.some((k) => this.eco.data()[k]?.length));
+  protected readonly failed = computed(() => !this.waiting() && !this.noPrices() && (this.catalogFailed() || !UNIQUE_KINDS.some((k) => this.eco.data()[k]?.length)));
+  // Every category answered and none has a price (Standard).
+  protected readonly noPrices = computed(() => !this.waiting() && !this.catalogFailed() && UNIQUE_KINDS.every((k) => this.eco.data()[k]?.length === 0));
   protected readonly costs = signal<Record<string, BaseCost>>({});
   protected readonly text = signal('');
 
@@ -47,7 +51,7 @@ export class EconomyGambleComponent implements OnInit {
     for (const r of uniques) byName.set(fold(r.name), [...(byName.get(fold(r.name)) ?? []), { div: r.div, icon: r.icon, base: r.base ?? '' }]);
     const price = (name: string, base: string) => uniquePrice(byName.get(fold(name)) ?? [], base);
     const q = fold(this.text());
-    const all = gambleRows(fillBases(this.catalog(), uniques), price);
+    const all = gambleRows(fillBases(this.catalog(), uniques), price, this.uniqueOnlyBases());
     const hit = (s: string) => fold(s).includes(q) || fold(this.game.gameName(s)).includes(q);
     return (q ? all.filter((r) => hit(r.base) || r.uniques.some((u) => hit(u.name))) : all).slice(0, TOP);
   });
@@ -69,7 +73,8 @@ export class EconomyGambleComponent implements OnInit {
     try {
       const r = await fetch('data/item-catalog.json');
       if (!r.ok) throw new Error(String(r.status));
-      const j = (await r.json()) as { uniques?: Record<string, { name: string; base: string }> };
+      const j = (await r.json()) as { uniques?: Record<string, CatalogUnique>; uniqueOnlyBases?: string[] };
+      this.uniqueOnlyBases.set(j.uniqueOnlyBases ?? []);
       this.catalog.set(Object.values(j.uniques ?? {}));
     } catch {
       this.catalogFailed.set(true);

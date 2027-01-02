@@ -2,8 +2,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-const BASE = 'https://poe2db.tw/pt/';
-const UA = { 'User-Agent': 'guia-do-exilado-data-import (open source, github.com/zahduk/guia-do-exilado)' };
+const BASE = 'https://poe2db.tw/br/';
+const UA = { 'User-Agent': 'guia-do-exilado-data-import (github.com/zahduk/guia-do-exilado)' };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const CATEGORIES = [
@@ -20,12 +20,13 @@ const decode = (s) =>
     .replace(/&amp;/g, '&')
     .replace(/&quot;/g, '"')
     .trim();
-// Gem links on category pages are absolute ("/pt/Jagged_Edge").
-const slugToName = (slug) => decodeURIComponent(slug).replace(/^\/pt\//, '').replace(/_/g, ' ').trim();
+// Gem links on category pages are absolute ("/br/Jagged_Edge").
+const slugToName = (slug) => decodeURIComponent(slug).replace(/^\/br\//, '').replace(/_/g, ' ').trim();
 const fold = (s) => s.normalize('NFD').replace(/[\u0300-\u036f']/g, '').toLowerCase();
 
 // PoE2DB page addresses drop the apostrophe ("Alphas_Howl"); the game name has it, so the key comes from the app's catalogs.
 const dataFile = (name) => JSON.parse(fs.readFileSync(path.resolve('renderer/public/data', name), 'utf8'));
+const oldNames = fs.existsSync('renderer/public/data/names-pt.json') ? dataFile('names-pt.json') : {};
 const listOf = (v) => (Array.isArray(v) ? v : Object.keys(v || {}));
 const KNOWN = new Map();
 for (const name of [
@@ -81,10 +82,10 @@ for (const cat of OFFLINE ? [] : CATEGORIES) {
   for (const m of html.matchAll(/<a class="(?:whiteitem|uniqueitem|currencyitem|gemitem|item_currency)[^"]*"[^>]*href="([^"#?]+)"[^>]*>([^<]{2,80})<\/a>/g)) {
     const en = gameName(slugToName(m[1]));
     const pt = decode(m[2]);
-    if (en && pt && !pt.startsWith('[DNT') && !bases[en]) {
-      bases[en] = pt;
-      n++;
-    }
+    if (!en || !pt || /^\[?DNT/.test(en) || pt.startsWith('[DNT')) continue;
+    if (!bases[en]) n++;
+    // Two bases can share the English name ("Montante"): the Portuguese one already in use stays.
+    if (!bases[en] || pt === oldNames.bases?.[en]) bases[en] = pt;
   }
   console.log(cat, '→', classes[slugToName(cat)], n, 'bases');
 }
@@ -93,7 +94,7 @@ const uniques = {};
 const uhtml = OFFLINE ? null : await get('Unique_item');
 if (!OFFLINE) await sleep(600);
 if (uhtml) {
-  for (const m of uhtml.matchAll(/href="\/pt\/([^"#?]+)"><span class="uniqueName">([^<]+)<\/span>/g)) {
+  for (const m of uhtml.matchAll(/href="\/br\/([^"#?]+)"><span class="uniqueName">([^<]+)<\/span>/g)) {
     const en = gameName(slugToName(m[1]));
     if (!uniques[en]) uniques[en] = decode(m[2]);
   }
@@ -101,7 +102,6 @@ if (uhtml) {
 // The catalog spells some names without accents ("Mjolner") and the list page skips a few uniques: match folded names,
 // then read the missing ones from their own page, whose title is "<name> <base>".
 const catalogUniques = Object.values(dataFile('item-catalog.json').uniques || {});
-const oldNames = fs.existsSync('renderer/public/data/names-pt.json') ? dataFile('names-pt.json') : {};
 const byFold = new Map(Object.entries(uniques).map(([en, pt]) => [fold(en), pt]));
 for (const u of OFFLINE ? [] : catalogUniques) {
   if (uniques[u.name] || oldNames.uniques?.[u.name]) continue;
@@ -139,13 +139,18 @@ console.log('áreas', Object.keys(areas).length, '/', areaData.areas.length);
 // Keeps entries added by other scripts and the names of pages that failed this time.
 const file = path.resolve('renderer/public/data/names-pt.json');
 const old = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : {};
+// Some names are no longer translated on the site: the one already in the file stays.
+const translated = (names, before) => Object.fromEntries(Object.entries(names).filter(([en, pt]) => pt !== en || !before?.[en]));
+// The page lists it twice, and the first name is not the one the game and the trade site use.
+const BASES_PT = { Montante: 'Montante' };
+const oldBases = rekey(old.bases);
 const out = {
   ...old,
-  _source: 'Nomes em português extraídos de poe2db.tw (/pt/), que por sua vez vêm dos dados do jogo.',
-  classes: { ...old.classes, ...classes },
-  bases: { ...rekey(old.bases), ...bases },
+  _source: 'Nomes em português extraídos de poe2db.tw (/br/), que por sua vez vêm dos dados do jogo.',
+  classes: { ...old.classes, ...translated(classes, old.classes) },
+  bases: { ...oldBases, ...translated(bases, oldBases), ...BASES_PT },
   uniques: { ...rekey(old.uniques), ...uniques },
-  areas: { ...old.areas, ...areas },
+  areas: { ...old.areas, ...translated(areas, old.areas) },
 };
-fs.writeFileSync(file, JSON.stringify(out, null, 1));
+fs.writeFileSync(file, JSON.stringify(out, null, 1) + '\n');
 console.log('classes', Object.keys(classes).length, 'bases', Object.keys(bases).length, 'únicos', Object.keys(uniques).length, 'áreas', Object.keys(areas).length);

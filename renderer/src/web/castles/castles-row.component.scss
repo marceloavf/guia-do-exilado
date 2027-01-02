@@ -1,0 +1,50 @@
+// The row itself takes `.li` from the page it sits in; these are its insides.
+.md {
+  flex: none;
+  width: 30px;
+  height: 30px;
+}
+
+.who {
+  min-width: 0;
+}
+
+b,
+small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+b {
+  font-weight: 600;
+}
+
+small {
+  color: var(--muted);
+  font-size: var(--fs-xs);
+}
+
+.r {
+  font-weight: 600;
+  text-align: right;
+  white-space: nowrap;
+  small {
+    font-weight: 400;
+  }
+}
+
+.Ezomyte {
+  color: #8bbcf0;
+}
+.Maraketh {
+  color: #e6b659;
+}
+.Karui {
+  color: #74d096;
+}
+.bad {
+  color: #ff9f92;
+  font-weight: 600;
+}

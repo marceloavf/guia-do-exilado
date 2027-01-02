@@ -17,7 +17,7 @@ const { EN } = await import('../renderer/src/web/i18n/en.ts');
 const { PT_BR } = await import('../renderer/src/web/i18n/pt-BR.ts');
 
 const require = createRequire(import.meta.url);
-const { looksLikeItem, isPtItem, withoutWarning } = require('../main/src/app/item-text.cjs');
+const { looksLikeItem, isPtItem, withoutWarning, withoutRanges } = require('../main/src/app/item-text.cjs');
 const { normalizeMetrics, evaluateItem } = require('../main/src/pob/pob-evaluator.cjs');
 
 let errors = 0;
@@ -202,6 +202,11 @@ test('PoB2 gets the item without the "cannot use" warning, which it takes for th
   assert.equal(withoutWarning(EN_ITEMS['breach-ring']), EN_ITEMS['breach-ring']);
 });
 
+test('PoB2 gets each roll without its range, and its own ranges stay', () => {
+  assert.equal(withoutRanges('-26(-40-+40)% to Fire Resistance\nAdds 10(5–12) to 20.5(15.5-25) Fire Damage\nTake 79(100) Fire Damage'), '-26% to Fire Resistance\nAdds 10 to 20.5 Fire Damage\nTake 79 Fire Damage');
+  assert.equal(withoutRanges('{range:0.5}+(10-15) to Spirit\nGrants Skill: Level (1-20) Malice'), '{range:0.5}+(10-15) to Spirit\nGrants Skill: Level (1-20) Malice');
+});
+
 test('PoB2 text (an item for sale) shows its mods, properties and flags', () => {
   const sold = readItemText(`Rarity: RARE
 Test Thing
@@ -338,6 +343,7 @@ test('warnings: every code is a full sentence in both languages', () => {
     { code: 'RES_CAP_LOST', metric: 'fire_res', values: { cur: 75, cand: 70, cap: 75 } },
     { code: 'RES_DEFICIT_WORSENED', metric: 'chaos_res', values: { cur: -10, cand: -30, cap: 75 } },
     { code: 'RESOURCE_FAILURE', metric: 'mana', values: { cand: 30.4, cap: 20.6 } },
+    { code: 'RESOURCE_SHORT', metric: 'mana', values: { cand: 60.14, cap: 60 } },
     { code: 'MAIN_SKILL_INVALID', metric: 'primary_offense' },
     { code: 'ATTRIBUTE_REQUIREMENT_LOST', metric: 'strength', values: { cand: 60, cap: 90 } },
     { code: 'EQUIP_REQUIREMENT_NOT_MET', metric: 'intelligence', values: { cand: 10, cap: 114 } },
@@ -354,7 +360,9 @@ test('warnings: every code is a full sentence in both languages', () => {
   }
   assert.equal(ct.warningText(en, warnings[0]), '{g:res.fire} drops below the cap: 75% → 70% (cap 75%)');
   assert.equal(ct.warningText(en, warnings[2]), 'Mana spent goes over regeneration: 30/s vs 21/s');
-  assert.equal(ct.warningText(en, warnings[6]), "You can't use this item: it needs level 65 and you are 40");
+  assert.equal(ct.warningText(en, warnings[3]), 'Mana spent goes a little over regeneration: 60.1/s vs 60.0/s');
+  assert.match(ct.warningText(I18N.find((i) => i.locale() === 'pt-BR'), warnings[3]), /60,1\/s .*60,0\/s/);
+  assert.equal(ct.warningText(en, warnings[7]), "You can't use this item: it needs level 65 and you are 40");
 });
 
 test('warnings: unknown codes fall back to their text, then detail, then nothing', () => {
@@ -493,6 +501,28 @@ test('slot, score and resistances of an answer', () => {
   assert.equal(model.scoreOf(pres), 59);
   assert.equal(model.scoreOf({}), null);
   assert.deepEqual(model.resistViews(pt, pres).map((r) => [r.cur, r.value, r.delta, r.tone]), [['7', '52%', '+45', 'pos'], ['14', '14%', '', 'neu']]);
+});
+
+// --- texts of the verdict and of the errors ---
+
+test('a gain and a loss that cancel out have their own title', () => {
+  const p = { verdict: 'SIDEGRADE', verdict_label: 'Sidegrade', rows: [] };
+  assert.deepEqual(I18N.map((i) => model.verdictTitle(i, p)), ['SIDEGRADE', 'EQUIVALENTE']);
+  assert.deepEqual(I18N.map((i) => model.verdictTitle(i, { ...p, trade_off: true })), ['TRADEOFF', 'GANHA E PERDE']);
+});
+
+test('every error the engine gives to the Upgrader has its own text on the card too', () => {
+  const read = (file) => fs.readFileSync(path.join(root, 'renderer/src/web', file), 'utf8');
+  const card = new Set(/KNOWN_ERRORS = new Set\(\[([^\]]*)\]/.exec(read('compare/compare-overlay.component.ts'))[1].match(/[A-Z_]+/g));
+  const tab = [.../const ERROR_KEYS[^{]*\{([^}]*)\}/.exec(read('background/pob.service.ts'))[1].matchAll(/^\s*([A-Z_]+): '([^']+)'/gm)];
+  // The card never asks for these: it has no slot of its own, and shows another screen without a build.
+  const elsewhere = new Set(['ITEM_INCOMPATIBLE', 'SLOT_INVALID', 'RESTORE_FAILED', 'NO_BUILD_LOADED']);
+  assert.ok(tab.length > 12);
+  for (const [, code, key] of tab) {
+    assert.ok(card.has(code) || elsewhere.has(code), code);
+    for (const dict of [EN, PT_BR]) assert.ok(dict[key], key);
+  }
+  for (const code of card) for (const dict of [EN, PT_BR]) assert.ok(dict[`compare.err.${code}.title`] && dict[`compare.err.${code}.body`], code);
 });
 
 console.log(errors ? `\n${errors} de ${checked} testes falharam.` : `Comparação (textos, item copiado e ficha): ${checked} testes ok.`);

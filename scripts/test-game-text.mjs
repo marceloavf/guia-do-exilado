@@ -32,8 +32,12 @@ pt('400 Gold, Uncut Skill Gem Level 3', '400 Ouro, Gema de Habilidade Bruta Leve
 pt('Escada: Exalted Orb, depois Divine Orb', 'Escada: Orbe Exaltado, depois Orbe Divino');
 
 // No official translation: the whole name stays in English.
-for (const name of ['Currency Exchange', 'Opulent Rune', 'Power Rune', 'Blank Tattoo', 'Essence of Water', 'Rune of Alacrity', 'Oriana, the Fractured', 'Waystone Drop Chance', '+1 Charm Slot'])
+for (const name of ['Currency Exchange', 'Opulent Rune', 'Power Rune', 'Blank Tattoo', 'Essence of Water', 'Rune of Alacrity', 'Waystone Drop Chance', '+1 Charm Slot'])
   for (const text of [name, `**${name}**`, `pegue a ${name} e siga`]) pt(text, text);
+// "Fractured" at the end of a boss name is not the game word, even before the names load.
+same(textToPt('Derrote Oriana, the Fractured', [], 'pt-BR'), 'Derrote Oriana, the Fractured');
+pt('Derrote Oriana, the Fractured e siga', 'Derrote Oriana, a Fragmentada e siga');
+pt('Derrote Rudja, the Dread Engineer', 'Derrote Rudja, Engenheira Pavorosa');
 pt('A **Precursor Fortress** e o Liquid Verisium', 'A **Precursor Fortress** e o Verísio Líquido');
 for (const text of ['30% increased Life Recovery from Flasks', '30% increased Charm Charges gained', '15% increased Quantity of Waystones found in this Area', 'aumento (augment socket)']) {
   pt(text, text);
@@ -76,6 +80,30 @@ same(found('Chaos Orb', 'orbe divino'), false);
 
 // Game in English: a text written in Portuguese goes back to the English words.
 same(swapGameTerms('Escolha pedras-guia corrompidas', 'en'), 'Escolha waystones corrupted');
+
+// Campaign bonuses use the item wording; only the two benches have no official name.
+const { bonusToPt } = await import('../renderer/src/web/background/game-bonus-text.ts');
+const bonusPt = (text, ui) => textToPt(bonusToPt(text), pairs, ui);
+for (const [text, want] of [
+  ['+10% Cold Resistance', '+10% à resistência a dano de frio'],
+  ['+10% Lightning Resistance', '+10% à resistência a dano elétrico'],
+  ['+30 Spirit', '+30 de espírito'],
+  ['+20 Maximum Life', '+20 de vida máxima'],
+  ['+5% increased maximum Life', 'Vida máxima aumentada em 5%'],
+  ['5% increased maximum Mana', 'Mana máximo aumentado em 5%'],
+  ['+1 Charm Slot e bônus de Charm', '+1 espaço de patuá e bônus de patuá'],
+  ['Tawhoa: +5 Dexterity ou +5% Lightning Resistance', 'Tawhoa: +5 à Destreza ou +5% à resistência a dano elétrico'],
+  ["Kaom's Lesson: 30% increased Global Armour, Evasion and Energy Shield", "Lição de Kaom: Armadura, evasão e escudo de energia globais aumentados em 30%"],
+])
+  same(bonusPt(text, 'pt-BR'), want);
+same(bonusPt('Tawhoa: +5 Dexterity or +5% Lightning Resistance', 'en'), 'Tawhoa: +5 à Destreza or +5% à resistência a dano elétrico');
+const dataDir = path.resolve(import.meta.dirname, '../renderer/public/data');
+const readData = (f) => JSON.parse(fs.readFileSync(path.join(dataDir, f), 'utf8'));
+for (const [list, ui] of [[readData('campaign-bonuses.json').bonuses, 'pt-BR'], [readData('en/campaign-bonuses.json'), 'en']])
+  for (const line of list.flatMap((b) => [b.title, ...(b.options ?? [])])) {
+    const left = bonusPt(line, ui).match(/Resistance|Spirit|increased|maximum|Threshold|Flask|Charm|Rating|Recharge|Dexterity|Strength|Intelligence/);
+    same(left?.[0] ?? '', '');
+  }
 
 console.log(errors ? `${errors} erro(s) em ${checked} conferências` : `nomes do jogo nos textos: ${checked} conferências OK`);
 process.exit(errors ? 1 : 0);

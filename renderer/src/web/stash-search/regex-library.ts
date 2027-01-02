@@ -45,7 +45,7 @@ const ATTACK_MODS = ['damage:flatphys', 'damage:flatele', 'damage:incphys', 'spe
 const ATTACK_PT = 'Dano físico e elemental adicional, dano físico, vel. de ataque e +nível de habilidades.';
 const ATTACK_EN = 'Added physical and elemental damage, physical damage, attack speed and +level of skills.';
 const SPELL_MODS = ['damage:spelldmg', 'speed:cspd', 'skills:anyskill'];
-const SPELL_PT = 'Dano de feitiço, vel. de conjuração e +nível de habilidades.';
+const SPELL_PT = 'Dano mágico, vel. de conjuração e +nível de habilidades.';
 const SPELL_EN = 'Spell damage, cast speed and +level of skills.';
 
 const weapon = (
@@ -74,10 +74,10 @@ export const REGEX_LIBRARY: LibraryEntry[] = [
     'lib-res',
     'essentials',
     'shield',
-    { name: 'Resistências elementais', desc: 'Resistência a fogo, gelo, raio ou a todas.' },
+    { name: 'Resistências elementais', desc: 'Resistência a fogo, frio, elétrica ou a todas.' },
     { name: 'Elemental resistances', desc: 'Fire, cold, lightning or all resistances.' },
     { mods: ['res:fire', 'res:cold', 'res:light', 'res:allres'] },
-    '"(fire|cold|lightning) res|all elemental res"',
+    '"% to (fire|cold|lightning).*res|all elemental res"',
   ),
   entry(
     'lib-chaosres',
@@ -132,11 +132,11 @@ export const REGEX_LIBRARY: LibraryEntry[] = [
     'lib-spellskills',
     'essentials',
     'spark',
-    { name: '+ nível de feitiços', desc: '"+# to Level of all Spell Skills" e dos feitiços por elemento.' },
+    { name: '+ nível de habilidades de magia', desc: '"+# to Level of all Spell Skills" e as de cada elemento.' },
     { name: '+ level of spell skills', desc: '"+# to Level of all Spell Skills" and per-element spell skills.' },
     { mods: ['skills:spell', 'skills:fire', 'skills:cold', 'skills:light', 'skills:chaos', 'skills:phys'] },
     undefined,
-    // The six generator patterns side by side pass the 250-character limit in Portuguese; same tokens, shared prefix.
+    // Same tokens as the six generator patterns, with a shared prefix.
     '"\\+\\d+ ao n.vel de todas as habilidades de magia( de fogo| de frio| de caos| el.trica|s f.sicas)?$"',
   ),
   weapon('lib-bow', 'bows', 'Arco (Bow)', 'Bow'),
@@ -172,7 +172,7 @@ export const REGEX_LIBRARY: LibraryEntry[] = [
     'Foco (Focus)',
     'Focus',
     ['defmods:esmod', 'damage:spelldmg', 'speed:cspd', 'skills:anyskill'],
-    'Escudo de energia, dano de feitiço, vel. de conjuração e +nível de habilidades.',
+    'Escudo de energia, dano mágico, vel. de conjuração e +nível de habilidades.',
     'Energy shield, spell damage, cast speed and +level of skills.',
     'shield',
   ),

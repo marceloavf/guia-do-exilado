@@ -2,20 +2,27 @@ import { Injectable, inject, signal } from '@angular/core';
 import { bridge } from '../background/bridge';
 import { IconsService } from '../background/icons.service';
 import { ConfigService } from '../background/config.service';
-import type { CraftClassData, CraftIndex, CraftItem, Omen } from './craft-types';
+import type { CraftClassData, CraftIndex, CraftItem, CraftRow, Omen } from './craft-types';
+import { withoutHiddenStats } from './craft-runes';
 import { MaterialInfo, readPrices, withoutPrices } from './craft-prices';
 import { ninjaImage } from '../ui/ninja-image';
 
 const CACHE_KEY = 'gde.craft.prices.v1';
 const MAX_RETRY_S = 15;
 
+// Options rolled for one item (`for`), rerolled at most once by Abyssal Echoes.
+export interface Reveal {
+  opts: CraftRow[];
+  rerolled: boolean;
+  for: CraftItem;
+}
+
 // Kept here to survive tab switches (the component is recreated on each visit).
 export interface CraftSession {
   slug: string;
-  baseName: string;
   ilvl: number;
   item: CraftItem | null;
-  history: { item: CraftItem; used: Record<string, number>; label: string }[];
+  history: { item: CraftItem; used: Record<string, number>; omens: Omen[]; label: string }[];
   used: Record<string, number>;
   omens: Omen[];
   keepOmens: boolean;
@@ -30,8 +37,10 @@ export class CraftDataService {
   readonly info = signal<Record<string, MaterialInfo>>({});
   readonly pricesReady = signal(false);
   session: CraftSession | null = null;
-  // Item text sent by the CapsLock menu, taken by the simulator once it is open.
-  readonly pendingImport = signal<string | null>(null);
+  // Rolled once per hidden modifier, as in the game: closing, undoing, changing the sockets or the tab shows the same options.
+  readonly reveals = new Map<string, Reveal>();
+  // Item text sent by the CapsLock menu or My character, taken by the simulator once it is open. confirm = asks before replacing a craft in progress.
+  readonly pendingImport = signal<{ raw: string; confirm: boolean } | null>(null);
   // Bumped when the local icon map arrives so the screen rereads the icons.
   readonly localReady = signal(0);
   private readonly classes = new Map<string, Promise<CraftClassData>>();
@@ -72,9 +81,9 @@ export class CraftDataService {
   loadClass(slug: string): Promise<CraftClassData> {
     let p = this.classes.get(slug);
     if (!p) {
-      p = fetch(`data/craft/${slug}.json`).then((r) => {
+      p = fetch(`data/craft/${slug}.json`).then(async (r) => {
         if (!r.ok) throw new Error(slug);
-        return r.json() as Promise<CraftClassData>;
+        return withoutHiddenStats((await r.json()) as CraftClassData);
       });
       this.classes.set(slug, p);
       p.catch(() => this.classes.delete(slug));
@@ -108,13 +117,17 @@ export class CraftDataService {
   loadPrices(): void {
     if (this.pricesLoading()) return;
     this.pricesLoading.set(true);
-    void this.fetchPrices().finally(() => this.pricesLoading.set(false));
+    // The league picked in Settings, like the price check and the runes overlay.
+    const wanted = this.cfg.config().price.league;
+    void this.fetchPrices(wanted).finally(() => {
+      this.pricesLoading.set(false);
+      // Changed while loading (a retry waits up to 15 s): these prices are of the other league.
+      if (this.cfg.config().price.league !== wanted) this.loadPrices();
+    });
   }
 
-  private async fetchPrices(): Promise<void> {
+  private async fetchPrices(wanted: string): Promise<void> {
     try {
-      // The league picked in Settings, like the price check and the runes overlay.
-      const wanted = this.cfg.config().price.league;
       // Before the network: offline, the prices of the other league must go too.
       if (wanted) this.useLeague(wanted);
       const l = await bridge.price.leagues();
@@ -137,9 +150,9 @@ export class CraftDataService {
           return 1;
         }
       };
-      const kinds = ['Currency', 'Essences', 'Ritual', 'Abyss', 'Expedition', 'Runes', 'SoulCores', 'Idols', 'Verisium'];
+      const kinds = ['Currency', 'Essences', 'Ritual', 'Abyss', 'Expedition', 'Runes', 'SoulCores', 'Idols', 'Verisium', 'Breach', 'Delirium', 'Forgemarks'];
       const waits = await Promise.all(kinds.map(load));
-      // Nine requests at once can hit the site's limit: a failed category used to stay without prices until the next visit.
+      // Twelve requests at once can hit the site's limit: a failed category used to stay without prices until the next visit.
       const failed = kinds.filter((_, i) => waits[i] !== null);
       let missing = false;
       if (failed.length) {

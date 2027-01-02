@@ -9,14 +9,14 @@ import { FollowHowDialogComponent } from './follow-how-dialog.component';
 import { FollowHowtoComponent } from './follow-howto.component';
 import { FollowImportComponent } from './follow-import.component';
 import { FollowImportStore } from './follow-import.store';
+import { isLiveLink } from './follow-link';
 import { FollowNotesComponent } from './follow-notes.component';
+import { sharesTree } from './follow-stage';
 import { FollowStagesComponent } from './follow-stages.component';
 import { FollowSwapDialogComponent } from './follow-swap-dialog.component';
 import { FollowTreeComponent } from './follow-tree.component';
 import { SavedBuildsComponent } from './saved-builds.component';
 import { FollowService } from './follow.service';
-
-const NINJA_CHARACTER = /^https:\/\/poe\.ninja\/poe2\/profile\/[^/]+\/[^/]+\/character\/[^/]+$/;
 
 type Popup = 'how' | 'change' | null;
 
@@ -46,6 +46,7 @@ export class FollowPageComponent {
   protected readonly selected = computed(() => Math.max(0, this.follow.viewed()));
   protected readonly stage = computed(() => this.build()?.stages[this.selected()] ?? null);
   protected readonly prev = computed(() => this.build()?.stages[this.follow.bases()[this.selected()]] ?? null);
+  protected readonly sharedTree = computed(() => sharesTree(this.build()?.stages ?? [], this.selected(), this.follow.bases()[this.selected()] ?? -1, this.follow.starts()[this.selected()] ?? null));
   protected readonly stageTitle = computed(() => this.stage()?.title.trim() || this.i18n.t('follow.stage.n', { n: this.selected() + 1 }));
   protected readonly hasGems = computed(() => !!this.stage()?.groups.some((g) => g.gems.length));
   protected readonly hasTree = computed(() => !!this.stage()?.tree?.nodes.length);
@@ -68,11 +69,8 @@ export class FollowPageComponent {
       .join(' · ');
   });
 
-  // Same rule as canRefresh in main/src/follow/import-input.cjs: only a poe.ninja character link changes over time.
-  protected readonly canRefresh = computed(() => {
-    const src = this.build()?.source;
-    return src?.kind === 'ninja' && NINJA_CHARACTER.test(src.url);
-  });
+  protected readonly canRefresh = computed(() => isLiveLink(this.build()?.source.url ?? ''));
+  protected readonly site = computed(() => ({ src: this.i18n.t('follow.src.' + (this.build()?.source.kind ?? 'ninja')) }));
 
   protected readonly imported = computed(() => {
     const b = this.build();
@@ -86,11 +84,11 @@ export class FollowPageComponent {
   }
 
   protected setSkip(e: { id: string; skipped: boolean }): void {
-    void this.follow.setStageSkip(e.id, e.skipped);
+    void this.store.mark(this.follow.setStageSkip(e.id, e.skipped));
   }
 
   protected setLevel(e: { id: string; level: number | null }): void {
-    void this.follow.setStageLevel(e.id, e.level);
+    void this.store.mark(this.follow.setStageLevel(e.id, e.level));
   }
 
   protected open(p: Exclude<Popup, null>, ev: Event): void {

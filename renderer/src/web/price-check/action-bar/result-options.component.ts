@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { TPipe } from '../../i18n/i18n';
+import { ignoreSecondClick } from '../../ui/second-click';
 import { CURRENCY_OPTIONS, LISTED_OPTIONS, type Listing } from '../filters/interfaces';
 import { PriceCheckState } from '../price-check.state';
 
@@ -16,6 +17,7 @@ export class ResultOptionsComponent {
   protected readonly listings: Listing[] = ['securable', 'available', 'online', 'any'];
   protected readonly listedOptions = LISTED_OPTIONS;
   protected readonly currencyOptions = CURRENCY_OPTIONS;
+  protected readonly hold = ignoreSecondClick;
 
   protected toggleDd(which: 'listing' | 'listed' | 'currency'): void {
     this.state.dd.set(this.state.dd() === which ? '' : which);

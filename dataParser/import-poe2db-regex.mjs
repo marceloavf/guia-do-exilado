@@ -1,8 +1,7 @@
-// Usage: node dataParser/import-poe2db-regex.mjs [id ...]   (--avoid: only refresh the lines to avoid, from the Craft data)
+// Usage: node dataParser/import-poe2db-regex.mjs [id ...]   (--avoid: only refresh the lines and names to avoid, from the Craft data and the lists here)
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { POERE_CLASSES, classData, supplement } from './regex-poere.mjs';
 
 const root = path.resolve(import.meta.dirname, '..');
 const cacheDir = path.join(import.meta.dirname, '.cache-poe2db');
@@ -131,12 +130,24 @@ const TABLET_SINGULAR = {
 
 // Singular the game shows at 1 while the range goes higher (the Portuguese one is not confirmed in game).
 const TABLET_ALT = {
+  'Unique Monsters have # additional Rare Modifiers': { en: 'Unique Monsters have # additional Rare Modifier', pt: 'Monstros Únicos têm # Modificador adicional' },
+  'Map contains # additional Abysses': { en: 'Map contains an additional Abyss', pt: 'Mapa contém # Abismo adicional' },
+  'Map contains # additional Summoning Circles': { en: 'Map contains an additional Summoning Circle', pt: 'Mapa contém # círculo de invocação adicional' },
+  'Map contains # additional Shrines': { en: 'Map contains an additional Shrine', pt: 'Mapa contém # altar adicional' },
+  'Map contains # additional Essences': { en: 'Map contains an additional Essence', pt: 'Mapa contém # essência adicional' },
+  'Map contains # additional Strongboxes': { en: 'Map contains an additional Strongbox', pt: 'Mapa contém # caixa-forte adicional' },
+  'Map is inhabited by # additional Rogue Exiles': { en: 'Map is inhabited by # additional Rogue Exile', pt: 'Mapa é habitado por # Exilado Renegado adicional' },
+  '# extra packs of Monsters around Vaal Beacons in Map': { en: '# extra pack of Monsters around Vaal Beacons in Map', pt: '# grupo de monstros adicional ao redor de sinalizadores vaal no mapa' },
+  'Map contains # additional Azmeri Spirits': { en: 'Map contains # additional Azmeri Spirit', pt: 'Mapa contém # espírito azmeri adicional' },
   'Ritual Altars in Map allow rerolling Favours # additional times': { en: 'Ritual Altars in Map allow rerolling Favours an additional time', pt: 'Altares ritualísticos no mapa permitem recriar favores mais uma vez' },
   'Unstable Breaches in Map spawn # additional Rare Monsters when Stabilised': { en: 'Unstable Breaches in Map spawn an additional Rare Monster when Stabilised', pt: 'Fendas Instáveis no mapa geram # monstro raro adicional quando estabilizadas' },
   'The first # unearthed Runic Monsters will be Rare Monsters in Map': { en: 'The first unearthed Runic Monster will be a Rare Monster in Map', pt: 'O primeiro monstro rúnico desenterrado será um monstro raro no mapa' },
   'Expeditions contain # Additional Verisium Sentries in Map': { en: 'Expeditions contain # Additional Verisium Sentry in Map', pt: 'Expedições contêm # Sentinela de Verísio adicional no mapa' },
   'Expeditions contain # buried Strongboxes in Map': { en: 'Expeditions contain # buried Strongbox in Map', pt: 'Expedições contêm # caixa-forte enterrada no mapa' },
   'Expeditions contain # Vaal Relics in Map': { en: 'Expeditions contain # Vaal Relic in Map', pt: 'Expedições contêm # Relíquia Vaal no mapa' },
+};
+const RELIC_ALT = {
+  'The Merchant has # additional Choices': { en: 'The Merchant has an additional Choice', pt: 'O comerciante tem uma escolha adicional' },
 };
 // poe2db shows a whole range, the game rolls decimals ("4.91%").
 const TABLET_DECIMAL = ['Favours Rerolled at Ritual Altars in Map have #% chance to cost no Tribute'];
@@ -156,10 +167,10 @@ export function fixTablet(data) {
   return data;
 }
 
-// Words of rare equipment names ("Carrion Slicer"), from the game Words table; the Portuguese ones are not known yet.
+// Words of rare equipment names ("Carrion Slicer"), from the game Words table; the Portuguese ones are only those seen on real items.
 const RARE_FIRST = [
   'Agony Apocalypse Armageddon Beast Behemoth Blight Blood Bramble Brimstone Brood Carrion Cataclysm Chimeric Corpse Corruption Damnation',
-  'Death Demon Dire Dragon Dread Doom Dusk Eagle Empyrean Fate Foe Gale Ghoul Gloom Glyph Golem Grim Hate Havoc Honour Horror Hypnotic',
+  'Death Demon Dire Dragon Dread Doom Dusk Eagle Empyrean Entropy Fate Foe Fulgent Gale Ghoul Gloom Glyph Golem Grim Hate Havoc Honour Horror Hypnotic',
   'Kraken Loath Maelström Maelstrom Mind Miracle Morbid Oblivion Onslaught Pain Pandemonium Phoenix Plague Rage Rapture Rift Rune Skull',
   'Sol Soul Sorrow Spirit Storm Tempest Torment Vengeance Victory Viper Vortex Woe Wrath',
 ].flatMap((l) => l.split(' '));
@@ -179,9 +190,16 @@ const RARE_SECOND = [
   'Fang Gutter Razor Saw Scalpel Scratch Slicer Spiker Hook Cut Wound',
   'Arch Barrage Breeze Fletch Guide Rain Reach Siege Strike Thunder Twine Volley Wind',
   'Bliss Delight Gaze Glimmer Glint Hope Joy Light Lustre Prize Gleam Facet',
-  'Core Device Flame Gear Tool Vessel Lure Trap Spring',
+  'Core Device Flame Gear Tool Vessel Lure Trap Spring Blood Creed Ember Nock Ornament Solace',
 ].flatMap((l) => l.split(' '));
-const RARE_NAMES = { en: { first: RARE_FIRST, second: RARE_SECOND }, pt: { first: [], second: [] } };
+// Portuguese: only the words known so far, from real items and from the waystone and tablet names that share them.
+const RARE_FIRST_PT = [
+  'Agonia Águia Dor Dragão Empyreana Empyreanas Empyreano Empyreanos Espírito Fênix Fúria Funesta Funestas Funesto Funestos Gigante Hipnótica Hipnóticas Hipnótico Hipnóticos',
+  'Honra Horror Infestação Mágoa Medonha Medonhas Medonho Medonhos Morte Ódio Pavor Perdição Praga Sangue Sina Sombria Sombrias Sombrio Sombrios',
+  'Terríveis Terrível Tétrica Tétricas Tétrico Tétricos Tormento Vingança Vórtice',
+].flatMap((l) => l.split(' '));
+const RARE_SECOND_PT = 'Alcance Aperto Brisa Chuva Cobertura Condutor Coração Domo Estrela Fronte Luvas Mão Nó Penacho Preparação Sufocador Traje Trilha Véu Viseira'.split(' ');
+const RARE_NAMES = { en: { first: RARE_FIRST, second: RARE_SECOND }, pt: { first: RARE_FIRST_PT, second: RARE_SECOND_PT } };
 
 // The trade site's base list (saved by the app); a base it does not know is not offered. Missing file: every base stays.
 const TRADE_DATA = process.env.TRADE_DATA || path.join(process.env.APPDATA ?? '', 'guia-do-exilado', 'price-data', 'trade-data-en.json');
@@ -240,8 +258,38 @@ const SETS = {
   amulets: single('Amulets'),
   rings: single('Rings'),
   belts: single('Belts'),
+  lflasks: single('Life_Flasks'),
+  mflasks: single('Mana_Flasks'),
+  charms: single('Charms'),
   jewels: ['Ruby', 'Emerald', 'Sapphire', 'Diamond', 'Time-Lost_Ruby', 'Time-Lost_Emerald', 'Time-Lost_Sapphire', 'Time-Lost_Diamond'].map((slug) => ['', slug]),
 };
+// PoE2DB gives these classes no drop chance; a row of only one of them carries that class's tag. Their pages also show other items (belts with charm slots).
+const FLASKS = {
+  lflasks: { tag: 'life_flask', base: / Life Flask$/ },
+  mflasks: { tag: 'mana_flask', base: / Mana Flask$/ },
+  charms: { tag: 'utility_flask', base: / Charm$/ },
+};
+function rolls(id, row) {
+  if (!FLASKS[id]) return Number(row.DropChance) > 0;
+  const tags = (row.spawn_no ?? []).filter((t) => t !== 'default');
+  return !tags.length || tags.includes(FLASKS[id].tag);
+}
+
+const FLASK_EXTRA = {
+  en: ['recovers # life over # seconds', 'recovers # mana over # seconds', 'consumes # of # charges on use', 'currently has # charges'],
+  pt: ['recupera # de vida em # segundos', 'recupera # de mana em # segundos', 'consome # de # cargas quando usado', 'possui # cargas'],
+};
+const CLASS_EXTRA = {
+  lflasks: FLASK_EXTRA,
+  mflasks: FLASK_EXTRA,
+  charms: {
+    en: ['lasts # seconds', 'consumes # of # charges on use', 'currently has # charges'],
+    pt: ['dura # segundos', 'consome # de # cargas quando usado', 'possui # cargas'],
+  },
+};
+// Saved searches point at the English line, so this one keeps the capital it had before.
+const SAVED_KEY = { '#% Chance to gain a charge when you kill an enemy': '#% Chance to gain a Charge when you kill an enemy' };
+
 // Each page is one base.
 const ONE_BASE = ['tablet', 'relic', 'jewels'];
 
@@ -252,7 +300,7 @@ async function page(lang, slug) {
   const file = path.join(cacheDir, `${lang}_${slug}.html`);
   if (fs.existsSync(file)) return fs.readFileSync(file, 'utf8');
   await sleep(1500);
-  const res = await fetch(`https://poe2db.tw/${lang}/${slug}`, { headers: { 'User-Agent': UA } });
+  const res = await fetch(`https://poe2db.tw/${lang === 'pt' ? 'br' : lang}/${slug}`, { headers: { 'User-Agent': UA } });
   if (!res.ok) throw new Error(`${lang}/${slug}: HTTP ${res.status}`);
   const html = await res.text();
   fs.writeFileSync(file, html);
@@ -343,7 +391,8 @@ const JEWEL_EXTRA = {
 };
 
 // "Upgrades Radius to Medium" comes with the internal size below it, which the game does not show.
-const gameLines = (str) => lines(str).filter((l) => !/^local jewel effect /.test(l));
+// So does "expedition elite pack size +% [20]".
+const gameLines = (str) => lines(str).filter((l) => !/^local jewel effect |^[a-z].*\[[\d—-]+\]$/.test(l));
 
 // Modifiers of the last list that PoE2DB no longer has: hidden, but a search saved with them still opens.
 function leftGame(id, mods) {
@@ -372,24 +421,29 @@ async function build(id, pages) {
     if (!enCards.length) throw new Error(`${slug}: no bases found`);
     enCards.forEach((c, i) => {
       const p = ptCards[i];
+      const addExtra = () => {
+        c.extra.forEach((l) => extra.en.add(template(l)));
+        p?.extra.forEach((l) => extra.pt.add(template(l)));
+      };
+      if (FLASKS[id]) addExtra();
+      if (FLASKS[id] && !FLASKS[id].base.test(c.name)) return;
       if (!perPage && !knownBase(c.name)) {
         dropped.add(c.name);
         return;
       }
       if (!bases.has(c.name)) bases.set(c.name, { en: c.name, pt: p?.name ?? c.name, sub });
-      c.extra.forEach((l) => extra.en.add(template(l)));
-      p?.extra.forEach((l) => extra.pt.add(template(l)));
+      addExtra();
     });
     // Portuguese rows are matched by modifier code (hover id); position is the fallback.
     const byHover = new Map((br.normal ?? []).filter((r) => r.hover).map((r) => [r.hover, r]));
     (en.normal ?? []).forEach((r, i) => {
       const gen = Number(r.ModGenerationTypeID);
-      if (!(Number(r.DropChance) > 0) || (gen !== 1 && gen !== 2)) return;
+      if (!rolls(id, r) || (gen !== 1 && gen !== 2)) return;
       const p = byHover.get(r.hover) ?? br.normal?.[i];
       if (r.Name) affixes.en.add(text(r.Name));
       if (p?.Name) affixes.pt.add(text(p.Name));
       const raw = gameLines(r.str);
-      const enLines = raw.map(template);
+      const enLines = raw.map(template).map((l) => SAVED_KEY[l] ?? l);
       // Rows without game text show the internal stat name ("some stat +% [#]").
       if (!enLines.length || enLines.some((l) => /^[a-z]/.test(l))) return;
       const key = `${gen}|${enLines.join('|')}`;
@@ -409,10 +463,11 @@ async function build(id, pages) {
     extra: { en: [...extra.en], pt: [...extra.pt] },
     affixes: { en: [...affixes.en].sort(), pt: [...affixes.pt].sort() },
     ...(WORD[id] && { word: WORD[id] }),
-    ...(id !== 'tablet' && id !== 'relic' && { names: RARE_NAMES }),
+    ...(!WORD[id] && !FLASKS[id] && { names: RARE_NAMES }),
   };
-  await supplement(id, data.mods);
+  for (const lang of ['en', 'pt']) data.extra[lang] = [...new Set([...(CLASS_EXTRA[id]?.[lang] ?? []), ...data.extra[lang]])];
   if (id === 'tablet') fixTablet(data);
+  if (id === 'relic') for (const m of data.mods) if (RELIC_ALT[m.en[0]]) m.alt = [RELIC_ALT[m.en[0]]];
   if (id === 'jewels') {
     data.mods.push(...leftGame(id, data.mods));
     for (const lang of ['en', 'pt']) data.extra[lang].push(...JEWEL_EXTRA[lang]);
@@ -420,30 +475,6 @@ async function build(id, pages) {
   for (const m of data.mods) if (EQUIP_SINGULAR[m.en[0]]) m.alt = [EQUIP_SINGULAR[m.en[0]]];
   // Every base left out because the trade site does not list it (Claws) is a real empty list, not a failed read.
   save(id, data, { noBases: !data.bases.length && dropped.size > 0 });
-}
-
-// Classes whose modifiers come from poe.re: the PoE2DB pages still give the affix names and the implicit lines ("Used when you become Frozen").
-const NAME_PAGES = {
-  lflasks: ['Life_Flasks'],
-  mflasks: ['Mana_Flasks'],
-  charms: ['Charms'],
-};
-
-async function pageNames(id, data) {
-  const affixes = { en: new Set(), pt: new Set() };
-  const extra = { en: new Set(data.extra.en), pt: new Set(data.extra.pt) };
-  for (const slug of NAME_PAGES[id] ?? []) {
-    for (const [lang, site] of [['en', 'us'], ['pt', 'pt']]) {
-      const html = await page(site, slug);
-      for (const r of modsView(html).normal ?? []) if (r.Name && ['1', '2'].includes(String(r.ModGenerationTypeID))) affixes[lang].add(text(r.Name));
-      cards(html).forEach((c) => c.extra.forEach((l) => extra[lang].add(template(l).toLowerCase())));
-    }
-  }
-  return {
-    ...data,
-    extra: { en: [...extra.en], pt: [...extra.pt] },
-    affixes: { en: [...affixes.en].sort(), pt: [...affixes.pt].sort() },
-  };
 }
 
 // Craft pages of each class: Desecrated, rune, alloy and other special modifiers are not on the lists, so a search must not light them up by accident.
@@ -456,13 +487,19 @@ function craftFiles(id) {
   return fs.readdirSync(craftDir).filter((f) => f !== 'index.json' && starts.some((s) => f === `${s}.json` || (CRAFT_SLUGS[id] && f.startsWith(s))));
 }
 
+// The effects of an augment come in one line ("+30 to Armour, +30 to Evasion Rating"), some with the name of a hidden stat at the end.
+const augmentLines = (row) => {
+  const cut = (s) => s.replace(/, (?:local|display) [^,]*\[\d+\]$/, '').replace(/, (?!\w+,? and )(?=[-+ㅤ\d\p{Lu}])/gu, '\n');
+  return { en: cut(row.en), pt: cut(row.pt) };
+};
+
 export function withCraftLines(id, data) {
   const extra = { en: new Set(data.extra.en), pt: new Set(data.extra.pt) };
   for (const lang of ['en', 'pt']) {
     const own = new Set(data.mods.flatMap((m) => [...m[lang], ...(m.alt ?? []).flatMap((a) => a[lang])]).map((l) => l.toLowerCase()));
     for (const f of craftFiles(id)) {
       const d = JSON.parse(fs.readFileSync(path.join(craftDir, f), 'utf8'));
-      for (const row of [...d.mods, ...(d.desecrated ?? []), ...(d.sockets ?? []), ...(d.essences ?? []), ...(d.alloys ?? []), ...(d.sources ?? []).flatMap((s) => s.rows)]) {
+      for (const row of [...d.mods, ...(d.desecrated ?? []), ...(d.sockets ?? []).map(augmentLines), ...(d.essences ?? []), ...(d.alloys ?? []), ...(d.liquids ?? []), ...(d.sources ?? []).flatMap((s) => s.rows)]) {
         for (const l of String(row[lang] ?? '').split('\n').map((x) => template(x))) if (l && !own.has(l.toLowerCase())) extra[lang].add(l);
       }
     }
@@ -492,6 +529,11 @@ export function withJewelTypes(data) {
   return { ...data, bases, mods };
 }
 
+// Without a Portuguese text of its own, the client shows this line in English; the list pages still have the text of the stat it replaced.
+function pierceInEnglish(mods) {
+  for (const m of mods) m.pt = m.pt.map((l, i) => (/Surpassing chance to Pierce a target$/.test(m.en[i]) ? l.replace(/\+?#% de chance de perfurar um inimigo$/, '+#% Surpassing chance to Pierce a target') : l));
+}
+
 export function checkRegexData(id, data, { noBases = false } = {}) {
   if (!data?.mods?.length) throw new Error(`${id}: no mods read, ${id}.json kept as it was`);
   if (!data.bases?.length && !noBases) throw new Error(`${id}: no bases read, ${id}.json kept as it was`);
@@ -499,17 +541,18 @@ export function checkRegexData(id, data, { noBases = false } = {}) {
 
 function save(id, data, opts) {
   checkRegexData(id, data, opts);
+  pierceInEnglish(data.mods);
   fs.mkdirSync(outDir, { recursive: true });
   const typed = id === 'jewels' ? withJewelTypes(data) : data;
   fs.writeFileSync(path.join(outDir, `${id}.json`), JSON.stringify(withCraftLines(id, typed)));
   console.log(`${id}: ${data.bases.length} bases, ${data.mods.length} mods`);
 }
 
-// No network: the lists stay as they are and only the lines to avoid are read again.
+// No network: the lists stay as they are and only the lines and rare names to avoid are read again.
 function refreshAvoid() {
-  for (const id of [...Object.keys(SETS), ...Object.keys(POERE_CLASSES)]) {
+  for (const id of Object.keys(SETS)) {
     const data = JSON.parse(fs.readFileSync(path.join(outDir, `${id}.json`), 'utf8'));
-    save(id, data, { noBases: !data.bases.length });
+    save(id, data.names && id !== 'tablet' ? { ...data, names: RARE_NAMES } : data, { noBases: !data.bases.length });
   }
 }
 
@@ -521,15 +564,6 @@ async function main() {
     if (want.length && !want.includes(id)) continue;
     try {
       await build(id, pages);
-    } catch (e) {
-      failed++;
-      console.log(`ERROR ${id}: ${e.message}`);
-    }
-  }
-  for (const id of Object.keys(POERE_CLASSES)) {
-    if (want.length && !want.includes(id)) continue;
-    try {
-      save(id, await pageNames(id, await classData(id)));
     } catch (e) {
       failed++;
       console.log(`ERROR ${id}: ${e.message}`);

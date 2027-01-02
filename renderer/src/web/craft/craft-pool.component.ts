@@ -1,9 +1,13 @@
 import { ChangeDetectionStrategy, Component, ElementRef, computed, inject, signal, viewChild } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
+import { plainText } from '../background/plain-text';
 import { I18n, TPipe } from '../i18n/i18n';
 import { IconComponent } from '../ui/icon.component';
-import { addManual, chaosPoolItem, desecratedGroups, essenceType, genericText, modText, poolGroups, sideMax, sideOf, tierOf, variantOf } from './craft-engine';
+import { numberText } from '../ui/number-text';
+import { addManual, alchemyDraws, chaosDraws, desecratedGroups, essenceType, genericText, poolGroups, sideMax, sideOf, tierOf, variantOf } from './craft-engine';
 import type { PoolGroup } from './craft-engine';
+import { held, variantKey } from './craft-core';
+import { catalysedWeight, shownMod } from './craft-quality';
 import type { CraftRow, Material, Rarity } from './craft-types';
 import { CraftState, MAX_HISTORY } from './craft.state';
 
@@ -65,43 +69,58 @@ type SectionId = 'base' | 'desecrated' | 'essence' | 'alloy' | 'other';
 export class CraftPoolComponent {
   protected readonly i18n = inject(I18n);
   protected readonly state = inject(CraftState);
-  protected readonly tag = signal('');
+  protected readonly round = Math.round;
+  private readonly picked = signal('');
 
   protected readonly pool = computed(() => {
     const it = this.state.item();
     const d = this.state.data();
     if (!it || !d) return { groups: [], totalWeight: 0 };
     const m = this.state.sel();
-    const os = this.state.omens();
+    const os = m ? this.state.omens().filter((o) => o.actions.includes(m.action)) : [];
     const adds = !m || ['transmute', 'augment', 'regal', 'alchemy', 'chaos', 'exalt'].includes(m.action);
     let rarity: Rarity = it.rarity;
     if (rarity === 'normal') rarity = m?.action === 'alchemy' ? 'rare' : 'magic';
-    else if (rarity === 'magic' && m?.action === 'regal') rarity = 'rare';
-    const side = adds && m && os.length && os.every((o) => o.actions.includes(m.action)) ? sideOf(os) : undefined;
+    else if (rarity === 'magic' && (m?.action === 'regal' || m?.action === 'alchemy')) rarity = 'rare';
+    const side = adds ? sideOf(os) : undefined;
     // Chaos: the omen picks the side that loses a modifier; the new one can land on either side.
-    if (m?.action === 'chaos') return poolGroups(chaosPoolItem(it, side), d, { minLvl: m.minLvl ?? 0, rarity });
-    return poolGroups(it, d, { minLvl: adds ? (m?.minLvl ?? 0) : 0, side, rarity });
+    if (m?.action === 'chaos') return poolGroups(it, d, { minLvl: m.minLvl ?? 0, rarity, draws: chaosDraws(it, side, os.some((o) => o.effect === 'whittling')) });
+    let weight = m?.action === 'exalt' && os.some((o) => o.effect === 'catalysing') ? (catalysedWeight(it) ?? undefined) : undefined;
+    if (os.some((o) => o.effect === 'homogenising')) {
+      const tags = new Set(it.mods.flatMap((x) => x.row.tags));
+      const own = weight ?? ((r: CraftRow) => r.w);
+      weight = (r) => (r.tags.some((x) => tags.has(x)) ? own(r) : 0);
+    }
+    const draws = m?.action === 'alchemy' && it.rarity !== 'rare' ? alchemyDraws(it, side) : undefined;
+    return poolGroups(it, d, { minLvl: adds ? (m?.minLvl ?? 0) : 0, side, rarity, weight, draws });
   });
 
   protected readonly poolShown = computed(() => this.pool().groups.filter((g) => this.matches(g, true)));
 
-  protected readonly tagList = computed(() => {
+  private readonly desecrated = computed(() => {
+    const it = this.state.item();
     const d = this.state.data();
-    const have = new Set((d?.mods ?? []).flatMap((r) => r.tags));
+    return it && d ? desecratedGroups(it, d) : [];
+  });
+
+  // Only what this base can get: a button for the rest would leave the list empty.
+  protected readonly tagList = computed(() => {
+    const have = new Set([...this.pool().groups, ...this.desecrated()].flatMap((g) => g.rows.flatMap((r) => r.row.tags)));
     return TAG_ICONS.filter((t) => t.tags.some((x) => have.has(x)));
   });
+  protected readonly tag = computed(() => (this.tagList().some((t) => t.id === this.picked()) ? this.picked() : ''));
 
   private readonly bodyEl = viewChild<ElementRef<HTMLElement>>('body');
   protected readonly active = signal<SectionId>('base');
 
   private matches(g: PoolGroup, tagFilter: boolean): boolean {
-    const q = this.state.query().trim().toLowerCase();
+    const q = plainText(this.state.query().trim());
     const tag = tagFilter ? TAG_ICONS.find((t) => t.id === this.tag()) : undefined;
-    const hit = (r: CraftRow): boolean => genericText(r, this.state.lang()).toLowerCase().includes(q) || genericText(r, 'en').toLowerCase().includes(q);
+    const hit = (r: CraftRow): boolean => plainText(genericText(r, this.state.lang())).includes(q) || plainText(genericText(r, 'en')).includes(q);
     return (!q || g.lines.some((l) => hit(l.row))) && (!tag || g.rows.some((r) => r.row.tags.some((t) => tag.tags.includes(t))));
   }
 
-  // Version A rows: one line per family, tiers as chips, chance with a bar; families on the item go last.
+  // Version A rows: one line per family, tiers as chips, chance with a bar; families on the item go last, unless they can come back.
   private buildSides(groups: PoolGroup[], prefix: string): PoolSide[] {
     const it = this.state.item();
     const tm = this.state.tm();
@@ -115,7 +134,7 @@ export class CraftPoolComponent {
         const n = tierOf(tm, r.row);
         byTier.set(n, (byTier.get(n) ?? false) || r.chance > 0);
       }
-      const onItem = it?.mods.find((m) => m.row.fam === g.fam);
+      const onItem = it?.mods.map(held).find((m) => m.row.fam === g.fam);
       const order = g.lines.map((l) => variantOf(l.row));
       return {
         g,
@@ -142,19 +161,14 @@ export class CraftPoolComponent {
           gen,
           used: it ? it.mods.filter((m) => m.row.gen === gen).length : 0,
           max: it ? sideMax(it, gen, it.rarity === 'normal' ? 'rare' : it.rarity) : 0,
-          rows: [...rows.filter((r) => !r.g.onItem), ...rows.filter((r) => r.g.onItem)],
+          rows: [...rows.filter((r) => !r.g.onItem || r.g.chance), ...rows.filter((r) => r.g.onItem && !r.g.chance)],
         };
       });
   }
 
   protected readonly sides = computed(() => this.buildSides(this.poolShown(), ''));
 
-  protected readonly desSides = computed(() => {
-    const it = this.state.item();
-    const d = this.state.data();
-    if (!it || !d) return [];
-    return this.buildSides(desecratedGroups(it, d).filter((g) => this.matches(g, true)), 'd:');
-  });
+  protected readonly desSides = computed(() => this.buildSides(this.desecrated().filter((g) => this.matches(g, true)), 'd:'));
 
   protected readonly sections = computed(() => {
     const out: { id: SectionId; label: string; icon: string }[] = [{ id: 'base', label: this.i18n.t('craft.origin.base'), icon: '' }];
@@ -203,25 +217,25 @@ export class CraftPoolComponent {
     const m = this.state.sel();
     if (!m) return null;
     const os = this.state.omens().filter((o) => o.actions.includes(m.action));
-    const side = sideOf(os);
-    return { mat: m, omens: os, min: m.minLvl, side };
+    const side = os.find((o) => o.effect === 'sinistral' || o.effect === 'dextral');
+    return { mat: m, omens: os, min: m.minLvl, side: side && this.state.omenFx(side) };
   });
 
   protected pickTag(id: string): void {
-    this.tag.set(this.tag() === id ? '' : id);
+    this.picked.set(this.tag() === id ? '' : id);
   }
 
   private originOf(mats: Material[]) {
-    const q = this.state.query().trim().toLowerCase();
+    const q = plainText(this.state.query().trim());
     return CraftState.group(mats, (m) => essenceType(m.name))
       .map((g) => ({
         type: g.key,
         name: this.state.shown(essenceType(g.list[0].name)),
         icons: g.list.map((m) => m.name),
-        rows: g.list.map((m) => ({ id: m.id, row: m.row!, label: this.state.tierLabel(m) })),
+        rows: g.list.flatMap((m) => [1, 2].flatMap((gen) => (m.rows ?? [m.row!]).filter((r) => r.gen === gen).slice(0, 1).map((row) => ({ id: m.id + ':' + gen, row, label: this.state.tierLabel(m) })))),
       }))
       .map((g) => ({ ...g, pre: g.rows.filter((r) => r.row.gen === 1), suf: g.rows.filter((r) => r.row.gen === 2) }))
-      .filter((g) => (!q || g.name.toLowerCase().includes(q) || g.rows.some((r) => this.state.rowText(r.row).toLowerCase().includes(q))));
+      .filter((g) => (!q || plainText(g.name).includes(q) || g.rows.some((r) => plainText(this.state.rowText(r.row)).includes(q))));
   }
 
   protected readonly essenceList = computed(() => this.originOf(this.state.essenceMats()));
@@ -230,14 +244,14 @@ export class CraftPoolComponent {
   protected readonly otherList = computed(() => {
     const d = this.state.data();
     if (!d) return [];
-    const q = this.state.query().trim().toLowerCase();
+    const q = plainText(this.state.query().trim());
     return (d.sources ?? []).map((s) => {
       const fams = new Map<string, { key: string; gen: number; text: string; row: CraftRow }>();
       for (const r of s.rows) {
-        const k = r.fam + '|' + r.gen;
-        if (!fams.has(k)) fams.set(k, { key: k, gen: r.gen, text: genericText(r, this.state.lang()), row: r });
+        const k = variantKey(r);
+        if (r.w > 0 && !fams.has(k)) fams.set(k, { key: k, gen: r.gen, text: genericText(r, this.state.lang()), row: r });
       }
-      const rows = [...fams.values()].filter((g) => !q || g.text.toLowerCase().includes(q)).sort((a, b) => a.gen - b.gen || a.text.localeCompare(b.text));
+      const rows = [...fams.values()].filter((g) => !q || plainText(g.text).includes(q)).sort((a, b) => a.gen - b.gen || a.text.localeCompare(b.text));
       return { id: s.id, title: s.title[this.state.lang()] || s.title.en, rows };
     }).filter((s) => s.rows.length);
   });
@@ -261,19 +275,19 @@ export class CraftPoolComponent {
       this.state.say(this.i18n.t('craft.blocked', { why: this.i18n.t(res.key, res.params) }), 'err');
       return;
     }
-    this.state.history.update((h) => [...h.slice(-(MAX_HISTORY - 1)), { item: it, used: this.state.used(), label: 'manual' }]);
+    this.state.history.update((h) => [...h.slice(-(MAX_HISTORY - 1)), { item: it, used: this.state.used(), omens: this.state.omens(), label: 'manual' }]);
     this.state.item.set(res.item);
     this.state.flashUids(new Set(res.added.map((m) => m.uid)));
-    this.state.say(this.i18n.t('craft.manualAdded', { mod: modText(res.added[0], this.state.lang()) }), 'ok');
+    this.state.say(this.i18n.t('craft.manualAdded', { mod: shownMod(res.item, res.added[0], this.state.lang()) }), 'ok');
   }
 
 
   protected pct(x: number): string {
-    return (x * 100).toLocaleString(this.i18n.locale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + '%';
+    return numberText(x * 100, this.i18n.locale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + '%';
   }
 
-  protected tierNo(row: { fam: string; gen: 1 | 2; lvl: number }): number {
-    return tierOf(this.state.tm(), row as never);
+  protected tierNo(row: CraftRow): number {
+    return tierOf(this.state.tm(), row);
   }
 
   protected canAdd(row: CraftRow, onItem: boolean): boolean {

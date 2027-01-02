@@ -1,11 +1,16 @@
+import { plainText } from '../background/plain-text';
 import { TPipe } from '../i18n/i18n';
 import { IconComponent } from './icon.component';
+import { ignoreSecondClick } from './second-click';
 import { ChangeDetectionStrategy, Component, ElementRef, HostListener, Injector, afterNextRender, computed, inject, input, output, signal } from '@angular/core';
 
 export interface SelectOption {
   value: string | number;
   label: string;
   image?: string;
+  // Value on the right of the row, with its picture.
+  note?: string;
+  noteImage?: string;
 }
 
 // Gap kept from the window edge.
@@ -31,23 +36,28 @@ const collator = new Intl.Collator('pt-BR', { sensitivity: 'base', numeric: true
         <img class="img" [src]="img" alt="" />
       }
       <span #lbl class="lbl" [title]="cut() ? (current()?.label ?? placeholder()) : ''" (mouseenter)="cut.set(lbl.scrollWidth > lbl.clientWidth)">{{ current()?.label ?? placeholder() }}</span>
+      @if (current()?.note; as n) {
+        <span class="note">{{ n }}@if (current()?.noteImage; as src) {<img [src]="src" alt="" />}</span>
+      }
       <svg class="chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
     </button>
     @if (open()) {
-      <div class="panel" [style.top.px]="pos().top" [style.bottom.px]="pos().bottom" [style.left.px]="pos().left" [style.min-width.px]="pos().width" [style.max-height.px]="pos().maxH">
+      <div class="panel" (click)="$event.preventDefault()" [style.top.px]="pos().top" [style.bottom.px]="pos().bottom" [style.left.px]="pos().left" [style.min-width.px]="pos().width" [style.max-height.px]="pos().maxH">
         @if (searchable()) {
           <div class="srch"><input type="text" [value]="query()" [placeholder]="'select.search' | t" (input)="onQuery($any($event.target).value)" (keydown)="onKey($event)" [attr.aria-controls]="uid + '-list'" [attr.aria-activedescendant]="shown().length ? uid + '-' + active() : null" /></div>
         }
         <ul class="list" role="listbox" [id]="uid + '-list'">
           @for (o of shown(); track o.value; let i = $index) {
-            <li role="option" [id]="uid + '-' + i" [class.on]="o.value === value()" [class.hl]="i === active()" [attr.aria-selected]="o.value === value()" (mouseenter)="active.set(i)" (mousedown)="$event.preventDefault()" (click)="pick(o)">
+            <li role="option" [id]="uid + '-' + i" [class.on]="o.value === value()" [class.hl]="i === active()" [attr.aria-selected]="o.value === value()" (mouseenter)="active.set(i)" (mousedown)="$event.preventDefault()" (click)="pick(o, $event)">
               <span class="opt">
                 @if (o.image) {
                   <img class="img" [src]="o.image" alt="" />
                 }
                 <span class="txt">{{ o.label }}</span>
               </span>
-              @if (o.value === value()) {
+              @if (o.note) {
+                <span class="note">{{ o.note }}@if (o.noteImage) {<img [src]="o.noteImage" alt="" />}</span>
+              } @else if (o.value === value()) {
                 <svg class="tick" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10" /></svg>
               }
             </li>
@@ -70,11 +80,11 @@ const collator = new Intl.Collator('pt-BR', { sensitivity: 'base', numeric: true
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 12px;
+      gap: var(--select-gap, 12px);
       width: 100%;
       min-width: var(--select-min, 160px);
       height: 2.5rem;
-      padding: 0 14px 0 16px;
+      padding: var(--select-pad, 0 14px 0 16px);
       font-size: var(--select-fs, var(--fs-md));
       border: 1px solid var(--line);
       border-radius: var(--select-r, 999px);
@@ -110,6 +120,11 @@ const collator = new Intl.Collator('pt-BR', { sensitivity: 'base', numeric: true
       border-radius: 8px;
       background: rgba(255, 255, 255, 0.02);
       color: var(--text-2);
+      &:focus-visible,
+      &.open {
+        border-color: var(--copper);
+        background: var(--panel-2);
+      }
     }
     .pre {
       flex: none;
@@ -244,6 +259,21 @@ const collator = new Intl.Collator('pt-BR', { sensitivity: 'base', numeric: true
       overflow: hidden;
       text-overflow: ellipsis;
     }
+    .note {
+      display: inline-flex;
+      flex: none;
+      align-items: center;
+      gap: 4px;
+      color: var(--copper-2);
+      font-size: var(--fs-xs);
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      img {
+        width: 16px;
+        height: 16px;
+        object-fit: contain;
+      }
+    }
     .tick {
       flex: none;
       color: var(--copper-2);
@@ -264,6 +294,7 @@ export class SelectComponent {
   readonly label = input('');
   // Name of the filter inside the button ("Classe Todas").
   readonly prefix = input('');
+  readonly maxHeight = input(320);
   readonly valueChange = output<string | number>();
 
   protected readonly open = signal(false);
@@ -281,13 +312,14 @@ export class SelectComponent {
   protected readonly query = signal('');
   protected readonly searchable = computed(() => this.sorted().length > 4);
   protected readonly shown = computed(() => {
-    const q = this.query().trim().toLowerCase();
-    return q ? this.sorted().filter((o) => o.label.toLowerCase().includes(q)) : this.sorted();
+    const q = plainText(this.query().trim());
+    return q ? this.sorted().filter((o) => plainText(o.label).includes(q)) : this.sorted();
   });
   protected readonly current = computed(() => this.options().find((o) => o.value === this.value()) ?? null);
   // A filter button is read with its choice.
   protected readonly named = computed(() => (this.prefix() ? `${this.prefix()}: ${this.current()?.label ?? this.placeholder()}` : this.label() || null));
 
+  // Inside a <label>, a click on an option would also click the button and open the list again: the panel stops it.
   protected toggle(): void {
     if (this.open()) this.close();
     else this.openPanel();
@@ -297,16 +329,18 @@ export class SelectComponent {
     if (this.disabled()) return;
     const el = (this.host.nativeElement as HTMLElement).querySelector('button') as HTMLElement;
     const r = el.getBoundingClientRect();
-    const below = window.innerHeight - r.bottom - 12;
-    const above = r.top - 12;
-    const wantH = Math.min(320, this.sorted().length * 38 + 14 + (this.searchable() ? 53 : 0));
+    // The bars of the main window cover the list.
+    const barHeight = (sel: string) => document.querySelector(sel)?.getBoundingClientRect().height ?? 0;
+    const below = window.innerHeight - barHeight('.statusbar') - r.bottom - 12;
+    const above = r.top - barHeight('.topbar') - 12;
+    const wantH = Math.min(this.maxHeight(), this.sorted().length * 38 + 14 + (this.searchable() ? 53 : 0));
     const flip = below < wantH && above > below;
     this.pos.set({
       top: flip ? null : r.bottom + 6,
       bottom: flip ? window.innerHeight - r.top + 6 : null,
       left: r.left,
       width: r.width,
-      maxH: Math.max(120, Math.min(320, flip ? above : below)),
+      maxH: Math.max(120, Math.min(this.maxHeight(), flip ? above : below)),
     });
     this.query.set('');
     const idx = this.sorted().findIndex((o) => o.value === this.value());
@@ -335,7 +369,8 @@ export class SelectComponent {
     this.active.set(0);
   }
 
-  protected pick(o: SelectOption): void {
+  protected pick(o: SelectOption, ev?: Event): void {
+    ignoreSecondClick(ev);
     this.valueChange.emit(o.value);
     this.close();
     this.focusButton();
@@ -379,6 +414,11 @@ export class SelectComponent {
       }
     } else if (ev.key === 'Tab') {
       this.close();
+      // The search box goes away with the list, and the focus would go with it.
+      if (this.searchable()) {
+        ev.preventDefault();
+        this.focusButton();
+      }
     }
   }
 
@@ -393,7 +433,9 @@ export class SelectComponent {
 
   @HostListener('document:wheel', ['$event'])
   protected wheelOutside(ev: WheelEvent): void {
-    if (this.open() && !(ev.target as HTMLElement).closest('.panel')) this.close();
+    // The cards of some screens are ".panel" too.
+    const list = (this.host.nativeElement as HTMLElement).querySelector('.panel');
+    if (this.open() && !list?.contains(ev.target as Node)) this.close();
   }
 
   @HostListener('window:resize')

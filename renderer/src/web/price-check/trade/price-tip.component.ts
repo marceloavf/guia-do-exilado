@@ -10,7 +10,12 @@ import { ItemBoxComponent } from './item-box.component';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (tip(); as t) {
-      <app-item-box class="tip" [tip]="t" />
+      <!-- Two elements: a box already being recorded for OBS cannot be blocked later. -->
+      @if (t.offStream) {
+        <app-item-box class="tip rr-block" [tip]="t" />
+      } @else {
+        <app-item-box class="tip" [tip]="t" />
+      }
     }
   `,
   styles: `

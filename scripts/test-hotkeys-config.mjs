@@ -10,23 +10,25 @@ const require = createRequire(import.meta.url);
 
 const ConfigToken = class ConfigService {};
 const I18nToken = class I18n {};
+const LogToken = class LogWatcherService {};
 // What the field tells main: true while it waits for a key (ESC must not hide the Guide then).
 const keyCaptures = [];
 installTsHarness({
   virtual: {
-    '../background/config.service': { ConfigService: ConfigToken },
+    '../background/config.service': { ConfigService: ConfigToken, defaultHotkeys: () => ({ ...DEFAULT_HOTKEYS }) },
+    '../background/log-watcher.service': { LogWatcherService: LogToken },
     '../i18n/i18n': { TPipe: class {}, I18n: I18nToken },
     '../background/bridge': { bridge: { env: { keyCapture: (on) => keyCaptures.push(on) } } },
   },
   only: {
-    '../background/config.service': ['ui/hotkey-field.component.ts'],
-    '../i18n/i18n': ['ui/hotkey-field.component.ts'],
+    '../background/config.service': ['ui/hotkey-field.component.ts', 'help/help-keys.service.ts'],
+    '../i18n/i18n': ['ui/hotkey-field.component.ts', 'help/help-keys.service.ts'],
     '../background/bridge': ['ui/hotkey-field.component.ts'],
   },
 });
 const web = '../renderer/src/web/';
 const { assignHotkey, hotkeyGroup } = await import(web + 'ui/hotkey-swap.ts');
-const { hotkeyState } = await import(web + 'ui/hotkey-state.ts');
+const { closeKey, hotkeyState } = await import(web + 'ui/hotkey-state.ts');
 const { keyLabel, singleKeyName } = await import(web + 'ui/key-label.ts');
 const { HotkeyFieldComponent } = await import(web + 'ui/hotkey-field.component.ts');
 
@@ -152,10 +154,22 @@ for (const [label, e, why] of [
   ['Shift+letra', ev('A', { shift: true }), 'settings.hk.needMod'],
   ['Ctrl+C', ev('c', { ctrl: true }), 'settings.hk.reserved'],
   ['Alt+F4', ev('F4', { alt: true }), 'settings.hk.reserved'],
+  // Windows has another key code for the keypad: saved as Ctrl+5, the key pressed never worked.
+  ['Ctrl+5 do numpad', ev('5', { ctrl: true, code: 'Numpad5' }), 'settings.hk.numpad'],
+  ['Ctrl+- do numpad', ev('-', { ctrl: true, code: 'NumpadSubtract' }), 'settings.hk.numpad'],
+  ['5 do numpad sozinho', ev('5', { code: 'Numpad5' }), 'settings.hk.numpad'],
 ]) {
-  const { c } = field('runeshape');
+  const { c, cfg } = field('runeshape');
   c.capture(e);
-  same(c.reason(), why, `campo: ${label} diz o motivo`);
+  same([c.reason(), cfg.config().hotkeys.runeshape], [why, DEFAULT_HOTKEYS.runeshape], `campo: ${label} diz o motivo e não é salvo`);
+}
+for (const [e, want] of [
+  [ev('5', { ctrl: true, code: 'Digit5' }), 'Ctrl+5'],
+  [ev('-', { ctrl: true, code: 'Minus' }), 'Ctrl+-'],
+  [ev('ArrowUp', { alt: true, code: 'Numpad8' }), 'Alt+Up'],
+  [ev('Enter', { ctrl: true, code: 'NumpadEnter' }), 'Ctrl+Enter'],
+]) {
+  same(press('runeshape', e).value, want, `campo: ${want} (${e.code}) continua aceito`);
 }
 for (const k of ['Escape', 'Backspace', 'Delete']) same(press('passiveTree', ev(k)).value, '', `campo: ${k} apaga o atalho`);
 same(press('guideHold', ev('Escape')).value, 'Escape', 'campo: ESC vira a tecla de segurar do Guia');
@@ -171,7 +185,7 @@ same(press('openGuide', ev(' ', { alt: true })).value, 'Alt+Space', 'campo: abri
 {
   // Capture swaps with the action that had the key.
   const r = press('runeshape', ev('b', { alt: true }));
-  same([r.all.runeshape, r.all.followBuild], ['Alt+B', 'F9'], 'campo: tecla de outra ação troca as duas');
+  same([r.all.runeshape, r.all.followBuild], ['Alt+B', DEFAULT_HOTKEYS.runeshape], 'campo: tecla de outra ação troca as duas');
   const caps = press('hideout', ev('CapsLock'));
   same([caps.all.hideout, caps.all.omnikey], ['Capslock', 'F5'], 'campo: Caps Lock para outra ação troca com a omnikey');
 }
@@ -201,6 +215,23 @@ for (const [label, e] of [
 same([keyLabel(undefined), keyLabel(''), keyLabel('  '), keyLabel('num7'), keyLabel('UP'), keyLabel('='), keyLabel('Alt+T')], ['—', '—', '—', 'Num 7', '↑', '+', 'Alt+T'], 'nomes das teclas');
 same(singleKeyName({ code: 'Numpad0', key: 'Insert' }), 'num0', 'numpad sem Num Lock');
 same(singleKeyName({ code: '', key: undefined }), '', 'evento sem tecla');
+
+// ---------- "Restore all" in Help ----------
+{
+  const { DestroyRef } = globalThis.__harnessModules['@angular/core'];
+  provide(DestroyRef, { onDestroy: () => undefined });
+  provide(LogToken, { env: () => ({ hotkeyConflicts: [] }) });
+  const { HelpKeysService } = await import(web + 'help/help-keys.service.ts');
+  const restored = (hotkeys) => {
+    const { cfg } = field('runeshape', { ...DEFAULT_HOTKEYS, ...hotkeys });
+    new HelpKeysService().restoreAll();
+    return cfg.config().hotkeys;
+  };
+  same(restored({ hideout: 'F1', priceCheck: '' }), DEFAULT_HOTKEYS, 'restaurar tudo: volta tudo ao padrão');
+  // The reading's key is only in Settings: it stays, and no other action may have the same one.
+  same(restored({ hideout: 'F1', rewardsScan: 'F12' }), { ...DEFAULT_HOTKEYS, rewardsScan: 'F12' }, 'restaurar tudo: a tecla da leitura de recompensas fica');
+  same(restored({ runeshape: '', rewardsScan: 'F10' }), { ...DEFAULT_HOTKEYS, runeshape: 'F9', rewardsScan: 'F10' }, 'restaurar tudo: a tecla da leitura não vai também para outra ação');
+}
 
 // ---------- assignHotkey (beyond scripts/test-hotkey-swap.mjs) ----------
 same(assignHotkey({}, 'x', 'F5'), { x: 'F5' }, 'troca: mapa vazio');
@@ -245,6 +276,9 @@ same([hotkeyGroup('tree'), hotkeyGroup('treeX'), hotkeyGroup('gemSet'), hotkeyGr
   same(hotkeyState(c, 'omnikey'), { keys: 'Caps Lock', state: 'on' }, 'estado: CAPSLOCK em maiúsculas');
   same(hotkeyState(c, 'next').state, 'unset', 'estado: null = sem tecla');
   same(hotkeyState(c, 'prev').state, 'unset', 'estado: atalho que nem existe = sem tecla');
+  // The price window said "Fechar (Esc)" with the Guide on another key, and Esc went to the game.
+  const guide = (guideHold, escMenu = true) => closeKey({ hotkeys: { guideHold }, window: { escMenu } });
+  same([guide('Escape'), guide('F10'), guide(''), guide('Escape', false)], ['Esc', 'F10', '', ''], 'tecla que fecha as janelas: a de segurar do Guia, ou nenhuma com ela desligada');
 }
 
 // ---------- registerHotkeys (main/src/shortcuts/hotkeys.cjs) ----------
@@ -268,13 +302,16 @@ const globalShortcut = {
 const calls = [];
 const fg = { available: true, poeFocused: true, className: 'POEWindowClass' };
 let copies = 0;
+// Copies left for when the player lets go of the hotkey.
+const afterRelease = [];
 const hotkeys = requireMain('shortcuts/hotkeys.cjs', {
   electron: { globalShortcut },
   real: ['app/shared.cjs', 'shortcuts/one-press.cjs', 'shortcuts/guide-keys.cjs'],
   stubs: {
-    'app/win32.cjs': { foregroundInfo: () => fg, sendItemCopy: () => copies++, isKeyDown: () => false, keyRepeatDelayMs: () => 250, vkOf: (k) => (k ? 0x41 : 0) },
+    'app/win32.cjs': { foregroundInfo: () => fg, sendItemCopy: () => copies++, copyItemAfterRelease: (...args) => afterRelease.push(args), modifiersOf: (k) => k.toLowerCase().split('+').slice(0, -1), isKeyDown: () => false, keyRepeatDelayMs: () => 250, vkOf: (k) => (k ? 0x41 : 0) },
     'shortcuts/chat.cjs': { sendChatCommand: async () => undefined },
-    'windowing/stash-window.cjs': { showStash: async () => undefined },
+    'windowing/stash-window.cjs': { toggleStash: async () => undefined },
+    'rewards-scan/rewards-scan.cjs': { rewardsScanOn: () => shared.config?.rewardsScan?.enabled === true, scanOnce: async () => undefined, prepareRewardsScan: () => undefined, stopRewardsScan: () => undefined },
   },
   calls,
 });
@@ -287,7 +324,7 @@ const run = (config, { active = true } = {}) => {
   hotkeys.registerHotkeys();
   return { keys: [...registered.values()].map((r) => r.accel), conflicts: [...shared.hotkeyConflicts] };
 };
-const base = { hotkeys: { ...DEFAULT_HOTKEYS }, price: { enabled: true }, pob: { enabled: false }, itemInfo: { enabled: true, omnikey: true }, window: { escMenu: true } };
+const base = { hotkeys: { ...DEFAULT_HOTKEYS }, price: { enabled: true }, pob: { enabled: false }, itemInfo: { enabled: true, omnikey: true }, window: { escMenu: true }, rewardsScan: { enabled: true } };
 
 {
   const r = run(base, { active: false });
@@ -296,7 +333,7 @@ const base = { hotkeys: { ...DEFAULT_HOTKEYS }, price: { enabled: true }, pob: {
 {
   const r = run(base);
   // Shift+Space is off by default (v20): the Guide opens by holding ESC.
-  const want = ['F5', 'Escape', 'Alt+H', 'F3', 'F6', 'Alt+L', 'Alt+T', 'F7', 'F9', 'Alt+B', 'F8', 'Ctrl+Alt+D', 'Ctrl+D', 'Capslock'];
+  const want = ['F5', 'Escape', 'Alt+H', 'F3', 'F6', 'Alt+L', 'Alt+T', 'F7', 'F10', 'F9', 'Alt+B', 'F8', 'Ctrl+Alt+D', 'Ctrl+D', 'Capslock'];
   same([...r.keys].sort(), [...want].sort(), 'main: atalhos padrão registrados');
   same(r.conflicts, [], 'main: padrão sem conflito');
   ok(!r.keys.some((k) => ['Q', 'E', '=', '-', 'Up', 'Down', 'Left', 'Right'].includes(k)), 'main: teclas de overlay nunca viram atalho global');
@@ -322,10 +359,10 @@ for (const [label, cfg] of [
 }
 {
   // Guide keys changed by the player: ESC and Shift+Space are left to the game.
-  const r = run({ ...base, hotkeys: { ...DEFAULT_HOTKEYS, guideHold: 'F10', openGuide: 'Alt+G' } });
-  ok(r.keys.includes('F10') && r.keys.includes('Alt+G'), 'main: teclas novas do Guia registradas');
+  const r = run({ ...base, hotkeys: { ...DEFAULT_HOTKEYS, guideHold: 'F12', openGuide: 'Alt+G' } });
+  ok(r.keys.includes('F12') && r.keys.includes('Alt+G'), 'main: teclas novas do Guia registradas');
   ok(!r.keys.includes('Escape') && !r.keys.includes('Shift+Space'), 'main: ESC e Shift+Espaço livres para o jogo');
-  same(run({ ...base, hotkeys: { ...DEFAULT_HOTKEYS, guideHold: 'F10' }, window: { escMenu: false } }).keys.includes('F10'), false, 'main: opção do Guia desligada não registra a tecla de segurar');
+  same(run({ ...base, hotkeys: { ...DEFAULT_HOTKEYS, guideHold: 'F12' }, window: { escMenu: false } }).keys.includes('F12'), false, 'main: opção do Guia desligada não registra a tecla de segurar');
   same(run({ ...base, hotkeys: { ...DEFAULT_HOTKEYS, guideHold: 'Shift+Space', openGuide: 'Shift+Space' } }).keys.filter((k) => k === 'Shift+Space').length, 1, 'main: segurar e apertar na mesma tecla registra uma vez');
   // Combinations with Alt on other actions (players asked for Alt+M on the price check).
   const alt = run({ ...base, hotkeys: { ...DEFAULT_HOTKEYS, priceCheck: 'Alt+M', liveSearch: 'Alt+N', toggleHud: 'Ctrl+Shift+H' } });
@@ -360,6 +397,19 @@ for (const sym of ["Alt+'", 'Ctrl+;', 'Alt+[', 'Alt++']) {
   ok(r.keys.includes('F7'), 'main: as outras continuam');
 }
 {
+  // The Guide in front: the warning stays, and goes as soon as the player changes the refused key.
+  taken.add('f5');
+  const other = (hotkeys) => run({ ...base, hotkeys: { ...DEFAULT_HOTKEYS, ...hotkeys } }, { active: false }).conflicts;
+  same([run(base).conflicts, other({}), other({ hideout: 'F10' })], [['F5'], ['F5'], []], 'main: aviso de tecla recusada some quando ela é trocada, sem esperar o jogo');
+  taken.clear();
+  taken.add('f8');
+  const old = { ...DEFAULT_HOTKEYS };
+  delete old.liveSearch;
+  run({ ...base, hotkeys: old });
+  same(run({ ...base, hotkeys: old }, { active: false }).conflicts, ['F8'], 'main: a tecla padrão de um atalho novo continua no aviso');
+  taken.clear();
+}
+{
   const before = shared.hotkeyConflicts;
   run(base, { active: true });
   const again = run(base);
@@ -384,6 +434,17 @@ for (const sent of ['Ctrl+Alt+C', 'ctrl + c', 'CTRL+V', 'Ctrl+A']) {
   registered.get('capslock').fn();
   fg.poeFocused = true;
   same(copies, 1, 'omnikey: com outra janela na frente não copia');
+  // With Shift down the game copies nothing: the copy waits for the player to let go, and the card for the copy.
+  for (const [key, waits] of [['Shift+F2', true], ['Ctrl+Shift+X', true], ['Ctrl+E', false], ['Alt+X', false]]) {
+    run({ ...base, hotkeys: { ...DEFAULT_HOTKEYS, omnikey: key } });
+    Object.assign(shared, { forceShowUntil: 0 });
+    afterRelease.length = copies = 0;
+    registered.get(norm(key)).fn();
+    const looked = () => [calls.filter(([, fn]) => fn === 'expectCopy').length, shared.forceShowUntil > Date.now()];
+    const [atPress, args] = [looked(), afterRelease[0] ?? []];
+    args[1]?.();
+    same([copies, args[0], args[2]?.(), atPress, looked()], waits ? [0, key, true, [0, false], [1, true]] : [1, undefined, undefined, [1, true], [1, true]], `omnikey: ${key} ${waits ? 'copia quando o jogador solta' : 'copia na hora'}`);
+  }
   same(run({ ...base, itemInfo: { enabled: true, omnikey: false } }).keys.includes('Capslock'), false, 'omnikey desligada: Caps Lock livre');
   const noKey = { ...DEFAULT_HOTKEYS };
   delete noKey.omnikey;
@@ -413,11 +474,17 @@ for (const sent of ['Ctrl+Alt+C', 'ctrl + c', 'CTRL+V', 'Ctrl+A']) {
 
 // Keys taken by graphics card overlays: the field warns, the defaults never use one.
 {
-  const { isOverlayKey } = await import(web + 'ui/overlay-keys.ts');
+  const { isGameKey, isOverlayKey } = await import(web + 'ui/overlay-keys.ts');
   same(Object.entries(DEFAULT_HOTKEYS).filter(([, k]) => isOverlayKey(k)), [], 'padrão sem tecla de overlay da placa de vídeo');
   same(['Alt+R', 'Alt+Z', 'Alt+F9', 'Ctrl+Shift+S', 'F12', 'alt+r', 'F9', 'Alt+T', ''].map(isOverlayKey), [true, true, true, true, true, true, false, false, false], 'lista de teclas de overlay (maiúsculas não importam)');
   const warn = (hotkeys, single = false) => field('runeshape', hotkeys, single).c.overlayClash();
   same([warn({ runeshape: 'Alt+R' }), warn({ runeshape: 'F9' }), warn({ runeshape: 'F12' }, true)], [true, false, false], 'campo avisa com tecla de overlay');
+  // The game's own keys: only F8 (its screenshot) is also a default of ours.
+  same(Object.entries(DEFAULT_HOTKEYS).filter(([, k]) => isGameKey(k)), [['liveSearch', 'F8']], 'teclas padrão que o jogo também usa');
+  const game = (hotkeys, single = false) => field('runeshape', hotkeys, single).c.gameClash();
+  same([game({ runeshape: 'Ctrl+E' }), game({ runeshape: 'Ctrl+D' }), game({ runeshape: 'F9' }), game({ runeshape: 'F1' }, true)], [true, false, false, false], 'campo avisa com tecla padrão do jogo');
+  const live = (key) => field('liveSearch', { liveSearch: key }).c.gameClash();
+  same([live('F8'), live('F1'), game({ runeshape: 'F8' })], [false, true, true], 'F8 não avisa na Busca ao vivo, onde já vem de fábrica; nos outros avisa');
   const keys = Object.values(DEFAULT_HOTKEYS).filter((k) => k && !['Q', 'E', '=', '-', 'Up', 'Down', 'Left', 'Right'].includes(k));
   same(keys.length, new Set(keys).size, 'padrão sem tecla repetida');
 }

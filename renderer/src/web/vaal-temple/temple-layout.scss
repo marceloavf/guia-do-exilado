@@ -1,0 +1,146 @@
+.grid {
+  // The board takes the height of the window; the rooms fill what is left beside it.
+  --board: clamp(26rem, calc(100vh - 13.4rem), 66rem);
+  display: grid;
+  grid-template: 'board rooms' minmax(0, 1fr) 'board info' auto 'totals totals' auto / minmax(0, 1fr) 22.5rem;
+  gap: 12px;
+  &.run {
+    align-items: start;
+    grid-template: 'board side' auto 'totals side' 1fr / minmax(0, 1fr) 22.5rem;
+  }
+}
+.board {
+  grid-area: board;
+  display: flex;
+  flex-direction: column;
+  height: var(--board);
+  overflow: hidden;
+}
+.view {
+  container: view / inline-size;
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  app-temple-board {
+    flex: 1;
+    min-height: 0;
+  }
+}
+.rooms {
+  grid-area: rooms;
+  padding-block: 10px;
+  height: 0;
+  min-height: 100%;
+  overflow-y: auto;
+  .alone > & {
+    grid-row-end: span 2;
+  }
+}
+.info {
+  grid-area: info;
+  padding-block: 10px;
+}
+.totals {
+  grid-area: totals;
+}
+.side {
+  grid-area: side;
+  display: grid;
+  gap: 14px;
+}
+// "temple" is the page's container (temple.component.scss).
+@container temple (min-width: 1240px) {
+  .grid {
+    grid-template: 'rooms board' minmax(0, 1fr) 'info board' auto 'totals totals' auto / 20rem minmax(0, 1fr);
+    &.run {
+      grid-template: 'board side' auto 'totals side' 1fr / minmax(0, 1fr) 26rem;
+    }
+  }
+}
+@container temple (max-width: 760px) {
+  .grid,
+  .grid.run {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .totals {
+    order: 1;
+  }
+  .rooms {
+    height: auto;
+    min-height: 0;
+  }
+}
+// The corners around the temple are empty: the controls sit on them.
+.bar,
+.foot {
+  position: absolute;
+  z-index: 2;
+  pointer-events: none;
+  > * {
+    pointer-events: auto;
+  }
+}
+.bar {
+  inset: 0 0 auto;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+.switches {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px 14px;
+}
+.foot {
+  left: 0;
+  bottom: 0;
+  display: grid;
+  gap: 5px;
+  app-temple-checks {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  // The corner is too small for it, between the entrance and the zoom: it goes under the temple.
+  @container view (max-width: 660px) {
+    position: static;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 2px 14px;
+    padding-top: 6px;
+    app-temple-checks {
+      display: contents;
+      font-size: var(--fs-xs);
+    }
+  }
+}
+.steps {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+  font-size: var(--fs-sm);
+  input {
+    flex: 1;
+    min-width: 80px;
+    padding: 0;
+    box-shadow: none;
+    accent-color: var(--copper);
+  }
+  b {
+    white-space: nowrap;
+  }
+}
+.icon-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}

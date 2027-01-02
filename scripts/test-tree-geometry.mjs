@@ -1,5 +1,6 @@
 // Usage: npm run test:tree
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { createRequire, registerHooks } from 'node:module';
 
@@ -11,6 +12,7 @@ const geo = await import('../renderer/src/web/passive-tree/tree-geometry.ts');
 const diffMod = await import('../renderer/src/web/passive-tree/tree-diff.ts');
 const sceneMod = await import('../renderer/src/web/passive-tree/tree-scene.ts');
 const followPaint = await import('../renderer/src/web/builds/follow/follow-tree-paint.ts');
+const { nodeFor } = await import('../renderer/src/web/passive-tree/node-for.ts');
 
 const root = path.resolve(import.meta.dirname, '..');
 const require = createRequire(import.meta.url);
@@ -25,6 +27,64 @@ const ok = (cond, msg) => {
 };
 const same = (a, b, msg) => ok(JSON.stringify(a) === JSON.stringify(b), `${msg}: ${JSON.stringify(a)} != ${JSON.stringify(b)}`);
 const near = (a, b, msg, eps = 1e-6) => ok(Math.abs(a - b) <= eps, `${msg}: ${a} != ${b}`);
+
+// Some passives are another one in a class or ascendancy: read from the player's PoB2 folder.
+{
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'guia-pob2-'));
+  const write = (file, text) => {
+    fs.mkdirSync(path.dirname(path.join(dir, file)), { recursive: true });
+    fs.writeFileSync(path.join(dir, file), text);
+  };
+  for (const f of ['Launch.lua', 'Modules/Main.lua', 'Modules/Build.lua', 'Data/ModItem.lua', 'lua51.dll', 'lua/xml.lua']) write(f, '');
+  const life = { name: 'Vida', stats: ['10% de vida'] };
+  const raw = {
+    classes: [
+      { name: 'Witch', integerId: 1, ascendancies: [{ id: 'Infernalist', name: 'Infernalist' }, { id: 'Lich', name: 'Lich' }] },
+      { name: 'Ranger', integerId: 2, ascendancies: [{ id: 'Deadeye', name: 'Deadeye' }] },
+    ],
+    groups: [{ x: 0, y: 0, orbits: [0], nodes: ['1', '2', '3', '4'] }],
+    nodes: {
+      1: { skill: 1, group: 1, orbit: 0, orbitIndex: 0, ...life, isSwitchable: true, options: { Witch: { name: 'Lacaios', stats: ['10% de dano de lacaio'] }, Lich: { name: 'Lich', stats: ['Só do Lich'] }, Ranger: { ...life } } },
+      2: { skill: 2, group: 1, orbit: 0, orbitIndex: 0, ...life, isSwitchable: true, options: { Lich: { name: 'Só outro nome' } } },
+      3: { skill: 3, group: 1, orbit: 0, orbitIndex: 0, ...life, options: [{ name: 'Escolha', stats: ['nada'] }] },
+      4: { skill: 4, group: 1, orbit: 0, orbitIndex: 0, ...life, isSwitchable: true, options: { Ranger: { ...life }, Witch: {} } },
+      5: { skill: 5, name: 'Recompensa', isQuestReward: true },
+    },
+    constants: { orbitRadii: [0], skillsPerOrbit: [1] },
+  };
+  write('TreeData/9_9/tree.json', JSON.stringify(raw));
+  const res = pob2.treeJson(dir, '9_9');
+  fs.rmSync(dir, { recursive: true, force: true });
+  ok(res.ok, `pasta do PoB2 lida: ${JSON.stringify(res).slice(0, 300)}`);
+  const t = res.data;
+  same([t?.nodes['5'], t?.quest], [undefined, [5]], 'recompensa de missão fica fora do desenho, mas é conhecida');
+  const at = (id, ...cls) => {
+    const n = nodeFor(t, id, ...cls);
+    return [n?.name, n?.stats?.[0]];
+  };
+  same(t?.nodes['1']?.byClass, { Witch: { name: 'Lacaios', stats: ['10% de dano de lacaio'] }, Lich: { name: 'Lich', stats: ['Só do Lich'] } }, 'só guarda o que muda');
+  same([t?.nodes['3']?.byClass, t?.nodes['4']?.byClass], [undefined, undefined], 'ponto de escolha e textos iguais: nada a trocar');
+  same(at(1, 1, 0), ['Lacaios', '10% de dano de lacaio'], 'a Witch vê o texto dela');
+  same(at(1, 1, 2), ['Lacaios', '10% de dano de lacaio'], 'a classe vale antes da ascendência, como no PoB2');
+  same(at(1, 2, 1), ['Vida', '10% de vida'], 'a Ranger vê o texto comum');
+  same(at(1), ['Vida', '10% de vida'], 'sem classe: texto comum');
+  same(at(2, 1, 1), ['Vida', '10% de vida'], 'outra ascendência: texto comum');
+  same(at(2, 1, 2), ['Só outro nome', '10% de vida'], 'troca só da ascendência herda o efeito');
+  same([nodeFor(t, 99, 1, 0), nodeFor(null, 1, 1, 0)], [undefined, undefined], 'ponto que não existe');
+  const named = (tree, ...names) => {
+    const c = diffMod.classIds(t.classes, tree, ...names);
+    return at(1, c.classId, c.ascendClassId);
+  };
+  same(named({}, 'witch', 'Lich'), ['Lacaios', '10% de dano de lacaio'], 'árvore do Maxroll ou do Mobalytics: a classe vem do nome na build');
+  same(diffMod.classIds(t.classes, {}, 'Witch', 'lich'), { classId: 1, ascendClassId: 2 }, 'a ascendência também vem do nome');
+  same(named({ classId: 2, ascendClassId: 1 }, 'Witch', 'Lich'), ['Vida', '10% de vida'], 'o número que veio na árvore vale antes do nome');
+  same([diffMod.classIds(t.classes, {}, '', ''), diffMod.classIds(t.classes, {}, 'Druida', '')], [{}, {}], 'classe que não veio ou não existe na árvore: texto comum');
+  // Each site writes the ascendancy its own way: the name, the address of the page or PoB2's id.
+  const ascendancies = [{ id: 'Infernalist', name: 'Infernalist' }, { id: 'Witch2', name: 'Blood Mage' }, { id: 'Lich', name: 'Abyssal Lich' }];
+  const asc = (name) => diffMod.classIds([{ id: 1, name: 'Witch', startNode: null, ascendancies }], {}, 'Witch', name).ascendClassId;
+  same(['Blood Mage', 'blood-mage', 'BloodMage', 'Abyssal Lich', 'lich'].map(asc), [2, 2, 2, 3, 3], 'ascendência escrita de outro jeito é a mesma');
+  same([asc(''), asc('Deadeye')], [0, 0], 'sem ascendência, ou de outra classe: só a classe conta');
+}
 
 {
   const { PAN_IDLE, PAN_DEAD_ZONE, panStep } = require(path.join(root, 'main/src/windowing/tree-pan.cjs'));
@@ -117,8 +177,11 @@ same(sceneMod.buildScene(toy, diffMod.diffSpecs([2, 6], []), null, null).nodes.m
 const sets = sceneMod.buildScene(toy, diffMod.diffSpecs([2, 3, 4], [2, 5, 6]), null, 1, { set1: [3], set2: [4, 5] });
 same(sets.nodes.map((n) => `${n.id}:${n.set}`).sort(), ['1:0', '2:0', '3:1', '4:2', '5:0'], 'conjuntos de arma: 3 no 1, 4 no 2, removido sem conjunto');
 same(sets.edges.map((e) => `${e.state}:${e.set}`).sort(), ['added:1', 'added:1', 'kept:0', 'removed:0'], 'linhas de um ponto do conjunto levam a cor dele');
-const attrs = sceneMod.buildScene(toy, diffMod.diffSpecs([2, 3, 4], [2, 5, 6]), null, 1, { str: [2], dex: [5], int: [4] });
-same(attrs.nodes.filter((n) => n.attr).map((n) => `${n.id}:${n.attr}`).sort(), ['2:str', '4:int'], 'atributo escolhido no ponto, removido sem marca');
+const third = sceneMod.buildScene(toy, diffMod.diffSpecs([2, 3, 4], [2, 5, 6]), null, 1, { set2: [4], set3: [3] });
+same(third.nodes.map((n) => `${n.id}:${n.set}`).sort(), ['1:0', '2:0', '3:3', '4:2', '5:0'], '3º conjunto de arma do Master at Arms');
+const toyAttrs = { ...toy, nodes: Object.fromEntries(Object.entries(toy.nodes).map(([id, n]) => [id, { ...n, attribute: id !== '3' }])) };
+const attrs = sceneMod.buildScene(toyAttrs, diffMod.diffSpecs([2, 3, 4], [2, 5, 6]), null, 1, { str: [2, 3], dex: [5], int: [4] });
+same(attrs.nodes.filter((n) => n.attr).map((n) => `${n.id}:${n.attr}`).sort(), ['2:str', '4:int'], 'atributo escolhido no ponto; removido ou ponto que não é de atributo, sem marca');
 
 // Hover on the Build do guia tree: nearest drawn node within its radius plus a few screen px.
 {
@@ -208,6 +271,17 @@ if (!real.ok) {
     ok(notable?.name && notable.stats?.length && notable.stats.every((s) => typeof s === 'string'), 'notável com nome e descrição');
     console.log(`árvore real 0_5: ${count} nós iguais ao PoB2, ${arcs} arcos, ${lines} linhas`);
   }
+}
+
+// Points of a stage as PoB2 counts them: a weapon set point is spent once, for a node in every set.
+{
+  const node = (id, extra = {}) => ({ id, ...extra });
+  const tree = { nodes: Object.fromEntries([node(1, { classesStart: ['Witch'] }), ...[2, 3, 4, 5, 6, 7].map((id) => node(id)), node(8, { ascendancy: 'Lich' })].map((n) => [n.id, n])) };
+  const count = (nodes, ...sets) => Object.values(followPaint.stagePoints(tree, new Set(nodes), sets.map((s) => new Set(s))));
+  same(count([1, 2, 3, 4, 5, 6, 7, 8], [4, 5, 6], [7]), [5, 1], 'os dois conjuntos de arma dividem os mesmos pontos');
+  same(count([2, 3, 4, 5, 6, 7], [3], [4, 5], [6, 7]), [3, 0], 'com três conjuntos, só o que usa mais pontos conta');
+  same(count([2, 3, 4, 5], [5, 6, 7]), [4, 0], 'ponto do conjunto que não é desta contagem não desconta nada');
+  same(count([2, 3, 4, 5, 6], [4, 5], [4, 5]), [5, 0], 'o mesmo ponto nos dois conjuntos conta uma vez');
 }
 
 // Newest tree (read from tree.lua): every node where PoB2 puts it, and the Shadow class present.

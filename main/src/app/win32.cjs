@@ -22,6 +22,7 @@ function load() {
       GetClipboardSequenceNumber: user32.func('uint32_t __stdcall GetClipboardSequenceNumber()'),
       IsClipboardFormatAvailable: user32.func('bool __stdcall IsClipboardFormatAvailable(uint32_t format)'),
       GetAsyncKeyState: user32.func('int16_t __stdcall GetAsyncKeyState(int vKey)'),
+      GetSystemMetrics: user32.func('int __stdcall GetSystemMetrics(int index)'),
       keybd_event: user32.func('void __stdcall keybd_event(uint8_t vk, uint8_t scan, uint32_t flags, uintptr_t extra)'),
       MapVirtualKeyW: user32.func('uint32_t __stdcall MapVirtualKeyW(uint32_t code, uint32_t mapType)'),
       GetWindowThreadProcessId: user32.func('uint32_t __stdcall GetWindowThreadProcessId(void* hWnd, _Out_ uint32_t* pid)'),
@@ -76,6 +77,9 @@ function load() {
   return api;
 }
 
+/** Goes with every key the app sends, so the key shield tells them from the player's. */
+const OWN_KEY_MARK = 0x67646521;
+
 /** Presses/releases a key sending the virtual code AND the scancode (like a real keyboard). */
 function kb(a, vk, flags) {
   let scan = 0;
@@ -84,7 +88,7 @@ function kb(a, vk, flags) {
   } catch {
     scan = 0;
   }
-  a.keybd_event(vk, scan, flags, 0);
+  a.keybd_event(vk, scan, flags, OWN_KEY_MARK);
 }
 
 // An Alt let go with no other key seen since it went down (the hotkey's letter never reaches the game) opens the
@@ -258,6 +262,18 @@ function gameWindowExists() {
   if (!a || !a.FindWindowW) return null;
   try {
     return !!a.FindWindowW('POEWindowClass', null);
+  } catch {
+    return null;
+  }
+}
+
+// The same, leaving PoE1 out: it has the same class.
+function poe2WindowExists() {
+  if (!gameWindowExists()) return gameWindowExists();
+  const a = load();
+  try {
+    if (a.FindWindowW('POEWindowClass', 'Path of Exile 2')) return true;
+    return !/^path of exile\s*$/i.test(readWide(a.GetWindowTextW, a.FindWindowW('POEWindowClass', null)).trim());
   } catch {
     return null;
   }
@@ -507,22 +523,30 @@ function restoreForeground(hwnd) {
   }
 }
 
+// A modifier the player still holds, from the hotkey or while clicking a card or a menu row, goes up first, or the game gets
+// Alt+Enter / Ctrl+Alt+V. True = one was down.
+function liftHeld(a, vks) {
+  const down = vks.filter((vk) => isKeyDown(vk));
+  for (const vk of down) liftKey(a, vk);
+  return down.length > 0;
+}
+
 // CHAT MACRO: Enter, Ctrl+V, Enter. One player key = one message, only with PoE2 in front.
 // Resolves false when canSend says no after the wait (game no longer in front): nothing typed then.
-async function sendChatPaste(heldAccelerator = '', canSend = () => true) {
+async function sendChatPaste(canSend = () => true) {
   const a = load();
   if (!a) return false;
   const VK_RETURN = 0x0d;
   const VK_CONTROL = 0x11;
   const VK_V = 0x56;
   const KEYUP = 0x0002;
-  // The hotkey's own modifiers may still be held: release them first, or the game gets Alt+Enter / Ctrl+Alt+V.
-  const down = modifiersOf(heldAccelerator).map((m) => MOD_VK[m]).filter((vk) => isKeyDown(vk));
-  for (const vk of down) liftKey(a, vk);
+  const modifiers = [VK_SHIFT, VK_CONTROL, VK_ALT];
   // Same as the item copy: keys sent in the instant a modifier goes up could be lost by the game.
-  if (down.length) {
+  if (liftHeld(a, modifiers)) {
     await new Promise((r) => setTimeout(r, MOD_SETTLE_MS));
     if (!canSend()) return false;
+    // Windows repeats a held key: it may be down again.
+    liftHeld(a, modifiers);
   }
   kb(a, VK_RETURN, 0);
   kb(a, VK_RETURN, KEYUP);
@@ -598,12 +622,30 @@ function keyRepeatDelayMs() {
   return 4 * REPEAT_DELAY_STEP_MS;
 }
 
-// Only reads the key state; the game still receives the key.
-function isKeyDown(vk) {
+const SM_SWAPBUTTON = 23;
+const VK_LBUTTON = 0x01;
+const VK_RBUTTON = 0x02;
+// Windows reads the physical buttons here: with a left-handed mouse the main one is the right.
+function mouseKey(a, vk) {
+  if ((vk !== VK_LBUTTON && vk !== VK_RBUTTON) || !a.GetSystemMetrics(SM_SWAPBUTTON)) return vk;
+  return vk === VK_LBUTTON ? VK_RBUTTON : VK_LBUTTON;
+}
+
+// The key shield (shortcuts/key-shield.cjs) hides the repeats of a hotkey's letter from Windows too: it says which one the player holds.
+let shielded = () => false;
+function setShieldedKeys(isShielded) {
+  shielded = isShielded;
+}
+
+// Also true for a letter held back by the shield, even after the app faked its release.
+const isKeyDown = (vk) => shielded(vk) || windowsKeyDown(vk);
+
+// Only reads the key state.
+function windowsKeyDown(vk) {
   const a = load();
   if (!a) return false;
   try {
-    return (a.GetAsyncKeyState(vk) & 0x8000) !== 0;
+    return (a.GetAsyncKeyState(mouseKey(a, vk)) & 0x8000) !== 0;
   } catch {
     return false;
   }
@@ -619,11 +661,17 @@ function sendKeyTap(vk) {
 }
 
 // Only after the player picks a search in the quick menu: one choice = one key pair.
-function sendCtrlTap(vk) {
+// Alt and Shift are lifted as in sendChatPaste.
+async function sendCtrlTap(vk, canSend = () => true) {
   const a = load();
   if (!a) return false;
   const VK_CONTROL = 0x11;
   const KEYUP = 0x0002;
+  if (liftHeld(a, [VK_SHIFT, VK_ALT])) {
+    await new Promise((r) => setTimeout(r, MOD_SETTLE_MS));
+    if (!canSend()) return false;
+    liftHeld(a, [VK_SHIFT, VK_ALT]);
+  }
   kb(a, VK_CONTROL, 0);
   kb(a, vk, 0);
   kb(a, vk, KEYUP);
@@ -721,6 +769,6 @@ function gameWindowBelow(handle) {
   return null;
 }
 
-module.exports = { runningGameFolder, copyItemAfterRelease, cancelCopyAfterRelease, sameWindow, gameWindowBelow, gameClientRect, windowZOrder, watchForeground, setExtraTitle, foregroundHandle, restoreForeground, focusGameWindow, copyItemForPrice, copyDeadline, COPY_WAIT_MS, modifiersOf, foregroundInfo, foregroundGameElevated, gameWindowExists, sendItemCopy, clipboardSequence,
+module.exports = { runningGameFolder, copyItemAfterRelease, cancelCopyAfterRelease, sameWindow, gameWindowBelow, gameClientRect, windowZOrder, watchForeground, setExtraTitle, foregroundHandle, restoreForeground, focusGameWindow, copyItemForPrice, copyDeadline, COPY_WAIT_MS, modifiersOf, foregroundInfo, foregroundGameElevated, gameWindowExists, poe2WindowExists, sendItemCopy, clipboardSequence,
   clipboardHasFiles,
-  disableWindowTransitions, sendChatPaste, isKeyDown, keyRepeatDelayMs, vkOf, sendKeyTap, sendCtrlTap, matchGame };
+  disableWindowTransitions, sendChatPaste, isKeyDown, windowsKeyDown, setShieldedKeys, OWN_KEY_MARK, keyRepeatDelayMs, vkOf, sendKeyTap, sendCtrlTap, matchGame };

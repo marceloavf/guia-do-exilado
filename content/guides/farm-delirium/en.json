@@ -4,54 +4,30 @@
   "category": "farm",
   "level": "intermediario",
   "readMin": 3,
-  "desc": "Farm Delirium with Grand Mirrors and reach the Simulacrum.",
+  "desc": "Farm Delirium with Grand Mirrors and reach 200% Delirious.",
   "cover": "cover.png",
   "creator": "zahduk",
   "about": [
     {
       "t": "p",
-      "text": "Before you start, complete your Atlas tree and your Delirium tree."
+      "text": "The focus is **Simulacrum Splinters** and **Grand Mirrors**, to spread Delirium over the area you will farm."
     },
     {
       "t": "p",
-      "text": "Delirium nodes that make a difference. Some only unlock after your first Grand Mirror and your first Simulacrum."
+      "text": "It goes well with Boss Rush. You can do both together."
     },
     {
-      "t": "table",
-      "head": [
-        "Node",
-        "Effect"
-      ],
-      "rows": [
-        [
-          "Grand Mirror chance nodes",
-          "Raise the chance of a Grand Mirror when you kill the boss in the fog"
-        ],
-        [
-          "\"I see your true nature now!\"",
-          "A fragment that guarantees a Grand Mirror can show up in the fog"
-        ],
-        [
-          "\"Are you sure you want to do that?\"",
-          "Maps with a Grand Mirror also get a Delirium mirror"
-        ],
-        [
-          "\"Is this about me... or you?\"",
-          "Simulacrum Splinters drop in areas level 75 or higher. Without it, almost no splinters drop"
-        ],
-        [
-          "\"You can't scare me anymore!\"",
-          "Unique monsters in the fog can drop Potent Liquid Emotions"
-        ],
-        [
-          "\"Recurring Nightmares\"",
-          "More delirium and fog that reaches farther. Unlocks after you kill the Delirium boss"
-        ]
+      "t": "p",
+      "text": "Prices change with the market. Adapt what you invest to your build and your currency."
+    },
+    {
+      "t": "links",
+      "items": [
+        {
+          "label": "See the full tree on Mobalytics",
+          "url": "https://mobalytics.gg/poe-2/profile/zahduk-yrhbbw/atlas-trees/c0b292e9-3bcc-4537-b0c8-72173edc4393"
+        }
       ]
-    },
-    {
-      "t": "p",
-      "text": "**Atlas Master.** Recommended: **Doryani** with **Stitch the Flesh**, **Improved Calibration**, **Hidden Patterns** and **Remnants of Greatness**."
     }
   ],
   "chapters": [
@@ -62,7 +38,7 @@
       "blocks": [
         {
           "t": "p",
-          "text": "Use three **Delirium Tablets**. You can just use an Orb of Alchemy and go, or buy them with the mods below for more profit."
+          "text": "Use three **Delirium Tablets**. You can use an Orb of Alchemy and go, or buy them with these mods:"
         },
         {
           "t": "table",
@@ -73,24 +49,32 @@
           "rows": [
             [
               "**#% increased Stack size of Simulacrum Splinters found in Map**",
-              "More Simulacrum Splinters per stack"
+              "More Splinters per stack"
             ],
             [
               "**Delirium Encounters in Map are #% more likely to spawn Unique Bosses**",
-              "More unique bosses in the fog"
+              "More bosses in the fog"
             ],
             [
               "**Delirium Fog in Map spawns #% increased Fracturing Mirrors**",
               "More mirrors in the fog"
+            ],
+            [
+              "**Monsters have #% increased Effectiveness**",
+              "The best prefix"
             ]
           ]
+        },
+        {
+          "t": "p",
+          "text": "**Cheap option:** the unique Tablet **Clear Skies**. The fog doesn't fade, so it is easier to kill the boss with Delirium active."
         },
         {
           "t": "code",
           "label": "Good Delirium Tablets",
           "pattern": "\"(liri)\" \"ndo|eness$|f rare m|rity$|fra|tac|har|nco\"",
           "patternPt": "",
-          "note": "Highlights only Delirium Tablets with the mods above or with good loot mods."
+          "note": "Highlights only Delirium Tablets with the recommended mods or with good loot mods."
         },
         {
           "t": "goto",
@@ -106,11 +90,15 @@
       "blocks": [
         {
           "t": "p",
-          "text": "A Waystone with **6 mods** is enough to use all three Tablets. Its mods don't matter in this farm."
+          "text": "Any **6-mod** Waystone, so you can use three Tablets. If it isn't expensive, prefer **Monster Rarity** and **Pack Size**."
         },
         {
           "t": "p",
-          "text": "If a **T16** drops, corrupt it and sell it for extra profit."
+          "text": "The map has to be level 75 or higher to drop Simulacrum Splinters."
+        },
+        {
+          "t": "p",
+          "text": "If a **T16** drops, corrupt it and sell it."
         },
         {
           "t": "goto",
@@ -120,21 +108,181 @@
       ]
     },
     {
-      "id": "como-rodar",
-      "title": "How to run",
-      "intro": "Two ways to run the map and what to do with the Grand Mirror.",
+      "id": "chegar-a-200",
+      "title": "How to reach 200%",
+      "intro": "How to raise the fog of the Grand Mirror.",
       "blocks": [
         {
           "t": "p",
-          "text": "The goal is to get a **Grand Mirror** and spread Delirium over the Atlas regions where you will farm. This farm pairs well with Boss rush: run both together."
+          "text": "The Grand Mirror fog starts at 10% and goes up with each map:"
         },
+        {
+          "t": "table",
+          "head": [
+            "What adds up",
+            "How much"
+          ],
+          "rows": [
+            [
+              "Completed map",
+              "10%"
+            ],
+            [
+              "Each boss",
+              "3%"
+            ],
+            [
+              "Each rare",
+              "1%"
+            ]
+          ]
+        },
+        {
+          "t": "p",
+          "text": "Raise it with common maps. Save **Cities** and your best maps for when you reach 200%."
+        },
+        {
+          "t": "p",
+          "text": "**Fast way:** three **Expedition Tablets** with **Expeditions contain # buried Strongboxes in Map** and **Monster Rarity**, with **Hilda** as the master. Use Orb of Alchemy and Exalted Orb on the Strongboxes before opening them."
+        }
+      ]
+    },
+    {
+      "id": "arvore-e-mestre",
+      "title": "Tree and master",
+      "intro": "What to pick in the Atlas and Delirium trees.",
+      "blocks": [
+        {
+          "t": "h",
+          "text": "Atlas tree"
+        },
+        {
+          "t": "table",
+          "head": [
+            "Point",
+            "Choice"
+          ],
+          "rows": [
+            [
+              "**The Journey Ahead**",
+              "Effectiveness"
+            ],
+            [
+              "**Grass Mastery**",
+              "Effectiveness"
+            ],
+            [
+              "**Desert Mastery**",
+              "Effectiveness"
+            ]
+          ]
+        },
+        {
+          "t": "h",
+          "text": "Delirium tree"
+        },
+        {
+          "t": "table",
+          "head": [
+            "Point",
+            "Choice"
+          ],
+          "rows": [
+            [
+              "**Recurring Nightmares**",
+              "Option 2: the fog reaches +4 maps"
+            ],
+            [
+              "**Is this about me... or you?**",
+              "Required. Without it, no Simulacrum Splinters drop"
+            ],
+            [
+              "**I know your childhood fears...**",
+              "Leave it unallocated"
+            ]
+          ]
+        },
+        {
+          "t": "callout",
+          "kind": "warn",
+          "text": "**I know your childhood fears...** turns 20% of Liquid Emotions into Ancient ones, which only work on Timelost Jewels and are usually worth less. Points in this tree can't be refunded."
+        },
+        {
+          "t": "h",
+          "text": "Atlas Master"
+        },
+        {
+          "t": "table",
+          "head": [
+            "Master",
+            "Points"
+          ],
+          "rows": [
+            [
+              "**Doryani** (main)",
+              "**Stitch the Flesh**, **Improved Calibration**, **Hidden Patterns** and **Remnants of Greatness**"
+            ],
+            [
+              "**Jado** (also works)",
+              "**Unexpected Missions**, **Unforeseen Threats**, **Partial Translations** and **Keen Appraisal**"
+            ]
+          ]
+        },
+        {
+          "t": "p",
+          "text": "**Jado** is more worth it with Tablets that have high mods."
+        }
+      ]
+    },
+    {
+      "id": "como-rodar",
+      "title": "How to run the map",
+      "intro": "Two ways to run and what to do with the Grand Mirror.",
+      "blocks": [
         {
           "t": "h",
           "text": "Map rush (recommended)"
         },
         {
           "t": "p",
-          "text": "Activate the Delirium mirror at the start and run straight to the boss. On the way, do the orange mirrors, which spawn unique bosses. Skip the other mechanics. Kill the boss, end the Delirium and go to the next map."
+          "text": "**1.** Activate the mirror at the start and run to the boss."
+        },
+        {
+          "t": "p",
+          "text": "**2.** On the way, go through the orange, purple and blue crystals. Ignore the rest."
+        },
+        {
+          "t": "p",
+          "text": "**3.** Kill the boss and only then end the Delirium."
+        },
+        {
+          "t": "h",
+          "text": "Crystals on the bar"
+        },
+        {
+          "t": "table",
+          "head": [
+            "Colour",
+            "What it is"
+          ],
+          "rows": [
+            [
+              "**Orange**",
+              "A boss, or a guaranteed Grand Mirror"
+            ],
+            [
+              "**Purple**",
+              "Stronger monsters with more reward. Skip it if your build is struggling"
+            ],
+            [
+              "**Blue**",
+              "Holds the fog"
+            ],
+            [
+              "**Red**",
+              "Loathsome Mire. You can skip it"
+            ]
+          ]
         },
         {
           "t": "h",
@@ -142,7 +290,15 @@
         },
         {
           "t": "p",
-          "text": "Don't activate the mirror at the start. Run until you unlock the boss checkpoint, go back and activate the mirror. Use the checkpoint to reach the boss and kill it with Delirium active. Only end the Delirium after the boss."
+          "text": "**1.** Run to the boss checkpoint without activating the mirror."
+        },
+        {
+          "t": "p",
+          "text": "**2.** Go back, activate the mirror and use the checkpoint."
+        },
+        {
+          "t": "p",
+          "text": "**3.** Kill the boss with Delirium active."
         },
         {
           "t": "h",
@@ -150,38 +306,7 @@
         },
         {
           "t": "p",
-          "text": "When the Grand Mirror notice shows up, search **\"Grand Mirror\"** on the Atlas and run that map right away. After you kill the boss and its reflection, run the maps next to it to push the fog to 100% and open the Simulacrum."
-        }
-      ]
-    },
-    {
-      "id": "erros-comuns",
-      "title": "Common mistakes",
-      "blocks": [
-        {
-          "t": "callout",
-          "kind": "bad",
-          "text": "**Ending the Delirium before the boss.** Only end it after the boss dies."
-        },
-        {
-          "t": "callout",
-          "kind": "bad",
-          "text": "**Staying out of the fog.** The fog moves and fades behind you. Stay inside it and keep killing."
-        },
-        {
-          "t": "callout",
-          "kind": "bad",
-          "text": "**Not allocating \"Is this about me... or you?\".** Without it, almost no splinters drop and the farm loses much of its profit."
-        },
-        {
-          "t": "callout",
-          "kind": "bad",
-          "text": "**High delirium on a weak character.** The more delirium, the stronger the monsters. Raise it slowly."
-        },
-        {
-          "t": "callout",
-          "kind": "bad",
-          "text": "**Using the Simulacrum in the Map Device.** Use it on the Atlas, on a map with 100% fog."
+          "text": "Look for **Grand Mirror** in the Atlas search and run that map. There are two bosses: kill both, click the mirror and choose where to spread the fog."
         }
       ]
     }

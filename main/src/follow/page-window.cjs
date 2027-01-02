@@ -3,7 +3,7 @@
 // also PoE Vault's planner, which writes the build into its own address once the page runs.
 // Its own session blocks every request outside the site; a Cloudflare check shows the window so the player solves it.
 const { HOSTS } = require('./import-input.cjs');
-const { MAX_BYTES } = require('./import-net.cjs');
+const { MAX_BYTES, statusError } = require('./import-net.cjs');
 const { fail, FollowError } = require('./follow-errors.cjs');
 const { tr } = require('../app/lang.cjs');
 
@@ -19,6 +19,10 @@ const CHALLENGE_TIMEOUT_MS = 180000;
 // Once the site's page is up, the build shows within a few seconds or it is not there.
 const LOADED_GRACE_MS = 8000;
 const POLL_MS = 500;
+// A page that is up and asked for nothing in these looks (5 s) has no character to show.
+const IDLE_LOOKS = 10;
+// The Cloudflare check is still asked once after the time ran out, so the player gets the right message.
+const CHECK_MIN_MS = 500;
 const WINDOW_SIZE = { width: 1000, height: 760 };
 const SKIPPED_TYPES = new Set(['image', 'media', 'font']);
 
@@ -106,6 +110,8 @@ function openWindow(siteKey) {
   win.on('closed', () => {
     if (!state.done) state.closedByUser = true;
   });
+  // The window of a crashed page is closed for it (crash-reload.cjs): the player did not cancel anything.
+  wc.on('render-process-gone', () => (state.failed = state.done = true));
   wc.on('did-fail-load', (_e, code, _desc, _url, isMainFrame) => {
     // -3 = aborted: a redirect or the Cloudflare check reloading the page.
     if (isMainFrame && code !== -3) state.failed = true;
@@ -146,22 +152,31 @@ async function exec(state, js) {
   }
 }
 
+// A site that never answers keeps a script waiting forever: after `ms` it counts as no answer yet.
+function within(promise, ms) {
+  let timer = null;
+  const late = new Promise((resolve) => (timer = setTimeout(resolve, Math.max(0, ms), null)));
+  return Promise.race([promise, late]).finally(() => clearTimeout(timer));
+}
+
 // Repeats step() until it returns a value; the window appears while Cloudflare asks for a check (silent: gives up instead).
 async function until(state, step, silent = false) {
   let deadline = Date.now() + HIDDEN_TIMEOUT_MS;
+  // One answer may take all of it, past the shorter wait for a page that is already up.
+  let longest = deadline;
   for (;;) {
     if (state.closedByUser) fail('cancelled');
     if (state.failed) fail('network');
-    const value = await step();
+    const value = await within(step(), longest - Date.now());
     if (value != null) return value;
     if (state.loaded && !state.shown) {
       state.loadedAt ||= Date.now();
       deadline = Math.min(deadline, state.loadedAt + LOADED_GRACE_MS);
     }
-    if (!state.shown && (await exec(state, CHALLENGE_JS)) === true) {
+    if (!state.shown && (await within(exec(state, CHALLENGE_JS), Math.max(CHECK_MIN_MS, deadline - Date.now()))) === true) {
       if (silent) fail('blocked');
       state.shown = true;
-      deadline = Date.now() + CHALLENGE_TIMEOUT_MS;
+      longest = deadline = Date.now() + CHALLENGE_TIMEOUT_MS;
       state.win.center();
       state.win.show();
       state.win.focus();
@@ -191,7 +206,7 @@ async function pageFetch(siteKey, pageUrl, path, { silent = false } = {}) {
   });
 }
 
-function attachCapture(state, siteKey, capture, bodies) {
+function attachCapture(state, siteKey, capture, bodies, { onRequest, onStatus } = {}) {
   const dbg = state.win.webContents.debugger;
   const wanted = new Set();
   try {
@@ -206,6 +221,8 @@ function attachCapture(state, siteKey, capture, bodies) {
       capture(params.request.url)
     )
       wanted.add(params.requestId);
+    if (method === 'Network.requestWillBeSent' && urlOk(params.request?.url, SITES[siteKey].hosts)) onRequest?.(params.request.url);
+    if (method === 'Network.responseReceived' && urlOk(params.response?.url, SITES[siteKey].hosts)) onStatus?.(params);
     if (method !== 'Network.loadingFinished' || !wanted.has(params.requestId)) return;
     wanted.delete(params.requestId);
     try {
@@ -254,4 +271,66 @@ async function pageCapture(siteKey, pageUrl, { stateJs, pick, capture, silent = 
   });
 }
 
-Object.assign(exports, { pageFetch, pageCapture, isPageContents });
+// What the page's copy button copies goes here, never to the player's clipboard.
+const COPY_TRAP_JS = `(() => {
+  const keep = (v) => { if (typeof v === 'string' && v.trim()) window.__copied = v; };
+  const write = async (items) => {
+    for (const item of items) if (item.types.includes('text/plain')) { const v = await item.getType('text/plain'); keep(typeof v === 'string' ? v : await v.text()); }
+  };
+  window.__copied = '';
+  Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { write, writeText: async (v) => keep(v) } });
+  document.execCommand = (name) => (name === 'copy' && keep(document.activeElement?.value ?? String(getSelection())), true);
+})()`;
+
+// Presses the page's own copy button (label = regex source) → { text, seen }; seen = pick(json) of a reply the page asked for (capture(url)).
+// api(url) = the page's own requests whose failure means the site is not answering.
+async function pageCopy(siteKey, pageUrl, { label, capture, api, pick }) {
+  if (!urlOk(pageUrl, SITES[siteKey].hosts)) fail('unsupported');
+  return inWindow(siteKey, async (state) => {
+    const bodies = [];
+    await state.win.loadURL('about:blank');
+    const status = { page: 0, api: 0 };
+    let asked = false;
+    let idle = 0;
+    attachCapture(state, siteKey, capture, bodies, {
+      onRequest: (url) => (asked ||= api(url)),
+      onStatus: ({ type, response }) => {
+        if (type === 'Document') status.page = response.status;
+        else if (api(response.url)) status.api = response.status;
+      },
+    });
+    const checkSite = () => {
+      const bad = [status.page, status.api].find((s) => s >= 400);
+      if (bad) fail(statusError(bad));
+    };
+    state.win.loadURL(pageUrl).catch(() => {});
+    const press = `(() => {
+      if (${CHALLENGE_JS} || location.origin !== ${JSON.stringify(new URL(pageUrl).origin)}) return null;
+      const button = [...document.querySelectorAll('button')].find((b) => !b.disabled && new RegExp(${JSON.stringify(label)}, 'i').test(b.textContent));
+      if (!button) return document.readyState === 'complete' ? 'loaded' : null;
+      ${COPY_TRAP_JS};
+      button.click();
+      return 'pressed';
+    })()`;
+    await until(state, async () => {
+      const at = await exec(state, press);
+      if (at === 'loaded') {
+        checkSite();
+        if (!asked && ++idle >= IDLE_LOOKS) fail('not-found');
+        if (status.api) state.loaded = true;
+      }
+      return at === 'pressed' ? at : null;
+    });
+    // The code comes from the site after the click: the wait for it starts now.
+    Object.assign(state, { loaded: false, loadedAt: 0 });
+    const text = await until(state, async () => {
+      const copied = await exec(state, 'window.__copied || null');
+      if (!copied) checkSite();
+      return copied || null;
+    });
+    if (typeof text !== 'string' || text.length > MAX_BYTES) fail('invalid');
+    return { text, seen: pickFrom(bodies, pick) };
+  });
+}
+
+Object.assign(exports, { pageFetch, pageCapture, pageCopy, isPageContents, until });

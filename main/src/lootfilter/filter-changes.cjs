@@ -1,6 +1,6 @@
 'use strict';
 // The player's list of changes: how a new one joins it.
-const { serializeFilter } = require('./filter-parser.cjs');
+const { findTier, serializeFilter } = require('./filter-parser.cjs');
 const { applyIntents } = require('./filter-intents.cjs');
 
 // Same tier and setting replaces the older change, so toggling does not pile up.
@@ -63,7 +63,7 @@ function mergeBaseIntent(base, current, intent) {
   const before = applyIntents(base, current);
   const stale = new Set(before.unresolved.map((u) => u.index));
   const live = current.filter((i, n) => !(same(i) && stale.has(n)));
-  const after = applyIntents(before.filter, [intent]);
+  const after = applyIntents(before.filter, [intent], base);
   if (after.unresolved.length) return [...live.filter((i) => intentKey(i) !== intentKey(intent)), intent];
   const wanted = placesOf(after.filter, intent);
   const gives = (list) => {
@@ -74,16 +74,59 @@ function mergeBaseIntent(base, current, intent) {
   return [live.filter((i) => !same(i)), live, continueFrom(base, live, intent)].find(gives) || [...live, intent];
 }
 
+// A tier that lost its last item can only be on with one: the newest change that took an item from it is undone.
+function withLastItem(base, list, { target }) {
+  const empty = (changes) => {
+    const { filter } = applyIntents(base, changes);
+    const block = filter.chunks[findTier(filter, target.type, target.tier)];
+    return !!block && block.conditions.some((c) => c.key === 'BaseType' && !c.values.length);
+  };
+  const without = (n) => list.filter((_, i) => i !== n);
+  if (!empty(list)) return list;
+  const at = list.findLastIndex((i, n) => BASE_TYPES.has(i.type) && i.target.type === target.type && !empty(without(n)));
+  // Added to another tier since then: it leaves that one too.
+  return list.filter((i, n) => n !== at && !(at >= 0 && n > at && i.type === 'add-base' && sameItem(list[at])(i)));
+}
+
+// With Continue a rule further down still shows the item, so a saved hide of that tier does nothing.
+function isUselessHide(base, i) {
+  if (i.type !== 'set-visibility' || i.visibility !== 'Hide') return false;
+  const block = base.chunks[findTier(base, i.target.type, i.target.tier)];
+  return !!block && block.hasContinue && block.visibility !== 'Hide';
+}
+
 // A change that leaves the online filter as it is just undoes the older one.
 function mergeIntents(base, current, incoming, original = serializeFilter(base)) {
   return incoming.reduce((list, intent) => {
     if (BASE_TYPES.has(intent.type)) return mergeBaseIntent(base, list, intent);
     const key = intentKey(intent);
-    const kept = list.filter((i) => intentKey(i) !== key);
+    const from = intent.type === 'set-enabled' && intent.enabled ? withLastItem(base, list, intent) : list;
+    // The newest click on a tier wins over a hide that an older version saved for it.
+    const oldHide = (i) => intent.type === 'set-enabled' && i.target.type === intent.target.type && i.target.tier === intent.target.tier && isUselessHide(base, i);
+    const kept = from.filter((i) => intentKey(i) !== key && !oldHide(i));
     const { filter, unresolved } = applyIntents(base, [intent]);
     const noChange = unresolved.length === 0 && serializeFilter(filter) === original;
     return noChange ? kept : [...kept, intent];
   }, current);
+}
+
+// The changes of another filter that mean something in this one (another strictness of the same author keeps the tiers).
+function bringIntents(base, saved) {
+  const intents = hidesAsOff(base, saved);
+  const lost = new Set(applyIntents(base, intents).unresolved.map((u) => u.index));
+  const text = (chunk) => chunk.lines.map((l) => l.text).join('\n');
+  const changes = (intent) => {
+    const at = findTier(base, intent.target.type, intent.target.tier);
+    return text(applyIntents(base, [intent]).filter.chunks[at]) !== text(base.chunks[at]);
+  };
+  return intents.filter((i, n) => !lost.has(n) && (BASE_TYPES.has(i.type) || changes(i)));
+}
+
+// A saved hide that does nothing is read as the tier switched off.
+function hidesAsOff(base, list) {
+  const useless = (i) => isUselessHide(base, i);
+  const off = list.filter(useless).map((i) => ({ type: 'set-enabled', target: i.target, enabled: false }));
+  return off.length ? mergeIntents(base, list.filter((i) => !useless(i)), off) : list;
 }
 
 const LOOK_TYPES = new Set(['set-action', 'set-sound']);
@@ -91,4 +134,4 @@ const LOOK_TYPES = new Set(['set-action', 'set-sound']);
 const withoutLook = (list, target) =>
   list.filter((i) => !(LOOK_TYPES.has(i.type) && i.target.type === target.type && i.target.tier === target.tier));
 
-Object.assign(exports, { mergeIntents, withoutLook });
+Object.assign(exports, { hidesAsOff, mergeIntents, bringIntents, withoutLook });

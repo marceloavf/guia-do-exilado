@@ -1,4 +1,25 @@
 // Left panel of Build do guia and Meu personagem, on top of the Stash Tracker sheet.
+.tip {
+  margin: 8px 0 0;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+  font-size: var(--fs-xs);
+  color: var(--muted);
+}
+
+.go {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 12px;
+  .btn {
+    justify-content: center;
+    width: 100%;
+    padding: 10px;
+    font-size: var(--fs-sm);
+  }
+}
+
 .who {
   display: flex;
   align-items: center;

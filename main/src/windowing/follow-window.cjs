@@ -6,11 +6,12 @@ const { foregroundInfo, isKeyDown } = require('../app/win32.cjs');
 const shared = require('../app/shared.cjs');
 const { dlog } = require('../app/debug-log.cjs');
 const { PRELOAD } = require('../app/constants.cjs');
-const { applyZoom, kindZoom } = require('./zoom.cjs');
+const { applyZoom } = require('./zoom.cjs');
 const { placeOnGame, gameBounds } = require('./game-place.cjs');
 const overlays = require('./overlays.cjs');
 const overlayExclusive = require('./overlay-exclusive.cjs');
 const overlayDrag = require('./overlay-drag.cjs');
+const { createOverlayCard } = require('./overlay-card.cjs');
 const { validCardState } = require('../follow/follow-payloads.cjs');
 
 // Left side of the game, below the top bar (clear of the flasks, the minimap and the HUD at the bottom).
@@ -23,6 +24,8 @@ const VK_ALT = 0x12;
 // Content size in page pixels; the window is this times the zoom. viewed = stage on screen (Q/E move it).
 const followState = { visible: false, booting: false, width: 412, height: 720, last: null, viewed: -1 };
 let stopKeys = null;
+// Mouse position at the last Q/E: a shorter stage can leave a still mouse outside the card.
+let lastKeyAt = null;
 
 function createFollowWindow() {
   overlayDrag.unpin('follow'); // a pin from a previous session does not carry over
@@ -71,19 +74,14 @@ function sendState() {
   overlays.send(shared.followWin, 'follow:state', { ...followState.last, current: followState.viewed });
 }
 
-function windowSize() {
-  const z = kindZoom('follow');
-  return { width: Math.round(followState.width * z), height: Math.round(followState.height * z) };
-}
-
-function placeFollowWindow() {
-  const size = windowSize();
-  const saved = overlayDrag.savedPos('follow');
-  if (saved) return shared.followWin.setBounds(overlayDrag.clampToScreen(saved.x, saved.y, size.width, size.height));
-  placeOnGame(shared.followWin, { fx: PLACE_FX, fy: PLACE_FY, anchor: 'top-left', ...size });
-}
-
-const drag = overlayDrag.createWindowDrag({ getWin: () => shared.followWin, onMoved: (b) => overlayDrag.savePos('follow', b) });
+const { place: placeFollowWindow, resize, drag, setPageSize } = createOverlayCard('follow', {
+  getWin: () => shared.followWin,
+  state: followState,
+  min: MIN_SIZE,
+  max: MAX_SIZE,
+  firstPlace: (size) => placeOnGame(shared.followWin, { fx: PLACE_FX, fy: PLACE_FY, anchor: 'top-left', ...size }),
+  scrolls: true,
+});
 
 function isFollowPinned() {
   return overlayDrag.isPinnedCfg('follow');
@@ -93,6 +91,8 @@ function cursorOverCard() {
   const win = shared.followWin;
   if (!win || win.isDestroyed()) return false;
   const p = screen.getCursorScreenPoint();
+  if (lastKeyAt && p.x === lastKeyAt.x && p.y === lastKeyAt.y) return true;
+  lastKeyAt = null;
   const b = win.getBounds();
   return p.x >= b.x && p.x < b.x + b.width && p.y >= b.y && p.y < b.y + b.height;
 }
@@ -108,6 +108,7 @@ function onStageKey(name) {
   const next = Math.max(0, Math.min(n - 1, followState.viewed + (name === 'prev' ? -1 : 1)));
   if (next === followState.viewed) return;
   followState.viewed = next;
+  lastKeyAt = screen.getCursorScreenPoint();
   sendState();
   // The Minha build tab follows, and its next publish keeps this stage for Alt+T and the next Alt+B.
   overlays.send(shared.mainWin, 'follow:viewed', next);
@@ -134,6 +135,7 @@ async function openFollow() {
   followState.viewed = levelStage();
   sendState();
   placeFollowWindow();
+  resize.sendSide();
   shared.followWin.showInactive();
   followState.visible = true;
   stopKeys?.();
@@ -146,6 +148,7 @@ function closeFollow() {
   followState.visible = false;
   stopKeys?.();
   stopKeys = null;
+  lastKeyAt = null;
   drag.cancel();
   if (shared.followWin && !shared.followWin.isDestroyed()) shared.followWin.hide();
   overlayDrag.unpin('follow');
@@ -187,18 +190,11 @@ function registerFollowWindowIpc() {
   ipcMain.on('follow:pin', (_e, on) => overlayDrag.setPinned('follow', on));
   ipcMain.on('follow:reset-position', () => {
     overlayDrag.resetPos('follow');
-    if (followState.visible) placeFollowWindow();
+    if (!followState.visible) return;
+    placeFollowWindow();
+    resize.sendSide();
   });
-  ipcMain.on('follow:size', (_e, width, height) => {
-    followState.width = Math.max(MIN_SIZE, Math.min(MAX_SIZE, Math.round(Number(width) || followState.width)));
-    followState.height = Math.max(MIN_SIZE, Math.min(MAX_SIZE, Math.round(Number(height) || followState.height)));
-    if (!shared.followWin || shared.followWin.isDestroyed() || drag.isDragging()) return;
-    if (followState.visible) placeFollowWindow();
-    else {
-      const b = shared.followWin.getBounds();
-      shared.followWin.setBounds({ x: b.x, y: b.y, ...windowSize() });
-    }
-  });
+  ipcMain.on('follow:size', (_e, width, height) => setPageSize(width, height));
 }
 
 overlayExclusive.registerOverlay('follow', { isOpen: isFollowOpen, close: closeFollow, isPinned: isFollowPinned });
@@ -213,4 +209,6 @@ function publishedStage() {
 // What the main window compares each stage with (Alt+T).
 const publishedBases = () => followState.last?.bases ?? [];
 
-Object.assign(exports, { publishedStage, publishedBases, toggleFollow, closeFollow, isFollowOpen, isFollowPinned, resizeFollowWindow, registerFollowWindowIpc });
+const publishedBuild = () => followState.last?.build ?? null;
+
+Object.assign(exports, { publishedBuild, publishedStage, publishedBases, toggleFollow, closeFollow, isFollowOpen, isFollowPinned, resizeFollowWindow, registerFollowWindowIpc });

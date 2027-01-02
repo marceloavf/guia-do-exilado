@@ -52,7 +52,7 @@ export function slotLabel(i18n: I18n, label: string): string {
   if (key) return i18n.t('compare.slot.' + key);
   const numbered = /^(Flask|Charm) (\d)$/.exec(label);
   if (numbered) return i18n.t(`compare.slot.${numbered[1].toLowerCase()}`, { n: numbered[2] });
-  const socket = /^Socket (\d+)$/.exec(label);
+  const socket = /^Socket #?(\d+)$/.exec(label);
   if (socket) return i18n.t('compare.slot.socket', { n: socket[1] });
   return label;
 }
@@ -108,6 +108,10 @@ export function warningText(i18n: I18n, w: Warning): string {
       cand: round(v.cand),
       cap: round(v.cap),
     });
+  }
+  if (w.code === 'RESOURCE_SHORT') {
+    const tenths = (n: number | undefined) => (n ?? 0).toLocaleString(i18n.locale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+    return i18n.t('compare.warn.RESOURCE_SHORT', { cand: tenths(v.cand), cap: tenths(v.cap) });
   }
   if (w.code === 'RESOURCE_FAILURE') return i18n.t('compare.warn.RESOURCE_FAILURE', { cand: round(v.cand), cap: round(v.cap) });
   if (w.code === 'SPIRIT_SHORTAGE' || w.code === 'SPIRIT_SHORTAGE_UNVERIFIED') return i18n.t('compare.warn.' + w.code, { n: round(v.cand) });

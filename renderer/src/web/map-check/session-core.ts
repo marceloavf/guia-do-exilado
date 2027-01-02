@@ -1,3 +1,5 @@
+import { type SessionGain, cleanGain } from './session-gain';
+
 type AreaKind = 'map' | 'hideout' | 'town' | 'other';
 export type TimeKind = AreaKind | 'loading';
 type SessionEnd = 'closed' | 'idle' | 'app';
@@ -22,6 +24,7 @@ export interface MapSession {
   time: Record<TimeKind, number>;
   maps: SessionMap[];
   endedBy?: SessionEnd;
+  gain?: SessionGain;
 }
 
 export interface TrackerState {
@@ -63,7 +66,7 @@ const IDLE_END_MAX_MIN = 240;
 // Shorter than this is a quick peek, not a session.
 const MIN_SESSION_SECS = 60;
 // A sleeping PC or a stalled timer must not add a big jump at once.
-const MAX_STEP_MS = 5000;
+export const MAX_STEP_MS = 5000;
 // No "loaded" line after this long: the rest is not counted as loading.
 const MAX_LOAD_MS = 2 * 60 * 1000;
 
@@ -73,12 +76,36 @@ export function emptyTime(): Record<TimeKind, number> {
   return { map: 0, hideout: 0, town: 0, loading: 0, other: 0 };
 }
 
+// Endgame places that are a run of their own but have no "Map" in the id: [area id, id in atlas-maps.json].
+const RUNS: readonly (readonly [RegExp, string])[] = [
+  [/^expeditionlogbook_/, 'expeditionlogbook'],
+  [/^ritualleagueboss/, 'ritualleagueboss'],
+  [/^breachdomain/, 'breachdomain_01'],
+  [/^expeditionleagueboss/, 'expeditionleagueboss'],
+  [/^abyss_pinnacle/, 'abyss_pinnacle'],
+  // The Simulacrum.
+  [/^delirium_act1town/, 'delirium_act1town'],
+];
+// Endgame war battles (the campaign ones have no "_endgame") and the castles of the lords: the same id in atlas-maps.json.
+const WAR_RUN = /^conquerors_(.+_endgame|castle_(ezomyte|maraketh|karui|vampire_arena)$)/;
+
+export function runWithoutMapId(areaId: string): string | null {
+  const id = areaId.toLowerCase();
+  if (WAR_RUN.test(id)) return id;
+  return RUNS.find(([re]) => re.test(id))?.[1] ?? null;
+}
+
+// Opened from inside a map or a logbook: its time and deaths are part of that run ("_act1" to "_act4" are from the campaign).
+export function isInsideMap(areaId: string): boolean {
+  return /^(abyss_(depths|boss)|expeditionsubarea_(?!.*_act\d$))/i.test(areaId);
+}
+
 export function areaKind(areaId: string | null | undefined): AreaKind {
   const id = (areaId ?? '').toLowerCase();
   if (!id) return 'other';
   if (id.includes('hideout')) return 'hideout';
-  if (id.endsWith('town')) return 'town';
-  if (id.startsWith('map')) return 'map';
+  if (id.endsWith('_town')) return 'town';
+  if (id.startsWith('map') || runWithoutMapId(id) || isInsideMap(id)) return 'map';
   return 'other';
 }
 
@@ -133,10 +160,14 @@ export function pushSession(list: readonly MapSession[], s: MapSession, max = MA
   return [s, ...list.filter((x) => x.id !== s.id)].slice(0, max);
 }
 
-export function mapsBetween<T extends SessionMap>(runs: readonly T[], start: number, end: number): SessionMap[] {
+// Time in the map without the time away from the keyboard; runs saved by older versions do not tell them apart.
+export const playedTime = (r: { secs: number; played?: number }): number => r.played ?? r.secs;
+
+export function mapsBetween<T extends SessionMap & { played?: number }>(runs: readonly T[], start: number, end: number): SessionMap[] {
   return runs
-    .filter((r) => r.at >= start && r.at <= end && r.secs > 0)
-    .map((r) => ({ mapId: r.mapId, level: r.level, at: r.at, secs: r.secs, deaths: r.deaths }));
+    .filter((r) => r.at >= start && r.at <= end)
+    .map((r) => ({ mapId: r.mapId, level: r.level, at: r.at, secs: playedTime(r), deaths: r.deaths }))
+    .filter((r) => r.secs > 0);
 }
 
 // After a history clear the map in progress starts again from zero with the same start: both parts are one map.
@@ -162,44 +193,19 @@ interface SessionSummary {
   perHour: number;
   avgSecs: number;
   mapShare: number;
-  fastest: SessionMap | null;
-  slowest: SessionMap | null;
 }
 
 export function summarize(s: Pick<MapSession, 'time' | 'maps'>): SessionSummary {
   const played = playedSecs(s);
   const maps = s.maps.length;
   const total = s.maps.reduce((a, m) => a + m.secs, 0);
-  let fastest: SessionMap | null = null;
-  let slowest: SessionMap | null = null;
-  for (const m of s.maps) {
-    if (!fastest || m.secs < fastest.secs) fastest = m;
-    if (!slowest || m.secs > slowest.secs) slowest = m;
-  }
   return {
     played,
     maps,
     perHour: played > 0 ? Math.round((maps / (played / 3600)) * 10) / 10 : 0,
     avgSecs: maps ? Math.round(total / maps) : 0,
     mapShare: played > 0 ? Math.round((s.time.map / played) * 100) : 0,
-    fastest: maps > 1 ? fastest : null,
-    slowest: maps > 1 ? slowest : null,
   };
-}
-
-// Whole percentages that always add up to 100 (largest remainder), in TIME_KINDS order.
-export function timeShares(time: Record<TimeKind, number>): Record<TimeKind, number> {
-  const total = TIME_KINDS.reduce((a, k) => a + (time[k] || 0), 0);
-  const out = emptyTime();
-  if (total <= 0) return out;
-  const raw = TIME_KINDS.map((k) => ({ k, v: ((time[k] || 0) / total) * 100 }));
-  let left = 100;
-  for (const r of raw) {
-    out[r.k] = Math.floor(r.v);
-    left -= out[r.k];
-  }
-  for (const r of [...raw].sort((a, b) => (b.v % 1) - (a.v % 1)).slice(0, left)) out[r.k]++;
-  return out;
 }
 
 export function isSession(v: unknown): v is MapSession {
@@ -212,8 +218,12 @@ export function isSession(v: unknown): v is MapSession {
 export function normalizeSession(s: MapSession): MapSession {
   const time = emptyTime();
   for (const k of TIME_KINDS) time[k] = Number(s.time[k]) || 0;
+  // `sales`: only in sessions saved by test versions.
+  const { gain: savedGain, sales: _sales, ...rest } = s as MapSession & { sales?: unknown };
+  const gain = cleanGain(savedGain);
   return {
-    ...s,
+    ...rest,
+    ...(gain ? { gain } : {}),
     character: typeof s.character === 'string' ? s.character : '',
     level: typeof s.level === 'number' ? s.level : null,
     levels: Number(s.levels) || 0,

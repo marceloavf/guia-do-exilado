@@ -1,5 +1,5 @@
-// Browser test only: #/upgrader?demo=1 (&mute=1: main skill without damage). Pasting any text saves the sample character; the numbers are made up.
-import type { CharacterImportResult, ComparePresentation, PobDamageSkill, PobEvaluateData, PobLoadBuildData, PobTraderMetaData, PobTraderResultItem, PobTraderSearchResult } from '../background/bridge';
+// Browser test only: #/upgrader?demo=1 (&mute=1: main skill without damage; &unused=1: no skill uses the second weapons). Pasting any text saves the sample character; the numbers are made up.
+import type { CharacterImportResult, ComparePresentation, PobDamageSkill, PobEvaluateData, PobLoadBuildData, PobTraderMetaData, PobTraderResultItem, PobTraderSearchOpts, PobTraderSearchResult, PobTraderUnique } from '../background/bridge';
 import { DEMO_CHARACTER, demoCharacterStage } from '../my-character/character-demo';
 import { gearSlots } from './gear-slots';
 
@@ -7,7 +7,7 @@ const DPS = 358_000;
 const EHP = 15_900;
 
 export function demoImport(): CharacterImportResult {
-  return { ok: true, xmlPath: 'demo.xml', meta: { level: DEMO_CHARACTER.level, className: DEMO_CHARACTER.className, ascendancy: DEMO_CHARACTER.ascendancy } };
+  return { ok: true, xmlPath: 'demo.xml', meta: { level: DEMO_CHARACTER.level, className: DEMO_CHARACTER.className, ascendancy: DEMO_CHARACTER.ascendancy }, link: '', changed: false };
 }
 
 export function demoSkills(context: 'MAP' | 'BOSS' = 'MAP'): PobDamageSkill[] {
@@ -18,14 +18,17 @@ export function demoSkills(context: 'MAP' | 'BOSS' = 'MAP'): PobDamageSkill[] {
   ];
 }
 
-export function demoLoad(context: 'MAP' | 'BOSS' = 'MAP', skill = ''): PobLoadBuildData {
+export function demoLoad(context: 'MAP' | 'BOSS' = 'MAP', skill = '', weaponSet = 0): PobLoadBuildData {
   const skills = demoSkills(context);
   const mute = /[?&]mute=1/.test(location.hash);
-  const picked = mute ? skills.find((s) => s.id === skill) : undefined;
+  const picked = mute || weaponSet ? skills.find((s) => s.id === skill) : undefined;
   const dps = picked?.dps ?? (mute ? 0 : skills[0].dps);
   return {
     build: {
       chosen_skill: picked?.id ?? '',
+      build: { weapon_set: weaponSet || 1 },
+      weapon_set_unused: /[?&]unused=1/.test(location.hash) && !!weaponSet,
+      own_skill_fits: true,
       normalized: {
         offense: { primary_dps: dps, crit_chance: 41.2, speed: 2.24 },
         defense: { ehp: EHP, life: 1319, energy_shield: 2159, armour: 1476, evasion: 5626, physical_max_hit: 3751, resists: { fire: 75, cold: 72, lightning: 65, chaos: 70 } },
@@ -49,7 +52,7 @@ export function demoMeta(): PobTraderMetaData {
     node_id: s.nodeId,
     is_jewel: s.kind === 'jewel',
     is_weapon: s.slotName.startsWith('Weapon'),
-    is_augmentable: s.kind === 'gear',
+    is_augmentable: s.kind === 'gear' && !/^(Ring|Amulet|Belt)/.test(s.slotName),
     is_amulet: s.slotName === 'Amulet',
     supported: s.kind !== 'flask' && s.kind !== 'charm',
   }));
@@ -100,6 +103,7 @@ function listing([name, score, dps, ehp, price]: (typeof LISTED)[number], i: num
     ehp_pct: ehp,
     spirit_short: i === 1 ? { missing: 18, unverified: false } : i === 2 ? { missing: 23, unverified: true } : null,
     wear_warnings: i === 3 ? [{ code: 'EQUIP_REQUIREMENT_NOT_MET', metric: 'strength', values: { cand: 82, cap: 121 } }] : [],
+    cap_warnings: i === 2 ? [{ code: 'RES_CAP_LOST', metric: 'fire_res', values: { cur: 75, cand: 53, cap: 75 } }] : [],
     stat_details: [],
     compare_lines: [
       { text: `+${Math.round(DPS * 0.2)} Total DPS (+20.0%)`, tone: 'positive' },
@@ -113,7 +117,8 @@ function listing([name, score, dps, ehp, price]: (typeof LISTED)[number], i: num
       icon: '',
       ilvl: 82,
       req_level: 78,
-      sockets: 0,
+      sockets: i === 0 ? 2 : 0,
+      empty_sockets: i === 0 ? 2 : 0,
       properties: [],
       requirements: '',
       enchant_mods: [],
@@ -133,11 +138,63 @@ function listing([name, score, dps, ehp, price]: (typeof LISTED)[number], i: num
   };
 }
 
-export function demoSearch(): PobTraderSearchResult {
+const UNIQUES: [string, string, number, Partial<PobTraderUnique>][] = [
+  ["Adonia's Ego", 'Siphoning Wand', 14.8, { price_div: 0.9, worn: true }],
+  ['The Unborn Lich', 'Ashen Staff', 11.2, { price_div: 6.4, varies: true, version: 'Elemental Damage and Ailment Duration' }],
+  ['Sire of Shards', 'Gelid Staff', 6.1, { price_div: 0.02, lines: [{ text: '(80-120)% increased Spell Damage', counted: true }, { text: '+4 Projectiles in a circle', counted: false }] }],
+  ['Cursecarver', 'Acrid Wand', 1.9, { price_div: 0.01, varies: true }],
+  ['Dusk Vigil', 'Ashen Staff', -4.2, {}],
+  ['Mjolner', 'Torment Club', -9.6, { price_div: 38, wear_warnings: [{ code: 'EQUIP_REQUIREMENT_NOT_MET', metric: 'strength', values: { cand: 134, cap: 60 } }] }],
+  ['Guiding Palm', 'Shrine Sceptre', -21.3, { on_site: false }],
+];
+
+const unique = ([name, base_name, score, extra]: (typeof UNIQUES)[number]): PobTraderUnique => ({
+  name,
+  base_name,
+  level: 65,
+  stat_value: 1.5 + score / 100,
+  score_percent: score,
+  top_percent: score + 5,
+  dps_pct: score * 1.3,
+  ehp_pct: score * 0.4,
+  varies: false,
+  version: '',
+  worn: false,
+  lines: [{ text: '(60-90)% increased Spell Damage', counted: true }, { text: '(10-20)% increased Cast Speed', counted: true }],
+  price_div: null,
+  on_site: true,
+  ...extra,
+});
+
+// Only the ranking; clicking one brings its copies.
+function demoUniqueSearch(copiesOf?: string): PobTraderSearchResult {
+  const searched = copiesOf ? [copiesOf] : [];
+  const items = UNIQUES.filter(([name]) => searched.includes(name)).flatMap(([name, base, score], u) =>
+    [2, -1, -6].map((better, i) => {
+      const it = listing([name, score + better, (score + better) * 1.3, (score + better) * 0.4, 1 + u * 2 + 2 - i], i + 1);
+      return { ...it, id: `${name}${i}`, base_name: base, rarity: 'UNIQUE', unique: name, card: { ...it.card, base_name: base, rarity: 'UNIQUE' }, spirit_short: null, wear_warnings: [] };
+    }),
+  );
+  return {
+    ...demoSearch(),
+    total: 412 * searched.length,
+    evaluatedCount: items.length,
+    fullTradeUrl: '',
+    modWeights: [],
+    items,
+    currencyRates: { divine: 1, exalted: 0.005 },
+    ...(!copiesOf && { uniques: UNIQUES.map(unique), uniquesAboveLevel: 2 }),
+    uniquesFound: Object.fromEntries(searched.map((name) => [name, { total: 412, shown: 3, pages: 1, more: true }])),
+  };
+}
+
+export function demoSearch(o?: PobTraderSearchOpts): PobTraderSearchResult {
+  if (o?.rarity === 'unique') return demoUniqueSearch(o.copiesOf);
   return {
     queryId: 'demo',
     total: 1284,
     fetchedCount: 50,
+    partial: false,
     league: 'Demo',
     fullTradeUrl: 'https://www.pathofexile.com/trade2/search/poe2/Standard',
     usedAnonymousFallback: false,

@@ -1,0 +1,8 @@
+// Colour of each kind of room, the same in the temple and in the list.
+@each $kind, $fill, $edge in ('war', #4a2521, #6f3a33), ('forge', #25394a, #3a586f), ('lab', #40294d, #5f4170), ('flesh', #24432f, #3a6549), ('gold', #4b3a19, #7a6030) {
+  .#{$kind} {
+    --room-fill: #{$fill};
+    --room-edge: #{$edge};
+    --room-soft: color-mix(in srgb, #{$fill} 62%, #171513);
+  }
+}

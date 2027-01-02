@@ -33,12 +33,16 @@ export function loadFixtures() {
 
 // docs/EXEMPLOS_ITENS.md is not in git: on a clean machine (CI) the tests that use it are skipped, not failed.
 export const hasLocalExamples = fs.existsSync(path.join(root, 'docs', 'EXEMPLOS_ITENS.md'));
-class SkipLocal extends Error {}
+class Skip extends Error {}
+// Inside a test: it counts as skipped, for what only some computers have.
+export const skip = (missing) => {
+  throw new Skip(missing);
+};
 
 export function fixtureText(fixtures, name) {
   const hit = fixtures.find((f) => f.name === name);
   if (hit) return hit.text;
-  if (!hasLocalExamples && name.startsWith('EXEMPLOS_ITENS#')) throw new SkipLocal(name);
+  if (!hasLocalExamples && name.startsWith('EXEMPLOS_ITENS#')) skip('docs/EXEMPLOS_ITENS.md');
   throw new Error(`fixture not found: ${name}`);
 }
 
@@ -60,8 +64,9 @@ export async function ptTranslator(trade) {
   if (!trade?.pt) return null;
   const lang = await import('../renderer/src/parser/item-lang.ts');
   const names = JSON.parse(read('renderer', 'public', 'data', 'names-pt.json'));
+  const gems = JSON.parse(read('renderer', 'public', 'data', 'gem-names-pt.json')).gems;
   const dicts = {
-    ...lang.buildDicts(names, lang.buildStatMap(trade.pt.stats, trade.en.stats), lang.buildNameMap(trade.en.items, trade.pt.items, trade.en.static, trade.pt.static)),
+    ...lang.buildDicts(names, lang.buildStatMap(trade.pt.stats, trade.en.stats), lang.withGemNames(lang.buildNameMap(trade.en.items, trade.pt.items, trade.en.static, trade.pt.static), trade.en.items, gems)),
     byId: lang.buildStatTexts(trade.pt.stats, trade.en.stats),
   };
   return (text) => lang.translateItemText(text, dicts);
@@ -77,9 +82,9 @@ export function runner(title) {
       try {
         fn();
       } catch (err) {
-        if (err instanceof SkipLocal) {
+        if (err instanceof Skip) {
           checked--;
-          console.log(`pulado (sem docs/EXEMPLOS_ITENS.md): ${name}`);
+          console.log(`pulado (sem ${err.message}): ${name}`);
           return;
         }
         errors++;
@@ -99,7 +104,7 @@ export function runner(title) {
 
 // Same lookups as PriceDataService.doLoad (that class needs Angular and the Electron bridge, so it cannot load here).
 export async function makePriceData(en) {
-  const { addStatEntry, lookupStat, matchLine, tradeKey } = await import('../renderer/src/web/price-check/trade/stat-match.ts');
+  const { addStatEntry, linkLocals, lookupStat, matchLine, tradeKey } = await import('../renderer/src/web/price-check/trade/stat-match.ts');
   const statByKey = new Map();
   const textById = new Map();
   const localById = new Map();
@@ -116,17 +121,14 @@ export async function makePriceData(en) {
       if (!statByKey.has(key)) statByKey.set(key, new Map());
       addStatEntry(statByKey.get(key), g.id, { id: e.id, text: e.text }, localById);
       const local = / \(local\)$/i.exec(e.text);
-      if (local) locals.push({ type: g.id, base: tradeKey(e.text.slice(0, local.index)), id: e.id });
+      if (local) locals.push({ type: g.id, text: e.text.slice(0, local.index), id: e.id });
       if (e.option?.options?.length && e.text.includes('#')) {
         const [pre, post] = e.text.split('#');
         optionStats.push({ id: e.id, type: g.id, pre: pre.toLowerCase(), post: (post ?? '').toLowerCase(), options: new Map(e.option.options.map((o) => [o.text.toLowerCase().trim(), o.id])) });
       }
     }
   }
-  for (const l of locals) {
-    const global = statByKey.get(l.base)?.get(l.type);
-    if (global) localById.set(global.id, l.id);
-  }
+  linkLocals(statByKey, locals, localById);
   for (const g of en.items) {
     for (const e of g.entries ?? []) {
       if (e.type) baseTypes.add(e.type.toLowerCase());
@@ -167,7 +169,7 @@ export async function makePriceData(en) {
 }
 
 // Data service with nothing loaded: every lookup misses.
-export const EMPTY_DATA = { statId: () => null, matchStat: () => null, localOf: () => undefined, optionStat: () => null, hasType: () => false, uniquesOf: () => [], currency: () => undefined, oilsOf: () => undefined };
+export const EMPTY_DATA = { statId: () => null, matchStat: () => null, localOf: () => undefined, optionStat: () => null, hasType: () => false, uniquesOf: () => [], namesakes: () => [], currency: () => undefined, oilsOf: () => undefined };
 
 export const LISTINGS = ['securable', 'available', 'online', 'any'];
 const GROUPS = new Set(['type_filters', 'equipment_filters', 'req_filters', 'misc_filters', 'map_filters', 'trade_filters']);

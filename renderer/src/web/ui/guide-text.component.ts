@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { DataService } from '../background/data.service';
+import { bonusToPt } from '../background/game-bonus-text';
 import type { RewardItem } from '../background/models';
 import { GameIconComponent } from './game-icon.component';
 
@@ -8,8 +9,9 @@ const KEYWORDS: [RegExp, string][] = [
   [/^portal$/i, 'portal'],
   [/^checkpoints?$/i, 'checkpoint'],
   [/^(entrada|entrance)$/i, 'entrance'],
-  [/^arena$/i, 'arena'],
-  [/^(Renly|Una|Leitis|Finn|Zarka|Asala|Alva|Oswald|Dannig|Servi|Shambrin|Halani|Sekhema|Rhodri|Tujen|Hilda|Doryani)$/, 'npc'],
+  // Lower case only: "The Grand Arena" is an area name.
+  [/^arena$/, 'arena'],
+  [/^(Renly|Una|Leitis|Finn|Zarka|Asala|Alva|Oswald|Dannig|Servi|Shambrin|Halani|Rhodri|Tujen|Hilda|Doryani)$/, 'npc'],
 ];
 
 // The game art has empty margins.
@@ -35,18 +37,32 @@ export class GuideTextComponent {
   private data = inject(DataService);
   protected readonly itemScale = ITEM_SCALE;
   protected readonly parts = computed<TextPart[]>(() => {
-    const text = this.localized() ? this.text() : this.data.localize(this.text());
+    const named = this.localized() ? this.text() : this.data.localize(this.text());
+    // After the names, so "Ruby Charm" is already whole.
+    const text = this.data.namesMode() === 'pt' ? bonusToPt(named) : named;
     const { re, byName } = this.data.itemFinder();
     // split() with one capture group: item names land on the odd positions.
     return (re ? text.split(re) : [text]).flatMap((chunk, i): TextPart[] => {
       const en = i % 2 ? byName.get(chunk) : undefined;
       if (en) return [{ text: chunk, img: this.data.itemIcon(en) }];
-      return chunk
-        .split(/(\s+)/)
-        .filter(Boolean)
-        .map((w) => ({ text: w, icon: KEYWORDS.find(([kw]) => kw.test(w.replace(/[.,:;!?)]+$/, '')))?.[1] }));
+      return [...chunk.matchAll(/\s+|\S+/g)].map(({ 0: w, index }) => {
+        const icon = KEYWORDS.find(([kw]) => kw.test(w.replace(/[.,:;!?)]+$/, '')))?.[1];
+        return { text: w, icon: icon === 'npc' && this.insideName(chunk, index) ? undefined : icon };
+      });
     });
   });
+
+  // "Sonho de Asala" is an area, "Asala, the Divine Sekhema" and "Derrote Doryani" a boss: nobody to talk to there.
+  private insideName(text: string, at: number): boolean {
+    if (/(?:^|\s)(?:Derrote|Mate|Defeat|Kill)\s$/i.test(text.slice(0, at))) return true;
+    if (/^\p{L}+, (?:the|[ao]) \p{Lu}/u.test(text.slice(at))) return true;
+    return this.data.areas().some((a) => {
+      // In a sentence the article changes: "Os Portões Halani", "pelos Portões Halani".
+      const name = this.data.gameName(a.name, 'areas').replace(/^(?:Os|As|O|A) /, '');
+      const from = text.lastIndexOf(name, at);
+      return from >= 0 && at < from + name.length;
+    });
+  }
 }
 
 @Component({

@@ -1,24 +1,29 @@
 // Usage: node dataParser/import-atlas-maps.mjs "<PoB2 folder>" "<Exile-UI folder>" (run again on a new league)
-// Maps from PoB2 (id and name), bosses from Exile-UI and PoE2DB, Portuguese names from PoE2DB.
+// Maps from PoB2 (id, name and boss), bosses it does not have from Exile-UI and PoE2DB, Portuguese names from PoE2DB.
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-// Not runs: campsites, the league portal and the vault.
-const NOT_A_RUN = /^map(_hildacampsite|uniquemerchant|leagueportal|voidreliquary|hideout)/;
+// "Murtagh, the Engorged" -> "murtagh". The phases of one boss ("Count Geonor", "Geonor, the Putrid Wolf") are one name.
+function shortBoss(list) {
+  const names = [...new Set(list.map((b) => b.split(',')[0].trim().toLowerCase()))];
+  return names.filter((n) => !names.some((o) => o !== n && n.includes(o))).join(' + ') || null;
+}
 
-export function readWorldMaps(lua) {
+// notRuns: how the ids of the areas that are not runs begin (campsites, the league portal, the vault), without "map".
+export function readWorldMaps(lua, notRuns) {
   return lua
     .split(/\nworldAreas\[/)
     .slice(1)
-    .map((b) => ({ id: /^"([^"]+)/.exec(b)[1].toLowerCase(), name: /baseName = "([^"]*)"/.exec(b)?.[1] ?? '', isMap: /isMap = true/.test(b) }))
-    .filter((a) => a.isMap && a.name && a.id.startsWith('map') && !NOT_A_RUN.test(a.id))
-    .map(({ id, name }) => ({ id: id.slice(3).replace(/_noboss$/, ''), name }));
+    .map((b) => ({ id: /^"([^"]+)/.exec(b)[1].toLowerCase(), name: /baseName = "([^"]*)"/.exec(b)?.[1] ?? '', isMap: /isMap = true/.test(b), bosses: /bossVarieties = \{([^}]*)\}/.exec(b)?.[1] ?? '' }))
+    .filter((a) => a.isMap && a.name && a.id.startsWith('map') && !notRuns.some((start) => a.id.startsWith(start, 3)))
+    .map(({ id, name, bosses }) => ({ id: id.slice(3).replace(/_noboss$/, ''), name, boss: shortBoss([...bosses.matchAll(/"([^"]+)"/g)].map((m) => m[1])) }));
 }
 
 // Areas with the same name are one map: the extra ids become "aliases".
 export function mergeMaps(world, old, bosses) {
   const known = new Map(old.map((m) => [m.id, m]));
+  const today = new Map(world.filter((a) => a.boss).map((a) => [a.id, a.boss]));
   const byName = new Map();
   for (const a of world) byName.set(a.name, [...(byName.get(a.name) ?? []), a.id]);
   const out = [];
@@ -27,7 +32,7 @@ export function mergeMaps(world, old, bosses) {
     // Keeps the id the saved runs already use.
     const id = ids.find((i) => known.get(i)?.name.toLowerCase() === name.toLowerCase()) ?? ids.find((i) => known.has(i)) ?? ids.sort((a, b) => a.length - b.length)[0];
     const aliases = ids.filter((i) => i !== id).sort();
-    const boss = known.get(id)?.boss ?? ids.map((i) => bosses[i]).find(Boolean) ?? null;
+    const boss = [id, ...aliases].map((i) => today.get(i)).find(Boolean) ?? known.get(id)?.boss ?? ids.map((i) => bosses[i]).find(Boolean) ?? null;
     out.push({ id, name, boss, ...(aliases.length ? { aliases } : {}) });
   }
   const covered = new Set(out.flatMap((m) => [m.id, ...(m.aliases ?? [])]));
@@ -50,7 +55,7 @@ export function readMapCards(html) {
 
 async function waystonePages() {
   const page = async (lang) => {
-    const res = await fetch(`https://poe2db.tw/${lang}/Waystones`, { headers: { 'User-Agent': 'GuiaDoExilado-import (dados abertos)' } });
+    const res = await fetch(`https://poe2db.tw/${lang === 'pt' ? 'br' : lang}/Waystones`, { headers: { 'User-Agent': 'GuiaDoExilado-import (dados abertos)' } });
     if (!res.ok) throw new Error(`PoE2DB ${lang}: HTTP ${res.status}`);
     return res.text();
   };
@@ -67,7 +72,7 @@ async function main([pobDir, exileUiDir]) {
   const root = path.resolve(import.meta.dirname, '..');
   const file = path.join(root, 'renderer/public/data/atlas-maps.json');
   const data = JSON.parse(fs.readFileSync(file, 'utf8'));
-  const world = readWorldMaps(fs.readFileSync(path.join(pobDir, 'Data/WorldAreas.lua'), 'utf8'));
+  const world = readWorldMaps(fs.readFileSync(path.join(pobDir, 'Data/WorldAreas.lua'), 'utf8'), data.notRuns);
   if (world.length < 100) throw new Error(`só ${world.length} mapas lidos do PoB2: lista mantida como estava`);
   const ui = JSON.parse(fs.readFileSync(path.join(exileUiDir, 'data/english/maps 2.json'), 'utf8')).maps;
   const bosses = Object.fromEntries(Object.entries(ui).map(([id, m]) => [id.toLowerCase(), m.boss]));

@@ -47,7 +47,7 @@
 }
 
 .main.with-detail {
-  grid-template-columns: minmax(0, 1fr) 22.5rem;
+  grid-template-columns: minmax(0, 1fr) min(22.5rem, 45%);
 }
 
 .foot {
@@ -66,6 +66,9 @@
   margin-right: 6px;
   border-radius: 50%;
   background: #7bd88f;
+  &.bad {
+    background: var(--danger);
+  }
 }
 
 // Currency view: the table and the detail scroll on their own; search, quotes and footer stay put.

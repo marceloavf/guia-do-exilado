@@ -3,15 +3,19 @@ import { ConfigService } from '../../background/config.service';
 import { IconsService } from '../../background/icons.service';
 import { TPipe } from '../../i18n/i18n';
 import { GameTextService } from '../game-text.service';
+import { MenuRoomDirective } from '../menu-room.directive';
 import { PriceCheckState } from '../price-check.state';
 import { PriceService } from '../trade/price.service';
+import { atTier, atValue } from './addable-mods';
 import type { StatFilter } from './interfaces';
+import { ClickOutsideDirective } from '../../ui/click-outside.directive';
 import { NumFieldComponent } from './num-field.component';
 import { MOD_KIND_ITEM, numberParts, tierTone } from '../../ui/mod-row';
+import { ignoreSecondClick } from '../../ui/second-click';
 
 @Component({
   selector: 'app-stat-list',
-  imports: [TPipe, NumFieldComponent],
+  imports: [TPipe, NumFieldComponent, ClickOutsideDirective, MenuRoomDirective],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './stat-list.component.html',
   styleUrl: './stat-list.component.scss',
@@ -41,13 +45,48 @@ export class StatListComponent {
     this.state.touch();
   }
 
+  // The text of an added mod follows its number: with it in the key, the row would be redrawn under the mouse.
+  protected rowKey(s: StatFilter, at: number): string {
+    return s.key + (s.added ? '' : s.text) + at;
+  }
+
+  protected readonly tierMenu = signal('');
+
+  protected tierFrom(s: StatFilter, at: number): string {
+    return s.lowerBetter && at >= 0 ? `≤ ${at}` : `${Math.abs(at)}+`;
+  }
+
+  // The click that leaves one menu may have opened another.
+  protected closeTiers(key: string): void {
+    if (this.tierMenu() === key) this.tierMenu.set('');
+  }
+
+  protected removeMod(s: StatFilter): void {
+    this.closeTiers(s.key);
+    this.state.removeMod(s);
+  }
+
+  protected pickTier(s: StatFilter, tier: number | null, ev?: Event): void {
+    ignoreSecondClick(ev);
+    this.tierMenu.set('');
+    this.state.changeMod(s, atTier(s, tier));
+  }
+
   protected setMin(s: StatFilter, v: string): void {
-    s.min = v === '' ? null : Number(v);
+    const min = v === '' ? null : Number(v);
+    this.closeTiers(s.key);
+    if (s.added && !s.lowerBetter) return this.state.changeMod(s, { ...atValue(s, min), max: s.max });
+    s.edited ||= min !== s.min;
+    s.min = min;
     this.state.touch();
   }
 
   protected setMax(s: StatFilter, v: string): void {
-    s.max = v === '' ? null : Number(v);
+    const max = v === '' ? null : Number(v);
+    this.closeTiers(s.key);
+    if (s.added && s.lowerBetter) return this.state.changeMod(s, { ...atValue(s, max), min: s.min });
+    s.edited ||= max !== s.max;
+    s.max = max;
     this.state.touch();
   }
 

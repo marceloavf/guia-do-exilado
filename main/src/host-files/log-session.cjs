@@ -3,12 +3,16 @@ const fs = require('node:fs');
 const { findClientLogs, gameFolders } = require('./poe-paths.cjs');
 const { runningGameFolder } = require('../app/win32.cjs');
 const { LogWatcher } = require('./log-watcher.cjs');
-const { ipcMain, dialog } = require('electron');
+const { lastLevel } = require('./last-level.cjs');
+const { ipcMain, dialog, powerMonitor } = require('electron');
 const { tr } = require('../app/lang.cjs');
+const { logFileProblem } = require('../app/security.cjs');
+const { gameIsPortuguese } = require('../app/game-lang.cjs');
 const { dlog } = require('../app/debug-log.cjs');
 const shared = require('../app/shared.cjs');
 const overlays = require('../windowing/overlays.cjs');
 const layoutWindow = require('../windowing/layout-window.cjs');
+const { play } = require('../shortcuts/controller-play.cjs');
 
 let watcher;
 let autoDetectTimer = null;
@@ -33,16 +37,30 @@ async function resolveLogFile() {
   return found.length ? found[0].file : null;
 }
 
+// Deaths and level-ups are left out: the log also has the ones of the party.
+const PLAYED = ['area', 'passive', 'back'];
+function trackPlay(ev) {
+  if (ev.initial) return;
+  if (PLAYED.includes(ev.type)) play.action(powerMonitor.getSystemIdleTime());
+  else if (ev.type === 'away' || ev.type === 'login') play.away();
+}
+
 function createWatcher() {
   watcher = new LogWatcher((ev) => {
     // Whispers go only to the trade requests card: chat stays out of the other windows.
     if (ev.type === 'whisper') return void require('../trade/trade-requests-ipc.cjs').onWhisper(ev);
+    trackPlay(ev);
+    // Live lines only: an old one may be from before the player changed the game's language.
+    if (ev.portuguese && !ev.initial) gameIsPortuguese();
+    // 'away' and 'back' go on to the page: the Discord profile shows AFK.
+    if (ev.type === 'passive') return;
     if (ev.type === 'area') {
       shared.game.hasArea = true;
       shared.game.atLogin = false;
       shared.game.campaign = isCampaignArea(ev.areaId);
       shared.game.area = { areaId: ev.areaId, seed: ev.seed || '' };
       layoutWindow.onAreaChanged();
+      if (!ev.initial) require('../patrimony/stash-setup-ipc.cjs').onAreaEntered();
     } else if (ev.type === 'login') {
       shared.game.atLogin = true;
     } else if (ev.type === 'status') {
@@ -74,8 +92,8 @@ async function autoDetect() {
   detecting = true;
   const run = startRun;
   try {
-    const found = await candidateLogs();
-    if (run === startRun && found.length && found[0].file !== watcher.file) watchFile(found[0].file);
+    const file = await resolveLogFile();
+    if (run === startRun && file && file !== watcher.file) watchFile(file);
   } catch (err) {
     dlog('log: busca falhou', String(err?.message || err));
   } finally {
@@ -102,7 +120,8 @@ async function startWatcher() {
     dlog('log: falha ao iniciar', String(err?.message || err));
   }
   // Automatic mode: if another install's log becomes the most recent one, switch to it.
-  if (!shared.config?.log?.file) autoDetectTimer = setInterval(() => void autoDetect(), 15000);
+  // The file the player chose may still be missing (deleted, drive not ready): it is picked up once it exists.
+  if (!shared.config?.log?.file || file !== shared.config.log.file) autoDetectTimer = setInterval(() => void autoDetect(), 15000);
 }
 
 function registerLogIpc() {
@@ -112,13 +131,20 @@ function registerLogIpc() {
     return { file: watcher.file };
   });
   ipcMain.handle('log:candidates', () => candidateLogs());
+  ipcMain.handle('log:last-level', (_e, character) =>
+    lastLevel(watcher.file, String(character ?? '').trim().slice(0, 64)).catch((err) => {
+      dlog('log: último nível não lido', String(err?.message || err));
+      return null;
+    }),
+  );
   ipcMain.handle('log:pick', async () => {
     const res = await dialog.showOpenDialog(shared.mainWin, {
-      title: tr('Selecione o Client.txt do Path of Exile 2', 'Select the Path of Exile 2 Client.txt'),
+      title: tr('Selecione o Client.txt, na pasta logs do Path of Exile 2', 'Select Client.txt, in the Path of Exile 2 logs folder'),
       filters: [{ name: tr('Log do PoE', 'PoE log'), extensions: ['txt'] }],
       properties: ['openFile'],
     });
-    return res.canceled ? null : res.filePaths[0];
+    const file = res.canceled ? null : res.filePaths[0];
+    return file ? { file, problem: logFileProblem(file) } : null;
   });
 }
 

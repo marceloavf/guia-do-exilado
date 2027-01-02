@@ -1,5 +1,4 @@
 import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core';
-import { bridge } from '../background/bridge';
 import { ConfigService, defaultHotkeys } from '../background/config.service';
 import { LogWatcherService } from '../background/log-watcher.service';
 import { isLayoutKey } from '../ui/key-label';
@@ -7,7 +6,7 @@ import { MOVED_NOTE_MS, movedTexts } from '../ui/hotkey-moved';
 import { assignHotkeys, movedActions } from '../ui/hotkey-swap';
 import { I18n } from '../i18n/i18n';
 import { hotkeyState, type HotkeyId, type HotkeyState } from '../ui/hotkey-state';
-import { hasConflict, hotkeyColumns } from './help-hotkeys';
+import { HOTKEY_COLUMNS, hasConflict, refusedKey } from './help-hotkeys';
 
 @Injectable()
 export class HelpKeysService {
@@ -16,17 +15,15 @@ export class HelpKeysService {
   private i18n = inject(I18n);
   private movedTimer: ReturnType<typeof setTimeout> | undefined;
   private readonly defaults = defaultHotkeys();
-  private readonly experimental = signal(false);
   private readonly conflicts = computed(() => this.log.env().hotkeyConflicts ?? []);
 
-  readonly columns = computed(() => hotkeyColumns(this.experimental()));
+  readonly columns = HOTKEY_COLUMNS;
 
   // Actions left without their key by the last restore, under the row that was restored.
   readonly moved = signal<{ ids: readonly HotkeyId[]; texts: string[] }>({ ids: [], texts: [] });
 
   constructor() {
     inject(DestroyRef).onDestroy(() => clearTimeout(this.movedTimer));
-    void bridge.rewardsScan.available().then((on) => this.experimental.set(on === true), () => undefined);
   }
 
   state(id: HotkeyId): HotkeyState {
@@ -46,20 +43,22 @@ export class HelpKeysService {
   }
 
   restore(ids: readonly HotkeyId[]): void {
-    const hotkeys = this.cfg.config().hotkeys as unknown as Record<string, string>;
+    const hotkeys = this.cfg.config().hotkeys;
     const next = assignHotkeys(hotkeys, ids.map((id) => [id, this.defaults[id] ?? '']));
     clearTimeout(this.movedTimer);
     this.moved.set({ ids, texts: movedTexts(this.i18n, movedActions(hotkeys, next, ids)) });
     this.movedTimer = setTimeout(() => this.moved.set({ ids: [], texts: [] }), MOVED_NOTE_MS);
-    this.cfg.patch('hotkeys', next as never);
+    this.cfg.patch('hotkeys', next);
   }
 
   restoreAll(): void {
-    this.cfg.patch('hotkeys', defaultHotkeys());
+    // Not on this screen: its key would vanish unseen. An action with that key by default takes the reading's default instead.
+    const { rewardsScan } = this.cfg.config().hotkeys;
+    this.cfg.patch('hotkeys', assignHotkeys({ ...this.defaults }, [['rewardsScan', rewardsScan]]));
   }
 
   firstRefused(): HotkeyId | undefined {
-    return (Object.keys(this.cfg.config().hotkeys) as HotkeyId[]).find((id) => this.refused(id));
+    return refusedKey(this.cfg.config().hotkeys, this.conflicts()).id;
   }
 
   private refused(id: HotkeyId): boolean {

@@ -5,22 +5,29 @@ import { ItemLangService } from '../item-check/item-lang.service';
 import { untranslatedMods } from '../../parser/item-lang';
 import { holdDrag, startsDrag } from '../ui/hold-drag';
 import { CompareCardComponent } from './compare-card.component';
+import { ResizeGripComponent } from '../ui/resize-grip.component';
 
 const KNOWN_ERRORS = new Set([
   'UNSUPPORTED_GAME_LANGUAGE',
   'ITEM_UNSUPPORTED',
+  'ITEM_OFFHAND_TAKEN',
+  'ITEM_NO_JEWEL_SOCKET',
+  'WEAPON_SWAP_UNSUPPORTED',
   'ITEM_PARSE_FAILED',
   'WORKER_UNHEALTHY',
   'POB_PATH_INVALID',
+  'POB_PATH_UNTRUSTED',
   'POB_BOOT_FAILED',
   'POB_FIRST_RUN',
   'BUILD_NOT_FOUND',
+  'BUILD_PARSE_FAILED',
+  'LOADOUT_NOT_FOUND',
   'TRANSLATION_FAILED',
 ]);
 
 @Component({
   selector: 'app-compare-overlay',
-  imports: [TPipe, CompareCardComponent],
+  imports: [TPipe, CompareCardComponent, ResizeGripComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './compare-overlay.component.html',
   styleUrl: './compare-overlay.component.scss',

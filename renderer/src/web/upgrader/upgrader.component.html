@@ -11,7 +11,7 @@
 
 @if (pob.error()) {
   <p class="error" role="alert">
-    <span [title]="pob.errorDetail()">{{ pob.error() }}</span>
+    <span data-obs-private [title]="pob.errorDetail()">{{ pob.error() }}</span>
     @if (pob.activeProfile() && !pob.loadedBuild()) {
       <button type="button" class="link-btn" [disabled]="pob.busy()" [appBusy]="pob.busy()" (click)="pob.loadActiveProfile()">{{ 'upg.retry' | t }}</button>
     }
@@ -30,12 +30,12 @@
     </nav>
     <ng-container [ngTemplateOutlet]="tools" />
     <div class="seg" role="group" [attr.aria-label]="'pob.presets.context' | t">
-      <button type="button" [class.on]="context() === 'MAP'" [attr.aria-pressed]="context() === 'MAP'" [disabled]="pob.busy()" [appBusy]="pob.busy()" (click)="pob.updatePreset({ context: 'MAP' })">{{ 'pob.presets.map' | t }}</button>
-      <button type="button" [class.on]="context() === 'BOSS'" [attr.aria-pressed]="context() === 'BOSS'" [disabled]="pob.busy()" [appBusy]="pob.busy()" (click)="pob.updatePreset({ context: 'BOSS' })">{{ 'pob.presets.boss' | t }}</button>
+      <button type="button" [class.on]="context() === 'MAP'" [attr.aria-pressed]="context() === 'MAP'" [disabled]="pob.busy() && !pob.loadedBuild()" [appBusy]="pob.busy()" (click)="pob.updatePreset({ context: 'MAP' })">{{ 'pob.presets.map' | t }}</button>
+      <button type="button" [class.on]="context() === 'BOSS'" [attr.aria-pressed]="context() === 'BOSS'" [disabled]="pob.busy() && !pob.loadedBuild()" [appBusy]="pob.busy()" (click)="pob.updatePreset({ context: 'BOSS' })">{{ 'pob.presets.boss' | t }}</button>
     </div>
   </div>
 
-  @if (tab() !== 'gear' && skill.mute()) {
+  @if (skill.mute()) {
     <app-skill-choice />
   }
 
@@ -45,7 +45,11 @@
       <section class="card">
         <header>
           <h3>{{ 'upg.gear' | t }}</h3>
-          <small>{{ 'upg.gear.hint' | t }}</small>
+          @if (gear.weaponSets().length) {
+            <app-weapon-sets [attr.aria-label]="'weapons.label' | t" [sets]="gear.weaponSets()" [value]="pob.weaponSetInUse()" [disabled]="!pob.loadedBuild()" (valueChange)="pob.useWeaponSet($event)" />
+          } @else {
+            <small>{{ 'upg.gear.hint' | t }}</small>
+          }
         </header>
         <app-gear-doll />
       </section>
@@ -74,6 +78,9 @@
 
 @if (popup() === 'update') {
   <app-modal [heading]="'upg.update' | t" width="34rem" initialFocus="textarea" (closed)="popup.set(null)">
+    @if (character.canRefresh()) {
+      <app-character-refresh class="renew-box" />
+    }
     <app-character-paste [rows]="5" (saved)="popup.set(null)">
       <button type="button" class="btn ghost" (click)="popup.set(null)">{{ 'upg.cancel' | t }}</button>
     </app-character-paste>

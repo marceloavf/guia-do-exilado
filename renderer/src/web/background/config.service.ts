@@ -2,22 +2,26 @@ import { Injectable, signal } from '@angular/core';
 import { bridge } from './bridge';
 import type { AppConfig } from './models';
 import { osLang, seedName, seedTexts, seedsInGame, translateDefaults, vendorCategory } from './default-names';
-import { refreshSavedSearches } from '../stash-search/vendor-regex-recover';
+import { refreshSavedSearches, savedInGame } from '../stash-search/vendor-regex-recover';
 
 const SEED_IDS = ['seed-ms', 'seed-res', 'seed-life', 'seed-lvl'];
 
 /** Config format version; goes up when a default changes and needs migration. */
-const CONFIG_VERSION = 22;
+const CONFIG_VERSION = 25;
 
 export const APP_SCALE_DEFAULT = 1;
+
+/** The on/off settings of a section: a wrong name in a template stops the build. */
+export type BoolKey<T> = { [K in keyof T]-?: NonNullable<T[K]> extends boolean ? K : never }[keyof T];
 
 const DEFAULT_CONFIG: AppConfig = {
   version: CONFIG_VERSION,
   log: { file: null, character: '' },
+  discord: { presence: true },
   guide: { style: 'complete', autoAdvance: true },
   timer: { enabled: true, autoStart: true },
   hud: { enabled: true, locked: true, onlyWithGame: true, opacity: 0.94, showTimers: true, hideOutsideCampaign: true, scale: 1, sizes: { hud: 1, alarm: 1, note: 1, price: 1, compare: 1, layouts: 1, gems: 1, tree: 1, stash: 1, runes: 1, follow: 1, notice: 1, live: 1, castles: 1, treq: 1 }, layout: 'panel' },
-  hotkeys: { prev: '', next: '', pause: '', toggleHud: 'Alt+H', guideHold: 'Escape', openGuide: '', omnikey: 'Capslock', hideout: 'F5', macroMenu: 'F3', regexMenu: 'F6', priceCheck: 'Ctrl+D', priceLocked: 'Ctrl+Alt+D', pobCompare: 'Ctrl+Shift+C', zoneLayouts: 'Alt+L', passiveTree: 'Alt+T', stashPrices: 'F7', runeshape: 'F9', followBuild: 'Alt+B', liveSearch: 'F8', gemSetPrev: 'Q', gemSetNext: 'E', treePrev: 'Q', treeNext: 'E', treeZoomIn: '=', treeZoomOut: '-', treeUp: 'Up', treeDown: 'Down', treeLeft: 'Left', treeRight: 'Right', lastWhisperInvite: '', lastWhisperTrade: '', lastWhisperHideout: '', lastWhisperThanks: '', whiteboard: '', rewardsScan: '' },
+  hotkeys: { prev: '', next: '', pause: '', toggleHud: 'Alt+H', guideHold: 'Escape', openGuide: '', omnikey: 'Capslock', hideout: 'F5', macroMenu: 'F3', regexMenu: 'F6', priceCheck: 'Ctrl+D', priceLocked: 'Ctrl+Alt+D', pobCompare: 'Ctrl+Shift+C', zoneLayouts: 'Alt+L', passiveTree: 'Alt+T', stashPrices: 'F7', runeshape: 'F10', followBuild: 'Alt+B', liveSearch: 'F8', gemSetPrev: 'Q', gemSetNext: 'E', treePrev: 'Q', treeNext: 'E', treeZoomIn: '=', treeZoomOut: '-', treeUp: 'Up', treeDown: 'Down', treeLeft: 'Left', treeRight: 'Right', lastWhisperInvite: '', lastWhisperTrade: '', lastWhisperHideout: '', lastWhisperThanks: '', whiteboard: '', rewardsScan: 'F9' },
   layouts: { enabled: true, pos: null, pinned: false },
   // New sections and keys need no migration: merge() fills them in.
   // --- slot: anoints ---
@@ -44,14 +48,18 @@ const DEFAULT_CONFIG: AppConfig = {
   whiteboard: { enabled: true, color: '#ff9b4a', width: 5, medalAt: null, collapsed: false },
   // --- slot: castles ---
   castles: { account: '', league: '', card: false, notifyAttack: true, notifyLost: true, follow: [], faction: '', pos: null, pinned: false },
+  // --- slot: vaal temple ---
+  temple: { current: null, saved: [], run: null },
+  // --- slot: atlas planner ---
+  atlas: { current: null, saved: [] },
   // --- slot: treq ---
   tradeRequests: { card: true, notify: true, sound: true, waitText: '', thanksText: '', pos: null, pinned: false },
   // --- slot: sessions ---
-  sessions: { summary: true, idleMin: 30 },
+  sessions: { summary: true, idleMin: 30, stash: true, follow: true },
   // --- slot: display ---
   display: { ultrawide: 'auto' },
 
-  price: { enabled: true, league: '', statRange: 10, exact: true, listing: 'securable', coreCurrency: 'exalted', showSeller: false, accountName: '', bestMods: true, defaultAll: false, restoreClipboard: false },
+  price: { enabled: true, league: '', exact: true, listing: 'securable', coreCurrency: 'exalted', showSeller: false, accountName: '', bestMods: true, defaultAll: false, restoreClipboard: false },
   pob: { enabled: false, pobPath: '', activeProfileId: '', profiles: [], overlayPosition: 'cursor' },
   character: { profileId: '', pastedAt: 0, level: null, className: '', ascendancy: '', sourceUrl: '' },
   macros: {
@@ -65,9 +73,9 @@ const DEFAULT_CONFIG: AppConfig = {
     ],
   },
   itemInfo: { enabled: true, omnikey: true, tiers: true },
-  updates: { autoCheck: true },
+  updates: { mode: 'auto' },
   ui: { lang: 'pt-BR', gameNames: 'en', appScale: APP_SCALE_DEFAULT, welcomed: false },
-  window: { escMenu: true, startMinimized: false, disableGpu: false },
+  window: { escMenu: true, keyShield: true, startMinimized: false, disableGpu: false },
   obs: { enabled: false, port: 47631, key: '' },
   mapInfo: { enabled: true, ranks: {}, hidden: {}, profile: 'Padrão', profiles: {}, interest: { 'p-rarity': 3, 'p-monsterRarity': 2, 'p-pack': 2 }, mins: {}, farmProfile: 'Currency', farmProfiles: {} },
   regex: { saved: [], seeded: false, quick: { onlyFavorites: true, closeAfter: true, remember: true } },
@@ -136,7 +144,36 @@ function withDefaults(stored: unknown): AppConfig {
   return isPlainObject(interest) ? { ...cfg, mapInfo: { ...cfg.mapInfo, interest: { ...(interest as Record<string, number>) } } } : cfg;
 }
 
-const seedsFollowGame = (cfg: AppConfig): AppConfig => ({ ...cfg, regex: { ...cfg.regex, saved: seedsInGame(cfg.regex.saved, cfg.ui.gameNames === 'pt' ? 'pt' : 'en') } });
+// F9 moved from the rune rewards to the reward reading in v25: older configs go through the migrations with the keys of their time.
+function keysBeforeV25(cfg: AppConfig, stored: unknown): AppConfig {
+  if ((cfg.version ?? 1) >= 25) return cfg;
+  const saved = isPlainObject(stored) && isPlainObject(stored['hotkeys']) ? stored['hotkeys'] : {};
+  const old = { ...('runeshape' in saved ? {} : { runeshape: 'F9' }), ...('rewardsScan' in saved ? {} : { rewardsScan: '' }) };
+  return { ...cfg, hotkeys: { ...cfg.hotkeys, ...old } };
+}
+
+// Whoever had picked a key for the reading keeps the key and the switch; the others get it on, on F9 when no other action uses it.
+function rewardKeysV25(cfg: AppConfig): AppConfig {
+  if (cfg.hotkeys.rewardsScan) return cfg;
+  const used = new Set(
+    Object.entries(cfg.hotkeys)
+      .filter(([k]) => k !== 'runeshape')
+      .map(([, v]) => String(v || '').trim().toLowerCase())
+      .filter(Boolean),
+  );
+  const free = (keys: string[], except = '') => keys.find((k) => !used.has(k.toLowerCase()) && k.toLowerCase() !== except.toLowerCase()) ?? '';
+  const runesOnF9 = cfg.hotkeys.runeshape.trim().toLowerCase() === 'f9';
+  const runeshape = runesOnF9 ? free(['F10', 'F11']) || cfg.hotkeys.runeshape : cfg.hotkeys.runeshape;
+  const rewardsScan = free(['F9', 'F10', 'F11'], runeshape);
+  return { ...cfg, hotkeys: { ...cfg.hotkeys, runeshape, rewardsScan }, rewardsScan: { ...cfg.rewardsScan, enabled: true } };
+}
+
+// Gives back the same config when there is nothing to swap.
+function seedsFollowGame(cfg: AppConfig): AppConfig {
+  const game = cfg.ui.gameNames === 'pt' ? 'pt' : 'en';
+  const saved = savedInGame(seedsInGame(cfg.regex.saved, game), game);
+  return saved.some((s, i) => s !== cfg.regex.saved[i]) ? { ...cfg, regex: { ...cfg.regex, saved } } : cfg;
+}
 
 // An overlay still opens, with the defaults filled in, if the main window never answers.
 const CONVERT_WAIT_MS = 15_000;
@@ -151,7 +188,7 @@ export class ConfigService {
   async load(convert = true): Promise<void> {
     if (!convert) return this.waitConverted();
     const stored = await bridge.config.get();
-    let cfg = withDefaults(stored);
+    let cfg = keysBeforeV25(withDefaults(stored), stored);
     if (!stored?.ui?.lang) {
       // 1st launch follows the Windows language; old configs without a language stay in Portuguese.
       const first = !stored || Object.keys(stored).length === 0;
@@ -314,19 +351,38 @@ export class ConfigService {
       const { showOptionals, ...guide } = cfg.guide as AppConfig['guide'] & { showOptionals?: unknown };
       cfg = { ...cfg, version: 22, guide: { ...guide, style: showOptionals === false ? 'rush' : 'complete' } };
     }
+    if ((cfg.version ?? 1) < 23) {
+      // v23: the reward reading was hidden but saved as on; it stays on only for whoever had picked a key.
+      const enabled = cfg.rewardsScan.enabled && !!cfg.hotkeys.rewardsScan;
+      cfg = { ...cfg, version: 23, rewardsScan: { ...cfg.rewardsScan, enabled } };
+    }
+    if ((cfg.version ?? 1) < 24) {
+      // v24: the "check for updates" switch became three choices; on = updates by itself.
+      const { autoCheck, ...updates } = cfg.updates as AppConfig['updates'] & { autoCheck?: unknown };
+      cfg = { ...cfg, version: 24, updates: { ...updates, mode: autoCheck === false ? 'off' : 'auto' } };
+    }
+    if ((cfg.version ?? 1) < 25) {
+      // v25: the Discord card and the reward reading start on.
+      cfg = { ...rewardKeysV25(cfg), version: 25, discord: { ...cfg.discord, presence: true } };
+    }
     if (!cfg.regex.seeded) {
       const lg = cfg.ui.lang;
       const seeds = SEED_IDS.map((id) => ({ id, name: seedName(id, lg, id), category: vendorCategory(lg), variants: seedTexts(id, 'en') }));
       cfg = { ...cfg, regex: { ...cfg.regex, saved: [...seeds, ...cfg.regex.saved], seeded: true } };
     }
-    cfg = seedsFollowGame(cfg);
     // Searches saved with patterns that hit the wrong items are fixed before F6 or copy can paste them.
     const refreshed = refreshSavedSearches(cfg.regex.saved);
     if (refreshed) cfg = { ...cfg, regex: { ...cfg.regex, saved: refreshed } };
+    cfg = seedsFollowGame(cfg);
     if (JSON.stringify(stored ?? {}) !== JSON.stringify(cfg)) await bridge.config.set(cfg);
     this.config.set(cfg);
     this.loaded.set(true);
-    bridge.config.onChanged((c) => this.config.set(withDefaults(c)));
+    bridge.config.onChanged((c) => {
+      const next = withDefaults(c);
+      this.config.set(next);
+      // The main process can find out the game language by itself, and F6 pastes the texts it has saved.
+      if (seedsFollowGame(next) !== next) void this.update(seedsFollowGame);
+    });
   }
 
   private async waitConverted(): Promise<void> {

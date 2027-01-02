@@ -1,63 +1,104 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import type { Castle } from '../../../../ipc/types';
 import { I18n, TPipe } from '../i18n/i18n';
-import { castleTier, factionInfo } from './castles-data';
-import { CastlesShieldComponent } from './castles-shield';
+import { enemyNeighbours } from './castles-data';
+import { CastlesMedalComponent } from './castles-medal.component';
+import { powerTrend, strengthColor } from './castles-power';
 import { CastlesRowComponent } from './castles-row.component';
+import { enemiesText, heldFor, num, pct, trendText } from './castles-text';
 import { CastlesService } from './castles.service';
-import { parseTime, span } from './castles-time';
 
-// The castle picked on the map, with its neighbours.
+// The castle picked on the map, over it: power, how fast it changes, and its neighbours.
 @Component({
   selector: 'app-castles-detail',
-  imports: [TPipe, CastlesShieldComponent, CastlesRowComponent],
+  imports: [TPipe, CastlesMedalComponent, CastlesRowComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (svc.selectedCastle(); as c) {
-      <section class="card">
-        <h3 class="ct">
-          {{ name(c) }}
-          <small><button type="button" class="link-btn" (click)="svc.select(null)">{{ 'castles.detail.close' | t }} ✕</button></small>
-        </h3>
+      <section class="card-over">
         <div class="head">
-          <svg class="big" [cwShield]="c.faction" [tier]="tier(c)"></svg>
+          <svg class="md big" [cwMedal]="c.faction" [strength]="c.strength"></svg>
           <div>
-            <div class="owner">{{ c.account || '—' }}</div>
-            <div class="line" [style.color]="light(c)">{{ c.faction }} · {{ taken(c) }}</div>
-            <div class="line">{{ 'castles.detail.cmd' | t: { n: num(c.commanders) } }} · {{ 'castles.strength' | t: { n: pct(c) } }}</div>
+            <b class="nm">{{ svc.name(c.index) }}</b>
+            <span class="fac"><span class="fc" [class]="c.faction">{{ c.faction }}</span>
+              @if (c.underAttack) {
+                <span class="pill red">{{ 'castles.map.tag.attack' | t }}</span>
+              }
+              @if (c.bloodMoon) {
+                <span class="pill red">{{ 'castles.map.tag.moon' | t }}</span>
+              }
+            </span>
           </div>
+          <button type="button" class="x" (click)="svc.selected.set(null)" [title]="'castles.detail.close' | t" [attr.aria-label]="'castles.detail.close' | t">✕</button>
         </div>
-        <div class="sub-t">{{ 'castles.tip.neighbours' | t }}</div>
-        <div class="list">
-          @for (n of neighbours(); track n.index) {
-            <app-castles-row [castle]="n" [sub]="n.account || '—'" />
-          } @empty {
-            <p class="empty">{{ 'castles.side.none' | t }}</p>
-          }
-        </div>
+        <div class="kv"><span>{{ 'castles.tip.owner' | t }}</span><b>{{ c.account || '—' }}</b></div>
+        <div class="kv"><span>{{ 'castles.tip.power' | t }}</span><b>{{ power(c) }} <span [style.color]="heat(c)">· {{ pct(c) }}</span></b></div>
+        <div class="bar"><i [style.width.%]="c.strength * 100" [style.background]="heat(c)"></i></div>
+        <div class="kv"><span>{{ 'castles.power.hour' | t }}</span><b [class.bad]="trend(c).perHour < 0" [class.up]="trend(c).perHour > 0">{{ trendText(c) }}</b></div>
+        <div class="kv"><span>{{ 'castles.tip.commanders' | t }}</span><b>{{ num(c.commanders) }}</b></div>
+        <div class="kv"><span>{{ 'castles.tip.taken' | t }}</span><b>{{ held(c) }}</b></div>
+        <div class="lbl">{{ 'castles.tip.neighbours' | t }} <small>{{ enemies(c) }}</small></div>
+        @for (n of neighbours(); track n.index) {
+          <button [cwRow]="n" [sub]="n.faction" [tone]="n.faction"></button>
+        } @empty {
+          <p class="empty">{{ 'castles.side.none' | t }}</p>
+        }
       </section>
     }
   `,
-  styleUrl: './castles-side.scss',
+  styleUrls: ['./castles-ui.scss', './castles-over.scss'],
   styles: `
+    :host {
+      display: flex;
+    }
+    .card-over {
+      flex: 1;
+      min-width: 0;
+      padding: 12px 14px;
+    }
     .head {
       display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      margin-bottom: 8px;
+      > div {
+        flex: 1;
+        min-width: 0;
+      }
+    }
+    .fac {
+      display: flex;
+      flex-wrap: wrap;
       align-items: center;
-      gap: 12px;
-      margin-bottom: 6px;
+      gap: 6px;
+      margin-top: 3px;
+      font-size: var(--fs-sm);
+      font-weight: 600;
     }
-    .big {
-      flex: none;
-      width: 58px;
-      height: 58px;
+    .bar {
+      overflow: hidden;
+      height: 5px;
+      margin: 3px 0 4px;
+      border-radius: 9px;
+      background: #3a322a;
+      i {
+        display: block;
+        height: 100%;
+      }
     }
-    .owner {
-      color: var(--title);
-      font-weight: 700;
-    }
-    .line {
-      color: var(--muted);
-      font-size: var(--fs-xs);
+    .lbl {
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      margin: 10px 0 4px;
+      color: var(--copper-2);
+      font-size: var(--fs-sm);
+      font-weight: 600;
+      small {
+        color: var(--muted);
+        font-size: var(--fs-xs);
+        font-weight: 400;
+      }
     }
   `,
 })
@@ -72,28 +113,35 @@ export class CastlesDetailComponent {
     return c ? c.adjacent.map((i) => by.get(i)).filter((n): n is Castle => !!n) : [];
   });
 
-  protected tier(c: Castle) {
-    return castleTier(c.commanders);
+  protected trend(c: Castle) {
+    return powerTrend(c, this.svc.byIndex());
   }
 
-  protected name(c: Castle): string {
-    return this.i18n.t('castles.named', { t: this.i18n.t('castles.tier.' + castleTier(c.commanders)), n: c.index });
+  protected trendText(c: Castle): string {
+    return trendText(this.i18n, this.trend(c));
   }
 
-  protected light(c: Castle): string {
-    return factionInfo(c.faction).light;
+  protected power(c: Castle): string {
+    return num(this.i18n, this.svc.power(c));
   }
 
-  protected pct(c: Castle): number {
-    return Math.round(c.strength * 100);
+  protected heat(c: Castle): string {
+    return strengthColor(c.strength);
+  }
+
+  protected enemies(c: Castle): string {
+    return enemiesText(this.i18n, enemyNeighbours(c, this.svc.byIndex()).length);
+  }
+
+  protected pct(c: Castle): string {
+    return pct(c.strength);
   }
 
   protected num(n: number): string {
-    return n.toLocaleString(this.i18n.locale());
+    return num(this.i18n, n);
   }
 
-  protected taken(c: Castle): string {
-    const at = parseTime(c.captured);
-    return at ? this.i18n.t('castles.detail.taken', { t: span(this.i18n, this.svc.now() - at) }) : '';
+  protected held(c: Castle): string {
+    return this.i18n.t('castles.ago', { t: heldFor(this.i18n, c, this.svc.now()) });
   }
 }

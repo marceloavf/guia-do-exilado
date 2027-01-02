@@ -31,12 +31,31 @@ const addWording = (key, opt) => {
 // Ids the site has; keystone options are "stat_x|N" there, found by their text.
 const optionIds = new Map();
 for (const [id, text] of siteText) if (id.includes('|')) optionIds.set(id.slice(0, id.indexOf('|')) + '=' + text, id);
+// EE2 picks these by the kind of item, but the mod decides (PoB2 trade hashes): the other id is searched too.
+const ALSO = new Map([
+  // Daze of weapons: the "of Blood" suffix of a quarterstaff has the other one.
+  ['explicit.stat_2933846633', ['explicit.stat_3146310524']],
+  // All Attributes: a weapon has it from an alloy or a unique (Quecholli), a helmet from two Legacy runes.
+  ['explicit.stat_2897413282', ['explicit.stat_1379411836']],
+  ['rune.stat_2897413282', ['rune.stat_1379411836']],
+  ['rune.stat_1379411836', ['rune.stat_2897413282']],
+  // "more Spell Damage" of staves: Dusk Vigil has the one of wands.
+  ['explicit.stat_2886964002', ['explicit.stat_586295982']],
+]);
 const onSite = (ids, key) =>
   Object.fromEntries(
     Object.entries(ids ?? {})
-      .map(([t, l]) => [t, l.map((id) => (siteText.has(id) ? id : optionIds.get(id + '=' + key))).filter(Boolean)])
+      .map(([t, l]) => [t, l.flatMap((id) => [id, ...(ALSO.get(id) ?? [])]).map((id) => (siteText.has(id) ? id : optionIds.get(id + '=' + key))).filter(Boolean)])
       .filter(([, l]) => l.length),
   );
+
+// The site shows some stats turned around ("#% reduced Flask Charges used"): what counts is the word in its text, EE2's "negate" is about its own.
+const turned = (key) => key.replace(/\bincreased\b/, 'reduced').replace(/\bmore\b/, 'less');
+const negates = (m, key, ids) => {
+  const texts = Object.values(ids).flat().map((id) => siteText.get(id).replace(/ \(local\)$/, ''));
+  if (texts.every((t) => t === key)) return {};
+  return m.negate || texts.every((t) => t === turned(key)) ? { negate: 1 } : {};
+};
 
 for (const line of fs.readFileSync(src, 'utf8').split('\n').filter(Boolean)) {
   const s = JSON.parse(line);
@@ -59,7 +78,7 @@ for (const line of fs.readFileSync(src, 'utf8').split('\n').filter(Boolean)) {
         const ids = onSite(st.trade?.ids, key);
         if (!Object.keys(ids).length) continue;
         const value = !m.string.includes('#') && m.value !== undefined ? { value: m.value } : {};
-        addWording(key, { ids, ...(m.negate ? { negate: 1 } : {}), ...value, ...(test !== null ? { test } : {}) });
+        addWording(key, { ids, ...negates(m, key, ids), ...value, ...(test !== null ? { test } : {}) });
         wordings.get(key).strat = s.resolve.strat;
       }
     });
@@ -80,9 +99,11 @@ for (const line of fs.readFileSync(src, 'utf8').split('\n').filter(Boolean)) {
   if (!Object.keys(ids).length) continue;
   const texts = new Set(Object.values(ids).flat().map((id) => siteText.get(id)));
   for (const m of s.matchers ?? []) {
-    if (m.advanced || m.value !== undefined || m.string.includes('\n')) continue;
+    // A singular form has both "#" and its number ("# Charm Slot" = 1): the item line has the 1 too.
+    const singular = m.value === 1 && m.string.includes('#');
+    if (m.advanced || (m.value !== undefined && !singular) || m.string.includes('\n')) continue;
     const key = tradeKey(m.string);
-    if (!texts.has(key)) addWording(key, { ids, ...(m.negate ? { negate: 1 } : {}) });
+    if (!texts.has(key)) addWording(key, { ids, ...negates(m, key, ids) });
   }
 }
 const rows = [...map].sort(([a], [b]) => a.localeCompare(b)).map(([k, [key, v]]) => `  [${JSON.stringify(k)}, [${JSON.stringify(key)}, ${v}]],`);

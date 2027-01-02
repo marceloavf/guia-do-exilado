@@ -14,6 +14,8 @@ const RE_SLUG = new RegExp(`^[A-Za-z0-9_-]{1,${MAX_SEGMENT_CHARS}}$`);
 // Every host the importers may contact, without "www.".
 const HOSTS = Object.freeze({
   pobbin: 'pobb.in',
+  pobcodes: 'pob.codes',
+  pobcodesApi: 'api.pob.codes',
   ninja: 'poe.ninja',
   maxroll: 'maxroll.gg',
   maxrollPlanner: 'planners.maxroll.gg',
@@ -81,7 +83,21 @@ function pobbin(seg) {
   return paste('pobbin', HOSTS.pobbin, `https://pobb.in/${id}/raw`, `https://pobb.in/${id}`);
 }
 
-function ninja(seg) {
+// The page is pob.codes/b/<id>, the code itself api.pob.codes/<id>/raw.
+function pobcodes(seg) {
+  if (seg[0] !== 'b' || seg.length !== 2) return null;
+  return pobcodesRaw(seg.slice(1));
+}
+
+function pobcodesRaw(seg) {
+  const id = seg[0];
+  if (!RE_ID.test(id || '') || seg.length > 2 || (seg[1] && seg[1] !== 'raw')) return null;
+  return paste('paste', HOSTS.pobcodesApi, `https://api.pob.codes/${id}/raw`, `https://pob.codes/b/${id}`);
+}
+
+function ninja(path) {
+  // The translated site puts its language first (/pt-br/poe2/...).
+  const seg = RE_LOCALE.test(path[0] || '') ? path.slice(1) : path;
   if (seg[0] !== 'poe2') return null;
   if (seg[1] === 'pob') {
     const id = seg[2] === 'raw' ? seg[3] : seg[2];
@@ -93,11 +109,12 @@ function ninja(seg) {
       `https://poe.ninja/poe2/pob/${id}`,
     );
   }
-  // Character links from the builds list (/poe2/builds/<league>/character/<account>/<character>) point to the same profile.
+  // Character links from the builds list (/poe2/builds/<league>/character/<account>/<character>) stay on that page: not every player there has a profile page.
   const fromList = seg[1] === 'builds' && seg[3] === 'character' && seg.length === 6;
   if ((seg[1] === 'profile' && seg[4] === 'character' && seg.length === 6) || fromList) {
     const [account, league, , character] = fromList ? [seg[4], seg[2], '', seg[5]] : seg.slice(2);
-    const url = `https://poe.ninja/poe2/profile/${enc(account)}/${enc(league)}/character/${enc(character)}`;
+    const at = fromList ? `builds/${enc(league)}/character/${enc(account)}` : `profile/${enc(account)}/${enc(league)}/character`;
+    const url = `https://poe.ninja/poe2/${at}/${enc(character)}`;
     return { kind: 'ninja', account, league, character, url };
   }
   return null;
@@ -205,6 +222,8 @@ function rentry(seg) {
 
 const BY_HOST = {
   [HOSTS.pobbin]: pobbin,
+  [HOSTS.pobcodes]: pobcodes,
+  [HOSTS.pobcodesApi]: pobcodesRaw,
   [HOSTS.ninja]: ninja,
   [HOSTS.maxroll]: maxroll,
   [HOSTS.maxrollPlanner]: maxrollPlanner,
@@ -232,9 +251,11 @@ function classifyInput(input) {
   return target || { error: 'unsupported' };
 }
 
-// Only a poe.ninja character changes over time; a saved PoB code link never does.
+// Links whose build changes over time: a poe.ninja character and the guides and planners of the build sites. A PoB code kept on a site never does.
+const LIVE_KINDS = new Set(['ninja', 'maxroll-guide', 'maxroll-planner', 'mobalytics-build', 'mobalytics-profile', 'poevault-guide', 'poevault-planner']);
+
 function canRefresh(build) {
-  return build?.source?.kind === 'ninja' && classifyInput(build.source.url).kind === 'ninja';
+  return LIVE_KINDS.has(classifyInput(build?.source?.url).kind);
 }
 
 Object.assign(exports, { HOSTS, hostAllowed, classifyInput, canRefresh });

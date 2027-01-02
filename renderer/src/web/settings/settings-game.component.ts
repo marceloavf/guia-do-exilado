@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, inject, computed, signal } from '@a
 import { FormsModule } from '@angular/forms';
 import { bridge } from '../background/bridge';
 import { ConfigService } from '../background/config.service';
+import { DiscordPresenceService } from '../background/discord-presence.service';
 import { LogWatcherService } from '../background/log-watcher.service';
 import { IconComponent } from '../ui/icon.component';
 import { SelectComponent, type SelectOption } from '../ui/select.component';
@@ -22,6 +23,11 @@ export class SettingsGameComponent {
   protected readonly state = inject(SettingsState);
   protected readonly log = inject(LogWatcherService);
   private cfg = inject(ConfigService);
+  protected readonly discord = inject(DiscordPresenceService);
+  protected readonly discordState = computed(() => {
+    if (!this.state.c().discord.presence) return '';
+    return this.discord.status().connected ? 'set.discord.on' : 'set.discord.waiting';
+  });
 
   protected readonly candidates = signal<{ file: string; mtime: number }[]>([]);
   protected readonly logFileOptions = computed<SelectOption[]>(() => {
@@ -36,12 +42,19 @@ export class SettingsGameComponent {
   }
 
   protected setLogFile(file: string | null): void {
+    this.refused.set({ problem: '', log: null });
     this.cfg.patch('log', { file });
   }
 
+  // Why the file just chosen was not taken ('' = nothing refused); it no longer matters once another log is connected.
+  private readonly refused = signal<{ problem: '' | 'name' | 'network'; log: string | null }>({ problem: '', log: null });
+  protected readonly logProblem = computed(() => (this.refused().log === this.log.file() ? this.refused().problem : ''));
+
   protected async pickLog(): Promise<void> {
-    const f = await bridge.log.pick();
-    if (f) this.setLogFile(f);
+    const picked = await bridge.log.pick();
+    if (!picked) return;
+    this.refused.set({ problem: picked.problem, log: this.log.file() });
+    if (!picked.problem) this.setLogFile(picked.file);
   }
 
   protected async restartLog(): Promise<void> {

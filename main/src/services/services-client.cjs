@@ -2,6 +2,7 @@
 // HTTP client for the Services Worker. The session token lives only in an encrypted cookie of its own partition and is never logged.
 const { net, session } = require('electron');
 const { dlog } = require('../app/debug-log.cjs');
+const { readCapped } = require('../app/read-capped.cjs');
 const { skewOf } = require('./vouch-reminders.cjs');
 const { ServiceError, codeOf, bodyOf, TOKEN_RE } = require('./services-model.cjs');
 
@@ -57,27 +58,8 @@ async function clearToken() {
   await ses.cookies.flushStore().catch(() => {});
 }
 
-async function readCapped(res) {
-  if (Number(res.headers.get('content-length')) > MAX_REPLY) throw new ServiceError('server');
-  if (!res.body) return '';
-  const reader = res.body.getReader();
-  const chunks = [];
-  let size = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    size += value.byteLength;
-    if (size > MAX_REPLY) {
-      void reader.cancel().catch(() => {});
-      throw new ServiceError('server');
-    }
-    chunks.push(Buffer.from(value));
-  }
-  return Buffer.concat(chunks).toString('utf8');
-}
-
 // → parsed JSON. Throws ServiceError with a stable code; no network = 'offline'.
-async function call(method, path, { body, auth = false } = {}) {
+async function call(method, path, { body, auth = false, maxBody, maxReply = MAX_REPLY, timeoutMs = TIMEOUT_MS } = {}) {
   const headers = { accept: 'application/json' };
   let used = '';
   if (auth) {
@@ -86,17 +68,17 @@ async function call(method, path, { body, auth = false } = {}) {
     headers.authorization = `Bearer ${used}`;
   }
   // no-store: the app keeps its own short list memo, which a create or delete clears.
-  const init = { method, headers, signal: AbortSignal.timeout(TIMEOUT_MS), redirect: 'error', cache: 'no-store' };
+  const init = { method, headers, signal: AbortSignal.timeout(timeoutMs), redirect: 'error', cache: 'no-store' };
   if (body !== undefined) {
     headers['content-type'] = 'application/json';
-    init.body = bodyOf(body);
+    init.body = bodyOf(body, maxBody);
   }
   let res;
   let text;
   try {
     res = await net.fetch(BASE_URL + path, init);
     skew = skewOf(res.headers.get('date'), Date.now()) ?? skew;
-    text = await readCapped(res);
+    text = await readCapped(res, maxReply, () => new ServiceError('server'));
   } catch (err) {
     if (err instanceof ServiceError) throw err;
     dlog('serviços: sem resposta', { path: path.split('?')[0], msg: String(err?.message || err).slice(0, 80) });

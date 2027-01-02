@@ -32,7 +32,7 @@ class CastlesGlyphComponent {
   readonly cwGlyph = input.required<CastleFaction>();
 }
 
-// Faction medal: dark disc, faction ring and glyph. Same look as on the map.
+// Faction medal: dark disc, faction ring and glyph.
 @Component({
   selector: 'app-castles-emblem',
   imports: [CastlesGlyphComponent],
@@ -53,9 +53,9 @@ export class CastlesEmblemComponent {
   protected readonly color = computed(() => factionInfo(this.faction()).medal);
 }
 
-export type CastleMark = 'crown' | 'danger' | 'fort' | 'safe' | 'strength' | 'moon' | 'front';
+export type CastleMark = 'crown' | 'danger';
 
-// Small marks shared by the map, its panel and legend, the HUD card and the war guide.
+// Small marks of the card over the game.
 @Component({
   selector: 'app-castles-mark',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -71,24 +71,6 @@ export type CastleMark = 'crown' | 'danger' | 'fort' | 'safe' | 'strength' | 'mo
           <path d="M12 2.5L22.5 21H1.5z" fill="#ff4a36" stroke="#2a0805" stroke-width="1.5" stroke-linejoin="round" />
           <rect x="10.8" y="8.5" width="2.4" height="7" rx="1" fill="#fff" />
           <circle cx="12" cy="18" r="1.4" fill="#fff" />
-        }
-        @case ('fort') {
-          <rect x="6" y="6" width="12" height="12" fill="none" stroke="#c9a46a" stroke-width="1.8" transform="rotate(45 12 12)" />
-        }
-        @case ('strength') {
-          <rect x="3" y="14" width="4" height="7" rx="1" fill="#d0a36c" />
-          <rect x="10" y="9" width="4" height="12" rx="1" fill="#d0a36c" />
-          <rect x="17" y="4" width="4" height="17" rx="1" fill="#86603a" />
-        }
-        @case ('moon') {
-          <circle cx="12" cy="12" r="8" fill="#5a0f12" stroke="#ff5a4a" stroke-width="1.6" />
-          <circle cx="15.5" cy="9.5" r="6.5" fill="#24201c" />
-        }
-        @case ('front') {
-          <line x1="1" y1="12" x2="23" y2="12" stroke="#d9b36c" stroke-width="2.2" stroke-dasharray="4 3" />
-        }
-        @default {
-          <path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="#8fd49a" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" />
         }
       }
     </svg>

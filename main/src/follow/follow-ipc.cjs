@@ -7,18 +7,18 @@ const { app, ipcMain } = require('electron');
 const shared = require('../app/shared.cjs');
 const { dlog } = require('../app/debug-log.cjs');
 const { tr } = require('../app/lang.cjs');
-const { isPobXml } = require('../pob/pob-build-data.cjs');
+const { isPobXml, MAX_POB_BYTES } = require('../pob/pob-build-data.cjs');
 const { pobXmlOf, withPobXml } = require('./pob-follow.cjs');
 const followPob = require('./follow-pob.cjs');
 // Loaded on use: it needs a running Electron app, and this module also loads in plain Node checks.
 const overlays = () => require('../windowing/overlays.cjs');
 const store = require('./follow-store.cjs');
+const { replaceOnDisk } = require('../host-files/store.cjs');
 const { importBuild, silentDeps } = require('./follow-import.cjs');
 const { canRefresh, classifyInput } = require('./import-input.cjs');
 const { FollowError, fail, toReply } = require('./follow-errors.cjs');
 const { CHARACTER_PROFILE_ID } = require('../character/character-profile.cjs');
 
-const MAX_POB_BYTES = 16 * 1024 * 1024;
 const WATCH_MS = 1500;
 // poe.ninja asks apps not to hammer its character pages: one refresh per click, with a gap.
 const REFRESH_GAP_MS = 30000;
@@ -91,31 +91,36 @@ function keepEdited(id, xmlPath) {
   const pob = store.loadBuild(id)?.pob;
   if (!pob || !fs.existsSync(xmlPath) || (!pob.edited && fs.statSync(xmlPath).mtimeMs === pob.mtimeMs)) return;
   const prefix = `follow-${id}.old-`;
-  fs.copyFileSync(xmlPath, path.join(pobDir, `${prefix}${Date.now()}.xml`));
-  const kept = fs.readdirSync(pobDir).filter((f) => f.startsWith(prefix)).sort();
+  const versions = () => fs.readdirSync(pobDir).filter((f) => f.startsWith(prefix)).sort();
+  // Always after the newest copy: with the PC clock set back, this one would sort as the oldest and be the one removed.
+  const newest = Number.parseInt(versions().at(-1)?.slice(prefix.length) ?? '', 10) || 0;
+  fs.copyFileSync(xmlPath, path.join(pobDir, `${prefix}${Math.max(Date.now(), newest + 1)}.xml`));
+  const kept = versions();
   for (const f of kept.slice(0, -MAX_EDITED)) fs.unlinkSync(path.join(pobDir, f));
 }
 
 // The imported PoB goes to the app's builds folder; the page then lists it in the saved builds (profile id = build id).
+// null = the file could not be written now.
 function withPobFile(build) {
   const xml = pobXmlOf(build);
   // Same cap as reading it back, so a written file is never refused later.
   if (!xml || !pobDir || Buffer.byteLength(xml, 'utf8') > MAX_POB_BYTES) return build;
+  const xmlPath = path.join(pobDir, pobFileName(build.id));
   try {
     fs.mkdirSync(pobDir, { recursive: true });
-    const xmlPath = path.join(pobDir, pobFileName(build.id));
     keepEdited(build.id, xmlPath);
-    fs.writeFileSync(xmlPath, xml, 'utf8');
+    // On the disk before the build that points to it: the check on start never writes the file of an unchanged build again.
+    replaceOnDisk(xmlPath, `${xmlPath}.tmp`, xml);
     return { ...build, pob: { profileId: build.id, xmlPath, mtimeMs: fs.statSync(xmlPath).mtimeMs } };
   } catch (err) {
     dlog('seguir build: PoB não gravado', { code: err?.code || 'erro' });
-    return build;
+    return null;
   }
 }
 
 function follow(build) {
   generation++;
-  if (!store.saveBuild(build)) fail('invalid');
+  if (!store.saveBuild(build)) fail(store.cleanBuild(build) ? 'not-saved' : 'invalid');
   setActiveId(build.id);
   changed(build);
   watchPob(build);
@@ -148,23 +153,23 @@ function asLinkedProfile(build) {
 }
 
 function keepPlayerChanges(build, known) {
-  const mine = new Map(known.stages.map((s) => [s.id, s]));
-  const stages = build.stages.map((s) => {
-    const old = mine.get(s.id);
-    return old ? { ...s, userLevel: old.userLevel ?? s.userLevel, skipped: old.skipped === true } : s;
-  });
+  // Read from the build's PoB: its stage ids are positions there too.
+  const stages = followPob.keepMarks(build.stages, known.stages, build.stages.some((s) => s.tree?.version) ? 'pob' : build.source.kind);
   return withPobXml({ ...build, id: known.id, name: known.name || build.name, stages }, pobXmlOf(build));
 }
 
-async function importAndFollow(input, deps) {
+async function importAndFollow(input, { needsFile = false } = {}) {
   if (importing) fail('busy');
   importing = true;
   const started = generation;
   try {
-    const imported = sameAsSaved(await importBuild(input, deps));
+    const imported = sameAsSaved(await importBuild(input));
     // Checked before writing the PoB file, so a cancelled import leaves nothing behind.
     if (started !== generation) fail('cancelled');
-    const build = withPobFile(imported);
+    const written = withPobFile(imported);
+    if (!written && needsFile) fail('not-saved');
+    // The file was only busy: the Upgrader stays with the one it had.
+    const build = written ?? { ...imported, pob: store.loadBuild(imported.id)?.pob ?? null };
     follow(build);
     dlog('seguir build: importada', { fonte: build.source.kind, etapas: build.stages.length, pob: Boolean(build.pob) });
     return build;
@@ -174,8 +179,9 @@ async function importAndFollow(input, deps) {
 }
 
 // Builds from a link, not changed by the player in PoB2; pasted codes and Upgrader builds update from their file.
+// poe.ninja only on the player's click: its rules forbid apps asking on their own.
 function checksOnStart(build) {
-  return Boolean(build?.source?.url) && !build.pob?.edited && !classifyInput(build.source.url).error;
+  return Boolean(build?.source?.url) && build.source.kind !== 'ninja' && !build.pob?.edited && !classifyInput(build.source.url).error;
 }
 
 // Key order differs between a fresh import and the saved file: compared with sorted keys.
@@ -194,9 +200,11 @@ async function checkOnStart() {
     const fresh = sameAsSaved(await importBuild(before.source.url, silentDeps()));
     // A build the player is importing right now wins: following this one would cancel it.
     if (importing || started !== generation || activeId() !== before.id || fresh.id !== before.id) return;
-    if (contentOf(fresh) === contentOf(before)) return dlog('seguir build: conferida ao abrir, sem mudança', { fonte: before.source.kind });
+    if (contentOf(store.cleanBuild(fresh)) === contentOf(before)) return dlog('seguir build: conferida ao abrir, sem mudança', { fonte: before.source.kind });
     // The PoB XML is tied to the object it came with: the copy must carry it, or the build loses its PoB file.
     const build = withPobFile(withPobXml({ ...fresh, importedAt: before.importedAt }, pobXmlOf(fresh)));
+    // The saved build stays as it is and the next start tries again.
+    if (!build) return;
     follow(build);
     dlog('seguir build: atualizada ao abrir', { fonte: build.source.kind, etapas: build.stages.length });
   } catch (err) {
@@ -204,7 +212,7 @@ async function checkOnStart() {
   }
 }
 
-// Update button (poe.ninja character): the same link imported again; changed = the PoB the site gives is different now.
+// Update button: the same link imported again; changed = the PoB the site gives, or the build itself when it has none, is different now.
 async function refreshActive() {
   const before = activeBuild();
   if (!before) fail('not-found');
@@ -213,9 +221,9 @@ async function refreshActive() {
   if (Date.now() - lastRefresh < REFRESH_GAP_MS) fail('wait');
   lastRefresh = Date.now();
   const oldXml = (before.pob && readPob(before.pob.xmlPath)?.xml) || '';
-  const build = await importAndFollow(before.source.url);
+  const build = await importAndFollow(before.source.url, { needsFile: true });
   const newXml = (build.pob && readPob(build.pob.xmlPath)?.xml) || '';
-  return { build, changed: !oldXml || oldXml !== newXml };
+  return { build, changed: oldXml && newXml ? oldXml !== newXml : contentOf(store.cleanBuild(build)) !== contentOf(before) };
 }
 
 // Trocar build › Builds salvas: picking a build follows it (the same saved build when it was followed before).
@@ -233,7 +241,7 @@ function followProfile(profileId) {
     .find((b) => b?.pob?.profileId === id);
   let build;
   if (!known) build = followPob.fromProfile(profile, pob.xml, { id: store.newId(), importedAt: Date.now(), mtimeMs: pob.mtimeMs });
-  else if (known.pob.mtimeMs === pob.mtimeMs && known.pob.xmlPath === profile.xmlPath) build = known;
+  else if (known.pob.mtimeMs === pob.mtimeMs && known.pob.xmlPath === profile.xmlPath && !followPob.lacksRunes(known)) build = known;
   else {
     const read = followPob.refreshFromXml({ ...known, pob: { ...known.pob, xmlPath: profile.xmlPath } }, pob.xml, pob.mtimeMs);
     // Changed in PoB2 while it was not the followed one: the check on app start must not undo it.
@@ -242,6 +250,24 @@ function followProfile(profileId) {
   // Renamed in the saved builds (its name there is cut at 50).
   const renamed = profile.name && profile.name !== build.name.slice(0, 50);
   return follow(renamed ? { ...build, name: profile.name } : build);
+}
+
+// Builds followed before that came without a PoB (site guides): the saved builds list has no profile for them.
+function siteBuilds() {
+  const listed = new Set(pobProfiles().map((p) => p?.id));
+  return store
+    .listBuilds()
+    .map((b) => store.loadBuild(b.id))
+    .filter((b) => b && !b.pob && !listed.has(b.id))
+    .map(({ id, name, className, ascendancy, source, importedAt }) => ({ id, name, className, ascendancy, kind: source.kind, importedAt }));
+}
+
+const siteBuild = (id) => siteBuilds().find((b) => b.id === String(id || '')) ?? fail('not-found');
+
+function removeSiteBuild(id) {
+  const build = siteBuild(id);
+  if (activeId() === build.id) stop();
+  store.removeBuild(build.id);
 }
 
 const unlink = (build) => {
@@ -261,15 +287,16 @@ function refreshed(build) {
   } catch (err) {
     return err?.code === 'ENOENT' ? unlink(build) : build;
   }
-  if (mtimeMs === build.pob.mtimeMs) return build;
+  const edited = mtimeMs !== build.pob.mtimeMs;
+  if (!edited && !followPob.lacksRunes(build)) return build;
   // Unreadable now (PoB2 still saving it): the next change tries again.
   const pob = readPob(file);
   if (!pob) return build;
   try {
     const read = followPob.refreshFromXml(build, pob.xml, pob.mtimeMs);
-    const next = { ...read, pob: { ...read.pob, edited: true } };
+    const next = edited ? { ...read, pob: { ...read.pob, edited: true } } : read;
     store.saveBuild(next);
-    dlog('seguir build: PoB editado, etapas lidas de novo', { etapas: next.stages.length });
+    dlog('seguir build: etapas lidas de novo do PoB', { editado: edited, etapas: next.stages.length });
     return next;
   } catch {
     return build;
@@ -307,6 +334,8 @@ function activeBuild() {
     return null;
   }
   const build = refreshed(saved);
+  // Read here before the watcher saw the edit: the watcher would find nothing new and the main window would keep the old stages.
+  if (build !== saved) changed(build);
   watchPob(build);
   return build;
 }
@@ -317,9 +346,10 @@ function followBuildData() {
   if (!build) {
     return { ok: false, code: 'NO_BUILD', error: tr('Você ainda não escolheu a sua build. Escolha uma na aba Build do guia.', 'You have not picked your build yet. Pick one in the Guide build tab.') };
   }
-  const { publishedStage, publishedBases } = require('../windowing/follow-window.cjs');
+  const { publishedBuild, publishedStage, publishedBases } = require('../windowing/follow-window.cjs');
   const name = (n) => tr(`Etapa ${n}`, `Stage ${n}`);
-  const data = followPob.toBuildData(build, publishedStage(), name, publishedBases());
+  const shown = followPob.inShownOrder(build, publishedBuild());
+  const data = followPob.toBuildData(shown, followPob.shownStage(shown, publishedBuild(), publishedStage()), name, publishedBases());
   return { ok: true, data: { ...data, treeSpecs: data.treeSpecs.map((t) => withTreeClass(t, build)) } };
 }
 
@@ -344,7 +374,7 @@ function setStageLevel(stageId, level) {
   if (!build) fail('not-found');
   const next = store.withStageLevel(build, String(stageId ?? ''), lv);
   if (!next) fail('not-found');
-  if (!store.saveBuild(next)) fail('invalid');
+  if (!store.saveBuild(next)) fail('not-saved');
   changed(next);
   return next;
 }
@@ -354,7 +384,7 @@ function setStageSkip(stageId, skipped) {
   if (!build) fail('not-found');
   const next = store.withStageSkip(build, String(stageId ?? ''), skipped === true);
   if (!next) fail('not-found');
-  if (!store.saveBuild(next)) fail('invalid');
+  if (!store.saveBuild(next)) fail('not-saved');
   changed(next);
   return next;
 }
@@ -384,6 +414,10 @@ function registerFollowIpc() {
   ipcMain.handle('follow:from-profile', (e, profileId) =>
     fromMain(e) ? reply(async () => followProfile(profileId)) : reply(() => fail('invalid')),
   );
+  ipcMain.handle('follow:site-builds', (e) => (fromMain(e) ? reply(async () => siteBuilds()) : reply(() => fail('invalid'))));
+  // The saved copy, not the site: it works offline and keeps the levels typed.
+  ipcMain.handle('follow:site-build', (e, id) => (fromMain(e) ? reply(async () => follow(store.loadBuild(siteBuild(id).id))) : reply(() => fail('invalid'))));
+  ipcMain.handle('follow:remove-site-build', (e, id) => (fromMain(e) ? reply(async () => removeSiteBuild(id)) : reply(() => fail('invalid'))));
   ipcMain.handle('follow:stop', (e) => {
     if (fromMain(e)) stop();
   });

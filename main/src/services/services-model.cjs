@@ -23,7 +23,7 @@ const STATE_RE = /^[A-Za-z0-9_-]{8,128}$/;
 // Same list as cloudflare/servicos/worker.js.
 // "T15.Me passa" is two sentences: an everyday word with a capital after the dot is not an address.
 const LINK_RE =
-  /https?:|www\.|discord\s*\.\s*(?:gg|com|io)|bit\s*\.\s*ly|(?<![\p{L}\p{N}'’])t\s*\.\s*me(?![\p{L}\p{N}])|@(?:everyone|here)\b|\p{L}[\p{L}\p{N}_-]*\.(?!(?-i:Me|To|Us|De|Top|Live|Online|Link|Shop|Store|Click|Fun|Pro|Ai)(?![\p{L}\p{N}/?#]|:\d))(?:com|net|org|gg|io|ly|me|br|xyz|co|app|shop|store|site|link|tv|info|ru|cn|top|live|online|club|dev|us|uk|to|cc|biz|gl|ws|sh|pw|click|icu|vip|fun|pro|ai|de)(?![\p{L}\p{N}])/iu;
+  /https?:|[a-z][a-z0-9+-]*:\/\/|www\.|discord\s*\.\s*(?:gg|com|io)|bit\s*\.\s*ly|(?<![\p{L}\p{N}'’])t\s*\.\s*me(?![\p{L}\p{N}])|@(?:everyone|here)\b|(?<=\p{L}[\p{L}\p{N}_-]*)\.(?!(?-i:Me|To|Us|De|Top|Live|Online|Link|Shop|Store|Click|Fun|Pro|Ai)(?![\p{L}\p{N}/?#]|:\d))(?:com|net|org|gg|io|ly|me|br|xyz|co|app|shop|store|site|link|tv|info|ru|cn|top|live|online|club|dev|us|uk|to|cc|biz|gl|ws|sh|pw|click|icu|vip|fun|pro|ai|de)(?![\p{L}\p{N}])/iu;
 // C0, DEL and C1 controls, plus line/paragraph separators (a chat line must stay one line).
 const CONTROL_RE = /[\u0000-\u001f\u007f-\u009f\u2028\u2029]/g;
 const QUOTES_RE = /["'`\u2018\u2019\u201c\u201d\u00ab\u00bb]/g;
@@ -34,7 +34,7 @@ const MAX_SERVICES = 100;
 const MAX_LINKS = 10;
 const MAX_REQUESTS = 200;
 
-const ERROR_CODES = ['bad_input', 'login', 'banned', 'not_found', 'taken', 'limit', 'full_service', 'full_sell', 'too_soon', 'young', 'not_verified', 'self', 'already', 'server', 'offline', 'focus', 'busy', 'failed', 'cancelled'];
+const ERROR_CODES = ['bad_input', 'text', 'login', 'banned', 'not_found', 'taken', 'limit', 'full_service', 'full_sell', 'too_soon', 'young', 'not_verified', 'self', 'already', 'server', 'offline', 'logout', 'focus', 'busy', 'failed', 'cancelled', 'closed', 'owner', 'changed', 'full_content', 'discord', 'link'];
 
 class ServiceError extends Error {
   constructor(code) {
@@ -45,15 +45,20 @@ class ServiceError extends Error {
 
 const str = (v) => (typeof v === 'string' ? v : typeof v === 'number' && Number.isFinite(v) ? String(v) : '');
 
+// Cut by characters, as in the Worker: in a plain slice an emoji counts as two and can lose its half.
 function cleanText(v, max) {
-  return str(v).replace(CONTROL_RE, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
+  return [...str(v).replace(CONTROL_RE, ' ').replace(/\s+/g, ' ').trim()].slice(0, max).join('');
 }
+
+// Same as in the Worker: what the reader ends up with, without invisible characters and look-alike dots.
+const folded = (s) => s.normalize('NFKC').replace(/\p{Default_Ignorable_Code_Point}/gu, '').replaceAll('。', '.');
 
 // Free text sent to the Worker: same rules it enforces, checked here so the player gets the message without a round trip.
 function checkText(v, [min, max]) {
   const s = str(v).replace(CONTROL_RE, ' ').replace(/\s+/g, ' ').trim();
   if (s.length < min || s.length > max) throw new ServiceError('bad_input');
-  if (s && (LINK_RE.test(s) || /^[/@]/.test(s))) throw new ServiceError('bad_input');
+  // Both forms: folding turns ™ into the letters TM, which would hide the end of an address.
+  if (s && (LINK_RE.test(s) || LINK_RE.test(folded(s)) || /^[/@]/.test(s))) throw new ServiceError('text');
   return s;
 }
 
@@ -143,9 +148,9 @@ function validateVouch(requestId, stars, text) {
   return { requestId: needId(requestId), stars: s, text: checkText(text, LIMITS.vouchText) };
 }
 
-function bodyOf(obj) {
+function bodyOf(obj, max = MAX_BODY) {
   const json = JSON.stringify(obj);
-  if (Buffer.byteLength(json, 'utf8') > MAX_BODY) throw new ServiceError('bad_input');
+  if (Buffer.byteLength(json, 'utf8') > max) throw new ServiceError('bad_input');
   return json;
 }
 
@@ -230,7 +235,9 @@ function cleanRep(r) {
   const o = isObj(r) ? r : {};
   const count = Number.isSafeInteger(o.count) && o.count > 0 ? o.count : 0;
   const average = typeof o.average === 'number' && o.average >= 1 && o.average <= 5 ? Math.round(o.average * 10) / 10 : null;
-  return { count, average, tier: TIERS.includes(o.tier) ? o.tier : 'none' };
+  // Missing on an older Worker: null, not zero.
+  const total = Number.isSafeInteger(o.total) && o.total >= 0 ? o.total : null;
+  return { count, average, tier: TIERS.includes(o.tier) ? o.tier : 'none', total };
 }
 
 function cleanUser(u) {
@@ -319,6 +326,8 @@ function cleanRequest(r) {
     createdAt: time(r.createdAt),
     canVouch: bool(r.canVouch),
     vouched: bool(r.vouched),
+    // Missing on an older Worker: null, not false.
+    ratedSeller: typeof r.ratedSeller === 'boolean' ? r.ratedSeller : null,
   };
 }
 
@@ -356,6 +365,8 @@ function cleanClaim(reply) {
 function codeOf(status, reply) {
   const code = isObj(reply) ? str(reply.error) : '';
   if (ERROR_CODES.includes(code)) return code;
+  // The Worker always says what went wrong: without it, the answer came from Cloudflare and says nothing about the player.
+  if (!code) return 'server';
   if (status === 401) return 'login';
   if (status === 403) return 'banned';
   if (status === 404) return 'not_found';
@@ -368,6 +379,9 @@ function errorText(code) {
   switch (code) {
     case 'bad_input':
       return tr('Confira os campos e tente de novo.', 'Check the fields and try again.');
+    // Never comes from the Worker, which answers bad_input: checkText() refuses first.
+    case 'text':
+      return tr('O texto não pode ter link nem menção, nem começar com @ ou /. Deixe um espaço depois do ponto.', 'The text cannot have a link or a mention, or start with @ or /. Leave a space after each full stop.');
     case 'login':
       return tr('Entre com o Discord para fazer isso.', 'Sign in with Discord to do this.');
     case 'banned':
@@ -394,6 +408,11 @@ function errorText(code) {
       return tr('Isso já foi feito.', 'That was already done.');
     case 'offline':
       return tr('Os serviços estão fora do ar agora. Tente de novo daqui a pouco.', 'Services are offline right now. Try again soon.');
+    case 'logout':
+      return tr(
+        'O servidor não respondeu e seus anúncios podem continuar no ar. Tente de novo, ou clique em Sair outra vez para sair só neste computador.',
+        'The server did not answer and your listings may still be up. Try again, or click Sign out once more to sign out on this computer only.',
+      );
     case 'focus':
       return tr('Abra o jogo para sussurrar.', 'Open the game to whisper.');
     case 'busy':
@@ -402,6 +421,18 @@ function errorText(code) {
       return tr('O jogo saiu da frente antes do sussurro. Clique de novo.', 'The game lost focus before the whisper. Click again.');
     case 'cancelled':
       return tr('O login foi cancelado.', 'Sign-in was cancelled.');
+    case 'closed':
+      return tr('Por enquanto só parceiros enviam guias e builds.', 'For now only partners can send guides and builds.');
+    case 'owner':
+      return tr('Só o autor do app pode fazer isso.', 'Only the author of the app can do this.');
+    case 'changed':
+      return tr('O envio mudou depois que você abriu. Atualize e leia de novo.', 'It changed after you opened it. Refresh and read it again.');
+    case 'full_content':
+      return tr('Você já tem o máximo de envios esperando. Aguarde a resposta de um deles.', 'You already have the most submissions waiting. Wait for an answer on one of them.');
+    case 'discord':
+      return tr('A mensagem não chegou ao Discord. Tente de novo.', 'The message did not reach Discord. Try again.');
+    case 'link':
+      return tr('Não deu para ler essa página. Preencha os campos à mão.', 'That page could not be read. Fill in the fields by hand.');
     default:
       return tr('Os serviços tiveram um problema. Tente de novo daqui a pouco.', 'Services had a problem. Try again soon.');
   }

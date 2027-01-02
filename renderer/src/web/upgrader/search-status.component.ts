@@ -1,4 +1,6 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { bridge } from '../background/bridge';
+import { PobService } from '../background/pob.service';
 import { TPipe } from '../i18n/i18n';
 import { IconComponent } from '../ui/icon.component';
 import { UpgradeSearchService } from './upgrade-search.service';
@@ -10,7 +12,7 @@ import { UpgradeSearchService } from './upgrade-search.service';
   template: `
     @if (!s.auth().loggedIn) {
       <p class="line">
-        <app-icon name="info" [size]="15" /> {{ 'pob.up.auth.hint' | t }}
+        <app-icon name="info" [size]="15" /> {{ (s.rarity() === 'unique' ? 'upg.uniq.auth' : 'pob.up.auth.hint') | t }}
         <button type="button" class="link-btn" [disabled]="s.authBusy()" [attr.aria-busy]="s.authBusy() || null" (click)="s.login()">{{ (s.authBusy() ? 'set.price.login.waiting' : 'set.price.login.login') | t }}</button>
       </p>
     }
@@ -22,7 +24,11 @@ import { UpgradeSearchService } from './upgrade-search.service';
     } @else if (s.detectedNotice()) {
       <p class="line"><app-icon name="check" [size]="15" /> {{ s.detectedNotice() }}</p>
     }
-    @if (s.loadingMeta()) {
+    @if (pob.weaponsUnused()) {
+      <p class="line warn" role="status"><app-icon name="info" [size]="15" /> {{ 'weapons.unused' | t: { n: pob.weaponSetInUse() } }}</p>
+    }
+    <!-- Changing Map/Boss or weapons already has the ring on its button: two at once make the screen stutter. -->
+    @if (s.loadingMeta() && !(pob.busy() && pob.loadedBuild())) {
       <p class="wait-line" role="status">{{ 'busy.loading' | t }}</p>
     }
     @if (s.itemNotice()) {
@@ -31,6 +37,9 @@ import { UpgradeSearchService } from './upgrade-search.service';
     @if (s.error()) {
       <p class="line bad" role="alert">
         <span>{{ s.error() }}</span>
+        @if (s.blocked()) {
+          <button type="button" class="btn small" [title]="'price.verifyHint' | t" (click)="openCheck()">{{ 'price.verify' | t }}</button>
+        }
         <button type="button" class="link-btn" (click)="s.error.set('')">{{ 'widget.close' | t }}</button>
       </p>
     }
@@ -88,4 +97,9 @@ import { UpgradeSearchService } from './upgrade-search.service';
 })
 export class SearchStatusComponent {
   protected readonly s = inject(UpgradeSearchService);
+  protected readonly pob = inject(PobService);
+
+  protected openCheck(): void {
+    bridge.price.openCheck();
+  }
 }

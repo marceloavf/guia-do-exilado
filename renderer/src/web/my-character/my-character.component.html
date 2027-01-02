@@ -26,11 +26,12 @@
             @if (classLine() || levelText()) {
               <small>{{ classLine() }}@if (classLine() && levelText()) { · }<b>{{ levelText() }}</b></small>
             }
-            <small>{{ 'character.pastedAt' | t: { date: pastedDate() } }}</small>
+            <small>{{ character.dateKey() | t: { date: pastedDate() } }}</small>
           </div>
         </div>
+        <app-level-box [level]="level()" />
         @if (character.stale(); as st) {
-          <p class="warn"><app-icon name="info" [size]="15" /> {{ 'character.stale' | t: { now: st.now, code: st.code } }}</p>
+          <p class="warn"><app-icon name="info" [size]="15" /> {{ (character.canRefresh() ? 'character.staleNinja' : 'character.stale') | t: { now: st.now, code: st.code } }}</p>
         }
 
         @if (pasting()) {
@@ -86,7 +87,7 @@
                                 @for (s of d.missingSupports; track s.skill) {
                                   <li>
                                     <b>{{ gemNames([s.skill]) }}</b>
-                                    <span>{{ gemNames(s.supports) }}</span>
+                                    <span>{{ supportNames(s) }}</span>
                                   </li>
                                 }
                               </ul>
@@ -133,14 +134,17 @@
           </div>
         } @else {
           @if (!pasting()) {
-            <p class="tip">{{ 'character.side.tip' | t }}</p>
+            <p class="tip">{{ (character.canRefresh() ? 'character.ninjaTip' : 'character.side.tip') | t }}</p>
           }
           <div class="go">
+            @if (character.canRefresh()) {
+              <app-character-refresh />
+            }
             <button type="button" class="btn" [attr.aria-expanded]="pasting()" aria-controls="char-paste" (click)="togglePaste()">
               <app-icon name="paste" [size]="15" /> {{ 'character.pasteAgain' | t }}
             </button>
           </div>
-          <button type="button" class="btn ghost danger quit" [disabled]="pob.busy()" (click)="confirmRemove.set(true)">
+          <button type="button" class="btn ghost danger quit" [disabled]="pob.busy() || pob.savingCharacter()" (click)="confirmRemove.set(true)">
             <app-icon name="trash" [size]="14" /> {{ 'character.remove' | t }}
           </button>
         }
@@ -158,7 +162,14 @@
     }
     @if (mine(); as m) {
       @if (m.items.length) {
-        <app-follow-doll [stage]="m" [title]="'character.yours' | t" />
+        <app-follow-doll [stage]="worn()!" [title]="sets().length ? '' : ('character.yours' | t)" action="menu" [opened]="menu()?.item?.slot ?? ''" (picked)="openMenu($event)">
+          @if (sets().length) {
+            <app-weapon-sets [attr.aria-label]="'weapons.label' | t" [sets]="sets()" [value]="weaponSet()" (valueChange)="switchWeapons($event)" />
+          }
+        </app-follow-doll>
+        @for (open of openMenus(); track open) {
+          <app-item-menu [item]="open.item" [anchor]="open.button" (craft)="craft(open.item)" (better)="better(open.item)" (closed)="closeMenu(open)" />
+        }
       }
       @if (mineGems()) {
         <app-follow-gems [stage]="m" />

@@ -4,10 +4,12 @@
   <app-eco-search-box [(value)]="text" />
 </div>
 
-@if (loading()) {
+@if (waiting()) {
   <p class="empty">{{ 'eco2.loading' | t }}</p>
 } @else if (failed()) {
   <p class="empty">{{ 'eco2.gamble.failed' | t }}</p>
+} @else if (noPrices()) {
+  <p class="empty">{{ 'eco2.gamble.noPrices' | t }}</p>
 } @else {
   <div class="panel">
     <table class="t">

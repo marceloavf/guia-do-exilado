@@ -7,7 +7,6 @@ de terceiros: cada tecla ou clique seu faz no máximo uma ação no jogo, e nada
 
 - Ler ou alterar a memória do jogo.
 - Injetar DLL ou código no jogo.
-- Capturar a tela ou ler o que aparece nela (OCR).
 - Fazer mais de uma ação por tecla, ou qualquer ação sem você apertar uma tecla ou clicar.
 - Pedir sua senha ou o seu POESESSID.
 
@@ -18,8 +17,11 @@ de terceiros: cada tecla ou clique seu faz no máximo uma ação no jogo, e nada
   próprio Ctrl+C. O que outros programas copiam não é lido. Com "Devolver a área de transferência" ligado (Configurações → Preço),
   o app guarda o que já estava copiado antes do Ctrl+C e põe de volta logo depois, sem olhar nem enviar nada.
 - **Qual janela está na frente**: para os atalhos só funcionarem com o PoE2 em foco.
+- **As teclas dos seus atalhos**: quando você usa um atalho do app, ele confere o teclado até você soltar a letra (o D do Ctrl+D),
+  para ela não chegar ao jogo e mexer o personagem. As outras teclas passam direto, e nada é guardado nem enviado. Dá para
+  desligar em Configurações → Atalhos.
 - **A posição e os cliques do mouse**: só com a árvore de passivas aberta (Alt+T), para o desenho acompanhar quando você
-  arrasta a árvore do jogo, e com o F7 segurado, para os preços seguirem a aba do baú que você clicou. Nada da tela é lido.
+  arrasta a árvore do jogo, e com os preços do F7 abertos, para eles seguirem a aba do baú que você clicou.
 - **Seu filtro de itens**: o filtro que o jogo baixou, para a aba Filtro.
 
 ## O que o app envia ao jogo
@@ -37,8 +39,13 @@ Sempre por uma tecla ou um clique seu, só com o PoE2 em foco:
   quando o site pede para esperar.
 - O login no site de trade é opcional e feito na página oficial. O app não vê sua senha e não faz nada na sua
   conta: só busca itens.
+- O cartão no Discord vem ligado e dá para desligar em Configurações. O app passa a área e se você está AFK ao Discord
+  aberto no seu PC, que mostra isso no seu perfil; personagem, classe e nível, só com o Personagem monitorado preenchido ([PRIVACIDADE.md](PRIVACIDADE.md)).
 
 ## Atualizações
+
+Você escolhe em Configurações → Versão: atualizar automaticamente, só procurar ou não procurar. No automático, o app
+instalado baixa a versão nova e instala quando você sai dele, e só aceita arquivo assinado pelo autor.
 
 O app baixa só da página de Releases deste repositório e confere o arquivo antes de instalar. O Windows pode mostrar o aviso do
 SmartScreen porque o executável ainda não é assinado.
@@ -59,7 +66,6 @@ each key press or click of yours does at most one action in the game, and nothin
 
 - Read or change the game's memory.
 - Inject DLLs or code into the game.
-- Capture the screen or read what is on it (OCR).
 - Do more than one action per key press, or any action without you pressing a key or clicking.
 - Ask for your password or your POESESSID.
 
@@ -70,8 +76,11 @@ each key press or click of yours does at most one action in the game, and nothin
   Ctrl+C. What other programs copy is not read. With "Give the clipboard back" on (Settings → Price), the app keeps
   what was already copied before the Ctrl+C and puts it back right after, without looking at it or sending it anywhere.
 - **Which window is in front**: so the hotkeys only work with PoE2 focused.
+- **The keys of your hotkeys**: when you use one of the app's hotkeys, it checks the keyboard until you let the letter go (the D of
+  Ctrl+D), so it does not reach the game and move the character. Every other key goes straight through, and nothing is kept or
+  sent. You can turn it off in Settings → Hotkeys.
 - **The mouse position and clicks**: only with the passive tree open (Alt+T), so the drawing follows when you drag the
-  game's tree, and while F7 is held, so the prices follow the stash tab you clicked. Nothing on the screen is read.
+  game's tree, and while the F7 prices are open, so they follow the stash tab you clicked.
 - **Your item filter**: the filter the game downloaded, for the Filter tab.
 
 ## What the app sends to the game
@@ -89,8 +98,13 @@ Always from a key press or click of yours, only with PoE2 focused:
   searching when the site asks it to wait.
 - Signing in to the trade site is optional and done on the official page. The app never sees your password and does
   nothing on your account: it only searches for items.
+- The Discord card is on by default and can be turned off in Settings. The app hands your area and whether you are AFK to
+  the Discord app open on your PC, which shows them on your profile; character, class and level only with Tracked character filled in ([PRIVACIDADE.md](PRIVACIDADE.md)).
 
 ## Updates
+
+You choose in Settings → Version: update automatically, only check or do not check. On automatic, the installed app
+downloads the new version and installs it when you quit, and only takes a file signed by the author.
 
 The app only downloads from this repository's Releases page and checks the file before installing. Windows may show the
 SmartScreen warning because the executable is not signed yet.

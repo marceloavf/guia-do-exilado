@@ -1,108 +1,122 @@
 {
   "id": "farm-breach",
-  "title": "Breach: rare monsters",
+  "title": "Breach: rare monsters and Hiveblood",
   "category": "farm",
   "level": "intermediario",
-  "readMin": 2,
-  "desc": "How to farm Breach and fill the map with rare monsters.",
+  "readMin": 4,
+  "desc": "How to farm Breach in two ways: through rare monsters or through Hiveblood.",
   "cover": "cover.webp",
   "creator": "zahduk",
   "about": [
     {
-      "t": "p",
-      "text": "Before you start, complete your Atlas tree and your Breach tree."
-    },
-    {
       "t": "table",
       "head": [
-        "Breach node",
-        "Recommended pick"
+        "Strategy",
+        "Focus"
       ],
       "rows": [
         [
-          "**Shape the Chains**",
-          "The monster **effectiveness** option"
+          "**Rare monsters**",
+          "Raw currency from the rares that appear when the Breach stabilises. Wombgifts and Hiveblood are extra profit"
         ],
         [
-          "**Breeding Program**",
-          "**Lavish**, the Wombgift that gives currency"
+          "**Hiveblood**",
+          "Collect Hiveblood fast and spend it on the Genesis Tree. The profit comes from there, not from what drops in the map"
         ]
       ]
     },
     {
       "t": "p",
-      "text": "**Atlas Master.** Recommended: **Jado** with **Unexpected Missions**, **Partial Translations**, **Long Days** and **Untold Histories**."
+      "text": "The Hiveblood farm needs almost no setup, and not much damage or defence. Speed is what counts."
+    },
+    {
+      "t": "p",
+      "text": "Prices change with the market. Adapt what you invest to your build and your currency."
+    },
+    {
+      "t": "links",
+      "items": [
+        {
+          "label": "See the full tree on Mobalytics",
+          "url": "https://mobalytics.gg/poe-2/profile/zahduk-yrhbbw/atlas-trees/54906d7d-c9c2-42fb-b389-063dcb7789d7"
+        }
+      ]
     }
   ],
   "chapters": [
     {
-      "id": "tablets",
-      "title": "Tablets",
-      "intro": "Which Tablets to use and the required mod.",
+      "id": "raros-setup",
+      "title": "Rare monsters: Tablets and Waystones",
+      "intro": "Where to farm and what to use.",
       "blocks": [
         {
           "t": "p",
-          "text": "Recommended setup: one **Wraeclast Besieged** and three **Breach Tablets**. If you want to spend more, use four Breach Tablets."
+          "text": "Prefer **open maps**. In corridor maps, walls cut the circle. If you can choose, go for **Grass** maps, because of **Grass Mastery**."
+        },
+        {
+          "t": "p",
+          "text": "**Delirium:** if your build can handle it, run a Grand Mirror and do the maps at up to **200% Delirious**. If it is weak, run without it."
+        },
+        {
+          "t": "h",
+          "text": "Tablets"
+        },
+        {
+          "t": "p",
+          "text": "Use three **Breach Tablets**. Required on all three: **Unstable Breaches in Map spawn 2 additional Rare Monsters when Stabilised**."
+        },
+        {
+          "t": "p",
+          "text": "Together with these:"
         },
         {
           "t": "table",
           "head": [
-            "What",
-            "What it does"
+            "Mod",
+            "Note"
           ],
           "rows": [
             [
-              "1x **Wraeclast Besieged** (unique Breach Tablet)",
-              "Look for the one with **5 additional Rare Monsters** and no negative Pack Size"
-            ],
-            [
-              "**Unstable Breaches in Map spawn # additional Rare Monsters when Stabilised**",
-              "**Required** on the Breach Tablets. Rolls 1 to 2. Go for 2"
-            ],
-            [
               "**Monsters have #% increased Effectiveness**",
-              "The best extra mod. If only one fits, pick this one"
+              "The best"
             ],
             [
               "**#% increased Effectiveness of Rare Breach Monsters in Map**",
-              "Stronger Breach rares with better loot"
+              "Good"
             ],
             [
-              "**Map has # additional random Modifiers**",
-              "Very good, but expensive"
+              "**#% increased Rarity of Items found in Map**",
+              "Good"
             ]
           ]
         },
         {
           "t": "p",
-          "text": "If you can, each Tablet should have **two** good mods besides the required one."
+          "text": "**Cheap version:** the required mod on one or two Tablets, and Effectiveness with Rarity on the other."
         },
         {
           "t": "code",
           "label": "Good Breach Tablets",
-          "pattern": "\"(eac)\" \"(1[0-8]) us\" \"ndo|eness$|wh|h m\"",
+          "pattern": "\"(eac)\" \"(1[0-8]) us\" \"ms f|eness$|wh|h m\"",
           "patternPt": "",
-          "note": "Highlights only Breach Tablets with uses left and with the rares-on-stabilise mod or one of the good mods."
+          "note": "Highlights only Breach Tablets with 10 or more uses and one of the good mods."
         },
         {
           "t": "goto",
           "label": "Build a search in Regex → Tablets",
           "route": "/regex?type=tablet"
-        }
-      ]
-    },
-    {
-      "id": "waystones",
-      "title": "Waystones",
-      "intro": "Which Waystone to use and how to craft it.",
-      "blocks": [
+        },
         {
-          "t": "p",
-          "text": "Use Waystones with 6 to 8 mods, ideally with **Monster Effectiveness**."
+          "t": "h",
+          "text": "Waystones"
         },
         {
           "t": "p",
-          "text": "Recommended craft: **Orb of Alchemy**, two **Exalted Orbs** and a **Vaal Orb** last."
+          "text": "Use **corrupted** Waystones with **6 to 8 mods**. Prioritise **Monster Effectiveness**, **Item Rarity**, **Monster Rarity** and **Pack Size**."
+        },
+        {
+          "t": "p",
+          "text": "**Craft:** Orb of Alchemy, then two Exalted Orbs and, last, a Vaal Orb."
         },
         {
           "t": "goto",
@@ -112,54 +126,297 @@
       ]
     },
     {
-      "id": "como-rodar",
-      "title": "How to run",
-      "intro": "What to do in each Breach.",
+      "id": "raros-arvore",
+      "title": "Rare monsters: tree and master",
+      "intro": "What to pick in the Atlas and Breach trees.",
       "blocks": [
         {
+          "t": "h",
+          "text": "Atlas tree"
+        },
+        {
+          "t": "table",
+          "head": [
+            "Point",
+            "Choice"
+          ],
+          "rows": [
+            [
+              "**The Journey Ahead**",
+              "Effectiveness"
+            ],
+            [
+              "**Grass Mastery**",
+              "Effectiveness"
+            ],
+            [
+              "**Desert Mastery**",
+              "Effectiveness"
+            ]
+          ]
+        },
+        {
+          "t": "h",
+          "text": "Breach tree"
+        },
+        {
+          "t": "table",
+          "head": [
+            "Point",
+            "Choice"
+          ],
+          "rows": [
+            [
+              "**Shape the Chains**",
+              "Empower Rares"
+            ],
+            [
+              "**Breeding Program**",
+              "Lavish Wombgifts"
+            ],
+            [
+              "**Tear Open the Rift**",
+              "Major Breach"
+            ]
+          ]
+        },
+        {
           "t": "p",
-          "text": "Stay near the edge of the circle, where monsters spawn, and grab the **closed hands** that show up inside it. They give more splinters at the end."
+          "text": "If your tree isn't complete yet, take **Moment of Risk** first: it gives 2 more rares in each stabilised Breach."
         },
         {
-          "t": "callout",
-          "kind": "good",
-          "text": "**Tip:** **Vruun** drops the **Head of Vruun** the first time he dies. Take the Head to the Genesis Tree to unlock the **Grasping Orchid**. From then on, Vruun can drop Lineage Supports."
+          "t": "h",
+          "text": "Atlas Master"
         },
         {
-          "t": "callout",
-          "kind": "info",
-          "text": "**Delirium:** if your build can handle it, add a Grand Mirror to the route (see the Delirium guide). If your build is at its limit, run without it."
+          "t": "table",
+          "head": [
+            "Master",
+            "Points"
+          ],
+          "rows": [
+            [
+              "**Jado** (main)",
+              "**Unexpected Missions**, **Partial Translations**, **Long Days** and **Untold Histories**"
+            ],
+            [
+              "**Doryani** (also works)",
+              "**Stitch the Flesh**, **Evolutionary Pressure**, **Improved Calibration** and **Volatile Connection**"
+            ]
+          ]
+        },
+        {
+          "t": "p",
+          "text": "**Partial Translations** raises the Tablet mods by 0 to 40%, rolled on each map. Use **Doryani** if your build is weak, because he gives one more revive."
         }
       ]
     },
     {
-      "id": "erros-comuns",
-      "title": "Common mistakes",
+      "id": "raros-como-rodar",
+      "title": "Rare monsters: how to run the map",
+      "intro": "What to do in each Breach.",
       "blocks": [
         {
-          "t": "callout",
-          "kind": "bad",
-          "text": "**Tablets without the rares-on-stabilise mod.** That mod is where the farm's profit comes from."
+          "t": "p",
+          "text": "**1.** Stay near the edge of the circle, where monsters spawn."
         },
         {
-          "t": "callout",
-          "kind": "bad",
-          "text": "**Running Breach in corridor maps.** The circle doesn't spawn monsters past the walls. Go for open maps."
+          "t": "p",
+          "text": "**2.** Grab the **closed hands** that appear inside it."
         },
         {
-          "t": "callout",
-          "kind": "bad",
-          "text": "**Stopping to pick up loot mid-Breach.** The Breach closes before it stabilises."
+          "t": "p",
+          "text": "**3.** Don't stop to pick up loot midway. The Breach can close before it stabilises."
         },
         {
-          "t": "callout",
-          "kind": "bad",
-          "text": "**Wraeclast Besieged with negative Pack Size.** Use one without that mod."
+          "t": "p",
+          "text": "**4.** When it stabilises, kill every rare. The profit comes from them."
+        }
+      ]
+    },
+    {
+      "id": "hiveblood-setup",
+      "title": "Hiveblood: Tablets and Waystones",
+      "intro": "Where to farm and what to use.",
+      "blocks": [
+        {
+          "t": "p",
+          "text": "Any map works, in any biome. With three good Tablets, you get around 6 thousand Hiveblood per map. You don't need **Delirium**, because it doesn't increase Hiveblood."
         },
         {
-          "t": "callout",
-          "kind": "bad",
-          "text": "**Adding Delirium with your build at its limit.** Run without Delirium until your build can handle it."
+          "t": "p",
+          "text": "If you find a **City**, use it: with **History of the Precursors** on **Cartography**, you can use a 4th Tablet."
+        },
+        {
+          "t": "h",
+          "text": "Tablets"
+        },
+        {
+          "t": "p",
+          "text": "Use three **Breach Tablets**:"
+        },
+        {
+          "t": "table",
+          "head": [
+            "Mod",
+            "Note"
+          ],
+          "rows": [
+            [
+              "**#% increased Quantity of Hiveblood found in Map**",
+              "Required on all three. Look for 55% or more"
+            ],
+            [
+              "**#% increased Quantity of Wombgifts found in Map**",
+              "If you can"
+            ]
+          ]
+        },
+        {
+          "t": "p",
+          "text": "The rest doesn't matter. Don't pay more for Effectiveness or Rarity."
+        },
+        {
+          "t": "code",
+          "label": "Breach Tablets with Hiveblood",
+          "pattern": "\"h ta\" \"ebl\"",
+          "patternPt": "",
+          "note": "Highlights Breach Tablets with a Hiveblood mod."
+        },
+        {
+          "t": "goto",
+          "label": "Build a search in Regex → Tablets",
+          "route": "/regex?type=tablet"
+        },
+        {
+          "t": "h",
+          "text": "Waystones"
+        },
+        {
+          "t": "p",
+          "text": "Use **6-mod T15** Waystones, to fit three Tablets. The mods don't change the Hiveblood, but the tier does."
+        },
+        {
+          "t": "p",
+          "text": "**Craft:** Orb of Alchemy, then two Exalted Orbs."
+        },
+        {
+          "t": "goto",
+          "label": "Build a search in Regex → Maps",
+          "route": "/regex?type=maps"
+        }
+      ]
+    },
+    {
+      "id": "hiveblood-arvore",
+      "title": "Hiveblood: tree and master",
+      "intro": "What to pick in the Breach tree and on the master.",
+      "blocks": [
+        {
+          "t": "h",
+          "text": "Breach tree"
+        },
+        {
+          "t": "table",
+          "head": [
+            "Point",
+            "Choice"
+          ],
+          "rows": [
+            [
+              "**Breeding Program**",
+              "Lavish Wombgifts"
+            ],
+            [
+              "**Shape the Chains**",
+              "Grow Quantity"
+            ]
+          ]
+        },
+        {
+          "t": "p",
+          "text": "The small points also raise Hiveblood and Wombgifts. Take them all."
+        },
+        {
+          "t": "p",
+          "text": "In the main tree, Effectiveness doesn't raise Hiveblood. If your build is weak, switch **The Journey Ahead** to **Rarity**."
+        },
+        {
+          "t": "h",
+          "text": "Atlas Master"
+        },
+        {
+          "t": "table",
+          "head": [
+            "Master",
+            "Points"
+          ],
+          "rows": [
+            [
+              "**Jado** (main)",
+              "**Trove Seekers**, **Secrets of the Azmeri**, **Partial Translations** and **Ancient Activations**"
+            ],
+            [
+              "**Doryani** (also works)",
+              "**Stitch the Flesh**, **Evolutionary Pressure**, **Improved Calibration** and **Volatile Connection**"
+            ]
+          ]
+        },
+        {
+          "t": "p",
+          "text": "What matters on Jado is **Partial Translations**: it raises the Hiveblood from Tablets by 0 to 40%. **Doryani** gives less Hiveblood, but one more revive."
+        }
+      ]
+    },
+    {
+      "id": "hiveblood-como-rodar",
+      "title": "Hiveblood: how to run and spend",
+      "intro": "The map and the Genesis Tree.",
+      "blocks": [
+        {
+          "t": "p",
+          "text": "**1.** Go straight to the Breaches and ignore the rest of the map."
+        },
+        {
+          "t": "p",
+          "text": "**2.** Kill the monsters near the edge of the circle until the Breach stabilises."
+        },
+        {
+          "t": "p",
+          "text": "**3.** Kill the rares, pick up the Wombgifts and go to the next one."
+        },
+        {
+          "t": "p",
+          "text": "**Light Radius** on your gear helps you find Breaches behind walls and corridors."
+        },
+        {
+          "t": "h",
+          "text": "How to spend the Hiveblood"
+        },
+        {
+          "t": "p",
+          "text": "The **Genesis Tree** holds up to 100 thousand. Spend it before that, because anything above is lost."
+        },
+        {
+          "t": "table",
+          "head": [
+            "What to make",
+            "How"
+          ],
+          "rows": [
+            [
+              "**Catalysts** (the safest)",
+              "Use Lavish Wombgifts and take Complete Refinement and the Catalyst points. Sell in bulk"
+            ],
+            [
+              "**Amulets** (can earn more)",
+              "Use Ornate Wombgifts. Only worth it if you know how to craft and price. Absent Amulets became much rarer in 1.0"
+            ]
+          ]
+        },
+        {
+          "t": "p",
+          "text": "You will run out of Wombgifts before you run out of Hiveblood. Buy the ones you need."
         }
       ]
     }

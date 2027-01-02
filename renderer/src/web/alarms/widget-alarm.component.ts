@@ -4,13 +4,14 @@ import type { WidgetKind } from '../background/models';
 import { IconComponent } from '../ui/icon.component';
 import { ProgressRingComponent } from '../ui/progress-ring.component';
 import { WidgetBase } from '../tools/widget-base';
+import { ResizeGripComponent } from '../ui/resize-grip.component';
 
 @Component({
   selector: 'app-widget-alarm',
-  imports: [TPipe, IconComponent, ProgressRingComponent],
+  imports: [TPipe, IconComponent, ProgressRingComponent, ResizeGripComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    @for (a of snap()?.alarms; track a.id) {
+    @for (a of snap()?.alarms; track a.id; let last = $last) {
       @if (a.state === 'ringing') {
         <div class="cap ringing" [title]="'widget.drag' | t">
           <span class="ring"><app-progress-ring [value]="1" /><app-icon name="bell" [size]="19" [stroke]="1.9" /></span>
@@ -18,8 +19,14 @@ import { WidgetBase } from '../tools/widget-base';
             <b class="name">{{ a.label }}</b>
             <span class="sub">{{ a.detail }}</span>
           </span>
+          @if (!a.at) {
+            <button class="round" (click)="cmd({ type: 'alarm-restart', id: a.id })" [title]="'tools.restart' | t" [attr.aria-label]="'tools.restart' | t"><app-icon name="undo" [size]="15" [stroke]="2" /></button>
+          }
           <button class="wide" (click)="cmd({ type: 'alarm-snooze', id: a.id })">{{ 'widget.snooze' | t }}</button>
           <button class="wide pri" (click)="cmd({ type: 'alarm-remove', id: a.id })">{{ 'widget.dismiss' | t }}</button>
+          @if (last) {
+            <app-resize-grip [onLeft]="!!snap()?.right" />
+          }
         </div>
       } @else {
         <div class="cap" [class.paused]="a.state === 'paused'" (mouseenter)="enter(a.id, $event)" (mouseleave)="leave()">
@@ -44,6 +51,9 @@ import { WidgetBase } from '../tools/widget-base';
               <button (click)="cmd({ type: 'alarm-remove', id: a.id })" [title]="'tools.remove' | t"><app-icon name="trash" [size]="14" [stroke]="2" /></button>
               <button class="x" (click)="cmd({ type: 'alarm-close' })" [title]="'widget.hideAlarms' | t">×</button>
             </span>
+          }
+          @if (last) {
+            <app-resize-grip [onLeft]="!!snap()?.right" (mouseenter)="stay()" (mouseleave)="back(a.id, $event)" />
           }
         </div>
       }

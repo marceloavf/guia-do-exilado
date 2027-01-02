@@ -2,12 +2,41 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { registerHooks } from 'node:module';
+import { installTsHarness, provide } from './fixtures/test-harness.mjs';
+import { useAngularSignals } from './fixtures/angular-signals.mjs';
 
-// The app imports TypeScript files without extension.
-registerHooks({
-  resolve: (spec, ctx, next) => (/^\.\.?\//.test(spec) && !path.extname(spec) && ctx.parentURL?.endsWith('.ts') ? next(spec + '.ts', ctx) : next(spec, ctx)),
+class ConfigService {}
+class DataService {}
+class IconsService {}
+class PobService {}
+class I18n {}
+// The trade lists as the site writes them, with the number of each passive.
+const siteList = (texts) => ({ ok: true, data: { items: [], static: [], stats: [{ id: 'enchant', entries: Object.entries(texts).map(([id, text]) => ({ id, text })) }] } });
+const ALLOCATES = 'enchant.stat_2954116742|';
+let pasted = '';
+const bridge = {
+  price: {
+    data: async () => siteList({ [ALLOCATES + 1]: 'Allocates Insulated Treads', [ALLOCATES + 2]: 'Allocates Grit', [ALLOCATES + 3]: 'Allocates Sniper', 'explicit.stat_3299347043': '# to maximum Life', 'explicit.stat_1': '#% increased Fire Damage' }),
+    statsPt: async () => siteList({ [ALLOCATES + 1]: 'Atribui Passos Isolantes', [ALLOCATES + 2]: 'Atribui Sede de Poder', [ALLOCATES + 3]: 'Atribui Sede de Poder', 'explicit.stat_3299347043': '# de vida máxima', 'explicit.stat_1': 'Dano de fogo aumentado em #%' }),
+  },
+  anoints: { searchInGame: async (text) => ((pasted = text), { ok: true }) },
+};
+const nothing = class {};
+installTsHarness({
+  virtual: {
+    '../background/bridge': { bridge },
+    '../background/config.service': { ConfigService },
+    '../background/data.service': { DataService },
+    '../background/icons.service': { IconsService },
+    '../background/pob.service': { PobService },
+    '../i18n/i18n': { I18n, TPipe: nothing },
+    '../ui/icon.component': { IconComponent: nothing },
+    '../ui/select.component': { SelectComponent: nothing },
+    './anoint-words.component': { AnointWordsComponent: nothing },
+  },
 });
+Object.assign(globalThis.__harnessModules['@angular/core'], { Pipe: null });
+const { signal, flush } = useAngularSignals();
 const lg = await import('../renderer/src/web/anoints/anoint-logic.ts');
 
 let errors = 0;
@@ -41,7 +70,8 @@ const own = { version: '1_0', recipes };
 const pob = (version, list = recipes.slice(1)) => ({ version, recipes: list });
 ok(lg.newestList(own, null) === own, 'sem PoB2: lista do app');
 ok(lg.newestList(own, pob('0_5')) === own, 'PoB2 antigo não troca a lista');
-ok(lg.newestList(own, pob('1_0')) === own, 'mesma árvore: lista do app');
+ok(lg.newestList(own, pob('1_0')) === own, 'mesma árvore com menos receitas: lista do app');
+ok(lg.newestList(own, pob('1_0', recipes.slice())) !== own, 'mesma árvore: vale a do PoB2, que recebe antes as mudanças do jogo');
 ok(lg.newestList(own, pob('1_1', [])) === own, 'árvore nova sem receitas não troca');
 same(lg.newestList(own, pob('1_10')).version, '1_10', 'árvore mais nova do PoB2');
 same(lg.newestList({ version: '1_9', recipes }, pob('1_10')).version, '1_10', '1_10 vem depois de 1_9');
@@ -51,6 +81,8 @@ const dict = lg.buildDictionary(recipes);
 ok(dict.has('Minion') && !dict.has('Minions'), '"Minions" vai para "Minion"');
 same(lg.keywordOf('Minions', dict), 'Minion', 'chave de uma palavra dobrada');
 same(dict.get('Damage'), 2, 'contagem no dicionário');
+const hyphen = lg.buildDictionary([{ ...recipes[0], stats: ['10% increased Damage with One-Handed Weapons', 'One Curse more'] }]);
+same([lg.keywordOf('One-Handed', hyphen), lg.keywordOf('One', hyphen)], ['One-Handed', 'One'], 'palavra com hífen continua sendo uma escolha própria');
 const f = (must = [], any = [], exclude = []) => ({ must, any, exclude });
 ok(lg.matchesKeywords(recipes[2].stats, f(['Minion'])), 'obrigatória encontrada (Minion em Minions)');
 ok(!lg.matchesKeywords(recipes[0].stats, f(['Cold'])), 'obrigatória ausente');
@@ -93,12 +125,68 @@ ok(real.recipes.every((r) => lg.anointSearch(r.name)), 'toda passiva cabe na bus
 same(new Set(real.recipes.map((r) => r.recipe.join())).size, real.recipes.length, 'cada mistura, na ordem, dá uma passiva só');
 const noFile = [...new Set(real.recipes.map((r) => lg.passiveImage(r.icon)))].filter((f) => f && !fs.existsSync(path.join('renderer/public', f)));
 ok(noFile.length <= 1, `imagens que faltam (rodar npx electron dataParser/build-passive-icons.cjs): ${noFile.join(', ')}`);
+
+// The price check has the recipes by the line of the item: the same as this list, and none for a name that two passives share.
+const price = JSON.parse(fs.readFileSync('renderer/public/data/anoints.json', 'utf8'));
+const byName = Map.groupBy(real.recipes, (r) => r.name.trim());
+for (const [name, list] of byName) {
+  const shown = price.map[`allocates ${name.toLowerCase()}`]?.map((i) => lg.shortEmotion(price.oils[i].en));
+  same(shown, list.length > 1 ? [] : list[0].recipe, `price check: emoções de ${name}`);
+  ok(list.length === 1 || !list.some((r) => /Isolation|Ferocity|Contempt/.test(r.recipe.join())), `${name}: duas passivas com esse nome e uma delas é cara, mas o price check trata as duas como baratas`);
+}
+same(Object.keys(price.map).length, byName.size, 'price check: nenhuma unção a mais');
+
 const asc = lg.sortAnoints(real.recipes, false);
 ok(asc.every((r, i) => !i || lg.recipeCost(asc[i - 1].recipe) <= lg.recipeCost(r.recipe)), 'crescente de verdade');
 const realDict = lg.buildDictionary(real.recipes);
 ok(realDict.size > 100 && realDict.has('Damage'), `dicionário real: ${realDict.size}`);
 const chipsReal = lg.keywordChips(asc.map((r) => r.stats), realDict, lg.EMPTY_FILTER);
 ok(chipsReal.length > 20 && chipsReal[0].count >= chipsReal[chipsReal.length - 1].count, 'chips reais ordenados');
+
+// ---------- The screen with the game in Portuguese ----------
+{
+  const { ItemLangService } = await import('../renderer/src/web/item-check/item-lang.service.ts');
+  const { GameTextService } = await import('../renderer/src/web/price-check/game-text.service.ts');
+  const { AnointsComponent } = await import('../renderer/src/web/anoints/anoints.component.ts');
+  const recipe = ['Ire', 'Ire', 'Ire'];
+  const list = [
+    { id: 1, name: 'Insulated Treads', stats: ['+20 to maximum Life', '10% increased Fire Damage'], recipe },
+    { id: 2, name: 'Grit', stats: ['10% increased Fire Damage', 'Something the site does not list'], recipe },
+    { id: 3, name: 'Sniper', stats: ['Something the site does not list'], recipe },
+  ];
+  globalThis.fetch = async (url) => ({ ok: true, json: async () => (url === 'data/instills.json' ? { version: '1_0', recipes: list } : { gems: {} }) });
+  const mode = signal('en');
+  provide(ConfigService, { config: () => ({}) });
+  provide(DataService, { namesMode: mode, load: async () => undefined });
+  provide(IconsService, { load: async () => undefined });
+  provide(PobService, { anointRecipes: async () => ({ ok: true, data: { version: '1_0', recipes: list.map((r) => ({ ...r })) } }) });
+  provide(I18n, { t: (k, p) => (p ? k + JSON.stringify(p) : k) });
+  provide(ItemLangService, new ItemLangService());
+  provide(GameTextService, new GameTextService());
+  provide(globalThis.__harnessModules['@angular/core'].DestroyRef, { onDestroy: () => undefined });
+  const screen = new AnointsComponent();
+  const settle = async () => {
+    flush();
+    await new Promise((done) => setTimeout(done, 20));
+    flush();
+  };
+  await settle();
+  const find = (q) => (screen.setSearch(q), screen.results().map((a) => a.id));
+  same([find('insulated treads'), screen.text(list[0])], [[1], { name: 'Insulated Treads', stats: list[0].stats }], 'nomes em inglês: tudo em inglês');
+  mode.set('pt');
+  await settle();
+  same(['passos isolantes', 'vida', 'dano de fogo', 'sede de poder', 'insulated treads', 'fire damage'].map(find), [[1], [1], [2, 1], [2, 3], [1], [2, 1]], 'nomes em português: a busca acha o nome e o efeito nas duas línguas, e as duas passivas de nome igual');
+  same(screen.text(list[0]), { name: 'Passos Isolantes', stats: ['+20 de vida máxima', 'Dano de fogo aumentado em 10%'] }, 'nomes em português: nome e efeito como no jogo');
+  same(screen.text(list[1]).stats, list[1].stats, 'nomes em português: efeito sem tradução para todas as linhas fica inteiro em inglês');
+  await screen.searchInGame(list[0]);
+  same([pasted, screen.toast()], ['^(Passos.Isolantes)$', 'anoints.pasted{"name":"Passos Isolantes"}'], 'nomes em português: a busca colada no jogo tem o nome em português');
+  same(['grit', 'sede de poder', 'passos isolantes', 'nada disso'].map((q) => (find(q), screen.namesNote())), ['anoints.effectsEnglish', 'anoints.effectsEnglish', '', ''], 'nomes em português: o aviso só aparece com um efeito em inglês na tela');
+  find('');
+  same(screen.namesNote(), 'anoints.effectsEnglish', 'nomes em português: a lista inteira tem efeito em inglês, e o aviso volta');
+  screen.hide(2, { currentTarget: { closest: () => null } });
+  screen.hide(3, { currentTarget: { closest: () => null } });
+  same(screen.namesNote(), '', 'nomes em português: com tudo traduzido na tela, sem aviso');
+}
 
 // The app's list against the player's PoB2 (skipped when it is not installed).
 const treeRoot = path.join(process.env.APPDATA || path.join(os.homedir(), 'AppData', 'Roaming'), 'Path of Building Community (PoE2)', 'TreeData');
@@ -110,7 +198,10 @@ if (versions[0] === real.version) {
   const now = Object.values(tree.nodes)
     .filter((n) => Array.isArray(n.recipe) && n.recipe.length === 3)
     .map((n) => line(n.name, n.recipe));
-  same(real.recipes.map((r) => line(r.name, r.recipe)).sort(), now.sort(), 'lista do app igual ao PoB2 (rodar npm run instills:data)');
+  const app = real.recipes.map((r) => line(r.name, r.recipe));
+  // An older PoB2 with the same tree number has fewer recipes: only a newer one asks for a new list.
+  if (now.length < app.length) console.log(`PoB2 instalado é mais antigo que a lista do app (${now.length} de ${app.length} receitas).`);
+  else same(app.sort(), now.sort(), 'lista do app igual ao PoB2 (rodar npm run instills:data)');
   console.log(`PoB2 ${versions[0]}: ${now.length} receitas, ${realDict.size} palavras-chave`);
 } else console.log('PoB2 desta árvore não instalado: só a lista do app.');
 

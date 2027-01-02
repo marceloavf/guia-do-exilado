@@ -7,12 +7,15 @@
   @if (clipError()) {
     <p class="note" role="status"><app-icon name="info" [size]="15" /> {{ 'upg.item.none' | t }}</p>
   }
+  @if (pob.weaponsUnused()) {
+    <p class="note" role="status"><app-icon name="info" [size]="15" /> {{ 'weapons.unused' | t: { n: pob.weaponSetInUse() } }}</p>
+  }
   <div class="pair">
     @if (current(); as c) {
-      <app-item-card [image]="gear.image(c)" [icon]="gear.icon(c)" [label]="gear.label(c)" [name]="gear.name(c)" [base]="currentBase()" [card]="currentCard()" />
+      <app-item-card [image]="gear.image(c)" [icon]="gear.icon(c)" [label]="gear.label(c)" [name]="gear.name(c)" [base]="currentBase()" [baseEn]="c.item?.base ?? ''" [sockets]="c.item?.sockets" [card]="currentCard()" />
     }
     @if (item(); as it) {
-      <app-item-card class="new" [image]="itemImage()" [icon]="itemIcon()" [label]="'upg.item.new' | t" [name]="it.name" [base]="it.base" [card]="itemCard()" />
+      <app-item-card class="new" [image]="itemImage()" [icon]="itemIcon()" [label]="'upg.item.new' | t" [name]="it.name" [base]="it.base" [baseEn]="itemBase().base" [sockets]="itemSockets()" [card]="itemCard()" />
     } @else {
       <p class="wait">{{ 'upg.item.wait' | t }}</p>
     }
@@ -23,9 +26,13 @@
   <h3>{{ 'upg.changes' | t }}</h3>
   @if (result(); as r) {
     <app-compare-result [data]="r" [selected]="slot()" />
-    <button type="button" class="btn" (click)="better.emit(raw())"><app-icon name="search" [size]="15" /> {{ 'upg.better' | t }}</button>
+    <button type="button" class="btn" (click)="better.emit({ raw: raw(), slotName: slot() })"><app-icon name="search" [size]="15" /> {{ 'upg.better' | t }}</button>
+  } @else if (item() && pob.weaponsUnused()) {
+    <p class="muted">—</p>
   } @else if (item() && pob.busy()) {
     <p class="muted"><span class="spin"></span> {{ 'compare.loading' | t }}</p>
+  } @else if (item()) {
+    <p class="muted">{{ pob.error() || ('upg.changes.none' | t) }}</p>
   } @else {
     <p class="muted">{{ 'upg.changes.wait' | t }}</p>
   }

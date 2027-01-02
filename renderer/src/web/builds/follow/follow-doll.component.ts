@@ -1,8 +1,10 @@
-import { ChangeDetectionStrategy, Component, ElementRef, afterRenderEffect, computed, inject, input, linkedSignal, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, afterRenderEffect, computed, inject, input, linkedSignal, output, viewChild } from '@angular/core';
 import type { FollowItem, FollowStage } from '../../../../../ipc/models';
 import { NgTemplateOutlet } from '@angular/common';
+import { ItemSocketsComponent } from '../../ui/item-sockets.component';
 import { TPipe } from '../../i18n/i18n';
 import { IconComponent } from '../../ui/icon.component';
+import { placeTip } from '../../ui/tip-place';
 import { FollowArtService } from './follow-art.service';
 import { FollowItemTips, followRarity } from './follow-item-tip.service';
 import { ItemBoxComponent } from '../../price-check/trade/item-box.component';
@@ -20,6 +22,8 @@ interface SlotView {
   name: string;
   isNew: boolean;
   charm: boolean;
+  // Text key of why it can't be picked; '' when it can.
+  locked: string;
 }
 
 interface EmptySlot {
@@ -38,13 +42,12 @@ interface TipView {
 }
 
 const TIP_GAP = 10;
-const SCREEN_MARGIN = 8;
 
 type DollSlot = { empty: false; view: SlotView } | ({ empty: true } & EmptySlot);
 
 @Component({
   selector: 'app-follow-doll',
-  imports: [TPipe, IconComponent, NgTemplateOutlet, ItemBoxComponent],
+  imports: [TPipe, IconComponent, NgTemplateOutlet, ItemBoxComponent, ItemSocketsComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './follow-doll.component.html',
   styleUrls: ['./follow-box.scss', './follow-doll.component.scss'],
@@ -56,19 +59,29 @@ export class FollowDollComponent {
   readonly stage = input.required<FollowStage>();
   readonly prev = input<FollowStage | null>(null);
   readonly title = input('');
+  // What a click on an item does: opens a menu beside it (My character, right click too; the slot with the menu open keeps its highlight) or picks it (Craft).
+  readonly action = input<'' | 'menu' | 'pick'>('');
+  // Text key of why an item can't be picked; '' when it can.
+  readonly locked = input<(item: FollowItem) => string>(() => '');
+  readonly opened = input('');
+  readonly picked = output<{ item: FollowItem; button: HTMLElement }>();
   // Like the game: the item box shows while the mouse (or keyboard focus) is on the slot.
   // A stage without that slot drops it: the removed slot never gets its mouseleave.
   protected readonly tip = linkedSignal<FollowStage, TipView | null>({
     source: this.stage,
     computation: (stage, prev) => (prev?.value && stage.items.some((i) => i.slot === prev.value?.slot) ? prev.value : null),
   });
+  // Looked up in the current stage, so a stage change under the mouse never shows the old item.
+  protected readonly tipView = computed(() => {
+    const slot = this.tip()?.slot;
+    return (slot && this.views().find((v) => v.slot === slot)) || null;
+  });
   // Drawn by the same box as the price check eye.
   protected readonly tipItem = computed(() => {
-    // Looked up in the current stage, so a stage change under the mouse never shows the old item.
-    const slot = this.tip()?.slot;
-    const view = slot ? this.views().find((v) => v.slot === slot) : null;
+    const view = this.tipView();
     return view ? this.tips.tip(view.item) : null;
   });
+  protected readonly hint = computed(() => ({ '': 'follow.items.hint', menu: 'follow.items.hintMenu', pick: 'follow.items.hintPick' })[this.action()]);
 
   private readonly views = computed<SlotView[]>(() => {
     const changed = changedSlots(this.prev(), this.stage());
@@ -85,6 +98,7 @@ export class FollowDollComponent {
         name: this.tips.name(item),
         isNew: changed.has(item.slot),
         charm: kind === 'charm',
+        locked: this.locked()(item),
       };
     });
   });
@@ -133,17 +147,25 @@ export class FollowDollComponent {
       const t = this.tip();
       const el = this.tipEl()?.nativeElement;
       if (!t || !el) return;
-      // Top layer: above every panel of the page, whatever their stacking.
-      if (!el.matches(':popover-open')) el.showPopover();
-      const { width, height } = el.getBoundingClientRect();
-      const roomRight = window.innerWidth - t.anchor.right - TIP_GAP - SCREEN_MARGIN;
-      const left = width <= roomRight ? t.anchor.right + TIP_GAP : Math.max(SCREEN_MARGIN, t.anchor.left - TIP_GAP - width);
-      const top = Math.max(SCREEN_MARGIN, Math.min(t.anchor.top, window.innerHeight - height - SCREEN_MARGIN));
+      const { left, top } = placeTip(el, t.anchor, TIP_GAP);
       if (left !== t.left || top !== t.top) this.tip.set({ ...t, left, top });
     });
   }
 
+  protected pick(view: SlotView, ev: Event): void {
+    if (!this.action() || view.locked) return;
+    this.hideTip();
+    this.picked.emit({ item: view.item, button: ev.currentTarget as HTMLElement });
+  }
+
+  protected onRightClick(view: SlotView, ev: Event): void {
+    if (this.action() !== 'menu') return;
+    ev.preventDefault();
+    this.pick(view, ev);
+  }
+
   protected showTip(view: SlotView, ev: Event): void {
+    if (this.opened()) return;
     const r = (ev.currentTarget as HTMLElement).getBoundingClientRect();
     const anchor = { left: r.left, right: r.right, top: r.top };
     this.tip.set({ slot: view.slot, left: r.right + TIP_GAP, top: r.top, anchor });

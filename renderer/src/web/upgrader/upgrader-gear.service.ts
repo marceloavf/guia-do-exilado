@@ -8,8 +8,9 @@ import { fallbackIcon, slotKind } from '../builds/follow/follow-doll-layout';
 import { FollowItemTips } from '../builds/follow/follow-item-tip.service';
 import { slotLabel } from '../compare/compare-text';
 import { I18n } from '../i18n/i18n';
-import { gearSlots, type GearSlot } from './gear-slots';
-import { PobUpgradeStore } from './pob-upgrade.store';
+import { isWeaponSlot, weaponSets } from '../builds/follow/weapon-sets';
+import { gearSlots, pobSlotName, type GearSlot } from './gear-slots';
+import { PobUpgradeStore, type SearchedSlot } from './pob-upgrade.store';
 import { UpgradeSearchService } from './upgrade-search.service';
 
 // What the pasted character wears, and the slot picked in the Upgrader (one for its three tabs).
@@ -41,7 +42,9 @@ export class UpgraderGearService {
   // Slot nobody clicked: the first one shown, or the one picked for the last item compared.
   autoSlot = 'Weapon 1';
   readonly loading = computed(() => this.stage.isLoading());
-  readonly slots = computed(() => gearSlots(this.stage.hasValue() ? this.stage.value() : null, this.search.meta()?.slots));
+  private readonly worn = computed(() => (this.stage.hasValue() ? this.stage.value() : null));
+  readonly slots = computed(() => gearSlots(this.worn(), this.search.meta()?.slots, this.pob.weaponSet()));
+  readonly weaponSets = computed(() => weaponSets(this.worn()));
   readonly jewels = computed(() => this.slots().filter((s) => s.kind === 'jewel'));
   readonly selected = computed(() => this.slots().find((s) => s.key === this.search.selectedKey()) ?? null);
 
@@ -50,8 +53,27 @@ export class UpgraderGearService {
   }
 
   pick(s: GearSlot): void {
+    this.pickSlot(s.slotName, s.nodeId);
+  }
+
+  pickSlot(slotName: string, nodeId: number | null): void {
     this.autoSlot = '';
-    this.search.pickSlot(s.slotName, s.nodeId);
+    this.search.pickSlot(slotName, nodeId);
+  }
+
+  // The last search was of that slot, against what is worn there.
+  showResult(of: SearchedSlot): void {
+    this.pickSlot(of.slotName, of.nodeId);
+    this.search.clearTempBaseline();
+  }
+
+  // From another screen: that slot, with the weapon set it was seen in (0 = the build has one only).
+  open(slot: string, weaponSet: number): void {
+    this.autoSlot = '';
+    this.search.pickSlot(pobSlotName(slot), null);
+    this.search.clearTempBaseline();
+    // Armour seen with the build's own weapons is measured with them again.
+    if (weaponSet && (isWeaponSlot(slot) || this.pob.isOwnWeaponSet(weaponSet))) void this.pob.useWeaponSet(weaponSet);
   }
 
   label(s: GearSlot): string {
@@ -75,7 +97,7 @@ export class UpgraderGearService {
   icon(s: GearSlot): string {
     if (s.kind === 'jewel') return 'gem';
     const kind = slotKind(s.slot);
-    return s.item ? fallbackIcon(s.item, kind) : fallbackIcon({ slot: s.slot, name: '', base: '', rarity: '', mods: [], implicitCount: 0 } as never, kind);
+    return fallbackIcon(s.item ?? { name: '', base: '' }, kind);
   }
 
   baseName(base: string | undefined): string {

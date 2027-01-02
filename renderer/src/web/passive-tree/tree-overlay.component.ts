@@ -9,7 +9,7 @@ import { classArt } from '../ui/class-art';
 import { startsDrag } from '../ui/hold-drag';
 import { IconComponent } from '../ui/icon.component';
 import { keyLabel } from '../ui/key-label';
-import { ascendancyOf, baseSpec, classOf, diffSpecs, startIndex, stepIndex } from './tree-diff';
+import { ascendancyOf, baseSpec, classOf, diffSpecs, otherVersion, startIndex, stepIndex } from './tree-diff';
 import { ascendancyInNodes, ascendancyStartOf, buildScene, type Scene } from './tree-scene';
 import { paintScene, type Viewport } from './tree-paint';
 import { TREE_OPACITY_DEFAULT, TREE_OPACITY_MIN } from './tree-settings';
@@ -28,10 +28,6 @@ const NUDGE = 1;
 const NUDGE_FAST = 10;
 // The main process saves after a short pause, so a config broadcast this recent still has the old place: ignored so the drawing does not jump back.
 const LOCAL_VIEW_WINS_MS = 600;
-// OBS copy of the drawing: at most this often while panning, at most this wide (OBS rarely shows the tree bigger).
-const OBS_FRAME_MS = 250;
-const OBS_FRAME_MAX_W = 1600;
-const OBS_FRAME_QUALITY = 0.85;
 
 const ARROWS: Partial<Record<TreeKey, Point>> = {
   up: { x: 0, y: -NUDGE },
@@ -65,7 +61,6 @@ export class TreeOverlayComponent implements AfterViewInit, OnDestroy {
   private data = inject(DataService);
   private pob = inject(PobService);
   private i18n = inject(I18n);
-  private obs = inject(ObsAppViewService);
 
   protected readonly keys = computed(() => {
     const hk = this.cfg.config().hotkeys;
@@ -107,6 +102,8 @@ export class TreeOverlayComponent implements AfterViewInit, OnDestroy {
   protected readonly opacityMin = TREE_OPACITY_MIN;
   private readonly trees = new Map<string, Pob2Tree>();
   private profileId = '';
+  // Index of the tree of the player's stage at the last opening.
+  private activeAt = -1;
   private loadSeq = 0;
   private drag: { x: number; y: number; from: Point } | null = null;
   private lastCfgTree = '';
@@ -114,9 +111,7 @@ export class TreeOverlayComponent implements AfterViewInit, OnDestroy {
   private localViewAt = 0;
   private raf = 0;
   private rectsRaf = 0;
-  private obsTimer = 0;
-  private obsCanvas: HTMLCanvasElement | null = null;
-  protected readonly obsFrame = signal('');
+  protected readonly obsCopy = inject(ObsAppViewService).copyCanvas(() => this.canvas().nativeElement);
   private subs: (() => void)[] = [];
   private ro: ResizeObserver | null = null;
   private viewReady = false;
@@ -152,15 +147,15 @@ export class TreeOverlayComponent implements AfterViewInit, OnDestroy {
     const diff = diffSpecs(s.nodes, this.prevSpec()?.nodes ?? null);
     const asc = this.ascView() ? this.ascendancy() : null;
     const origin = asc ? ascendancyStartOf(t, asc) : (classOf(t.classes, s.classId)?.startNode ?? null);
-    return buildScene(t, diff, asc, origin, { set1: s.set1, set2: s.set2, str: s.str, dex: s.dex, int: s.int });
+    return buildScene(t, diff, asc, origin, { set1: s.set1, set2: s.set2, set3: s.set3, str: s.str, dex: s.dex, int: s.int });
   });
 
   protected readonly counts = computed(() => {
-    const c = { added: 0, kept: 0, removed: 0, set1: 0, set2: 0, str: 0, dex: 0, int: 0 };
+    const c = { added: 0, kept: 0, removed: 0, set1: 0, set2: 0, set3: 0, str: 0, dex: 0, int: 0 };
     for (const n of this.scene()?.nodes ?? []) {
       if (n.kind === 'start') continue;
       c[n.state]++;
-      if (n.set) c[n.set === 1 ? 'set1' : 'set2']++;
+      if (n.set) c[`set${n.set}` as const]++;
       if (n.attr) c[n.attr]++;
     }
     return c;
@@ -178,6 +173,8 @@ export class TreeOverlayComponent implements AfterViewInit, OnDestroy {
     if (this.loading()) return this.i18n.t('treeov.loading');
     const sc = this.scene();
     if (this.ascView() && !sc?.nodes.some((n) => n.kind !== 'start')) return this.i18n.t('treeov.noAsc', { name: this.ascLabel() });
+    const t = this.tree();
+    if (t && otherVersion(t, this.spec()?.nodes ?? [])) return this.i18n.t('treeov.otherVersion');
     if (sc && sc.nodes.length <= 1) return this.i18n.t('treeov.empty');
     return '';
   });
@@ -201,10 +198,6 @@ export class TreeOverlayComponent implements AfterViewInit, OnDestroy {
       const vp = this.viewport();
       const sc = this.scene();
       untracked(() => this.queuePaint(sc, vp));
-    });
-    effect(() => {
-      const on = this.obs.recording();
-      untracked(() => (on ? this.queueObsFrame() : this.obsFrame.set('')));
     });
     window.addEventListener('resize', this.onResize);
   }
@@ -237,7 +230,6 @@ export class TreeOverlayComponent implements AfterViewInit, OnDestroy {
     window.removeEventListener('resize', this.onResize);
     cancelAnimationFrame(this.raf);
     cancelAnimationFrame(this.rectsRaf);
-    clearTimeout(this.obsTimer);
   }
 
   private readonly onResize = () => {
@@ -282,7 +274,10 @@ export class TreeOverlayComponent implements AfterViewInit, OnDestroy {
     const keep = res.data.profileId === this.profileId && specs.length === this.specs().length;
     this.profileId = res.data.profileId;
     this.specs.set(specs);
-    if (!keep) this.index.set(startIndex(specs));
+    // The tree picked by hand stays only while the player is at the same stage.
+    const active = startIndex(specs);
+    if (!keep || active !== this.activeAt) this.index.set(active);
+    this.activeAt = active;
     await this.loadTree(seq);
   }
 
@@ -427,30 +422,8 @@ export class TreeOverlayComponent implements AfterViewInit, OnDestroy {
     this.raf = requestAnimationFrame(() => {
       const cv = this.canvas().nativeElement;
       paintScene(cv, sc, vp);
-      this.queueObsFrame();
+      this.obsCopy.update();
     });
-  }
-
-  // OBS cannot replay a canvas: while it records, the drawing is copied into an image that only OBS shows.
-  private queueObsFrame(): void {
-    if (!this.obs.recording() || this.obsTimer) return;
-    this.obsTimer = window.setTimeout(() => {
-      this.obsTimer = 0;
-      if (this.obs.recording()) this.obsFrame.set(this.obsSnapshot());
-    }, OBS_FRAME_MS);
-  }
-
-  private obsSnapshot(): string {
-    const cv = this.canvas().nativeElement;
-    // A canvas not sized yet gives "data:,", a broken image in OBS.
-    if (!cv.width || !cv.height) return '';
-    const k = Math.min(1, OBS_FRAME_MAX_W / Math.max(1, cv.width));
-    if (k === 1) return cv.toDataURL('image/webp', OBS_FRAME_QUALITY);
-    const out = (this.obsCanvas ??= document.createElement('canvas'));
-    out.width = Math.max(1, Math.round(cv.width * k));
-    out.height = Math.max(1, Math.round(cv.height * k));
-    out.getContext('2d')?.drawImage(cv, 0, 0, out.width, out.height);
-    return out.toDataURL('image/webp', OBS_FRAME_QUALITY);
   }
 
   private sendRects(): void {

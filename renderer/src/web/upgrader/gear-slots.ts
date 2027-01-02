@@ -1,6 +1,7 @@
 // Equipment slots of the pasted character, named the way PoB2 names them (what the trade search needs).
 import type { CharacterStage, FollowItem } from '../../../../ipc/models';
 import { DOLL_AREA, FLASK_SLOTS } from '../builds/follow/follow-doll-layout';
+import { itemsWithWeapons, weaponSetOf } from '../builds/follow/weapon-sets';
 
 export type GearKind = 'gear' | 'flask' | 'charm' | 'jewel';
 
@@ -55,17 +56,11 @@ function kindOf(slot: string): GearKind {
 }
 
 // Every equipment slot, even empty (an empty one can be searched too); charms and jewels only when there are any.
-export function gearSlots(stage: CharacterStage | null, sockets: readonly JewelSocket[] = []): GearSlot[] {
+export function gearSlots(stage: CharacterStage | null, sockets: readonly JewelSocket[] = [], weaponSet = 0): GearSlot[] {
   if (!stage) return [];
-  const bySlot = new Map(stage.items.map((i) => [i.slot as string, i]));
-  // The build is calculated with another weapon set: its weapons are the ones shown.
-  const inUse = sockets.map((s) => s.slot_name).filter((name) => screenSlot(name) !== name);
-  for (const name of inUse) {
-    const slot = screenSlot(name) === 'Weapon 1' ? 'weapon' : 'offhand';
-    const found = (stage.otherWeapons ?? []).find((w) => w.slotName === name);
-    if (found) bySlot.set(slot, { slot, ...found.item } as FollowItem);
-    else bySlot.delete(slot);
-  }
+  // With none asked for, the weapons of the set the build is calculated with.
+  const set = weaponSet || Math.max(1, ...sockets.map((s) => weaponSetOf(s.slot_name)));
+  const bySlot = new Map(itemsWithWeapons(stage, set).map((i) => [i.slot as string, i]));
   const fixed = [...Object.keys(DOLL_AREA).filter((s) => s !== EXTRA_SLOT || bySlot.has(s)), ...FLASK_SLOTS];
   const charms = [...bySlot.keys()].filter((s) => s.startsWith('charm')).sort();
   const worn = [...fixed, ...charms].map((slot): GearSlot => {
