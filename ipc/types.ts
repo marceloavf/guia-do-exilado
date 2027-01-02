@@ -905,8 +905,6 @@ export interface ExiladoPriceApi {
   ): Promise<
     PriceReply<{
       at: number;
-      // The one the prices are from: the public one, for a private league.
-      league?: string;
       rates: Record<string, number>;
       primary: string;
       lines: Record<

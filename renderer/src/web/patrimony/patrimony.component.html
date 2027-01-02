@@ -200,7 +200,7 @@
           }
           <span class="grow"></span>
           @if (state()?.saved?.pricesAt; as at) {
-            <span class="xs muted">{{ (fromPublic() ? 'pat.prices.public' : 'pat.prices') | t: { when: when(at) } }}</span>
+            <span class="xs muted">{{ 'pat.prices' | t: { when: when(at) } }}</span>
           }
         </div>
         <div class="scroll" #list>

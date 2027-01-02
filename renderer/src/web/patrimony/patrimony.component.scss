@@ -494,7 +494,7 @@ input[type='text'] {
   }
   .tag {
     position: absolute;
-    bottom: calc(100% + 2px);
+    top: calc(100% + 2px);
     padding: 2px 7px;
     border: 1px solid var(--line);
     border-radius: 6px;

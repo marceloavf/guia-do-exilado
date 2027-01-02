@@ -436,7 +436,7 @@ const release = async (list) => {
   same([shown(), c.message()], [['vaal orb 150 ex'], ''], 'baú: liga escolhida que acabou, usa a atual');
   setLeague('Minha Liga (PL123)');
   await open();
-  same([shown(), c.message()], [['vaal orb 7 div'], 'stashov.public'], 'baú: liga privada fica, mesmo fora da lista do site, e avisa que o preço é da pública');
+  same([shown(), c.message()], [['vaal orb 7 div'], ''], 'baú: liga privada fica, mesmo fora da lista do site');
   net.list = false;
   setLeague('Standard');
   await open();

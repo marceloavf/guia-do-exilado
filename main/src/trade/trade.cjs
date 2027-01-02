@@ -9,7 +9,6 @@ const checkWindow = require('./trade-check-window.cjs');
 
 const site = require('./trade-site.cjs');
 const { tokenExp } = require('./hideout-token.cjs');
-const { isPrivateLeague } = require('./league.cjs');
 const { pricesInDivine } = require('./ninja-divine.cjs');
 const { RateGate, SavedLimits, waitText } = require('./rate-gate.cjs');
 const { limitText, siteWaitText } = require('./limit-text.cjs');
@@ -612,8 +611,6 @@ class TradeClient {
   // `watch: false` = a one-off read (net worth) that must not keep the page refreshing in the background.
   async ninja(league, type, force = false, { watch = true } = {}) {
     if (!NINJA_TYPES.has(type) && !NINJA_UNIQUE_TYPES.has(type)) return null;
-    // poe.ninja has no private league: the current public one has the closest prices.
-    if (isPrivateLeague(league)) league = (await this.leagues()).suggested;
     const key = `${league}:${type}`;
     let entry = this.prices.get(key);
     if (!entry) this.prices.set(key, (entry = { league, type, value: null, interest: 0, loading: null }));
@@ -638,7 +635,7 @@ class TradeClient {
 
   downloadPrices(entry) {
     entry.loading ??= this.fetchPrices(entry.league, entry.type)
-      .then((value) => (entry.value = { ...value, league: entry.league }))
+      .then((value) => (entry.value = value))
       .finally(() => (entry.loading = null));
     return entry.loading;
   }

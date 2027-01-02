@@ -1,6 +1,5 @@
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { bridge } from '../../background/bridge';
-import { isPrivateLeague } from '../../background/private-league';
 import { TPipe } from '../../i18n/i18n';
 import { GamePipe } from '../game-text.service';
 import { ItemTitleComponent } from '../header/item-title.component';
@@ -17,7 +16,6 @@ import { PriceService } from './price.service';
 export class ExchangeHeaderComponent {
   protected state = inject(PriceCheckState);
   protected svc = inject(PriceService);
-  protected readonly fromPublic = computed(() => isPrivateLeague(this.svc.league()));
 
   protected openNinja(url: string): void {
     void bridge.files.openExternal(url);

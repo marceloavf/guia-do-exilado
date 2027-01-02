@@ -123,13 +123,11 @@ export class StashOverlayComponent implements OnDestroy {
     return this.demo && p ? p.slots.map((s) => ({ key: s.name, left: s.x * k, top: s.y * k, size: s.size * k })) : [];
   });
 
-  private readonly fromPublic = signal(false);
   protected readonly message = computed(() => {
     const st = this.status();
     if (st === 'loading') return 'stashov.loading';
     if (st === 'offline') return 'stashov.offline';
     if (st === 'ready' && this.placed() && !this.tags().length) return 'stashov.empty';
-    if (st === 'ready' && this.fromPublic()) return 'stashov.public';
     return '';
   });
 
@@ -209,7 +207,6 @@ export class StashOverlayComponent implements OnDestroy {
         this.status.set('loading');
       }
       this.pricesLeague = league;
-      this.fromPublic.set(isPrivateLeague(league));
       const replies = await Promise.all(types.map((t) => bridge.price.ninja(league, t)));
       if (my !== this.loadToken) return;
       const map = new Map<string, number>();

@@ -5,7 +5,6 @@ import { ConfigService } from '../background/config.service';
 import { DataService } from '../background/data.service';
 import { IconsService } from '../background/icons.service';
 import { plainText } from '../background/plain-text';
-import { isPrivateLeague } from '../background/private-league';
 import { I18n, TPipe } from '../i18n/i18n';
 import { IconComponent } from '../ui/icon.component';
 import { ninjaImage } from '../ui/ninja-image';
@@ -97,7 +96,6 @@ export class PatrimonyComponent {
 
   private readonly values = computed(() => valueHistory(this.saved()?.history ?? [], this.off()));
 
-  protected readonly fromPublic = computed(() => isPrivateLeague(this.saved()?.league ?? ''));
   protected readonly delta = computed(() => valueDelta(this.values(), this.saved()?.at ?? 0));
   protected readonly chartNote = chartNote;
 

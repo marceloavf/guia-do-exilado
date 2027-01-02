@@ -529,7 +529,7 @@ export class PriceService {
     const r = found;
     const line = r.data.lines[item.id];
     // Only the Currency page has a known address; for the other types the button has no link.
-    const url = found.group === 'Currency' ? `${NINJA_BASE}/${ninjaLeagueSlug(found.data.league ?? this.league())}/currency/${line.detailsId}` : '';
+    const url = found.group === 'Currency' ? `${NINJA_BASE}/${ninjaLeagueSlug(this.league())}/currency/${line.detailsId}` : '';
     const sorted = Object.entries(r.data.lines)
       .filter(([, l]) => l.value > 0)
       .sort((a, b) => a[1].value - b[1].value);
